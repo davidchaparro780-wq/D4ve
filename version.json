@@ -1,7 +1,7 @@
 {
-    "versionCode": 227,
-    "versionName": "5.0.27",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.0.27/app-release.apk",
-    "changelog": "v5.0.27 Pulido Extra de UI, Contraste en Video Cover & MiniPlayer:\n- 🎬 Scrim cinematográfico inferior en Video en Carátula para lectura nítida sobre cualquier escena + mantener pulsada la píldora para quitar un video personalizado.\n- ✨ MiniPlayer con borde luminoso dinámico al reproducir y mejor contraste.\n- 🛠️ Limpieza completa de iconos deprecados (AutoMirrored) en Hub, BPM Workout, Audífonos y Perfil.",
+    "versionCode": 228,
+    "versionName": "5.0.28",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.0.28/app-release.apk",
+    "changelog": "v5.0.28 Corrección Crítica de Reproductor & Video en Carátula:\n- 🛡️ Corrección de cierre inesperado al abrir el reproductor: inicialización perezosa de YouTubeMusicRepository fuera del hilo principal y protección completa en ExoPlayer de portada.\n- 🎬 Video en Carátula estable y funcional: adjuntado único de TextureView sin reinicios por recomposición, desactivación de pista de audio secundaria (cero conflictos con PlaybackService) y soporte HTTP/User-Agent para videoclips online.",
     "fileSizeMb": 6.42
 }

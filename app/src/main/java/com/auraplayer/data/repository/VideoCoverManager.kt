@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 data class ResolvedVideoCover(
     val uri: Uri,
-    val sourceLabel: String // "Personalizado", "Video Local", "YouTube HD"
+    val sourceLabel: String // "Video Elegido", "Video Local", "Video Oficial"
 )
 
 /**
@@ -27,7 +27,7 @@ class VideoCoverManager private constructor(context: Context) {
 
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("dave_video_covers", Context.MODE_PRIVATE)
-    private val ytRepo = YouTubeMusicRepository()
+    private val ytRepo: YouTubeMusicRepository by lazy { YouTubeMusicRepository() }
 
     // Caché en RAM de URLs resueltas por song.id para evitar búsquedas repetidas
     private val sessionCache = ConcurrentHashMap<Long, ResolvedVideoCover?>()
@@ -40,7 +40,7 @@ class VideoCoverManager private constructor(context: Context) {
 
     fun setCustomVideoCover(songId: Long, uri: Uri) {
         prefs.edit().putString("$KEY_CUSTOM_PREFIX$songId", uri.toString()).apply()
-        sessionCache[songId] = ResolvedVideoCover(uri, "Personalizado")
+        sessionCache[songId] = ResolvedVideoCover(uri, "Video Elegido")
     }
 
     fun clearCustomVideoCover(songId: Long) {
@@ -53,27 +53,27 @@ class VideoCoverManager private constructor(context: Context) {
     }
 
     suspend fun resolveVideoForSong(song: MediaModel): ResolvedVideoCover? = withContext(Dispatchers.IO) {
-        // 1. Video personalizado elegido por el usuario
-        val customUriStr = prefs.getString("$KEY_CUSTOM_PREFIX${song.id}", null)
-        if (!customUriStr.isNullOrBlank()) {
-            return@withContext ResolvedVideoCover(Uri.parse(customUriStr), "Video Elegido")
-        }
-
-        // Revisar caché en memoria
-        if (sessionCache.containsKey(song.id)) {
-            return@withContext sessionCache[song.id]
-        }
-
-        // 2. Buscar video local coincidente en MediaStore (cero datos móviles)
-        val localMatch = findMatchingLocalVideo(song)
-        if (localMatch != null) {
-            val resolved = ResolvedVideoCover(localMatch, "Video Local")
-            sessionCache[song.id] = resolved
-            return@withContext resolved
-        }
-
-        // 3. Buscar videoclip oficial en YouTube y resolver stream de video
         try {
+            // 1. Video personalizado elegido por el usuario
+            val customUriStr = prefs.getString("$KEY_CUSTOM_PREFIX${song.id}", null)
+            if (!customUriStr.isNullOrBlank()) {
+                return@withContext ResolvedVideoCover(Uri.parse(customUriStr), "Video Elegido")
+            }
+
+            // Revisar caché en memoria
+            if (sessionCache.containsKey(song.id)) {
+                return@withContext sessionCache[song.id]
+            }
+
+            // 2. Buscar video local coincidente en MediaStore (cero datos móviles)
+            val localMatch = findMatchingLocalVideo(song)
+            if (localMatch != null) {
+                val resolved = ResolvedVideoCover(localMatch, "Video Local")
+                sessionCache[song.id] = resolved
+                return@withContext resolved
+            }
+
+            // 3. Buscar videoclip oficial en YouTube y resolver stream de video
             val cleaned = MediaTitleCleaner.clean(song.title, song.artist)
             val artistPart = (cleaned.artist ?: song.artist)
                 .takeIf { it.isNotBlank() && !it.equals("<unknown>", true) && !it.equals("Artista Desconocido", true) }
@@ -92,8 +92,8 @@ class VideoCoverManager private constructor(context: Context) {
                     }
                 }
             }
-        } catch (e: Exception) {
-            AppLog.w(TAG, "No se pudo resolver video online para ${song.title}: ${e.message}")
+        } catch (t: Throwable) {
+            AppLog.w(TAG, "No se pudo resolver video para ${song.title}: ${t.message}")
         }
 
         sessionCache[song.id] = null
@@ -138,8 +138,8 @@ class VideoCoverManager private constructor(context: Context) {
                 }
             }
             null
-        } catch (e: Exception) {
-            AppLog.w(TAG, "Error buscando video local: ${e.message}")
+        } catch (t: Throwable) {
+            AppLog.w(TAG, "Error buscando video local: ${t.message}")
             null
         }
     }
