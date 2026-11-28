@@ -1,7 +1,7 @@
 {
-    "versionCode": 231,
-    "versionName": "5.1.0",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.1.0/app-release.apk",
-    "changelog": "v5.1.0 Suite Completa Pro:\n- 🎧 AutoEQ Bluetooth Automático: Detecta tus audífonos al conectarlos y aplica su perfil acústico ideal (Sony, AirPods, Galaxy Buds, Bose, Beats, Sennheiser, Moondrop, Audio-Technica, JBL, etc.).\n- 🚗 Soporte Android Auto: Explora Canciones, Favoritos, Recientes, Playlists y busca música por voz desde la pantalla del auto.\n- 🏷️ Guardado Real de Etiquetas ID3v2.3: Los cambios de título, artista, álbum y carátula se escriben físicamente en tus MP3 y se actualizan en el sistema.\n- 💾 Video en Carátula Offline: Descarga videos oficiales con un toque para verlos en tu carátula incluso sin internet.\n- 📺 Transmitir a Smart TV (Wi-Fi DLNA / Cast): Envía la música de tu teléfono directo a tu TV o bocina Wi-Fi.\n- ⚡ Arquitectura Modular ViewModel para mayor fluidez y estabilidad.",
-    "fileSizeMb": 6.50
+    "versionCode": 232,
+    "versionName": "5.2.0",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.2.0/app-release.apk",
+    "changelog": "v5.2.0 Integración Soulseek P2P & API:\n- 🔎 Búsqueda Soulseek en Descubrir: Encuentra archivos FLAC y MP3 de alta calidad directamente en la red P2P de Soulseek o desde tu servidor slskd.\n- ⚡ Descarga directa a tu biblioteca: Descarga pistas de Soulseek directo a Music/DaVEPlayer con progreso en tiempo real.\n- ⚙️ Configuración Soulseek P2P / slskd API en Ajustes con prueba de conexión integrada.",
+    "fileSizeMb": 6.55
 }

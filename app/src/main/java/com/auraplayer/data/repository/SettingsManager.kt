@@ -68,6 +68,62 @@ class SettingsManager private constructor(context: Context) {
         prefs.edit().putBoolean(KEY_AUTO_EQ_BLUETOOTH, enabled).apply()
     }
 
+    var soulseekEnabled by mutableStateOf(prefs.getBoolean(KEY_SOULSEEK_ENABLED, true))
+        private set
+
+    var soulseekMode by mutableStateOf(prefs.getString(KEY_SOULSEEK_MODE, "direct") ?: "direct")
+        private set
+
+    var soulseekUsername by mutableStateOf(
+        prefs.getString(KEY_SOULSEEK_USERNAME, null) ?: run {
+            val generated = "dave_slsk_${(10000..99999).random()}"
+            prefs.edit().putString(KEY_SOULSEEK_USERNAME, generated).apply()
+            generated
+        }
+    )
+        private set
+
+    var soulseekPassword by mutableStateOf(
+        prefs.getString(KEY_SOULSEEK_PASSWORD, null) ?: run {
+            val generated = "dave_${(100000..999999).random()}"
+            prefs.edit().putString(KEY_SOULSEEK_PASSWORD, generated).apply()
+            generated
+        }
+    )
+        private set
+
+    var slskdUrl by mutableStateOf(prefs.getString(KEY_SLSKD_URL, "") ?: "")
+        private set
+
+    var slskdApiKey by mutableStateOf(prefs.getString(KEY_SLSKD_API_KEY, "") ?: "")
+        private set
+
+    fun setSoulseekIntegrationEnabled(enabled: Boolean) {
+        soulseekEnabled = enabled
+        prefs.edit().putBoolean(KEY_SOULSEEK_ENABLED, enabled).apply()
+    }
+
+    fun updateSoulseekConfig(
+        mode: String,
+        username: String,
+        password: String,
+        slskdServerUrl: String,
+        slskdKey: String
+    ) {
+        soulseekMode = mode.ifBlank { "direct" }
+        soulseekUsername = username.trim().ifBlank { soulseekUsername }
+        soulseekPassword = password.ifBlank { soulseekPassword }
+        slskdUrl = slskdServerUrl.trim().trimEnd('/')
+        slskdApiKey = slskdKey.trim()
+        prefs.edit()
+            .putString(KEY_SOULSEEK_MODE, soulseekMode)
+            .putString(KEY_SOULSEEK_USERNAME, soulseekUsername)
+            .putString(KEY_SOULSEEK_PASSWORD, soulseekPassword)
+            .putString(KEY_SLSKD_URL, slskdUrl)
+            .putString(KEY_SLSKD_API_KEY, slskdApiKey)
+            .apply()
+    }
+
     fun setFadePlaybackEnabled(enabled: Boolean) {
         fadePlayback = enabled
         prefs.edit().putBoolean(KEY_FADE_PLAYBACK, enabled).apply()
@@ -134,6 +190,12 @@ class SettingsManager private constructor(context: Context) {
         private const val KEY_FLIP_TO_PAUSE = "flip_to_pause_enabled"
         private const val KEY_VOLUME_LONG_PRESS_SKIP = "volume_long_press_skip"
         private const val KEY_AUTO_EQ_BLUETOOTH = "auto_eq_bluetooth"
+        private const val KEY_SOULSEEK_ENABLED = "soulseek_enabled"
+        private const val KEY_SOULSEEK_MODE = "soulseek_mode"
+        private const val KEY_SOULSEEK_USERNAME = "soulseek_username"
+        private const val KEY_SOULSEEK_PASSWORD = "soulseek_password"
+        private const val KEY_SLSKD_URL = "slskd_url"
+        private const val KEY_SLSKD_API_KEY = "slskd_api_key"
 
         @Volatile
         private var INSTANCE: SettingsManager? = null

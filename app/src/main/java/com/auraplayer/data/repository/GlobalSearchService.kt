@@ -14,7 +14,8 @@ import java.net.URLEncoder
 
 class GlobalSearchService(
     private val spotifyService: SpotifyMetadataService = SpotifyMetadataService(),
-    private val youtubeRepo: YouTubeMusicRepository = YouTubeMusicRepository()
+    private val youtubeRepo: YouTubeMusicRepository = YouTubeMusicRepository(),
+    private val soulseekRepo: SoulseekRepository = SoulseekRepository.getInstance()
 ) {
 
     private val jamendoClientId = "3dce8b55"
@@ -421,10 +422,22 @@ class GlobalSearchService(
             }
         }
 
+        val soulseekDeferred = async {
+            if (selectedSource == "Todas" || selectedSource == "Soulseek") {
+                withTimeoutOrNull(7500) {
+                    soulseekRepo.search(query)
+                } ?: emptyList()
+            } else {
+                emptyList()
+            }
+        }
+
         val ytResults = youtubeDeferred.await()
         val deezerResults = deezerDeferred.await()
         val jamendoResults = jamendoDeferred.await()
+        val soulseekResults = soulseekDeferred.await()
 
+        list.addAll(soulseekResults)
         list.addAll(ytResults)
         list.addAll(deezerResults)
         list.addAll(jamendoResults)

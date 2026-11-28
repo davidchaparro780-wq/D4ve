@@ -33,6 +33,7 @@ import android.os.Build
 import android.content.Intent
 import com.auraplayer.data.repository.BackupManager
 import com.auraplayer.ui.components.BackupLocalDialog
+import com.auraplayer.ui.components.SoulseekConfigDialog
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Headphones
@@ -105,6 +106,7 @@ fun SettingsScreen(
     var showSensitivityDialog by remember { mutableStateOf(false) }
     val backupManager = remember { BackupManager(context) }
     var showBackupDialog by remember { mutableStateOf(false) }
+    var showSoulseekDialog by remember { mutableStateOf(false) }
     val loudnessNormalizer = remember { com.auraplayer.audio.LoudnessNormalizerManager.getInstance(context) }
     var isLoudnessEnabled by remember { mutableStateOf(loudnessNormalizer.isEnabled) }
     val silenceTrimmer = remember { com.auraplayer.audio.SilenceTrimmerManager.getInstance(context) }
@@ -271,6 +273,23 @@ fun SettingsScreen(
                             onCheckedChange = {
                                 AuraHaptic.click(null)
                                 settings.setVolumeLongPressSkipEnabled(it)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsActionRow(
+                            title = "Soulseek P2P / API",
+                            subtitle = if (settings.soulseekMode == "slskd" && settings.slskdUrl.isNotBlank()) {
+                                "Conectado a slskd (${settings.slskdUrl})"
+                            } else if (settings.soulseekEnabled) {
+                                "P2P Directo activo (${settings.soulseekUsername})"
+                            } else {
+                                "Desactivado"
+                            },
+                            icon = Icons.Default.Audiotrack,
+                            actionText = "Configurar",
+                            onClick = {
+                                AuraHaptic.click(null)
+                                showSoulseekDialog = true
                             }
                         )
                         SettingsDivider()
@@ -805,6 +824,12 @@ fun SettingsScreen(
         BackupLocalDialog(
             backupManager = backupManager,
             onDismiss = { showBackupDialog = false }
+        )
+    }
+
+    if (showSoulseekDialog) {
+        SoulseekConfigDialog(
+            onDismiss = { showSoulseekDialog = false }
         )
     }
 }

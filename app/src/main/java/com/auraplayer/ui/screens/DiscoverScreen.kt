@@ -187,6 +187,7 @@ fun DiscoverScreen(
 
     val sourceFilters = listOf(
         "Todas" to androidx.compose.ui.res.stringResource(com.auraplayer.R.string.discover_source_all),
+        "Soulseek" to "Soulseek P2P",
         "YouTube" to androidx.compose.ui.res.stringResource(com.auraplayer.R.string.discover_source_youtube),
         "Jamendo" to androidx.compose.ui.res.stringResource(com.auraplayer.R.string.discover_source_jamendo)
     )
@@ -1043,7 +1044,15 @@ fun DiscoverScreen(
                             status = status,
                             isPlayingThis = isPlayingThis,
                             onPreview = {
-                                onPreviewTrack(track)
+                                if (track.source == "Soulseek") {
+                                    Toast.makeText(
+                                        context,
+                                        "📥 Archivo Soulseek (${track.format} ${track.bitrateKbps} kbps). Toca Descargar para guardarlo.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                } else {
+                                    onPreviewTrack(track)
+                                }
                             },
                             onDownload = {
                                 if (!track.isDownloadable) {
@@ -1358,6 +1367,7 @@ fun OnlineTrackCard(
     var showMenu by remember { mutableStateOf(false) }
 
     val sourceBadgeColor = when (track.source) {
+        "Soulseek" -> Color(0xFF06B6D4)
         "YouTube" -> Color(0xFFEF4444)
         "Jamendo" -> Color(0xFF8B5CF6)
         "Deezer" -> Color(0xFF3B82F6)
