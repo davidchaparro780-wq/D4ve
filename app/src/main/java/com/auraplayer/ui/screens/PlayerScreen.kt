@@ -1741,6 +1741,22 @@ fun PlayerScreen(
                                             }
                                         }
 
+                                        // Bottom cinematic vignette scrim when video cover is active for crisp badge contrast
+                                        if (isVideoCoverEnabled && resolvedVideoCover != null) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(64.dp)
+                                                    .align(Alignment.BottomCenter)
+                                                    .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
+                                                    .background(
+                                                        Brush.verticalGradient(
+                                                            listOf(Color.Transparent, Color(0xBA060913))
+                                                        )
+                                                    )
+                                            )
+                                        }
+
                                         // Floating Glassmorphic Video Cover Pill (Bottom-Right of Album Cover)
                                         Row(
                                             modifier = Modifier
@@ -1749,25 +1765,35 @@ fun PlayerScreen(
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            // Toggle Video / Foto pill
+                                            // Toggle Video / Foto pill (long-press clears custom video)
                                             Row(
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(14.dp))
-                                                    .background(Color(0xB3090E1A))
+                                                    .background(Color(0xC0090E1A))
                                                     .border(
                                                         width = 1.dp,
-                                                        color = if (isVideoCoverEnabled && resolvedVideoCover != null) activeAccent.copy(alpha = 0.7f)
-                                                        else Color.White.copy(alpha = 0.22f),
+                                                        color = if (isVideoCoverEnabled && resolvedVideoCover != null) activeAccent.copy(alpha = 0.75f)
+                                                        else Color.White.copy(alpha = 0.24f),
                                                         shape = RoundedCornerShape(14.dp)
                                                     )
-                                                    .clickable {
-                                                        AuraHaptic.click(view)
-                                                        val next = !isVideoCoverEnabled
-                                                        isVideoCoverEnabled = next
-                                                        videoCoverManager.isVideoCoverEnabled = next
-                                                        val msg = if (next) "🎬 Video en Carátula activado" else "🖼️ Carátula clásica activada"
-                                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                                                    }
+                                                    .combinedClickable(
+                                                        onClick = {
+                                                            AuraHaptic.click(view)
+                                                            val next = !isVideoCoverEnabled
+                                                            isVideoCoverEnabled = next
+                                                            videoCoverManager.isVideoCoverEnabled = next
+                                                            val msg = if (next) "🎬 Video en Carátula activado" else "🖼️ Carátula clásica activada"
+                                                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                                        },
+                                                        onLongClick = {
+                                                            if (videoCoverManager.hasCustomVideoCover(currentMedia.id)) {
+                                                                AuraHaptic.heavy(view)
+                                                                videoCoverManager.clearCustomVideoCover(currentMedia.id)
+                                                                resolvedVideoCover = null
+                                                                Toast.makeText(context, "🗑️ Video personalizado quitado", Toast.LENGTH_SHORT).show()
+                                                            }
+                                                        }
+                                                    )
                                                     .padding(horizontal = 9.dp, vertical = 5.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {

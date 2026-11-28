@@ -44,7 +44,7 @@ import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Casino
-import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.FlashlightOn
@@ -228,7 +228,7 @@ fun DaveMagicHubSheet(
                 id = "whatsapp",
                 title = stringResource(R.string.hub_whatsapp_title),
                 subtitle = stringResource(R.string.hub_whatsapp_subtitle),
-                icon = Icons.Default.Chat,
+                icon = Icons.AutoMirrored.Filled.Chat,
                 category = "📥 Descargas",
                 color = Color(0xFF25D366),
                 onClick = onOpenWhatsAppStatus

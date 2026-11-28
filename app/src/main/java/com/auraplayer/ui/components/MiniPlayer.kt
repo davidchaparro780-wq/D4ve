@@ -183,9 +183,17 @@ fun MiniPlayer(
                                         MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
                                     )
                                 )
+                            } else if (isPlaying) {
+                                Brush.linearGradient(
+                                    listOf(
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f),
+                                        Color.White.copy(alpha = 0.12f)
+                                    )
+                                )
                             } else {
                                 Brush.linearGradient(
-                                    listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.10f))
+                                    listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.06f))
                                 )
                             },
                             shape = RoundedCornerShape(22.dp)

@@ -1,7 +1,7 @@
 {
-    "versionCode": 226,
-    "versionName": "5.0.26",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.0.26/app-release.apk",
-    "changelog": "v5.0.26 Video en Carátula en Vivo & Detalles UI:\n- 🎬 Video en Carátula (Video Cover): Reproduce el videoclip oficial de la canción, un video local coincidente o cualquier video de tu galería directamente dentro de la carátula 1:1 en bucle silenciado.\n- 🎞️ Selector de Video Personalizado: Nuevo botón en la esquina de la portada para elegir cualquier video de tu celular como fondo animado de esa canción.\n- ✨ Detalles de UI Refinados: Botones de transporte Prev/Next con efecto cristal táctil en PlayerScreen y barra lateral luminosa en la pista activa de la biblioteca.",
-    "fileSizeMb": 6.41
+    "versionCode": 227,
+    "versionName": "5.0.27",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.0.27/app-release.apk",
+    "changelog": "v5.0.27 Pulido Extra de UI, Contraste en Video Cover & MiniPlayer:\n- 🎬 Scrim cinematográfico inferior en Video en Carátula para lectura nítida sobre cualquier escena + mantener pulsada la píldora para quitar un video personalizado.\n- ✨ MiniPlayer con borde luminoso dinámico al reproducir y mejor contraste.\n- 🛠️ Limpieza completa de iconos deprecados (AutoMirrored) en Hub, BPM Workout, Audífonos y Perfil.",
+    "fileSizeMb": 6.42
 }

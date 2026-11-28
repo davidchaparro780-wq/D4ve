@@ -12,6 +12,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeMute
+import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -351,7 +353,7 @@ fun HeadphonesDialog(
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF38BDF8)),
                                 border = ButtonDefaults.outlinedButtonBorder.copy(brush = Brush.horizontalGradient(listOf(Color(0xFF38BDF8), Color(0xFF38BDF8))))
                             ) {
-                                Icon(Icons.Default.VolumeMute, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(Icons.AutoMirrored.Filled.VolumeMute, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text("◀ Canal L", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
@@ -368,7 +370,7 @@ fun HeadphonesDialog(
                             ) {
                                 Text("Canal R ▶", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Icon(Icons.Default.VolumeDown, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(Icons.AutoMirrored.Filled.VolumeDown, contentDescription = null, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
