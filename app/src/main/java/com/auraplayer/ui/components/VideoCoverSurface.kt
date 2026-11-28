@@ -23,6 +23,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
@@ -32,25 +33,30 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import com.auraplayer.audio.RealtimeVisualizerManager
 import com.auraplayer.util.AppLog
+import kotlin.math.abs
 
 /**
- * Superficie de Video en Carátula silenciada y optimizada con TextureView.
- * - Deshabilita completamente la decodificación de audio para no interferir con PlaybackService ni AudioFocus.
- * - Adjunta el TextureView una sola vez en factory sin mutar estado de Compose.
- * - Protegida contra fallos de códec o red con fallback silencioso a la carátula estática.
+ * Superficie de Video en Carátula silenciada y sincronizada al ritmo de la música.
+ * - Sincroniza velocidad (Slowed / Normal / Nightcore), posición temporal (seek) y pulso de graves en vivo.
+ * - Deshabilita completamente la decodificación de audio para no interferir con PlaybackService.
  */
 @OptIn(UnstableApi::class)
 @Composable
 fun VideoCoverSurface(
     videoUri: Uri,
     isPlaying: Boolean,
+    currentPositionMs: Long = 0L,
+    playbackSpeed: Float = 1.0f,
     userAgent: String? = null,
     modifier: Modifier = Modifier,
     onVideoError: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var isFirstFrameReady by remember(videoUri) { mutableStateOf(false) }
+    var isPlayerReady by remember(videoUri) { mutableStateOf(false) }
+    var hasInitialSeekDone by remember(videoUri) { mutableStateOf(false) }
     var videoAspectRatio by remember(videoUri) { mutableFloatStateOf(16f / 9f) }
     val textureViewHolder = remember(videoUri) { arrayOfNulls<TextureView>(1) }
 
@@ -102,9 +108,42 @@ fun VideoCoverSurface(
         }
     }
 
+    // Sincronizar Play / Pause con la canción
     LaunchedEffect(exoPlayer, isPlaying) {
         try {
             exoPlayer?.playWhenReady = isPlaying
+        } catch (_: Throwable) {}
+    }
+
+    // Sincronizar velocidad de reproducción (Slowed 0.85x, Nightcore 1.25x, Normal 1.0x)
+    LaunchedEffect(exoPlayer, playbackSpeed) {
+        try {
+            val safeSpeed = playbackSpeed.coerceIn(0.25f, 3.0f)
+            exoPlayer?.playbackParameters = PlaybackParameters(safeSpeed)
+        } catch (_: Throwable) {}
+    }
+
+    // Sincronizar posición del video con el tiempo actual de la canción
+    LaunchedEffect(exoPlayer, isPlayerReady, currentPositionMs) {
+        val player = exoPlayer ?: return@LaunchedEffect
+        if (!isPlayerReady) return@LaunchedEffect
+        try {
+            val vDur = player.duration
+            if (vDur > 0L) {
+                val targetPos = if (vDur >= 25_000L) {
+                    currentPositionMs.coerceIn(0L, (vDur - 400L).coerceAtLeast(0L))
+                } else {
+                    currentPositionMs % vDur
+                }
+                if (!hasInitialSeekDone) {
+                    hasInitialSeekDone = true
+                    if (abs(player.currentPosition - targetPos) > 600L) {
+                        player.seekTo(targetPos)
+                    }
+                } else if (abs(player.currentPosition - targetPos) > 1800L) {
+                    player.seekTo(targetPos)
+                }
+            }
         } catch (_: Throwable) {}
     }
 
@@ -114,6 +153,12 @@ fun VideoCoverSurface(
             onDispose {}
         } else {
             val listener = object : Player.Listener {
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_READY) {
+                        isPlayerReady = true
+                    }
+                }
+
                 override fun onRenderedFirstFrame() {
                     isFirstFrameReady = true
                 }
@@ -148,8 +193,8 @@ fun VideoCoverSurface(
     if (exoPlayer == null) return
 
     // Calcular escala center-crop segura para llenar el cuadrado 1:1 sin deformar ni dejar barras negras
-    val scaleX = (if (videoAspectRatio > 1f) videoAspectRatio else 1f).coerceIn(1f, 3f)
-    val scaleY = (if (videoAspectRatio < 1f) (1f / videoAspectRatio) else 1f).coerceIn(1f, 3f)
+    val baseScaleX = (if (videoAspectRatio > 1f) videoAspectRatio else 1f).coerceIn(1f, 3f)
+    val baseScaleY = (if (videoAspectRatio < 1f) (1f / videoAspectRatio) else 1f).coerceIn(1f, 3f)
 
     Box(
         modifier = modifier
@@ -170,8 +215,10 @@ fun VideoCoverSurface(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    this.scaleX = scaleX
-                    this.scaleY = scaleY
+                    val liveBass = if (isPlaying) RealtimeVisualizerManager.instance.getBassEnergy(true) else 0f
+                    val beatPulse = 1f + (liveBass * 0.038f)
+                    this.scaleX = baseScaleX * beatPulse
+                    this.scaleY = baseScaleY * beatPulse
                 }
         )
     }

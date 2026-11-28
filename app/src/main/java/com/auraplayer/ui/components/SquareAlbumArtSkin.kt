@@ -65,6 +65,8 @@ fun SquareAlbumArtSkin(
     onSwipePrevious: (() -> Unit)? = null,
     videoCoverUri: android.net.Uri? = null,
     videoCoverUserAgent: String? = null,
+    currentPositionMs: Long = 0L,
+    playbackSpeed: Float = 1.0f,
     onVideoError: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -234,6 +236,8 @@ fun SquareAlbumArtSkin(
             VideoCoverSurface(
                 videoUri = videoCoverUri,
                 isPlaying = isPlaying,
+                currentPositionMs = currentPositionMs,
+                playbackSpeed = playbackSpeed,
                 userAgent = videoCoverUserAgent,
                 onVideoError = onVideoError,
                 modifier = Modifier

@@ -53,6 +53,10 @@ class VideoCoverManager private constructor(context: Context) {
         return !prefs.getString("$KEY_CUSTOM_PREFIX$songId", null).isNullOrBlank()
     }
 
+    fun invalidateCache(songId: Long) {
+        sessionCache.remove(songId)
+    }
+
     suspend fun resolveVideoForSong(song: MediaModel): ResolvedVideoCover? = withContext(Dispatchers.IO) {
         try {
             // 1. Video personalizado elegido por el usuario
@@ -85,13 +89,15 @@ class VideoCoverManager private constructor(context: Context) {
                 val topVideo = results.firstOrNull()
                 if (topVideo != null) {
                     val cleanVideoId = topVideo.id.removePrefix("yt_")
-                    val streamUrl = ytRepo.resolveVideoStream(cleanVideoId)
-                        ?: ytRepo.queryCobaltApi(cleanVideoId, isVideo = true)
-                    if (!streamUrl.isNullOrBlank() && streamUrl.startsWith("http")) {
+                    val resolvedPair = ytRepo.resolveVideoStreamWithAgent(cleanVideoId)
+                        ?: ytRepo.queryCobaltApi(cleanVideoId, isVideo = true)?.let {
+                            Pair(it, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+                        }
+                    if (resolvedPair != null && resolvedPair.first.startsWith("http")) {
                         val resolved = ResolvedVideoCover(
-                            uri = Uri.parse(streamUrl),
+                            uri = Uri.parse(resolvedPair.first),
                             sourceLabel = "Video Oficial",
-                            userAgent = "Mozilla/5.0 (Linux; Android 12; Quest 3) AppleWebKit/537.36"
+                            userAgent = resolvedPair.second
                         )
                         sessionCache[song.id] = resolved
                         return@withContext resolved

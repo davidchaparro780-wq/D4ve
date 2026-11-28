@@ -1,7 +1,7 @@
 {
-    "versionCode": 229,
-    "versionName": "5.0.29",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.0.29/app-release.apk",
-    "changelog": "v5.0.29 Corrección Real de Video en Carátula & Estabilidad:\n- 🎬 Fix definitivo de búsqueda YouTube: corregido el prefijo 'yt_' en el videoId que impedía resolver videoclips oficiales.\n- 🛡️ Cero mutación de estado Compose dentro de AndroidView.factory y soporte de User-Agent coincidente para streams de YouTube.",
+    "versionCode": 230,
+    "versionName": "5.0.30",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.0.30/app-release.apk",
+    "changelog": "v5.0.30 Video en Carátula Sincronizado al Ritmo & Corrección de Bugs:\n- 🥁 Sincronización Total al Ritmo: El video en carátula sigue exactamente la posición de la canción (salta contigo al mover la barra), iguala la velocidad (Slowed 0.85x / Nightcore 1.25x) y pulsa suavemente al ritmo de los graves.\n- 🔑 Fix de User-Agent YouTube: Cada cliente InnerTube/Invidious/Cobalt envía ahora su User-Agent exacto para evitar bloqueos 403 en streams de video.\n- 🛡️ Caché inteligente con auto-limpieza en error y prevención de doble reproductor en modo video.",
     "fileSizeMb": 6.42
 }

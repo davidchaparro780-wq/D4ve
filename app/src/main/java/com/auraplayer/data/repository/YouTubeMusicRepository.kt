@@ -345,21 +345,25 @@ class YouTubeMusicRepository {
     /**
      * Resolves high quality video MP4 stream (audio + video muxed) for offline playback in Movies gallery.
      */
-    suspend fun resolveVideoStream(videoId: String): String? = withContext(Dispatchers.IO) {
+    suspend fun resolveVideoStream(videoId: String): String? =
+        resolveVideoStreamWithAgent(videoId)?.first
+
+    suspend fun resolveVideoStreamWithAgent(videoId: String): Pair<String, String>? = withContext(Dispatchers.IO) {
         if (videoId.isBlank()) return@withContext null
 
         // 1. Primary: InnerTube ANDROID_VR player
         try {
+            val ua = "Mozilla/5.0 (Linux; Android 12; Quest 3) AppleWebKit/537.36"
             val vrUrl = queryInnerTube(
                 videoId = videoId,
                 clientName = "ANDROID_VR",
                 clientVersion = "1.56.21",
-                userAgent = "Mozilla/5.0 (Linux; Android 12; Quest 3) AppleWebKit/537.36",
+                userAgent = ua,
                 isVideo = true
             )
             if (!vrUrl.isNullOrBlank()) {
                 AppLog.d(TAG, "Video resuelto exitosamente vía InnerTube ANDROID_VR")
-                return@withContext vrUrl
+                return@withContext Pair(vrUrl, ua)
             }
         } catch (e: Exception) {
             AppLog.w(TAG, "Fallo en InnerTube ANDROID_VR de video para videoId=$videoId", e)
@@ -367,16 +371,17 @@ class YouTubeMusicRepository {
 
         // 2. Secondary: InnerTube VISIONOS player
         try {
+            val ua = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15"
             val visionUrl = queryInnerTube(
                 videoId = videoId,
                 clientName = "VISIONOS",
                 clientVersion = "1.02",
-                userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15",
+                userAgent = ua,
                 isVideo = true
             )
             if (!visionUrl.isNullOrBlank()) {
                 AppLog.d(TAG, "Video resuelto exitosamente vía InnerTube VISIONOS")
-                return@withContext visionUrl
+                return@withContext Pair(visionUrl, ua)
             }
         } catch (e: Exception) {
             AppLog.w(TAG, "Fallo en InnerTube VISIONOS de video para videoId=$videoId", e)
@@ -384,16 +389,17 @@ class YouTubeMusicRepository {
 
         // 3. Tertiary: InnerTube ANDROID player (v21.26.364)
         try {
+            val ua = "com.google.android.youtube/21.26.364 (Linux; U; Android 14)"
             val androidUrl = queryInnerTube(
                 videoId = videoId,
                 clientName = "ANDROID",
                 clientVersion = "21.26.364",
-                userAgent = "com.google.android.youtube/21.26.364 (Linux; U; Android 14)",
+                userAgent = ua,
                 isVideo = true
             )
             if (!androidUrl.isNullOrBlank()) {
                 AppLog.d(TAG, "Video resuelto exitosamente vía InnerTube ANDROID")
-                return@withContext androidUrl
+                return@withContext Pair(androidUrl, ua)
             }
         } catch (e: Exception) {
             AppLog.w(TAG, "Fallo en InnerTube ANDROID de video para videoId=$videoId", e)
@@ -401,17 +407,18 @@ class YouTubeMusicRepository {
 
         // 4. Quaternary: InnerTube IOS player (v21.26.4)
         try {
+            val ua = "com.google.ios.youtube/21.26.4 (iPhone16,2; U; CPU iOS 18_1_1 like Mac OS X; en_US)"
             val iosUrl = queryInnerTube(
                 videoId = videoId,
                 clientName = "IOS",
                 clientVersion = "21.26.4",
-                userAgent = "com.google.ios.youtube/21.26.4 (iPhone16,2; U; CPU iOS 18_1_1 like Mac OS X; en_US)",
+                userAgent = ua,
                 deviceModel = "iPhone16,2",
                 isVideo = true
             )
             if (!iosUrl.isNullOrBlank()) {
                 AppLog.d(TAG, "Video resuelto exitosamente vía InnerTube IOS")
-                return@withContext iosUrl
+                return@withContext Pair(iosUrl, ua)
             }
         } catch (e: Exception) {
             AppLog.w(TAG, "Fallo en InnerTube IOS de video para videoId=$videoId", e)
@@ -422,7 +429,7 @@ class YouTubeMusicRepository {
             val cobaltUrl = queryCobaltApi(videoId, isVideo = true)
             if (!cobaltUrl.isNullOrBlank()) {
                 AppLog.d(TAG, "Video resuelto exitosamente vía Cobalt API")
-                return@withContext cobaltUrl
+                return@withContext Pair(cobaltUrl, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
             }
         } catch (e: Exception) {
             AppLog.w(TAG, "Fallo en Cobalt API de video para videoId=$videoId", e)
@@ -448,7 +455,7 @@ class YouTubeMusicRepository {
                             val u = fmt.optString("url", "")
                             val container = fmt.optString("container", "")
                             if (u.isNotBlank() && (container.contains("mp4", ignoreCase = true) || u.contains("googlevideo"))) {
-                                return@withContext u
+                                return@withContext Pair(u, "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
                             }
                         }
                     }
@@ -473,7 +480,7 @@ class YouTubeMusicRepository {
                     ?: mp4Streams.firstOrNull()
                 val directUrl = chosen?.url
                 if (!directUrl.isNullOrBlank()) {
-                    return@withContext directUrl
+                    return@withContext Pair(directUrl, "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
                 }
             }
         } catch (e: Exception) {
