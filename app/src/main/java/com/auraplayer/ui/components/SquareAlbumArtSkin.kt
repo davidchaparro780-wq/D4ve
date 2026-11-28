@@ -63,6 +63,8 @@ fun SquareAlbumArtSkin(
     onLongPress: (() -> Unit)? = null,
     onSwipeNext: (() -> Unit)? = null,
     onSwipePrevious: (() -> Unit)? = null,
+    videoCoverUri: android.net.Uri? = null,
+    onVideoError: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val view = LocalView.current
@@ -220,6 +222,18 @@ fun SquareAlbumArtSkin(
                 model = song.artworkUri,
                 contentDescription = "Carátula Cuadrada Completa",
                 contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(24.dp))
+            )
+        }
+
+        // Video en Carátula en bucle silenciado (Local, Personalizado o Videoclip Oficial)
+        if (videoCoverUri != null) {
+            VideoCoverSurface(
+                videoUri = videoCoverUri,
+                isPlaying = isPlaying,
+                onVideoError = onVideoError,
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(RoundedCornerShape(24.dp))

@@ -86,6 +86,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CameraAlt
@@ -570,6 +571,40 @@ fun PlayerScreen(
     var qualityInfo by remember(currentMedia.id, currentMedia.path) { mutableStateOf<com.auraplayer.data.repository.AudioQualityInfo?>(null) }
     LaunchedEffect(currentMedia.id, currentMedia.path) {
         qualityInfo = com.auraplayer.data.repository.AudioQualityAnalyzer.analyze(currentMedia, context)
+    }
+
+    val videoCoverManager = remember { com.auraplayer.data.repository.VideoCoverManager.getInstance(context) }
+    var isVideoCoverEnabled by remember { mutableStateOf(videoCoverManager.isVideoCoverEnabled) }
+    var resolvedVideoCover by remember(currentMedia.id) { mutableStateOf<com.auraplayer.data.repository.ResolvedVideoCover?>(null) }
+    var isResolvingVideo by remember(currentMedia.id) { mutableStateOf(false) }
+
+    val videoPickerLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) {}
+            videoCoverManager.setCustomVideoCover(currentMedia.id, uri)
+            isVideoCoverEnabled = true
+            videoCoverManager.isVideoCoverEnabled = true
+            resolvedVideoCover = com.auraplayer.data.repository.ResolvedVideoCover(uri, "Video Elegido")
+            Toast.makeText(context, "🎬 Video asignado a la carátula", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    LaunchedEffect(currentMedia.id, isVideoCoverEnabled, centerVisualizerMode) {
+        if (isVideoCoverEnabled && centerVisualizerMode == 0) {
+            isResolvingVideo = true
+            resolvedVideoCover = videoCoverManager.resolveVideoForSong(currentMedia)
+            isResolvingVideo = false
+        } else if (!isVideoCoverEnabled) {
+            resolvedVideoCover = null
+            isResolvingVideo = false
+        }
     }
 
     var dynamicArtworkColor by remember { mutableStateOf<Color?>(null) }
@@ -1644,6 +1679,8 @@ fun PlayerScreen(
                                             song = currentMedia,
                                             isPlaying = isPlaying,
                                             accentColor = activeAccent,
+                                            videoCoverUri = if (isVideoCoverEnabled) resolvedVideoCover?.uri else null,
+                                            onVideoError = { resolvedVideoCover = null },
                                             onTap = {
                                                 AuraHaptic.click(view)
                                                 cycleVisualizerSkin()
@@ -1700,6 +1737,86 @@ fun PlayerScreen(
                                                         radius = size.width * 0.65f
                                                     ),
                                                     radius = size.width * 0.5f
+                                                )
+                                            }
+                                        }
+
+                                        // Floating Glassmorphic Video Cover Pill (Bottom-Right of Album Cover)
+                                        Row(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomEnd)
+                                                .padding(10.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            // Toggle Video / Foto pill
+                                            Row(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .background(Color(0xB3090E1A))
+                                                    .border(
+                                                        width = 1.dp,
+                                                        color = if (isVideoCoverEnabled && resolvedVideoCover != null) activeAccent.copy(alpha = 0.7f)
+                                                        else Color.White.copy(alpha = 0.22f),
+                                                        shape = RoundedCornerShape(14.dp)
+                                                    )
+                                                    .clickable {
+                                                        AuraHaptic.click(view)
+                                                        val next = !isVideoCoverEnabled
+                                                        isVideoCoverEnabled = next
+                                                        videoCoverManager.isVideoCoverEnabled = next
+                                                        val msg = if (next) "🎬 Video en Carátula activado" else "🖼️ Carátula clásica activada"
+                                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                                    }
+                                                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                if (isResolvingVideo) {
+                                                    CircularProgressIndicator(
+                                                        modifier = Modifier.size(11.dp),
+                                                        strokeWidth = 1.6.dp,
+                                                        color = activeAccent
+                                                    )
+                                                    Spacer(modifier = Modifier.width(5.dp))
+                                                    Text(
+                                                        text = "Buscando...",
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color.White
+                                                    )
+                                                } else {
+                                                    val label = when {
+                                                        !isVideoCoverEnabled -> "🖼️ Foto"
+                                                        resolvedVideoCover != null -> "🎬 ${resolvedVideoCover!!.sourceLabel}"
+                                                        else -> "🎬 Sin video"
+                                                    }
+                                                    Text(
+                                                        text = label,
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = if (isVideoCoverEnabled && resolvedVideoCover != null) activeAccent else Color.White.copy(alpha = 0.85f)
+                                                    )
+                                                }
+                                            }
+
+                                            // Pick custom local video button
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(26.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color(0xB3090E1A))
+                                                    .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                                                    .clickable {
+                                                        AuraHaptic.click(view)
+                                                        videoPickerLauncher.launch("video/*")
+                                                    },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.VideoLibrary,
+                                                    contentDescription = "Elegir video para carátula",
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(13.dp)
                                                 )
                                             }
                                         }
@@ -3763,14 +3880,17 @@ fun PlayerScreen(
                             onPreviousClick()
                         },
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(50.dp)
                             .graphicsLayer { translationX = prevNudge.value }
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.06f))
+                            .border(0.6.dp, Color.White.copy(alpha = 0.12f), CircleShape)
                             .bounceClick()
                     ) {
                         Icon(
                             imageVector = Icons.Default.SkipPrevious,
                             contentDescription = "Anterior",
-                            modifier = Modifier.size(36.dp),
+                            modifier = Modifier.size(32.dp),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -3800,14 +3920,17 @@ fun PlayerScreen(
                             onNextClick()
                         },
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(50.dp)
                             .graphicsLayer { translationX = nextNudge.value }
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.06f))
+                            .border(0.6.dp, Color.White.copy(alpha = 0.12f), CircleShape)
                             .bounceClick()
                     ) {
                         Icon(
                             imageVector = Icons.Default.SkipNext,
                             contentDescription = "Siguiente",
-                            modifier = Modifier.size(36.dp),
+                            modifier = Modifier.size(32.dp),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }

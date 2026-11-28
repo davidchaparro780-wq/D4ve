@@ -3073,6 +3073,18 @@ fun SongListItem(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (isSelected) {
+                Box(
+                    modifier = Modifier
+                        .width(3.5.dp)
+                        .height(30.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(
+                            if (isMysterious) Color(0xFF00E5FF) else MaterialTheme.colorScheme.primary
+                        )
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
             if (isSelectionMode) {
                 Icon(
                     imageVector = if (isChecked) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,

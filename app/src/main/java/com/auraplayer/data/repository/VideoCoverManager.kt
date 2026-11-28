@@ -1,0 +1,161 @@
+package com.auraplayer.data.repository
+
+import android.content.ContentUris
+import android.content.Context
+import android.net.Uri
+import android.provider.MediaStore
+import com.auraplayer.data.model.MediaModel
+import com.auraplayer.util.AppLog
+import com.auraplayer.util.MediaTitleCleaner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
+
+data class ResolvedVideoCover(
+    val uri: Uri,
+    val sourceLabel: String // "Personalizado", "Video Local", "YouTube HD"
+)
+
+/**
+ * Gestor de Video en Carátula ("Video Cover / Spotify Canvas" para DaVE Player).
+ * Prioridad de resolución:
+ * 1. Video asignado manualmente por el usuario desde su galería/archivos.
+ * 2. Video local coincidente en MediaStore (ej. descargado con Snaptube, Movies o DaVEPlayer).
+ * 3. Stream de videoclip oficial en YouTube (silenciado, sin interferir con el audio Hi-Fi).
+ */
+class VideoCoverManager private constructor(context: Context) {
+
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences("dave_video_covers", Context.MODE_PRIVATE)
+    private val ytRepo = YouTubeMusicRepository()
+
+    // Caché en RAM de URLs resueltas por song.id para evitar búsquedas repetidas
+    private val sessionCache = ConcurrentHashMap<Long, ResolvedVideoCover?>()
+
+    var isVideoCoverEnabled: Boolean
+        get() = prefs.getBoolean(KEY_ENABLED, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_ENABLED, value).apply()
+        }
+
+    fun setCustomVideoCover(songId: Long, uri: Uri) {
+        prefs.edit().putString("$KEY_CUSTOM_PREFIX$songId", uri.toString()).apply()
+        sessionCache[songId] = ResolvedVideoCover(uri, "Personalizado")
+    }
+
+    fun clearCustomVideoCover(songId: Long) {
+        prefs.edit().remove("$KEY_CUSTOM_PREFIX$songId").apply()
+        sessionCache.remove(songId)
+    }
+
+    fun hasCustomVideoCover(songId: Long): Boolean {
+        return !prefs.getString("$KEY_CUSTOM_PREFIX$songId", null).isNullOrBlank()
+    }
+
+    suspend fun resolveVideoForSong(song: MediaModel): ResolvedVideoCover? = withContext(Dispatchers.IO) {
+        // 1. Video personalizado elegido por el usuario
+        val customUriStr = prefs.getString("$KEY_CUSTOM_PREFIX${song.id}", null)
+        if (!customUriStr.isNullOrBlank()) {
+            return@withContext ResolvedVideoCover(Uri.parse(customUriStr), "Video Elegido")
+        }
+
+        // Revisar caché en memoria
+        if (sessionCache.containsKey(song.id)) {
+            return@withContext sessionCache[song.id]
+        }
+
+        // 2. Buscar video local coincidente en MediaStore (cero datos móviles)
+        val localMatch = findMatchingLocalVideo(song)
+        if (localMatch != null) {
+            val resolved = ResolvedVideoCover(localMatch, "Video Local")
+            sessionCache[song.id] = resolved
+            return@withContext resolved
+        }
+
+        // 3. Buscar videoclip oficial en YouTube y resolver stream de video
+        try {
+            val cleaned = MediaTitleCleaner.clean(song.title, song.artist)
+            val artistPart = (cleaned.artist ?: song.artist)
+                .takeIf { it.isNotBlank() && !it.equals("<unknown>", true) && !it.equals("Artista Desconocido", true) }
+                ?: ""
+            val query = "$artistPart ${cleaned.title} official video".trim()
+            if (query.length >= 3) {
+                val results = ytRepo.searchYouTube(query)
+                val topVideo = results.firstOrNull()
+                if (topVideo != null) {
+                    val streamUrl = ytRepo.resolveVideoStream(topVideo.id)
+                        ?: ytRepo.queryCobaltApi(topVideo.id, isVideo = true)
+                    if (!streamUrl.isNullOrBlank()) {
+                        val resolved = ResolvedVideoCover(Uri.parse(streamUrl), "Video Oficial")
+                        sessionCache[song.id] = resolved
+                        return@withContext resolved
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo resolver video online para ${song.title}: ${e.message}")
+        }
+
+        sessionCache[song.id] = null
+        null
+    }
+
+    private fun findMatchingLocalVideo(song: MediaModel): Uri? {
+        return try {
+            val cleanedTitle = MediaTitleCleaner.clean(song.title, song.artist).title
+                .lowercase()
+                .replace(Regex("[^a-z0-9 ]"), " ")
+                .trim()
+            val tokens = cleanedTitle.split(Regex("\\s+")).filter { it.length >= 3 }.take(3)
+            if (tokens.isEmpty()) return null
+
+            val projection = arrayOf(
+                MediaStore.Video.Media._ID,
+                MediaStore.Video.Media.DISPLAY_NAME,
+                MediaStore.Video.Media.TITLE
+            )
+            appContext.contentResolver.query(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                null,
+                null,
+                "${MediaStore.Video.Media.DATE_ADDED} DESC"
+            )?.use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+                val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
+                val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.TITLE)
+
+                var checked = 0
+                while (cursor.moveToNext() && checked < 250) {
+                    checked++
+                    val name = (cursor.getString(nameCol) ?: "").lowercase()
+                    val vTitle = (cursor.getString(titleCol) ?: "").lowercase()
+                    val combined = "$name $vTitle"
+                    if (tokens.all { combined.contains(it) }) {
+                        val id = cursor.getLong(idCol)
+                        return ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
+                    }
+                }
+            }
+            null
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Error buscando video local: ${e.message}")
+            null
+        }
+    }
+
+    companion object {
+        private const val TAG = "VideoCoverManager"
+        private const val KEY_ENABLED = "video_cover_enabled"
+        private const val KEY_CUSTOM_PREFIX = "custom_video_"
+
+        @Volatile
+        private var INSTANCE: VideoCoverManager? = null
+
+        fun getInstance(context: Context): VideoCoverManager {
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: VideoCoverManager(context.applicationContext).also { INSTANCE = it }
+            }
+        }
+    }
+}
