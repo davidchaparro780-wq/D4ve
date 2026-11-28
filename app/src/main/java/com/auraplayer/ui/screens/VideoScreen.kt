@@ -45,7 +45,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Search
@@ -655,7 +655,7 @@ fun VideoScreen(
                                             text = {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                                     Icon(
-                                                        imageVector = Icons.Default.Send,
+                                                        imageVector = Icons.AutoMirrored.Filled.Send,
                                                         contentDescription = null,
                                                         tint = Color(0xFF25D366),
                                                         modifier = Modifier.size(16.dp)

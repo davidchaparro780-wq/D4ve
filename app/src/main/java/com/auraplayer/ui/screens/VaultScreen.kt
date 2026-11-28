@@ -35,8 +35,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Backspace
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -425,7 +425,7 @@ fun VaultScreen(
                         vaultManager.lock()
                         onBack()
                     }) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Salir", tint = Color(0xFF94A3B8))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Salir", tint = Color(0xFF94A3B8))
                     }
                     Text(
                         text = "Calculadora",
@@ -616,7 +616,7 @@ fun VaultScreen(
                             ) {
                                 if (key == "DEL") {
                                     Icon(
-                                        imageVector = Icons.Default.Backspace,
+                                        imageVector = Icons.AutoMirrored.Filled.Backspace,
                                         contentDescription = "Borrar",
                                         tint = btnTextColor,
                                         modifier = Modifier.size(20.dp)
@@ -660,7 +660,7 @@ fun VaultScreen(
                     vaultManager.lock()
                     onBack()
                 }) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "Volver", tint = Color.White)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = Color.White)
                 }
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(
@@ -879,7 +879,7 @@ fun VaultScreen(
                                     when (digit) {
                                         "DEL" -> {
                                             Icon(
-                                                imageVector = Icons.Default.Backspace,
+                                                imageVector = Icons.AutoMirrored.Filled.Backspace,
                                                 contentDescription = "Borrar",
                                                 tint = Color.White,
                                                 modifier = Modifier.size(22.dp)
@@ -930,7 +930,7 @@ fun VaultScreen(
                             vaultManager.lock()
                             onBack()
                         }) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "Volver", tint = Color.White)
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = Color.White)
                         }
                         Spacer(modifier = Modifier.width(4.dp))
                         Icon(

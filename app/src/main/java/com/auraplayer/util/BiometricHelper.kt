@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package com.auraplayer.util
 
 import android.app.Activity

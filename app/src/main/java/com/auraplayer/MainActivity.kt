@@ -355,6 +355,70 @@ class MainActivity : ComponentActivity() {
             enterPip()
         }
     }
+
+    private var volumeLongPressed = false
+
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP ||
+            keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN
+        ) {
+            if (SettingsManager.getInstance(this).volumeLongPressSkip && event?.repeatCount == 0) {
+                volumeLongPressed = false
+                event.startTracking()
+                return true
+            }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyLongPress(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        if (SettingsManager.getInstance(this).volumeLongPressSkip) {
+            val ctrl = activeController
+            if (ctrl != null) {
+                when (keyCode) {
+                    android.view.KeyEvent.KEYCODE_VOLUME_UP -> {
+                        volumeLongPressed = true
+                        ctrl.seekToNextMediaItem()
+                        AuraHaptic.heavy(window.decorView)
+                        Toast.makeText(this, "⏭️ Siguiente pista", Toast.LENGTH_SHORT).show()
+                        return true
+                    }
+                    android.view.KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                        volumeLongPressed = true
+                        ctrl.seekToPreviousMediaItem()
+                        AuraHaptic.heavy(window.decorView)
+                        Toast.makeText(this, "⏮️ Pista anterior", Toast.LENGTH_SHORT).show()
+                        return true
+                    }
+                }
+            }
+        }
+        return super.onKeyLongPress(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        if ((keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP ||
+             keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) &&
+            SettingsManager.getInstance(this).volumeLongPressSkip
+        ) {
+            if (!volumeLongPressed && event?.isCanceled == false) {
+                val audioMgr = getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
+                val direction = if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP) {
+                    android.media.AudioManager.ADJUST_RAISE
+                } else {
+                    android.media.AudioManager.ADJUST_LOWER
+                }
+                audioMgr?.adjustStreamVolume(
+                    android.media.AudioManager.STREAM_MUSIC,
+                    direction,
+                    android.media.AudioManager.FLAG_SHOW_UI
+                )
+            }
+            volumeLongPressed = false
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
+    }
 }
 
 @OptIn(UnstableApi::class)
@@ -1633,6 +1697,25 @@ fun AuraApp(
             onDeleteFiles = { toDelete ->
                 toDelete.forEach { handleDeleteSong(it) }
                 Toast.makeText(context, "${toDelete.size} archivos limpiados", Toast.LENGTH_SHORT).show()
+            },
+            onCleanTitles = { dirtyList ->
+                val cleanedMap = mutableMapOf<Long, Pair<String, String>>()
+                dirtyList.forEach { (song, cleaned) ->
+                    val newArtist = cleaned.artist ?: song.artist
+                    playlistManager.saveTagOverride(
+                        songId = song.id,
+                        title = cleaned.title,
+                        artist = newArtist,
+                        album = song.album,
+                        customCoverPath = song.artworkUri?.toString() ?: ""
+                    )
+                    cleanedMap[song.id] = Pair(cleaned.title, newArtist)
+                }
+                songs = songs.map { s ->
+                    val upd = cleanedMap[s.id]
+                    if (upd != null) s.copy(title = upd.first, artist = upd.second) else s
+                }
+                Toast.makeText(context, "✨ ${dirtyList.size} títulos limpiados con 1 toque", Toast.LENGTH_SHORT).show()
             },
             onDismiss = { showDiagnosticDialog = false }
         )

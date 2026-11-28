@@ -48,7 +48,7 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Vibration
-import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -197,7 +197,7 @@ fun SettingsScreen(
                         SettingsToggleRow(
                             title = "Pausa y reanudación suave (Fade In/Out)",
                             subtitle = "Sube y baja el volumen gradualmente sin cortes bruscos",
-                            icon = Icons.Default.VolumeUp,
+                            icon = Icons.AutoMirrored.Filled.VolumeUp,
                             checked = settings.fadePlayback,
                             onCheckedChange = {
                                 AuraHaptic.click(null)
@@ -230,7 +230,7 @@ fun SettingsScreen(
                         SettingsToggleRow(
                             title = "Normalización de Volumen (ReplayGain)",
                             subtitle = "Nivela automáticamente la ganancia a -14 LUFS para evitar saltos bruscos entre canciones",
-                            icon = Icons.Default.VolumeUp,
+                            icon = Icons.AutoMirrored.Filled.VolumeUp,
                             checked = isLoudnessEnabled,
                             onCheckedChange = {
                                 AuraHaptic.click(null)
@@ -260,6 +260,17 @@ fun SettingsScreen(
                             onCheckedChange = {
                                 AuraHaptic.click(null)
                                 settings.setFlipToPauseEnabled(it)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Saltar Pista con Botones de Volumen",
+                            subtitle = "Mantén presionado Vol+ para siguiente canción o Vol- para anterior",
+                            icon = Icons.AutoMirrored.Filled.VolumeUp,
+                            checked = settings.volumeLongPressSkip,
+                            onCheckedChange = {
+                                AuraHaptic.click(null)
+                                settings.setVolumeLongPressSkipEnabled(it)
                             }
                         )
                         SettingsDivider()

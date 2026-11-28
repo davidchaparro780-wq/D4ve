@@ -30,9 +30,9 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.QrCode2
-import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -216,7 +216,7 @@ fun SongOptionsBottomSheet(
 
                     QuickActionButton(
                         modifier = Modifier.weight(1f),
-                        icon = Icons.Default.PlaylistAdd,
+                        icon = Icons.AutoMirrored.Filled.PlaylistAdd,
                         iconTint = Color(0xFF06B6D4),
                         label = "A la Cola",
                         onClick = {
@@ -228,7 +228,7 @@ fun SongOptionsBottomSheet(
 
                     QuickActionButton(
                         modifier = Modifier.weight(1f),
-                        icon = Icons.Default.QueueMusic,
+                        icon = Icons.AutoMirrored.Filled.QueueMusic,
                         iconTint = Color(0xFFA855F7),
                         label = "Playlist",
                         onClick = {

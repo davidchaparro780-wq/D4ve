@@ -6,7 +6,7 @@ import android.net.Uri
 import android.widget.Toast
 import com.auraplayer.util.getSafeClipboardText
 import com.auraplayer.util.findActivity
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -38,7 +38,7 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Hd
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VideoFile
 import androidx.compose.material3.AlertDialog
@@ -473,7 +473,7 @@ fun TikTokDownloaderDialog(
                                         shape = RoundedCornerShape(12.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))
                                     ) {
-                                        Icon(Icons.Default.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFF94A3B8))
+                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFF94A3B8))
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text("Volver a TikTok (Descarga en fondo)", fontSize = 11.sp, color = Color(0xFF94A3B8))
                                     }
@@ -520,7 +520,7 @@ fun TikTokDownloaderDialog(
                                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366))
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Send,
+                                            imageVector = Icons.AutoMirrored.Filled.Send,
                                             contentDescription = null,
                                             tint = Color.White,
                                             modifier = Modifier.size(18.dp)

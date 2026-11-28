@@ -26,7 +26,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -151,7 +151,7 @@ fun DaveDriveScreen(
                             // Toggle Voz TTS
                             IconButton(onClick = { ttsEnabled = !ttsEnabled }) {
                                 Icon(
-                                    imageVector = Icons.Default.VolumeUp,
+                                    imageVector = Icons.AutoMirrored.Filled.VolumeUp,
                                     contentDescription = "Anuncio por voz",
                                     tint = if (ttsEnabled) Color(0xFF10B981) else Color(0xFF6B7280),
                                     modifier = Modifier.size(26.dp)

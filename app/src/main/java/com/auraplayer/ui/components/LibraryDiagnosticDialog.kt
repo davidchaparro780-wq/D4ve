@@ -26,6 +26,7 @@ data class DiagnosticResult(
     val duplicates: List<Pair<MediaModel, MediaModel>>,
     val noCover: List<MediaModel>,
     val corruptFiles: List<MediaModel>,
+    val dirtyTitles: List<Pair<MediaModel, com.auraplayer.util.CleanedMediaTags>>,
     val incompleteMetadata: List<MediaModel>,
     val totalScanned: Int
 )
@@ -34,6 +35,7 @@ data class DiagnosticResult(
 fun LibraryDiagnosticDialog(
     songs: List<MediaModel>,
     onDeleteFiles: (List<MediaModel>) -> Unit,
+    onCleanTitles: (List<Pair<MediaModel, com.auraplayer.util.CleanedMediaTags>>) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -74,20 +76,21 @@ fun LibraryDiagnosticDialog(
                 val r = result ?: return@AlertDialog
                 Column {
                     // Summary cards
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         DiagCard("${r.duplicates.size}", "Duplicados", Color(0xFFFF6584), Modifier.weight(1f))
-                        DiagCard("${r.noCover.size}", "Sin carátula", Color(0xFFFFD700), Modifier.weight(1f))
+                        DiagCard("${r.dirtyTitles.size}", "Sucios", Color(0xFF38BDF8), Modifier.weight(1f))
+                        DiagCard("${r.noCover.size}", "Sin foto", Color(0xFFFFD700), Modifier.weight(1f))
                         DiagCard("${r.corruptFiles.size}", "Corruptos", Color(0xFFFF4444), Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(12.dp))
-                    val goodCount = r.totalScanned - r.duplicates.size - r.corruptFiles.size
+                    val goodCount = (r.totalScanned - r.duplicates.size - r.corruptFiles.size - r.dirtyTitles.size).coerceAtLeast(0)
                     Text("✅ $goodCount de ${r.totalScanned} archivos están perfectos",
                         color = Color(0xFF00C853), fontSize = 12.sp)
 
                     Spacer(Modifier.height(12.dp))
 
                     // Tabs
-                    val tabs = listOf("Duplicados", "Sin carátula", "Corruptos")
+                    val tabs = listOf("Duplicados", "Títulos sucios", "Sin carátula", "Corruptos")
                     ScrollableTabRow(
                         selectedTabIndex = selectedTab,
                         containerColor = Color(0xFF1A2035),
@@ -107,7 +110,8 @@ fun LibraryDiagnosticDialog(
 
                     val listItems: List<MediaModel> = when (selectedTab) {
                         0 -> r.duplicates.flatMap { listOf(it.first, it.second) }.distinct()
-                        1 -> r.noCover
+                        1 -> r.dirtyTitles.map { it.first }
+                        2 -> r.noCover
                         else -> r.corruptFiles
                     }
 
@@ -139,6 +143,20 @@ fun LibraryDiagnosticDialog(
         confirmButton = {
             Column(Modifier.fillMaxWidth()) {
                 result?.let { r ->
+                    if (r.dirtyTitles.isNotEmpty()) {
+                        Button(
+                            onClick = {
+                                onCleanTitles(r.dirtyTitles)
+                                onDismiss()
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("✨ Limpiar ${r.dirtyTitles.size} títulos (1 toque)",
+                                color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                    }
                     if (r.duplicates.isNotEmpty() || r.corruptFiles.isNotEmpty()) {
                         Button(
                             onClick = {
@@ -179,15 +197,28 @@ private fun runDiagnostic(context: android.content.Context, songs: List<MediaMod
     val duplicates = mutableListOf<Pair<MediaModel, MediaModel>>()
     val noCover = mutableListOf<MediaModel>()
     val corruptFiles = mutableListOf<MediaModel>()
+    val dirtyTitles = mutableListOf<Pair<MediaModel, com.auraplayer.util.CleanedMediaTags>>()
 
     val seen = mutableMapOf<String, MediaModel>()
     songs.forEach { song ->
-        // Duplicate detection: same title + artist (case insensitive)
-        val key = "${song.title.lowercase().trim()}|${song.artist.lowercase().trim()}"
-        if (seen.containsKey(key)) {
-            duplicates.add(Pair(seen[key]!!, song))
-        } else {
-            seen[key] = song
+        // Dirty title check
+        val cleaned = com.auraplayer.util.MediaTitleCleaner.clean(song.title, song.artist)
+        if (cleaned.wasCleaned) {
+            dirtyTitles.add(Pair(song, cleaned))
+        }
+
+        // Smart duplicate detection: cleaned normalized title + duration bucket
+        val normTitle = cleaned.title.lowercase().replace(Regex("[^a-z0-9]"), "")
+        if (normTitle.length >= 2) {
+            val normArtist = (cleaned.artist ?: song.artist).lowercase().replace(Regex("[^a-z0-9]"), "")
+                .takeIf { it !in setOf("unknown", "desconocido", "artistadesconocido", "snaptube", "youtube") } ?: ""
+            val durationBucket = if (song.duration > 0L) song.duration / 4000L else -1L
+            val key = "$normTitle|$normArtist|$durationBucket"
+            if (seen.containsKey(key)) {
+                duplicates.add(Pair(seen[key]!!, song))
+            } else {
+                seen[key] = song
+            }
         }
 
         // Corrupt: file doesn't exist or is 0 bytes
@@ -211,6 +242,7 @@ private fun runDiagnostic(context: android.content.Context, songs: List<MediaMod
         duplicates = duplicates,
         noCover = noCover,
         corruptFiles = corruptFiles,
+        dirtyTitles = dirtyTitles,
         incompleteMetadata = emptyList(),
         totalScanned = songs.size
     )

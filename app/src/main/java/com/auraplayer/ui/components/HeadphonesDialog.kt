@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -72,7 +73,7 @@ fun HeadphonesDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (isConnected) Icons.Default.Headphones else Icons.Default.VolumeUp,
+                        imageVector = if (isConnected) Icons.Default.Headphones else Icons.AutoMirrored.Filled.VolumeUp,
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(26.dp)
@@ -137,7 +138,7 @@ fun HeadphonesDialog(
                                     device?.isBluetooth == true -> Icons.Default.Headphones
                                     device?.isWired == true -> Icons.Default.Headphones
                                     device?.isUsb == true -> Icons.Default.Usb
-                                    else -> Icons.Default.VolumeUp
+                                    else -> Icons.AutoMirrored.Filled.VolumeUp
                                 },
                                 contentDescription = null,
                                 tint = if (isConnected) Color(0xFF10B981) else Color(0xFF38BDF8),
@@ -249,7 +250,7 @@ fun HeadphonesDialog(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.VolumeUp, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(18.dp))
+                                Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("Volumen de Salida", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
                             }

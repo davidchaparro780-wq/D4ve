@@ -88,7 +88,7 @@ import androidx.compose.material.icons.filled.Add
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Delete
@@ -110,13 +110,13 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -902,7 +902,7 @@ fun MusicScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.Sort,
+                    imageVector = Icons.AutoMirrored.Filled.Sort,
                     contentDescription = "Ordenar biblioteca",
                     tint = if (selectedSortMode != 0) Color(0xFF38BDF8) else Color(0xFF94A3B8),
                     modifier = Modifier.size(22.dp)
@@ -1516,7 +1516,7 @@ fun MusicScreen(
                                                     modifier = Modifier.size(36.dp)
                                                 ) {
                                                     Icon(
-                                                        imageVector = Icons.Default.QueueMusic,
+                                                        imageVector = Icons.AutoMirrored.Filled.QueueMusic,
                                                         contentDescription = "Añadir a la cola",
                                                         tint = Color(0xFF38BDF8),
                                                         modifier = Modifier.size(20.dp)
@@ -1667,7 +1667,7 @@ fun MusicScreen(
                                         modifier = Modifier.size(36.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.ArrowBack,
+                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                             contentDescription = "Volver a Álbumes",
                                             tint = Color.White
                                         )
@@ -1770,7 +1770,7 @@ fun MusicScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 IconButton(onClick = { selectedPlaylistForView = null }) {
-                                    Icon(Icons.Default.ArrowBack, contentDescription = "Atrás", tint = Color.White)
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás", tint = Color.White)
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column(modifier = Modifier.weight(1f)) {
@@ -1823,7 +1823,7 @@ fun MusicScreen(
                                     selected = playlistSubCategory == 0,
                                     onClick = { playlistSubCategory = 0 },
                                     label = { Text("Mis Playlists") },
-                                    leadingIcon = { Icon(Icons.Default.QueueMusic, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, modifier = Modifier.size(16.dp)) },
                                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = Color.White)
                                 )
                                 FilterChip(
@@ -1938,7 +1938,7 @@ fun MusicScreen(
                                                                         contentAlignment = Alignment.Center
                                                                     ) {
                                                                         Icon(
-                                                                            Icons.Default.QueueMusic,
+                                                                            Icons.AutoMirrored.Filled.QueueMusic,
                                                                             contentDescription = null,
                                                                             tint = Color.White,
                                                                             modifier = Modifier.size(10.dp)
@@ -1959,7 +1959,7 @@ fun MusicScreen(
                                                                         contentAlignment = Alignment.Center
                                                                     ) {
                                                                         Icon(
-                                                                            Icons.Default.QueueMusic,
+                                                                            Icons.AutoMirrored.Filled.QueueMusic,
                                                                             contentDescription = null,
                                                                             tint = MaterialTheme.colorScheme.primary,
                                                                             modifier = Modifier.size(24.dp)
@@ -2102,7 +2102,7 @@ fun MusicScreen(
                                         modifier = Modifier.size(36.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.ArrowBack,
+                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                             contentDescription = "Volver",
                                             tint = Color.White
                                         )
@@ -2305,7 +2305,7 @@ fun MusicScreen(
                                         modifier = Modifier.size(36.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.ArrowBack,
+                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                             contentDescription = "Volver",
                                             tint = Color.White
                                         )

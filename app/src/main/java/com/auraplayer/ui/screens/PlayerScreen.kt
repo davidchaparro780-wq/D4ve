@@ -182,7 +182,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
@@ -193,7 +193,7 @@ import androidx.compose.material.icons.filled.TextIncrease
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Vibration
-import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -705,7 +705,7 @@ fun PlayerScreen(
 
     // On-Screen HUD for Gestures (Volume & Brightness)
     var hudText by remember { mutableStateOf("") }
-    var hudIcon by remember { mutableStateOf(Icons.Default.VolumeUp) }
+    var hudIcon by remember { mutableStateOf(Icons.AutoMirrored.Filled.VolumeUp) }
     var hudPercent by remember { mutableFloatStateOf(0f) }
     var isHudVisible by remember { mutableStateOf(false) }
     var isPocketLocked by remember { mutableStateOf(false) }
@@ -825,7 +825,7 @@ fun PlayerScreen(
                                 val newVol = (currentVol + delta).coerceIn(0, maxVol)
                                 audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newVol, 0)
                                 val pct = (newVol.toFloat() / maxVol.toFloat())
-                                hudIcon = Icons.Default.VolumeUp
+                                hudIcon = Icons.AutoMirrored.Filled.VolumeUp
                                 hudPercent = pct
                                 hudText = "Volumen: ${(pct * 100).toInt()}%"
                                 AuraHaptic.tick(view)
@@ -1209,7 +1209,7 @@ fun PlayerScreen(
                         // 3. Cola de Reproducción
                         IconButton(onClick = { showQueueSheet = true }, modifier = Modifier.size(34.dp).bounceClick()) {
                             Icon(
-                                imageVector = Icons.Default.QueueMusic,
+                                imageVector = Icons.AutoMirrored.Filled.QueueMusic,
                                 contentDescription = "Cola de Reproducción",
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
@@ -3868,7 +3868,7 @@ fun PlayerScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.VolumeUp,
+                                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
                                 contentDescription = null,
                                 tint = if (boostPercent > 100) Color(0xFFFF5722) else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(15.dp)
@@ -3901,7 +3901,7 @@ fun PlayerScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.QueueMusic,
+                        imageVector = Icons.AutoMirrored.Filled.QueueMusic,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(13.dp)

@@ -52,6 +52,14 @@ class SettingsManager private constructor(context: Context) {
         prefs.edit().putBoolean(KEY_FLIP_TO_PAUSE, enabled).apply()
     }
 
+    var volumeLongPressSkip by mutableStateOf(prefs.getBoolean(KEY_VOLUME_LONG_PRESS_SKIP, true))
+        private set
+
+    fun setVolumeLongPressSkipEnabled(enabled: Boolean) {
+        volumeLongPressSkip = enabled
+        prefs.edit().putBoolean(KEY_VOLUME_LONG_PRESS_SKIP, enabled).apply()
+    }
+
     fun setFadePlaybackEnabled(enabled: Boolean) {
         fadePlayback = enabled
         prefs.edit().putBoolean(KEY_FADE_PLAYBACK, enabled).apply()
@@ -116,6 +124,7 @@ class SettingsManager private constructor(context: Context) {
         private const val KEY_VISUALIZER_SENSITIVITY = "visualizer_sensitivity"
         private const val KEY_NOTIFY_UPDATES = "notify_updates"
         private const val KEY_FLIP_TO_PAUSE = "flip_to_pause_enabled"
+        private const val KEY_VOLUME_LONG_PRESS_SKIP = "volume_long_press_skip"
 
         @Volatile
         private var INSTANCE: SettingsManager? = null

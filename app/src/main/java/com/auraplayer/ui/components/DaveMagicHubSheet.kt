@@ -9,10 +9,14 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,6 +67,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VideoLibrary
@@ -89,6 +94,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import com.auraplayer.R
@@ -170,6 +176,19 @@ fun DaveMagicHubSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val view = LocalView.current
+    val context = LocalContext.current
+    val hubPrefs = remember { context.getSharedPreferences("dave_hub_prefs", Context.MODE_PRIVATE) }
+    var pinnedToolIds by remember {
+        val saved = hubPrefs.getStringSet("pinned_tools", null)
+        mutableStateOf(saved ?: setOf("diagnostic", "headphones", "folder_shield", "flip_to_pause"))
+    }
+    fun togglePin(tool: HubToolItem) {
+        val next = if (pinnedToolIds.contains(tool.id)) pinnedToolIds - tool.id else pinnedToolIds + tool.id
+        pinnedToolIds = next
+        hubPrefs.edit().putStringSet("pinned_tools", next).apply()
+        val msg = if (next.contains(tool.id)) "⭐ '${tool.title}' fijado arriba" else "Desfijado de Accesos Rápidos"
+        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+    }
 
     var selectedCategoryIndex by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
@@ -727,7 +746,69 @@ fun DaveMagicHubSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Pinned Quick-Access Strip (when not searching)
+            val pinnedTools = remember(allTools, pinnedToolIds) {
+                allTools.filter { pinnedToolIds.contains(it.id) }
+            }
+            if (searchQuery.isBlank() && pinnedTools.isNotEmpty()) {
+                Text(
+                    text = "⭐ ACCESOS RÁPIDOS (MANTÉN PULSADO PARA FIJAR)",
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF38BDF8),
+                    letterSpacing = 0.8.sp
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(pinnedTools, key = { "pin_${it.id}" }) { tool ->
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(tool.color.copy(alpha = 0.22f), Color(0xFF141B2D))
+                                    )
+                                )
+                                .border(
+                                    BorderStroke(
+                                        1.dp,
+                                        if (tool.isActive) Color(0xFF10B981).copy(alpha = 0.7f) else tool.color.copy(alpha = 0.4f)
+                                    ),
+                                    RoundedCornerShape(14.dp)
+                                )
+                                .clickable {
+                                    AuraHaptic.click(view)
+                                    onDismiss()
+                                    tool.onClick()
+                                }
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = tool.icon,
+                                contentDescription = null,
+                                tint = tool.color,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = tool.title,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
 
             // Tools Grid (2 columns)
             if (filteredTools.isEmpty()) {
@@ -754,10 +835,15 @@ fun DaveMagicHubSheet(
                     items(filteredTools, key = { it.id }) { tool ->
                         HubToolCard(
                             tool = tool,
+                            isPinned = pinnedToolIds.contains(tool.id),
                             onItemClick = {
                                 AuraHaptic.click(view)
                                 onDismiss()
                                 tool.onClick()
+                            },
+                            onItemLongClick = {
+                                AuraHaptic.heavy(view)
+                                togglePin(tool)
                             }
                         )
                     }
@@ -767,25 +853,35 @@ fun DaveMagicHubSheet(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HubToolCard(
     tool: HubToolItem,
+    isPinned: Boolean = false,
     onItemClick: () -> Unit,
+    onItemLongClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Box(
         modifier = modifier
             .height(96.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF141A29))
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF182236), Color(0xFF101524))
+                )
+            )
             .border(
                 BorderStroke(
                     1.dp,
-                    if (tool.isActive) Color(0xFF10B981).copy(alpha = 0.6f) else Color(0x1AFFFFFF)
+                    if (tool.isActive) Color(0xFF10B981).copy(alpha = 0.7f) else Color(0x1EFFFFFF)
                 ),
                 RoundedCornerShape(16.dp)
             )
-            .clickable(onClick = onItemClick)
+            .combinedClickable(
+                onClick = onItemClick,
+                onLongClick = onItemLongClick
+            )
             .padding(10.dp)
     ) {
         Column(
@@ -812,19 +908,29 @@ private fun HubToolCard(
                     )
                 }
 
-                if (tool.isActive) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFF064E3B))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = "ACTIVO",
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF34D399)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (isPinned) {
+                        Icon(
+                            imageVector = Icons.Default.Star,
+                            contentDescription = "Fijado",
+                            tint = Color(0xFFFBBF24),
+                            modifier = Modifier.size(14.dp)
                         )
+                    }
+                    if (tool.isActive) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFF064E3B))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "ACTIVO",
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF34D399)
+                            )
+                        }
                     }
                 }
             }

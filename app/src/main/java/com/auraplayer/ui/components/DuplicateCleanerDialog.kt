@@ -62,19 +62,34 @@ fun DuplicateCleanerDialog(
     onDismiss: () -> Unit,
     onDeleteDuplicates: (List<MediaModel>) -> Unit
 ) {
-    // Normalizador de texto para agrupar duplicados
+    // Normalizador de texto para agrupar duplicados inteligentes
     fun normalize(str: String): String {
         return str.lowercase()
             .replace(Regex("[^a-z0-9]"), "")
     }
 
-    // Identificar grupos de duplicados
+    // Identificar grupos de duplicados usando título limpio (sin tags de YouTube/Snaptube) + duración aproximada
     val duplicateGroups = remember(allSongs) {
-        allSongs.groupBy { song ->
-            val normTitle = normalize(song.title)
-            val normArtist = normalize(song.artist)
-            "$normTitle-$normArtist"
-        }.filter { it.value.size > 1 && it.key.isNotBlank() }
+        allSongs.mapNotNull { song ->
+            val cleaned = com.auraplayer.util.MediaTitleCleaner.clean(song.title, song.artist)
+            val normTitle = normalize(cleaned.title)
+            if (normTitle.length < 2) return@mapNotNull null
+            val normArtist = normalize(cleaned.artist ?: song.artist)
+                .takeIf { it !in setOf("unknown", "desconocido", "artistadesconocido", "snaptube", "youtube") }
+                ?: ""
+            val durationBucket = if (song.duration > 0L) song.duration / 4000L else -1L
+            val key = "$normTitle|$normArtist|$durationBucket"
+            key to song
+        }.groupBy({ it.first }, { it.second })
+            .filter { it.value.size > 1 }
+            .mapValues { (_, group) ->
+                // Conservar primero el archivo de mayor calidad/tamaño
+                group.sortedWith(
+                    compareByDescending<MediaModel> { it.isLossless }
+                        .thenByDescending { it.size }
+                        .thenByDescending { it.artworkUri != null }
+                )
+            }
     }
 
     // Canciones duplicadas sugeridas para eliminar (todas menos la primera del grupo)
