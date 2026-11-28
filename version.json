@@ -1,7 +1,7 @@
 {
-    "versionCode": 228,
-    "versionName": "5.0.28",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.0.28/app-release.apk",
-    "changelog": "v5.0.28 Corrección Crítica de Reproductor & Video en Carátula:\n- 🛡️ Corrección de cierre inesperado al abrir el reproductor: inicialización perezosa de YouTubeMusicRepository fuera del hilo principal y protección completa en ExoPlayer de portada.\n- 🎬 Video en Carátula estable y funcional: adjuntado único de TextureView sin reinicios por recomposición, desactivación de pista de audio secundaria (cero conflictos con PlaybackService) y soporte HTTP/User-Agent para videoclips online.",
+    "versionCode": 229,
+    "versionName": "5.0.29",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.0.29/app-release.apk",
+    "changelog": "v5.0.29 Corrección Real de Video en Carátula & Estabilidad:\n- 🎬 Fix definitivo de búsqueda YouTube: corregido el prefijo 'yt_' en el videoId que impedía resolver videoclips oficiales.\n- 🛡️ Cero mutación de estado Compose dentro de AndroidView.factory y soporte de User-Agent coincidente para streams de YouTube.",
     "fileSizeMb": 6.42
 }

@@ -64,6 +64,7 @@ fun SquareAlbumArtSkin(
     onSwipeNext: (() -> Unit)? = null,
     onSwipePrevious: (() -> Unit)? = null,
     videoCoverUri: android.net.Uri? = null,
+    videoCoverUserAgent: String? = null,
     onVideoError: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -233,6 +234,7 @@ fun SquareAlbumArtSkin(
             VideoCoverSurface(
                 videoUri = videoCoverUri,
                 isPlaying = isPlaying,
+                userAgent = videoCoverUserAgent,
                 onVideoError = onVideoError,
                 modifier = Modifier
                     .fillMaxSize()

@@ -13,7 +13,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 data class ResolvedVideoCover(
     val uri: Uri,
-    val sourceLabel: String // "Video Elegido", "Video Local", "Video Oficial"
+    val sourceLabel: String, // "Video Elegido", "Video Local", "Video Oficial"
+    val userAgent: String? = null
 )
 
 /**
@@ -83,10 +84,15 @@ class VideoCoverManager private constructor(context: Context) {
                 val results = ytRepo.searchYouTube(query)
                 val topVideo = results.firstOrNull()
                 if (topVideo != null) {
-                    val streamUrl = ytRepo.resolveVideoStream(topVideo.id)
-                        ?: ytRepo.queryCobaltApi(topVideo.id, isVideo = true)
-                    if (!streamUrl.isNullOrBlank()) {
-                        val resolved = ResolvedVideoCover(Uri.parse(streamUrl), "Video Oficial")
+                    val cleanVideoId = topVideo.id.removePrefix("yt_")
+                    val streamUrl = ytRepo.resolveVideoStream(cleanVideoId)
+                        ?: ytRepo.queryCobaltApi(cleanVideoId, isVideo = true)
+                    if (!streamUrl.isNullOrBlank() && streamUrl.startsWith("http")) {
+                        val resolved = ResolvedVideoCover(
+                            uri = Uri.parse(streamUrl),
+                            sourceLabel = "Video Oficial",
+                            userAgent = "Mozilla/5.0 (Linux; Android 12; Quest 3) AppleWebKit/537.36"
+                        )
                         sessionCache[song.id] = resolved
                         return@withContext resolved
                     }

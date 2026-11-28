@@ -1680,6 +1680,7 @@ fun PlayerScreen(
                                             isPlaying = isPlaying,
                                             accentColor = activeAccent,
                                             videoCoverUri = if (isVideoCoverEnabled) resolvedVideoCover?.uri else null,
+                                            videoCoverUserAgent = if (isVideoCoverEnabled) resolvedVideoCover?.userAgent else null,
                                             onVideoError = { resolvedVideoCover = null },
                                             onTap = {
                                                 AuraHaptic.click(view)

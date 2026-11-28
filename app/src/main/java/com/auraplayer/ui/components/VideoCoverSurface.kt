@@ -37,7 +37,7 @@ import com.auraplayer.util.AppLog
 /**
  * Superficie de Video en Carátula silenciada y optimizada con TextureView.
  * - Deshabilita completamente la decodificación de audio para no interferir con PlaybackService ni AudioFocus.
- * - Adjunta el TextureView una sola vez en factory (evitando re-adjuntados en cada recomposición).
+ * - Adjunta el TextureView una sola vez en factory sin mutar estado de Compose.
  * - Protegida contra fallos de códec o red con fallback silencioso a la carátula estática.
  */
 @OptIn(UnstableApi::class)
@@ -45,13 +45,14 @@ import com.auraplayer.util.AppLog
 fun VideoCoverSurface(
     videoUri: Uri,
     isPlaying: Boolean,
+    userAgent: String? = null,
     modifier: Modifier = Modifier,
     onVideoError: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var isFirstFrameReady by remember(videoUri) { mutableStateOf(false) }
     var videoAspectRatio by remember(videoUri) { mutableFloatStateOf(16f / 9f) }
-    var attachedTextureView by remember(videoUri) { mutableStateOf<TextureView?>(null) }
+    val textureViewHolder = remember(videoUri) { arrayOfNulls<TextureView>(1) }
 
     val videoAlpha by animateFloatAsState(
         targetValue = if (isFirstFrameReady) 1f else 0f,
@@ -59,7 +60,7 @@ fun VideoCoverSurface(
         label = "video_cover_alpha"
     )
 
-    val exoPlayer = remember(videoUri) {
+    val exoPlayer = remember(videoUri, userAgent) {
         try {
             val trackSelector = DefaultTrackSelector(context).apply {
                 parameters = buildUponParameters()
@@ -71,7 +72,7 @@ fun VideoCoverSurface(
                 .setBufferDurationsMs(1500, 4500, 300, 600)
                 .build()
             val httpFactory = DefaultHttpDataSource.Factory()
-                .setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+                .setUserAgent(userAgent ?: "Mozilla/5.0 (Linux; Android 12; Quest 3) AppleWebKit/537.36")
                 .setAllowCrossProtocolRedirects(true)
                 .setConnectTimeoutMs(8000)
                 .setReadTimeoutMs(8000)
@@ -85,6 +86,7 @@ fun VideoCoverSurface(
                 .apply {
                     volume = 0f
                     repeatMode = Player.REPEAT_MODE_ALL
+                    videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
                     setMediaItem(MediaItem.fromUri(videoUri))
                     prepare()
                 }
@@ -135,7 +137,8 @@ fun VideoCoverSurface(
             onDispose {
                 try {
                     player.removeListener(listener)
-                    attachedTextureView?.let { player.clearVideoTextureView(it) }
+                    textureViewHolder[0]?.let { player.clearVideoTextureView(it) }
+                    textureViewHolder[0] = null
                     player.release()
                 } catch (_: Throwable) {}
             }
@@ -156,7 +159,7 @@ fun VideoCoverSurface(
         AndroidView(
             factory = { ctx ->
                 TextureView(ctx).also { tv ->
-                    attachedTextureView = tv
+                    textureViewHolder[0] = tv
                     try {
                         exoPlayer.setVideoTextureView(tv)
                     } catch (t: Throwable) {
