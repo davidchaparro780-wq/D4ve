@@ -86,6 +86,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -122,6 +123,7 @@ import com.auraplayer.audio.PartyLinkManager
 import com.auraplayer.service.FloatingBubbleService
 import com.auraplayer.ui.components.ZapDialog
 import com.auraplayer.ui.components.PartyLinkDialog
+import com.auraplayer.ui.components.SmartTvCastDialog
 import com.auraplayer.audio.EqualizerManager
 import com.auraplayer.ui.components.AudioCutterDialog
 import com.auraplayer.ui.components.EdgeLighting
@@ -566,6 +568,9 @@ fun PlayerScreen(
     var showZapDialog by remember { mutableStateOf(false) }
     val partyLinkManager = remember { PartyLinkManager.getInstance(context) }
     var showPartyLinkDialog by remember { mutableStateOf(false) }
+    var showSmartTvCastDialog by remember { mutableStateOf(false) }
+    var isSavingVideoOffline by remember { mutableStateOf(false) }
+    val playerActionScope = rememberCoroutineScope()
     var isBubbleActive by remember { mutableStateOf(FloatingBubbleService.isRunning) }
 
     var qualityInfo by remember(currentMedia.id, currentMedia.path) { mutableStateOf<com.auraplayer.data.repository.AudioQualityInfo?>(null) }
@@ -1251,6 +1256,22 @@ fun PlayerScreen(
                             )
                         }
 
+                        // 3.5 Transmitir a Smart TV (Wi-Fi DLNA / Cast)
+                        IconButton(
+                            onClick = {
+                                AuraHaptic.click(view)
+                                showSmartTvCastDialog = true
+                            },
+                            modifier = Modifier.size(34.dp).bounceClick()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Cast,
+                                contentDescription = "Transmitir a Smart TV",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+
                         // 4. Más Herramientas (Audífonos, Temporizador, Confort Ocular, Aura, etc.)
                         IconButton(onClick = {
                             AuraHaptic.click(view)
@@ -1797,6 +1818,11 @@ fun PlayerScreen(
                                                                 videoCoverManager.clearCustomVideoCover(currentMedia.id)
                                                                 resolvedVideoCover = null
                                                                 Toast.makeText(context, "🗑️ Video personalizado quitado", Toast.LENGTH_SHORT).show()
+                                                            } else if (videoCoverManager.hasOfflineVideoCover(currentMedia.id)) {
+                                                                AuraHaptic.heavy(view)
+                                                                videoCoverManager.deleteOfflineVideoCover(currentMedia.id)
+                                                                resolvedVideoCover = null
+                                                                Toast.makeText(context, "🗑️ Video offline eliminado", Toast.LENGTH_SHORT).show()
                                                             }
                                                         }
                                                     )
@@ -1828,6 +1854,48 @@ fun PlayerScreen(
                                                         fontWeight = FontWeight.Bold,
                                                         color = if (isVideoCoverEnabled && resolvedVideoCover != null) activeAccent else Color.White.copy(alpha = 0.85f)
                                                     )
+                                                }
+                                            }
+
+                                            // Save official video cover offline button
+                                            if (isVideoCoverEnabled && resolvedVideoCover?.sourceLabel == "Video Oficial") {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(26.dp)
+                                                        .clip(CircleShape)
+                                                        .background(Color(0xB3090E1A))
+                                                        .border(1.dp, activeAccent.copy(alpha = 0.55f), CircleShape)
+                                                        .clickable(enabled = !isSavingVideoOffline) {
+                                                            AuraHaptic.click(view)
+                                                            val currentCover = resolvedVideoCover ?: return@clickable
+                                                            isSavingVideoOffline = true
+                                                            playerActionScope.launch {
+                                                                val saved = videoCoverManager.saveVideoCoverOffline(currentMedia, currentCover)
+                                                                isSavingVideoOffline = false
+                                                                if (saved != null) {
+                                                                    resolvedVideoCover = saved
+                                                                    Toast.makeText(context, "💾 Video guardado para modo offline", Toast.LENGTH_SHORT).show()
+                                                                } else {
+                                                                    Toast.makeText(context, "⚠️ No se pudo guardar el video offline", Toast.LENGTH_SHORT).show()
+                                                                }
+                                                            }
+                                                        },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    if (isSavingVideoOffline) {
+                                                        CircularProgressIndicator(
+                                                            modifier = Modifier.size(11.dp),
+                                                            strokeWidth = 1.5.dp,
+                                                            color = activeAccent
+                                                        )
+                                                    } else {
+                                                        Icon(
+                                                            imageVector = Icons.Default.Download,
+                                                            contentDescription = "Guardar video offline",
+                                                            tint = activeAccent,
+                                                            modifier = Modifier.size(13.dp)
+                                                        )
+                                                    }
                                                 }
                                             }
 
@@ -4695,6 +4763,15 @@ fun PlayerScreen(
     if (showSoundboardDialog) {
         SoundboardDialog(
             onDismiss = { showSoundboardDialog = false }
+        )
+    }
+
+    // Smart TV Wi-Fi Cast Dialog (DLNA/UPnP + System Cast)
+    if (showSmartTvCastDialog) {
+        SmartTvCastDialog(
+            currentSong = currentMedia,
+            allSongs = if (queueSongs.isNotEmpty()) queueSongs else listOf(currentMedia),
+            onDismiss = { showSmartTvCastDialog = false }
         )
     }
 

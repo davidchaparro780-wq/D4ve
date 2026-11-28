@@ -1,7 +1,7 @@
 {
-    "versionCode": 230,
-    "versionName": "5.0.30",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.0.30/app-release.apk",
-    "changelog": "v5.0.30 Video en Carátula Sincronizado al Ritmo & Corrección de Bugs:\n- 🥁 Sincronización Total al Ritmo: El video en carátula sigue exactamente la posición de la canción (salta contigo al mover la barra), iguala la velocidad (Slowed 0.85x / Nightcore 1.25x) y pulsa suavemente al ritmo de los graves.\n- 🔑 Fix de User-Agent YouTube: Cada cliente InnerTube/Invidious/Cobalt envía ahora su User-Agent exacto para evitar bloqueos 403 en streams de video.\n- 🛡️ Caché inteligente con auto-limpieza en error y prevención de doble reproductor en modo video.",
-    "fileSizeMb": 6.42
+    "versionCode": 231,
+    "versionName": "5.1.0",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.1.0/app-release.apk",
+    "changelog": "v5.1.0 Suite Completa Pro:\n- 🎧 AutoEQ Bluetooth Automático: Detecta tus audífonos al conectarlos y aplica su perfil acústico ideal (Sony, AirPods, Galaxy Buds, Bose, Beats, Sennheiser, Moondrop, Audio-Technica, JBL, etc.).\n- 🚗 Soporte Android Auto: Explora Canciones, Favoritos, Recientes, Playlists y busca música por voz desde la pantalla del auto.\n- 🏷️ Guardado Real de Etiquetas ID3v2.3: Los cambios de título, artista, álbum y carátula se escriben físicamente en tus MP3 y se actualizan en el sistema.\n- 💾 Video en Carátula Offline: Descarga videos oficiales con un toque para verlos en tu carátula incluso sin internet.\n- 📺 Transmitir a Smart TV (Wi-Fi DLNA / Cast): Envía la música de tu teléfono directo a tu TV o bocina Wi-Fi.\n- ⚡ Arquitectura Modular ViewModel para mayor fluidez y estabilidad.",
+    "fileSizeMb": 6.50
 }

@@ -60,6 +60,14 @@ class SettingsManager private constructor(context: Context) {
         prefs.edit().putBoolean(KEY_VOLUME_LONG_PRESS_SKIP, enabled).apply()
     }
 
+    var autoEqBluetooth by mutableStateOf(prefs.getBoolean(KEY_AUTO_EQ_BLUETOOTH, true))
+        private set
+
+    fun setAutoEqBluetoothEnabled(enabled: Boolean) {
+        autoEqBluetooth = enabled
+        prefs.edit().putBoolean(KEY_AUTO_EQ_BLUETOOTH, enabled).apply()
+    }
+
     fun setFadePlaybackEnabled(enabled: Boolean) {
         fadePlayback = enabled
         prefs.edit().putBoolean(KEY_FADE_PLAYBACK, enabled).apply()
@@ -125,6 +133,7 @@ class SettingsManager private constructor(context: Context) {
         private const val KEY_NOTIFY_UPDATES = "notify_updates"
         private const val KEY_FLIP_TO_PAUSE = "flip_to_pause_enabled"
         private const val KEY_VOLUME_LONG_PRESS_SKIP = "volume_long_press_skip"
+        private const val KEY_AUTO_EQ_BLUETOOTH = "auto_eq_bluetooth"
 
         @Volatile
         private var INSTANCE: SettingsManager? = null

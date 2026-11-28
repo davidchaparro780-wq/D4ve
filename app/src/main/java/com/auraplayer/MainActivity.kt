@@ -2692,6 +2692,18 @@ fun AuraApp(
                             album = newAlbum,
                             customCoverPath = finalCoverUri?.toString() ?: ""
                         )
+                        // Escribir también físicamente en el archivo MP3 / MediaStore en segundo plano
+                        scope.launch(Dispatchers.IO) {
+                            com.auraplayer.util.AudioTagWriter.writeTagsToFile(
+                                context = context,
+                                songId = song.id,
+                                filePath = song.path,
+                                title = newTitle,
+                                artist = newArtist,
+                                album = newAlbum,
+                                coverUri = finalCoverUri
+                            )
+                        }
                         songs = songs.map {
                             if (it.id == song.id) it.copy(title = newTitle, artist = newArtist, album = newAlbum, artworkUri = finalCoverUri)
                             else it

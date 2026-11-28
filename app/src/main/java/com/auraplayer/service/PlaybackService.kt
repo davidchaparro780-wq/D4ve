@@ -9,10 +9,16 @@ import android.os.Build
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 import com.auraplayer.MainActivity
 import com.auraplayer.audio.EqualizerManager
 import com.auraplayer.audio.SleepTimerManager
@@ -23,11 +29,12 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
 
     private val serviceScope = CoroutineScope(Dispatchers.Main + Job())
-    private var mediaSession: MediaSession? = null
+    private var mediaSession: MediaLibrarySession? = null
     private var lastWidgetUpdateMs = 0L
     lateinit var player: ExoPlayer
 
@@ -214,7 +221,7 @@ class PlaybackService : MediaSessionService() {
             .setSessionCommand(shuffleCommand)
             .build()
 
-        val sessionCallback = object : MediaSession.Callback {
+        val sessionCallback = object : MediaLibrarySession.Callback {
             override fun onConnect(
                 session: MediaSession,
                 controller: MediaSession.ControllerInfo
@@ -230,12 +237,121 @@ class PlaybackService : MediaSessionService() {
                 )
             }
 
+            override fun onGetLibraryRoot(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                params: LibraryParams?
+            ): ListenableFuture<LibraryResult<MediaItem>> {
+                val rootItem = MediaItem.Builder()
+                    .setMediaId("root")
+                    .setMediaMetadata(
+                        MediaMetadata.Builder()
+                            .setIsBrowsable(true)
+                            .setIsPlayable(false)
+                            .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+                            .setTitle("DaVE Player")
+                            .build()
+                    )
+                    .build()
+                return Futures.immediateFuture(LibraryResult.ofItem(rootItem, params))
+            }
+
+            override fun onGetChildren(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                parentId: String,
+                page: Int,
+                pageSize: Int,
+                params: LibraryParams?
+            ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+                val items = when (parentId) {
+                    "root" -> listOf(
+                        buildBrowsableFolder("recent", "🕒 Recientes"),
+                        buildBrowsableFolder("favorites", "❤️ Favoritos"),
+                        buildBrowsableFolder("playlists", "📂 Playlists"),
+                        buildBrowsableFolder("songs", "🎵 Todas las Canciones")
+                    )
+                    "playlists" -> {
+                        playlistManager.getPlaylists().map { pl ->
+                            buildBrowsableFolder("playlist_${pl.id}", "${pl.name} (${pl.songIds.size})")
+                        }
+                    }
+                    else -> {
+                        val allSongs = runBlocking(Dispatchers.IO) {
+                            com.auraplayer.data.repository.MediaRepository(this@PlaybackService).loadAudioFiles()
+                        }
+                        val filtered = when {
+                            parentId == "recent" -> {
+                                val ids = playlistManager.getRecentlyPlayedIds()
+                                val byId = allSongs.associateBy { it.id }
+                                ids.mapNotNull { byId[it] }
+                            }
+                            parentId == "favorites" -> {
+                                val favMgr = com.auraplayer.data.repository.FavoritesManager(this@PlaybackService)
+                                allSongs.filter { favMgr.isFavorite(it.id) }
+                            }
+                            parentId.startsWith("playlist_") -> {
+                                val plId = parentId.removePrefix("playlist_")
+                                val pl = playlistManager.getPlaylists().find { it.id == plId }
+                                val idSet = pl?.songIds?.toSet() ?: emptySet()
+                                allSongs.filter { idSet.contains(it.id) }
+                            }
+                            else -> allSongs
+                        }
+                        filtered.take(200).map { toPlayableMediaItem(it) }
+                    }
+                }
+                return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(items), params))
+            }
+
+            override fun onAddMediaItems(
+                mediaSession: MediaSession,
+                controller: MediaSession.ControllerInfo,
+                mediaItems: MutableList<MediaItem>
+            ): ListenableFuture<MutableList<MediaItem>> {
+                val allSongs = runBlocking(Dispatchers.IO) {
+                    com.auraplayer.data.repository.MediaRepository(this@PlaybackService).loadAudioFiles()
+                }
+                val byId = allSongs.associateBy { it.id.toString() }
+                val resolved = mediaItems.map { item ->
+                    val query = item.requestMetadata.searchQuery
+                    when {
+                        byId.containsKey(item.mediaId) -> toPlayableMediaItem(byId[item.mediaId]!!)
+                        !query.isNullOrBlank() -> {
+                            val match = allSongs.firstOrNull {
+                                it.title.contains(query, true) || it.artist.contains(query, true)
+                            }
+                            if (match != null) toPlayableMediaItem(match) else item
+                        }
+                        else -> item
+                    }
+                }.toMutableList()
+                return Futures.immediateFuture(resolved)
+            }
+
+            override fun onGetSearchResult(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                query: String,
+                page: Int,
+                pageSize: Int,
+                params: LibraryParams?
+            ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+                val allSongs = runBlocking(Dispatchers.IO) {
+                    com.auraplayer.data.repository.MediaRepository(this@PlaybackService).loadAudioFiles()
+                }
+                val matches = allSongs.filter {
+                    it.title.contains(query, true) || it.artist.contains(query, true)
+                }.take(50).map { toPlayableMediaItem(it) }
+                return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(matches), params))
+            }
+
             override fun onCustomCommand(
                 session: MediaSession,
                 controller: MediaSession.ControllerInfo,
                 customCommand: androidx.media3.session.SessionCommand,
                 args: android.os.Bundle
-            ): com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.SessionResult> {
+            ): ListenableFuture<androidx.media3.session.SessionResult> {
                 when (customCommand.customAction) {
                     "ACTION_TOGGLE_FAVORITE" -> {
                         val currentMediaItem = player.currentMediaItem
@@ -264,16 +380,47 @@ class PlaybackService : MediaSessionService() {
                         }
                     }
                 }
-                return com.google.common.util.concurrent.Futures.immediateFuture(
+                return Futures.immediateFuture(
                     androidx.media3.session.SessionResult(androidx.media3.session.SessionResult.RESULT_SUCCESS)
                 )
             }
         }
 
-        mediaSession = MediaSession.Builder(this, player)
+        mediaSession = MediaLibrarySession.Builder(this, player, sessionCallback)
             .setSessionActivity(pendingIntent)
-            .setCallback(sessionCallback)
             .setCustomLayout(listOf(favoriteButton, shuffleButton))
+            .build()
+    }
+
+    private fun buildBrowsableFolder(id: String, title: String): MediaItem {
+        return MediaItem.Builder()
+            .setMediaId(id)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(title)
+                    .setIsBrowsable(true)
+                    .setIsPlayable(false)
+                    .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+                    .build()
+            )
+            .build()
+    }
+
+    private fun toPlayableMediaItem(song: com.auraplayer.data.model.MediaModel): MediaItem {
+        return MediaItem.Builder()
+            .setMediaId(song.id.toString())
+            .setUri(song.uri)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(song.title)
+                    .setArtist(song.artist)
+                    .setAlbumTitle(song.album)
+                    .setArtworkUri(song.artworkUri)
+                    .setIsBrowsable(false)
+                    .setIsPlayable(true)
+                    .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+                    .build()
+            )
             .build()
     }
 
@@ -292,7 +439,7 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? {
         return mediaSession
     }
 

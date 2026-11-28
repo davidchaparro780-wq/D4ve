@@ -275,6 +275,17 @@ fun SettingsScreen(
                         )
                         SettingsDivider()
                         SettingsToggleRow(
+                            title = "AutoEQ Automático por Bluetooth",
+                            subtitle = "Detecta el nombre de tus audífonos, bocina o carro al conectar y aplica su ecualizador",
+                            icon = Icons.Default.Headphones,
+                            checked = settings.autoEqBluetooth,
+                            onCheckedChange = {
+                                AuraHaptic.click(null)
+                                settings.setAutoEqBluetoothEnabled(it)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
                             title = "Burbuja Flotante Multitarea (Dynamic Mini Player)",
                             subtitle = "Muestra un reproductor flotante en pantalla para controlar tu música sobre cualquier app",
                             icon = Icons.Default.PictureInPictureAlt,

@@ -29,9 +29,60 @@ class VideoCoverManager private constructor(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("dave_video_covers", Context.MODE_PRIVATE)
     private val ytRepo: YouTubeMusicRepository by lazy { YouTubeMusicRepository() }
+    private val offlineDir = java.io.File(appContext.filesDir, "offline_video_covers").apply {
+        if (!exists()) mkdirs()
+    }
 
     // Caché en RAM de URLs resueltas por song.id para evitar búsquedas repetidas
     private val sessionCache = ConcurrentHashMap<Long, ResolvedVideoCover?>()
+
+    fun getOfflineFile(songId: Long): java.io.File = java.io.File(offlineDir, "vcover_$songId.mp4")
+
+    fun hasOfflineVideoCover(songId: Long): Boolean {
+        val f = getOfflineFile(songId)
+        return f.exists() && f.length() > 10_000L
+    }
+
+    fun deleteOfflineVideoCover(songId: Long) {
+        try { getOfflineFile(songId).delete() } catch (_: Throwable) {}
+        sessionCache.remove(songId)
+    }
+
+    suspend fun saveVideoCoverOffline(song: MediaModel, source: ResolvedVideoCover): ResolvedVideoCover? = withContext(Dispatchers.IO) {
+        try {
+            val dest = getOfflineFile(song.id)
+            val tmp = java.io.File(offlineDir, "tmp_${song.id}.mp4")
+            val uriStr = source.uri.toString()
+            if (uriStr.startsWith("http")) {
+                val conn = (java.net.URL(uriStr).openConnection() as java.net.HttpURLConnection).apply {
+                    connectTimeout = 10000
+                    readTimeout = 15000
+                    setRequestProperty("User-Agent", source.userAgent ?: "Mozilla/5.0 (Linux; Android 12; Quest 3) AppleWebKit/537.36")
+                }
+                if (conn.responseCode in 200..299) {
+                    conn.inputStream.use { input ->
+                        tmp.outputStream().use { output -> input.copyTo(output) }
+                    }
+                }
+            } else {
+                appContext.contentResolver.openInputStream(source.uri)?.use { input ->
+                    tmp.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+            if (tmp.exists() && tmp.length() > 10_000L) {
+                if (dest.exists()) dest.delete()
+                tmp.renameTo(dest)
+                val offlineResolved = ResolvedVideoCover(Uri.fromFile(dest), "Video Offline")
+                sessionCache[song.id] = offlineResolved
+                return@withContext offlineResolved
+            } else {
+                tmp.delete()
+            }
+        } catch (t: Throwable) {
+            AppLog.w(TAG, "Error guardando video offline: ${t.message}")
+        }
+        null
+    }
 
     var isVideoCoverEnabled: Boolean
         get() = prefs.getBoolean(KEY_ENABLED, true)
@@ -63,6 +114,13 @@ class VideoCoverManager private constructor(context: Context) {
             val customUriStr = prefs.getString("$KEY_CUSTOM_PREFIX${song.id}", null)
             if (!customUriStr.isNullOrBlank()) {
                 return@withContext ResolvedVideoCover(Uri.parse(customUriStr), "Video Elegido")
+            }
+
+            // 1.5 Video guardado para modo Offline
+            if (hasOfflineVideoCover(song.id)) {
+                val resolved = ResolvedVideoCover(Uri.fromFile(getOfflineFile(song.id)), "Video Offline")
+                sessionCache[song.id] = resolved
+                return@withContext resolved
             }
 
             // Revisar caché en memoria

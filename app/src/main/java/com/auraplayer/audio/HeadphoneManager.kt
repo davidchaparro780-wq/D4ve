@@ -66,6 +66,39 @@ class HeadphoneManager(private val context: Context) {
     private var audioDeviceCallback: AudioDeviceCallback? = null
     private var broadcastReceiver: BroadcastReceiver? = null
     private var isListening = false
+    private val autoEqPrefs = context.applicationContext.getSharedPreferences("dave_bt_autoeq", Context.MODE_PRIVATE)
+    private var lastAppliedDeviceKey: String? = null
+
+    fun setCustomDevicePreset(deviceName: String, presetIndex: Int) {
+        autoEqPrefs.edit().putInt("dev_${deviceName.lowercase().trim()}", presetIndex).apply()
+    }
+
+    fun getCustomDevicePreset(deviceName: String): Int? {
+        val key = "dev_${deviceName.lowercase().trim()}"
+        return if (autoEqPrefs.contains(key)) autoEqPrefs.getInt(key, -1).takeIf { it >= 0 } else null
+    }
+
+    private fun maybeApplyAutoEq(name: String, isBt: Boolean, isWired: Boolean, fallbackPresetIdx: Int?) {
+        val deviceKey = "$name|$isBt|$isWired"
+        if (lastAppliedDeviceKey == deviceKey) return
+        lastAppliedDeviceKey = deviceKey
+
+        if (!com.auraplayer.data.repository.SettingsManager.getInstance(context).autoEqBluetooth) return
+        if (!isBt && !isWired) return
+
+        val targetPreset = getCustomDevicePreset(name) ?: fallbackPresetIdx ?: return
+        try {
+            EqualizerManager.instance.initPrefs(context)
+            EqualizerManager.instance.applyPreset(targetPreset)
+            android.widget.Toast.makeText(
+                context,
+                "🎧 AutoEQ aplicado para $name",
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Error aplicando AutoEQ para $name: ${e.message}")
+        }
+    }
 
     fun startListening() {
         if (isListening) return
@@ -206,6 +239,7 @@ class HeadphoneManager(private val context: Context) {
                     recommendedPresetName = presetName
                 )
                 isHeadphonesConnected = isBt || isW || isU
+                maybeApplyAutoEq(name, isBt, isW, presetIdx)
                 return
             }
         }
@@ -285,7 +319,18 @@ class HeadphoneManager(private val context: Context) {
             lower.contains("sony") || lower.contains("wh-1000") || lower.contains("wf-1000") -> Pair(9, "Sony WH/WF-1000XM4 & XM5")
             lower.contains("galaxy") || lower.contains("buds") -> Pair(10, "Samsung Galaxy Buds")
             lower.contains("jbl") -> Pair(11, "JBL Tune Series")
-            lower.contains("kz") || lower.contains("iem") || lower.contains("moondrop") || isWired -> Pair(12, "Monitores In-Ear (KZ / IEM Studio)")
+            lower.contains("beats") -> Pair(13, "Beats Studio & Solo")
+            lower.contains("sennheiser") || lower.contains("momentum") -> Pair(14, "Sennheiser Momentum / HD")
+            lower.contains("moondrop") -> Pair(16, "Moondrop Harman Target")
+            lower.contains("ath-m") || lower.contains("audio-technica") -> Pair(17, "Audio-Technica ATH-M50x")
+            lower.contains("bose") -> Pair(7, "Bose QuietComfort Hi-Fi")
+            lower.contains("boombox") || lower.contains("soundcore") || lower.contains("anker") ||
+                lower.contains("tronsmart") || lower.contains("marshall") || lower.contains("speaker") -> Pair(15, "Altavoz Bluetooth Party")
+            lower.contains("car") || lower.contains("auto") || lower.contains("pioneer") ||
+                lower.contains("kenwood") || lower.contains("toyota") || lower.contains("honda") ||
+                lower.contains("ford") || lower.contains("hyundai") || lower.contains("kia") ||
+                lower.contains("chevrolet") || lower.contains("mazda") || lower.contains("nissan") -> Pair(4, "Car Audio")
+            lower.contains("kz") || lower.contains("iem") || isWired -> Pair(12, "Monitores In-Ear (KZ / IEM Studio)")
             else -> Pair(null, null)
         }
     }
