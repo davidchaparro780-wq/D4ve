@@ -187,9 +187,10 @@ fun DiscoverScreen(
 
     val sourceFilters = listOf(
         "Todas" to androidx.compose.ui.res.stringResource(com.auraplayer.R.string.discover_source_all),
-        "Soulseek" to "Soulseek P2P",
         "YouTube" to androidx.compose.ui.res.stringResource(com.auraplayer.R.string.discover_source_youtube),
-        "Jamendo" to androidx.compose.ui.res.stringResource(com.auraplayer.R.string.discover_source_jamendo)
+        "Jamendo" to androidx.compose.ui.res.stringResource(com.auraplayer.R.string.discover_source_jamendo),
+        "Deezer" to "Deezer",
+        "Soulseek" to "Soulseek P2P"
     )
 
     val genres = listOf(

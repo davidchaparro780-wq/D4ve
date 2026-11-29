@@ -437,10 +437,16 @@ class GlobalSearchService(
         val jamendoResults = jamendoDeferred.await()
         val soulseekResults = soulseekDeferred.await()
 
-        list.addAll(soulseekResults)
-        list.addAll(ytResults)
-        list.addAll(deezerResults)
-        list.addAll(jamendoResults)
+        // Intercalar resultados de todas las fuentes para no priorizar solo Soulseek ni ocultar las demás
+        val buckets = listOf(ytResults, deezerResults, soulseekResults, jamendoResults)
+        val maxLen = buckets.maxOfOrNull { it.size } ?: 0
+        for (i in 0 until maxLen) {
+            for (bucket in buckets) {
+                if (i < bucket.size) {
+                    list.add(bucket[i])
+                }
+            }
+        }
 
         if (list.isEmpty()) {
             val q = query.lowercase().trim()
@@ -450,7 +456,7 @@ class GlobalSearchService(
             list.addAll(matchedFallback)
         }
 
-        list.distinctBy { "${it.title.lowercase().trim()}_${it.artist.lowercase().trim()}" }
+        list.distinctBy { "${it.title.lowercase().trim()}_${it.artist.lowercase().trim()}_${it.source}" }
     }
 
     private fun queryDeezer(query: String): List<OnlineTrack> {
