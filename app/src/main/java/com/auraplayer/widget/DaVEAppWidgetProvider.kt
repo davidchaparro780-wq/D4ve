@@ -125,12 +125,17 @@ class DaVEAppWidgetProvider : AppWidgetProvider() {
         ) {
             val views = RemoteViews(context.packageName, R.layout.widget_dave_compact)
 
+            val accentKey = try {
+                com.auraplayer.data.repository.PlaylistManager(context).getThemeAccent()
+            } catch (_: Exception) { "MYSTIC_OBSIDIAN" }
+            val isMyst = com.auraplayer.ui.theme.isMysteriousAccent(accentKey)
+
             // Título y artista
             if (song != null) {
-                views.setTextViewText(R.id.widget_song_title, song.title)
+                views.setTextViewText(R.id.widget_song_title, if (isMyst) "ᛟ ${song.title}" else song.title)
                 views.setTextViewText(R.id.widget_song_artist, song.artist)
             } else {
-                views.setTextViewText(R.id.widget_song_title, "DaVE Player")
+                views.setTextViewText(R.id.widget_song_title, if (isMyst) "ᛟ DaVE Player" else "DaVE Player")
                 views.setTextViewText(R.id.widget_song_artist, "Toca para abrir")
             }
 

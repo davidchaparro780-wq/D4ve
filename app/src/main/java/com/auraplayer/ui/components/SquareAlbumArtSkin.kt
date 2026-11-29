@@ -82,7 +82,13 @@ fun SquareAlbumArtSkin(
             .aspectRatio(1f)
             .graphicsLayer {
                 translationX = dragOffset.value
-                rotationZ = (dragOffset.value / 32f).coerceIn(-6f, 6f)
+                rotationZ = (dragOffset.value / 30f).coerceIn(-7f, 7f)
+                rotationY = (dragOffset.value / 14f).coerceIn(-10f, 10f)
+                cameraDistance = 14f * density
+                val dragFraction = (kotlin.math.abs(dragOffset.value) / 130f).coerceIn(0f, 1f)
+                val s = 1f - (dragFraction * 0.06f)
+                scaleX = s
+                scaleY = s
             }
             .shadow(
                 elevation = if (isPlaying) 18.dp else 8.dp,

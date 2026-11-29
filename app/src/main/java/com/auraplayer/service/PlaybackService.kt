@@ -37,6 +37,9 @@ class PlaybackService : MediaLibraryService() {
     private var mediaSession: MediaLibrarySession? = null
     private var lastWidgetUpdateMs = 0L
     lateinit var player: ExoPlayer
+    private var crossfadeDeckPlayer: ExoPlayer? = null
+    private var isOverlapActive = false
+    private var overlapSourceMediaId: String? = null
 
     companion object {
         const val CHANNEL_ID = "aura_playback_channel"
@@ -100,6 +103,12 @@ class PlaybackService : MediaLibraryService() {
 
         activePlayer = player
 
+        crossfadeDeckPlayer = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .setLoadControl(loadControl)
+            .setAudioAttributes(audioAttributes, /* handleAudioFocus= */ false)
+            .build()
+
         val silenceTrimmer = com.auraplayer.audio.SilenceTrimmerManager.getInstance(this)
         player.skipSilenceEnabled = silenceTrimmer.isEnabled
 
@@ -118,6 +127,11 @@ class PlaybackService : MediaLibraryService() {
 
         player.addListener(object : androidx.media3.common.Player.Listener {
             override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+                if (isOverlapActive && reason != androidx.media3.common.Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) {
+                    isOverlapActive = false
+                    overlapSourceMediaId = null
+                    try { crossfadeDeckPlayer?.stop() } catch (_: Exception) {}
+                }
                 EqualizerManager.instance.setReplayGainEnabled(playlistManager.isReplayGainEnabled())
                 com.auraplayer.audio.LoudnessNormalizerManager.getInstance(this@PlaybackService).applyLoudness()
                 val st = com.auraplayer.audio.SilenceTrimmerManager.getInstance(this@PlaybackService)
@@ -132,6 +146,11 @@ class PlaybackService : MediaLibraryService() {
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 isCurrentlyPlaying = isPlaying
+                if (!isPlaying && isOverlapActive) {
+                    isOverlapActive = false
+                    overlapSourceMediaId = null
+                    try { crossfadeDeckPlayer?.stop() } catch (_: Exception) {}
+                }
                 com.auraplayer.widget.DaVEAppWidgetProvider.updateWidgetFromPlayer(this@PlaybackService, player)
             }
 
@@ -177,11 +196,57 @@ class PlaybackService : MediaLibraryService() {
                 val sleepFade = SleepTimerManager.globalFadeFactor
                 val effectiveFactor = (spatialFactor * sleepFade).coerceIn(0.0f, 1.0f)
 
-                if (crossfadeSec > 0 && player.duration > 0L) {
-                    val djVolume = com.auraplayer.audio.SmartDjTransitionManager.getInstance(this@PlaybackService)
-                        .computeTransitionVolume(player.currentPosition, player.duration, crossfadeSec)
-                    player.volume = djVolume * effectiveFactor
+                if (crossfadeSec > 0 && player.duration > 15_000L && player.hasNextMediaItem()) {
+                    val crossfadeMs = crossfadeSec * 1000L
+                    val remainingMs = (player.duration - player.currentPosition).coerceAtLeast(0L)
+                    val currentId = player.currentMediaItem?.mediaId
+                    val deck = crossfadeDeckPlayer
+
+                    if (remainingMs in 1..crossfadeMs && deck != null) {
+                        if (!isOverlapActive && overlapSourceMediaId != currentId) {
+                            val nextIdx = player.nextMediaItemIndex
+                            if (nextIdx in 0 until player.mediaItemCount) {
+                                val nextItem = player.getMediaItemAt(nextIdx)
+                                isOverlapActive = true
+                                overlapSourceMediaId = currentId
+                                deck.setMediaItem(nextItem)
+                                deck.prepare()
+                                deck.volume = 0f
+                                deck.play()
+                            }
+                        }
+                        if (isOverlapActive) {
+                            val progress = (1f - (remainingMs.toFloat() / crossfadeMs.toFloat())).coerceIn(0f, 1f)
+                            player.volume = (1f - progress) * effectiveFactor
+                            deck.volume = progress * effectiveFactor
+
+                            if (remainingMs <= 350L) {
+                                val nextIdx = player.nextMediaItemIndex
+                                val deckPos = deck.currentPosition.coerceAtLeast(0L)
+                                isOverlapActive = false
+                                overlapSourceMediaId = null
+                                deck.pause()
+                                deck.stop()
+                                if (nextIdx in 0 until player.mediaItemCount) {
+                                    player.seekTo(nextIdx, deckPos)
+                                }
+                                player.volume = effectiveFactor
+                            }
+                        }
+                    } else {
+                        if (isOverlapActive) {
+                            isOverlapActive = false
+                            overlapSourceMediaId = null
+                            try { deck?.stop() } catch (_: Exception) {}
+                        }
+                        player.volume = effectiveFactor
+                    }
                 } else {
+                    if (isOverlapActive) {
+                        isOverlapActive = false
+                        overlapSourceMediaId = null
+                        try { crossfadeDeckPlayer?.stop() } catch (_: Exception) {}
+                    }
                     player.volume = effectiveFactor
                 }
 
@@ -451,6 +516,10 @@ class PlaybackService : MediaLibraryService() {
         serviceScope.cancel()
         try { com.auraplayer.audio.RealtimeVisualizerManager.instance.release() } catch (_: Exception) {}
         try { EqualizerManager.instance.release() } catch (_: Exception) {}
+        try {
+            crossfadeDeckPlayer?.release()
+            crossfadeDeckPlayer = null
+        } catch (_: Exception) {}
         try {
             if (::player.isInitialized) {
                 player.release()

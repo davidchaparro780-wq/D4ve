@@ -1,7 +1,7 @@
 {
-    "versionCode": 238,
-    "versionName": "5.5.0",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.5.0/app-release.apk",
-    "changelog": "v5.5.0 Suite Ultra-Misteriosa & Atmósfera Arcana:\n- 🕳️ 3 Nuevas Paletas Ultra-Misteriosas: Sombra del Vacío (AMOLED + índigo espectral), Alquimia Esmeralda y Oráculo Carmesí.\n- 🌫️ Atmósfera Arcana Viva Global: Neblina etérea y partículas flotantes en Biblioteca, Descubrir y Configuración.\n- 🔮 Navegación y Tarjetas Obsidian Glass con bordes degradados dinámicos según el tema misterioso.\n- 🌙 Santuario Nocturno: Cambio automático a paleta misteriosa oscura de 20:00 a 06:00.",
-    "fileSizeMb": 6.60
+    "versionCode": 239,
+    "versionName": "5.6.0",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.6.0/app-release.apk",
+    "changelog": "v5.6.0 Crossfade Real A/B, Carátula 3D, Widget Misterioso & ViewModels:\n- 🎚️ Crossfade Real con Doble Deck (A/B): Mezcla real superpuesta entre la canción saliente y la entrante.\n- 🪩 Carátula Deslizable 3D: Perspectiva y escala fluida al deslizar para cambiar de pista.\n- 🧩 Widget de Escritorio Misterioso: Fondo obsidiana amatista y símbolo rúnico cuando usas temas misteriosos.\n- ⚡ ViewModels conectados (`PlayerViewModel` y `LibraryViewModel`) + nuevos tests unitarios.",
+    "fileSizeMb": 6.62
 }

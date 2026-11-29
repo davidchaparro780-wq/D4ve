@@ -508,6 +508,33 @@ fun AuraApp(
     var favoritesTrigger by remember { mutableIntStateOf(0) }
     var queueVersion by remember { mutableIntStateOf(0) }
 
+    val owner = androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner.current
+    val playerViewModel = remember(owner) {
+        owner?.let {
+            androidx.lifecycle.ViewModelProvider(it)[com.auraplayer.ui.viewmodel.PlayerViewModel::class.java]
+        }
+    }
+    val libraryViewModel = remember(owner) {
+        owner?.let {
+            androidx.lifecycle.ViewModelProvider(it)[com.auraplayer.ui.viewmodel.LibraryViewModel::class.java]
+        }
+    }
+    LaunchedEffect(songs) {
+        libraryViewModel?.setSongs(songs)
+    }
+    LaunchedEffect(currentMedia, durationMs) {
+        playerViewModel?.updateMedia(currentMedia, durationMs)
+    }
+    LaunchedEffect(isPlaying, positionState.longValue) {
+        playerViewModel?.updatePlaybackState(isPlaying, positionState.longValue)
+    }
+    LaunchedEffect(playbackSpeed, playbackPitch) {
+        playerViewModel?.updateAudioFx(playbackSpeed, playbackPitch)
+    }
+    LaunchedEffect(isShuffle, repeatMode) {
+        playerViewModel?.updateModes(isShuffle, repeatMode)
+    }
+
     var showPlayerScreen by remember { mutableStateOf(false) }
     var showCarModeScreen by remember { mutableStateOf(false) }
     var showSleepTimerDialog by remember { mutableStateOf(false) }
