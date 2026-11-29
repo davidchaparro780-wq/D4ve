@@ -275,11 +275,22 @@ class MainActivity : ComponentActivity() {
             val playlistManager = remember { PlaylistManager(context) }
             val settingsManager = remember { SettingsManager.getInstance(context) }
             var currentAccent by remember { mutableStateOf(playlistManager.getThemeAccent()) }
+            val currentHour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
+            val isNightHour = currentHour >= 20 || currentHour < 6
+            val effectiveAccent = if (
+                settingsManager.nightSanctuaryAutoTheme &&
+                isNightHour &&
+                !com.auraplayer.ui.theme.isMysteriousAccent(currentAccent)
+            ) {
+                "VOID_ECLIPSE"
+            } else {
+                currentAccent
+            }
 
-            AuraTheme(accent = currentAccent, dynamicColor = settingsManager.isDynamicColorEnabled()) {
+            AuraTheme(accent = effectiveAccent, dynamicColor = settingsManager.isDynamicColorEnabled()) {
                 AuraApp(
                     playlistManager = playlistManager,
-                    currentAccent = currentAccent,
+                    currentAccent = effectiveAccent,
                     onAccentChange = { newAccent ->
                         playlistManager.setThemeAccent(newAccent)
                         currentAccent = newAccent
@@ -2439,7 +2450,7 @@ fun AuraApp(
                             .shadow(
                                 elevation = if (isMystNav) 24.dp else 20.dp,
                                 shape = RoundedCornerShape(28.dp),
-                                spotColor = if (isMystNav) Color(0xFFB388FF).copy(alpha = 0.55f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                                spotColor = if (isMystNav) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
                                 ambientColor = Color.Black
                             )
                             .clip(RoundedCornerShape(28.dp))
@@ -2448,10 +2459,10 @@ fun AuraApp(
                                 brush = if (isMystNav) {
                                     Brush.horizontalGradient(
                                         listOf(
-                                            Color(0xFFB388FF).copy(alpha = 0.65f),
-                                            Color(0xFF00E5FF).copy(alpha = 0.30f),
-                                            Color(0xFF7C4DFF).copy(alpha = 0.50f),
-                                            Color(0xFFB388FF).copy(alpha = 0.65f)
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.72f),
+                                            MaterialTheme.colorScheme.secondary.copy(alpha = 0.36f),
+                                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f),
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
                                         )
                                     )
                                 } else {

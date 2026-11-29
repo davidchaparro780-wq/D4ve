@@ -79,6 +79,33 @@ fun getAuraDarkPalette(accent: String): androidx.compose.material3.ColorScheme {
             surfaceVariant = Color(0xFF0E2130), // Deep Mist
             onSurface = Color(0xFFECFEFF)
         )
+        "VOID_ECLIPSE" -> PaletteDefinition(
+            primary = Color(0xFF6366F1),      // Spectral Void Indigo
+            secondary = Color(0xFFCBD5E1),    // Lunar Silver
+            tertiary = Color(0xFF8B5CF6),     // Deep Eclipse Violet
+            background = Color(0xFF000000),   // Pure Abyssal Void
+            surface = Color(0xFF08080E),      // Obsidian Glass
+            surfaceVariant = Color(0xFF121220), // Shadow Veil
+            onSurface = Color(0xFFF1F5F9)
+        )
+        "EMERALD_ALCHEMY" -> PaletteDefinition(
+            primary = Color(0xFF10B981),      // Deep Alchemical Emerald
+            secondary = Color(0xFFFBBF24),    // Ancient Alchemy Gold
+            tertiary = Color(0xFF34D399),     // Mystic Jade
+            background = Color(0xFF020705),   // Night Forest Void
+            surface = Color(0xFF07130E),      // Dark Emerald Glass
+            surfaceVariant = Color(0xFF0E241B), // Alchemical Chamber
+            onSurface = Color(0xFFECFDF5)
+        )
+        "CRIMSON_ORACLE" -> PaletteDefinition(
+            primary = Color(0xFFE11D48),      // Ritual Crimson
+            secondary = Color(0xFF9333EA),    // Dark Oracle Amethyst
+            tertiary = Color(0xFFFDA4AF),     // Blood Rose Mist
+            background = Color(0xFF050206),   // Cathedral Shadow
+            surface = Color(0xFF110510),      // Oracle Velvet
+            surfaceVariant = Color(0xFF200A1D), // Crimson Sanctum
+            onSurface = Color(0xFFFFF1F2)
+        )
 
         // --- ⚡ NEÓN & CLÁSICOS ---
         "AMOLED", "AMOLED_BLACK" -> PaletteDefinition(
@@ -175,7 +202,8 @@ private data class PaletteDefinition(
 // Acentos canónicos de la Suite Misteriosa: activan la ambientación arcano en toda la app
 val MysteriousAccents = setOf(
     "MYSTIC_OBSIDIAN", "MIDNIGHT_ECLIPSE", "PHANTOM_SPECTER", "NEBULA_ENIGMA",
-    "ABYSSAL_GOLD", "BLOOD_VELVET", "ASTRAL_TEAL"
+    "ABYSSAL_GOLD", "BLOOD_VELVET", "ASTRAL_TEAL",
+    "VOID_ECLIPSE", "EMERALD_ALCHEMY", "CRIMSON_ORACLE"
 )
 
 fun isMysteriousAccent(accent: String): Boolean = accent.uppercase() in MysteriousAccents

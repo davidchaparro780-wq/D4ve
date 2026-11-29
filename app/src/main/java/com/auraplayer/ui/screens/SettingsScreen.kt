@@ -149,7 +149,7 @@ fun SettingsScreen(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
                             MaterialTheme.colorScheme.background,
                             MaterialTheme.colorScheme.background
                         )
@@ -157,6 +157,7 @@ fun SettingsScreen(
                 )
                 .statusBarsPadding()
         ) {
+            com.auraplayer.ui.components.MysteriousAtmosphereLayer(intensity = 0.75f)
         Column(modifier = Modifier.fillMaxSize()) {
             // Header Top Bar
             Row(
@@ -469,6 +470,17 @@ fun SettingsScreen(
                             onCheckedChange = {
                                 AuraHaptic.click(view)
                                 settings.setDynamicPalette(it)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Santuario Nocturno (Auto-Misterio 20:00–06:00)",
+                            subtitle = "Activa automáticamente una paleta oscura misteriosa al caer la noche",
+                            icon = Icons.Default.ColorLens,
+                            checked = settings.nightSanctuaryAutoTheme,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.setNightSanctuaryAutoThemeEnabled(it)
                             }
                         )
                         SettingsDivider()
@@ -910,8 +922,16 @@ private fun SettingsGroupCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp)),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1E293B)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)),
+        border = androidx.compose.foundation.BorderStroke(
+            width = 1.dp,
+            brush = Brush.linearGradient(
+                listOf(
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.30f),
+                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f)
+                )
+            )
+        ),
         shape = RoundedCornerShape(18.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {

@@ -139,6 +139,33 @@ fun MysteriousThemeDialog(
             secondaryColor = Color(0xFF818CF8),
             tertiaryColor = Color(0xFFC084FC)
         ),
+        ThemeOption(
+            key = "VOID_ECLIPSE",
+            title = "Sombra del Vacío 🕳️",
+            subtitle = "Negro abisal AMOLED, índigo espectral y plata lunar",
+            isMysterious = true,
+            primaryColor = Color(0xFF6366F1),
+            secondaryColor = Color(0xFFCBD5E1),
+            tertiaryColor = Color(0xFF8B5CF6)
+        ),
+        ThemeOption(
+            key = "EMERALD_ALCHEMY",
+            title = "Alquimia Esmeralda 🧪",
+            subtitle = "Verde alquímico profundo, oro antiguo y obsidiana nocturna",
+            isMysterious = true,
+            primaryColor = Color(0xFF10B981),
+            secondaryColor = Color(0xFFFBBF24),
+            tertiaryColor = Color(0xFF34D399)
+        ),
+        ThemeOption(
+            key = "CRIMSON_ORACLE",
+            title = "Oráculo Carmesí 👁️‍🗨️",
+            subtitle = "Carmesí ritual, amatista oscura y sombra catedral",
+            isMysterious = true,
+            primaryColor = Color(0xFFE11D48),
+            secondaryColor = Color(0xFF9333EA),
+            tertiaryColor = Color(0xFFFDA4AF)
+        ),
 
         // --- ⚡ NEÓN & CLÁSICOS ---
         ThemeOption(

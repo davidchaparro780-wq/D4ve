@@ -68,6 +68,14 @@ class SettingsManager private constructor(context: Context) {
         prefs.edit().putBoolean(KEY_AUTO_EQ_BLUETOOTH, enabled).apply()
     }
 
+    var nightSanctuaryAutoTheme by mutableStateOf(prefs.getBoolean(KEY_NIGHT_SANCTUARY_AUTO, false))
+        private set
+
+    fun setNightSanctuaryAutoThemeEnabled(enabled: Boolean) {
+        nightSanctuaryAutoTheme = enabled
+        prefs.edit().putBoolean(KEY_NIGHT_SANCTUARY_AUTO, enabled).apply()
+    }
+
     var soulseekEnabled by mutableStateOf(prefs.getBoolean(KEY_SOULSEEK_ENABLED, true))
         private set
 
@@ -190,6 +198,7 @@ class SettingsManager private constructor(context: Context) {
         private const val KEY_FLIP_TO_PAUSE = "flip_to_pause_enabled"
         private const val KEY_VOLUME_LONG_PRESS_SKIP = "volume_long_press_skip"
         private const val KEY_AUTO_EQ_BLUETOOTH = "auto_eq_bluetooth"
+        private const val KEY_NIGHT_SANCTUARY_AUTO = "night_sanctuary_auto"
         private const val KEY_SOULSEEK_ENABLED = "soulseek_enabled"
         private const val KEY_SOULSEEK_MODE = "soulseek_mode"
         private const val KEY_SOULSEEK_USERNAME = "soulseek_username"

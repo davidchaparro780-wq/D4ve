@@ -452,19 +452,21 @@ fun MusicScreen(
         else songs[java.time.LocalDate.now().dayOfYear % songs.size]
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if (isMysterious) {
+            com.auraplayer.ui.components.MysteriousAtmosphereLayer(intensity = 0.9f)
+        }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 if (isMysterious) {
-                    // Void Obsidiano: gradiente esotérico profundo para la Suite Misteriosa
                     Brush.verticalGradient(
                         listOf(
-                            Color(0xFF170B2E).copy(alpha = 0.55f),
-                            Color(0xFF07030F),
-                            MaterialTheme.colorScheme.background,
-                            MaterialTheme.colorScheme.background
+                            themePrimary.copy(alpha = 0.22f),
+                            themeSecondary.copy(alpha = 0.08f),
+                            Color.Transparent,
+                            Color.Transparent
                         )
                     )
                 } else {

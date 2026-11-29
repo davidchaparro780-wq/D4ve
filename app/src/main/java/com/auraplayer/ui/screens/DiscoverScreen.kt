@@ -285,33 +285,36 @@ fun DiscoverScreen(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    if (isMysterious) {
-                        // Void esotérico dinámico según la paleta misteriosa activa
-                        Brush.verticalGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
-                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.10f),
-                                MaterialTheme.colorScheme.background,
-                                MaterialTheme.colorScheme.background
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (isMysterious) {
+                com.auraplayer.ui.components.MysteriousAtmosphereLayer(intensity = 0.85f)
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        if (isMysterious) {
+                            Brush.verticalGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.20f),
+                                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.08f),
+                                    Color.Transparent,
+                                    Color.Transparent
+                                )
                             )
-                        )
-                    } else {
-                        Brush.verticalGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.08f),
-                                MaterialTheme.colorScheme.background,
-                                MaterialTheme.colorScheme.background
+                        } else {
+                            Brush.verticalGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.08f),
+                                    MaterialTheme.colorScheme.background,
+                                    MaterialTheme.colorScheme.background
+                                )
                             )
-                        )
-                    }
-                )
-                .padding(horizontal = 14.dp)
-        ) {
+                        }
+                    )
+                    .padding(horizontal = 14.dp)
+            ) {
             Spacer(modifier = Modifier.height(4.dp))
 
             // 1. Compact Header Row with Integrated Quality Pill
@@ -1140,6 +1143,7 @@ fun DiscoverScreen(
                     }
                 }
             }
+        }
         }
     }
 
