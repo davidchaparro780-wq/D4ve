@@ -1,6 +1,13 @@
 package com.auraplayer.ui.screens
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -93,6 +100,8 @@ fun SettingsScreen(
     appVersion: String = "2.6.0"
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val settings = remember { SettingsManager.getInstance(context) }
     val playlistManager = remember { PlaylistManager(context) }
     val crossfadeManager = remember { CrossfadeManager.getInstance(context) }
@@ -112,6 +121,22 @@ fun SettingsScreen(
     val silenceTrimmer = remember { com.auraplayer.audio.SilenceTrimmerManager.getInstance(context) }
     var isSilenceTrimmerEnabled by remember { mutableStateOf(silenceTrimmer.isEnabled) }
     var isFloatingBubbleRunning by remember { mutableStateOf(com.auraplayer.service.FloatingBubbleService.isRunning) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                isFloatingBubbleRunning = com.auraplayer.service.FloatingBubbleService.isRunning
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    BackHandler(
+        enabled = !showShortAudioDialog && !showSensitivityDialog && !showCrossfadeDialog && !showBackupDialog && !showSoulseekDialog
+    ) {
+        onDismiss()
+    }
 
     Box(
         modifier = Modifier
@@ -137,7 +162,7 @@ fun SettingsScreen(
             ) {
                 IconButton(
                     onClick = {
-                        AuraHaptic.click(null)
+                        AuraHaptic.click(view)
                         onDismiss()
                     },
                     modifier = Modifier
@@ -165,18 +190,18 @@ fun SettingsScreen(
 
                 Box(
                     modifier = Modifier
-                        .shadow(3.dp, RoundedCornerShape(12.dp), spotColor = Color(0xFF38BDF8).copy(alpha = 0.35f))
+                        .shadow(3.dp, RoundedCornerShape(12.dp), spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
                         .clip(RoundedCornerShape(12.dp))
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color(0xFF1E2840), Color(0xFF101626))
+                                listOf(Color(0xFF1E2840), MaterialTheme.colorScheme.surface)
                             )
                         )
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = "v$appVersion",
-                        color = Color(0xFF38BDF8),
+                        color = MaterialTheme.colorScheme.primary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -199,7 +224,7 @@ fun SettingsScreen(
                             icon = Icons.Default.GraphicEq,
                             actionText = if (currentCrossfadeSec == 0) "OFF" else "${currentCrossfadeSec}s",
                             onClick = {
-                                AuraHaptic.click(null)
+                                AuraHaptic.click(view)
                                 showCrossfadeDialog = true
                             }
                         )
@@ -210,7 +235,7 @@ fun SettingsScreen(
                             icon = Icons.AutoMirrored.Filled.VolumeUp,
                             checked = settings.fadePlayback,
                             onCheckedChange = {
-                                AuraHaptic.click(null)
+                                AuraHaptic.click(view)
                                 settings.setFadePlaybackEnabled(it)
                             }
                         )
@@ -221,7 +246,7 @@ fun SettingsScreen(
                             icon = Icons.Default.Headphones,
                             checked = settings.pauseOnHeadphonesDisconnect,
                             onCheckedChange = {
-                                AuraHaptic.click(null)
+                                AuraHaptic.click(view)
                                 settings.setPauseOnHeadphonesDisconnectEnabled(it)
                             }
                         )
@@ -232,7 +257,7 @@ fun SettingsScreen(
                             icon = Icons.Default.TouchApp,
                             checked = settings.resumeOnHeadphonesConnect,
                             onCheckedChange = {
-                                AuraHaptic.click(null)
+                                AuraHaptic.click(view)
                                 settings.setResumeOnHeadphonesConnectEnabled(it)
                             }
                         )
@@ -243,7 +268,7 @@ fun SettingsScreen(
                             icon = Icons.AutoMirrored.Filled.VolumeUp,
                             checked = isLoudnessEnabled,
                             onCheckedChange = {
-                                AuraHaptic.click(null)
+                                AuraHaptic.click(view)
                                 isLoudnessEnabled = it
                                 loudnessNormalizer.isEnabled = it
                             }
@@ -255,7 +280,7 @@ fun SettingsScreen(
                             icon = Icons.Default.ContentCut,
                             checked = isSilenceTrimmerEnabled,
                             onCheckedChange = {
-                                AuraHaptic.click(null)
+                                AuraHaptic.click(view)
                                 isSilenceTrimmerEnabled = it
                                 silenceTrimmer.isEnabled = it
                                 com.auraplayer.service.PlaybackService.activePlayer?.skipSilenceEnabled = it
@@ -268,7 +293,7 @@ fun SettingsScreen(
                             icon = Icons.Default.ScreenRotation,
                             checked = settings.flipToPause,
                             onCheckedChange = {
-                                AuraHaptic.click(null)
+                                AuraHaptic.click(view)
                                 settings.setFlipToPauseEnabled(it)
                             }
                         )
@@ -279,7 +304,7 @@ fun SettingsScreen(
                             icon = Icons.AutoMirrored.Filled.VolumeUp,
                             checked = settings.volumeLongPressSkip,
                             onCheckedChange = {
-                                AuraHaptic.click(null)
+                                AuraHaptic.click(view)
                                 settings.setVolumeLongPressSkipEnabled(it)
                             }
                         )
@@ -296,7 +321,7 @@ fun SettingsScreen(
                             icon = Icons.Default.Audiotrack,
                             actionText = "Configurar",
                             onClick = {
-                                AuraHaptic.click(null)
+                                AuraHaptic.click(view)
                                 showSoulseekDialog = true
                             }
                         )
@@ -307,7 +332,7 @@ fun SettingsScreen(
                             icon = Icons.Default.Headphones,
                             checked = settings.autoEqBluetooth,
                             onCheckedChange = {
-                                AuraHaptic.click(null)
+                                AuraHaptic.click(view)
                                 settings.setAutoEqBluetoothEnabled(it)
                             }
                         )
@@ -318,7 +343,7 @@ fun SettingsScreen(
                             icon = Icons.Default.PictureInPictureAlt,
                             checked = isFloatingBubbleRunning,
                             onCheckedChange = { enable ->
-                                AuraHaptic.click(null)
+                                AuraHaptic.click(view)
                                 if (enable) {
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !android.provider.Settings.canDrawOverlays(context)) {
                                         Toast.makeText(context, "Concede el permiso para mostrar la burbuja flotante", Toast.LENGTH_LONG).show()
@@ -328,13 +353,18 @@ fun SettingsScreen(
                                         )
                                         context.startActivity(intent)
                                     } else {
-                                        val bubbleIntent = Intent(context, com.auraplayer.service.FloatingBubbleService::class.java)
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                            context.startForegroundService(bubbleIntent)
-                                        } else {
-                                            context.startService(bubbleIntent)
+                                        try {
+                                            val bubbleIntent = Intent(context, com.auraplayer.service.FloatingBubbleService::class.java)
+                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                                context.startForegroundService(bubbleIntent)
+                                            } else {
+                                                context.startService(bubbleIntent)
+                                            }
+                                            isFloatingBubbleRunning = true
+                                        } catch (e: Exception) {
+                                            isFloatingBubbleRunning = false
+                                            Toast.makeText(context, "No se pudo iniciar la burbuja: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
                                         }
-                                        isFloatingBubbleRunning = true
                                     }
                                 } else {
                                     val bubbleIntent = Intent(context, com.auraplayer.service.FloatingBubbleService::class.java)
@@ -361,7 +391,7 @@ fun SettingsScreen(
                             icon = Icons.Default.Settings,
                             actionText = if (settings.hideShortAudioDurationSec == 0) "Desactivado" else "${settings.hideShortAudioDurationSec}s",
                             onClick = {
-                                AuraHaptic.click(null)
+                                AuraHaptic.click(view)
                                 showShortAudioDialog = true
                             }
                         )
@@ -372,7 +402,7 @@ fun SettingsScreen(
                             icon = Icons.Default.Refresh,
                             actionText = "Escanear",
                             onClick = {
-                                AuraHaptic.heavy(null)
+                                AuraHaptic.heavy(view)
                                 onRescanLibrary()
                             }
                         )
@@ -383,7 +413,7 @@ fun SettingsScreen(
                             icon = Icons.Default.Backup,
                             actionText = "Gestionar",
                             onClick = {
-                                AuraHaptic.click(null)
+                                AuraHaptic.click(view)
                                 showBackupDialog = true
                             }
                         )
@@ -402,7 +432,7 @@ fun SettingsScreen(
                             icon = Icons.Default.Vibration,
                             checked = settings.hapticFeedbackEnabled,
                             onCheckedChange = {
-                                AuraHaptic.click(null)
+                                AuraHaptic.click(view)
                                 settings.setHapticEnabled(it)
                             }
                         )
@@ -413,7 +443,7 @@ fun SettingsScreen(
                             icon = Icons.Default.ScreenLockPortrait,
                             checked = settings.keepScreenOnInPlayer,
                             onCheckedChange = {
-                                AuraHaptic.click(null)
+                                AuraHaptic.click(view)
                                 settings.setKeepScreenOnInPlayerEnabled(it)
                             }
                         )
@@ -432,7 +462,7 @@ fun SettingsScreen(
                             icon = Icons.Default.ColorLens,
                             checked = settings.dynamicPaletteEnabled,
                             onCheckedChange = {
-                                AuraHaptic.click(null)
+                                AuraHaptic.click(view)
                                 settings.setDynamicPalette(it)
                             }
                         )
@@ -445,7 +475,7 @@ fun SettingsScreen(
                             checked = settings.isDynamicColorEnabled(),
                             enabled = supportsDynamicColor,
                             onCheckedChange = {
-                                AuraHaptic.click(null)
+                                AuraHaptic.click(view)
                                 settings.setDynamicColorEnabled(it)
                             }
                         )
@@ -464,7 +494,7 @@ fun SettingsScreen(
                                 else -> "Normal"
                             },
                             onClick = {
-                                AuraHaptic.click(null)
+                                AuraHaptic.click(view)
                                 showSensitivityDialog = true
                             }
                         )
@@ -483,7 +513,7 @@ fun SettingsScreen(
                             icon = Icons.Default.Fingerprint,
                             checked = isBiometricVaultEnabled,
                             onCheckedChange = {
-                                AuraHaptic.click(null)
+                                AuraHaptic.click(view)
                                 vaultManager.setBiometricEnabled(it)
                                 isBiometricVaultEnabled = it
                                 Toast.makeText(
@@ -500,7 +530,7 @@ fun SettingsScreen(
                             icon = Icons.Default.Shield,
                             actionText = "PIN: 0000",
                             onClick = {
-                                AuraHaptic.click(null)
+                                AuraHaptic.click(view)
                                 Toast.makeText(
                                     context,
                                     "Si alguien te obliga a abrir la bóveda, introduce '0000' para mostrarla completamente vacía.",
@@ -515,7 +545,7 @@ fun SettingsScreen(
                             icon = Icons.Default.Notifications,
                             checked = settings.notifyUpdates,
                             onCheckedChange = {
-                                AuraHaptic.click(null)
+                                AuraHaptic.click(view)
                                 settings.setNotifyUpdatesEnabled(it)
                             }
                         )
@@ -527,7 +557,7 @@ fun SettingsScreen(
                             actionText = if (isCheckingUpdate) "Buscando..." else "Comprobar",
                             isLoading = isCheckingUpdate,
                             onClick = {
-                                AuraHaptic.heavy(null)
+                                AuraHaptic.heavy(view)
                                 onCheckUpdate()
                             }
                         )
@@ -545,7 +575,7 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp)),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF101626)),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1E293B))
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
@@ -556,7 +586,7 @@ fun SettingsScreen(
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(
                                             Brush.linearGradient(
-                                                listOf(Color(0xFF38BDF8), Color(0xFF8B5CF6))
+                                                listOf(MaterialTheme.colorScheme.primary, Color(0xFF8B5CF6))
                                             )
                                         ),
                                     contentAlignment = Alignment.Center
@@ -639,16 +669,16 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .shadow(if (isSelected) 4.dp else 1.5.dp, RoundedCornerShape(12.dp), spotColor = if (isSelected) Color(0xFF38BDF8).copy(alpha = 0.4f) else Color.Black)
+                                .shadow(if (isSelected) 4.dp else 1.5.dp, RoundedCornerShape(12.dp), spotColor = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f) else Color.Black)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(
                                     Brush.verticalGradient(
-                                        if (isSelected) listOf(Color(0xFF1E2840), Color(0xFF101626))
+                                        if (isSelected) listOf(Color(0xFF1E2840), MaterialTheme.colorScheme.surface)
                                         else listOf(Color(0xFF161C2C), Color(0xFF0D111A))
                                     )
                                 )
                                 .clickable {
-                                    AuraHaptic.click(null)
+                                    AuraHaptic.click(view)
                                     settings.setHideShortAudioSec(sec)
                                     showShortAudioDialog = false
                                 }
@@ -657,7 +687,7 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 text = label,
-                                color = if (isSelected) Color(0xFF38BDF8) else Color.White,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else Color.White,
                                 fontSize = 13.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                 modifier = Modifier.weight(1f)
@@ -666,7 +696,7 @@ fun SettingsScreen(
                                 Icon(
                                     imageVector = Icons.Default.Check,
                                     contentDescription = null,
-                                    tint = Color(0xFF38BDF8),
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -676,10 +706,10 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showShortAudioDialog = false }) {
-                    Text("Cerrar", color = Color(0xFF38BDF8))
+                    Text("Cerrar", color = MaterialTheme.colorScheme.primary)
                 }
             },
-            containerColor = Color(0xFF101626),
+            containerColor = MaterialTheme.colorScheme.surface,
             tonalElevation = 8.dp
         )
     }
@@ -708,16 +738,16 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .shadow(if (isSelected) 4.dp else 1.5.dp, RoundedCornerShape(12.dp), spotColor = if (isSelected) Color(0xFF38BDF8).copy(alpha = 0.4f) else Color.Black)
+                                .shadow(if (isSelected) 4.dp else 1.5.dp, RoundedCornerShape(12.dp), spotColor = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f) else Color.Black)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(
                                     Brush.verticalGradient(
-                                        if (isSelected) listOf(Color(0xFF1E2840), Color(0xFF101626))
+                                        if (isSelected) listOf(Color(0xFF1E2840), MaterialTheme.colorScheme.surface)
                                         else listOf(Color(0xFF161C2C), Color(0xFF0D111A))
                                     )
                                 )
                                 .clickable {
-                                    AuraHaptic.click(null)
+                                    AuraHaptic.click(view)
                                     settings.setVisualizerSensitivityValue(value)
                                     showSensitivityDialog = false
                                 }
@@ -726,7 +756,7 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 text = label,
-                                color = if (isSelected) Color(0xFF38BDF8) else Color.White,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else Color.White,
                                 fontSize = 13.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                 modifier = Modifier.weight(1f)
@@ -735,7 +765,7 @@ fun SettingsScreen(
                                 Icon(
                                     imageVector = Icons.Default.Check,
                                     contentDescription = null,
-                                    tint = Color(0xFF38BDF8),
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -745,10 +775,10 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showSensitivityDialog = false }) {
-                    Text("Cerrar", color = Color(0xFF38BDF8))
+                    Text("Cerrar", color = MaterialTheme.colorScheme.primary)
                 }
             },
-            containerColor = Color(0xFF101626),
+            containerColor = MaterialTheme.colorScheme.surface,
             tonalElevation = 8.dp
         )
     }
@@ -780,16 +810,16 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .shadow(if (isSelected) 4.dp else 1.5.dp, RoundedCornerShape(12.dp), spotColor = if (isSelected) Color(0xFF38BDF8).copy(alpha = 0.4f) else Color.Black)
+                                .shadow(if (isSelected) 4.dp else 1.5.dp, RoundedCornerShape(12.dp), spotColor = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f) else Color.Black)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(
                                     Brush.verticalGradient(
-                                        if (isSelected) listOf(Color(0xFF1E2840), Color(0xFF101626))
+                                        if (isSelected) listOf(Color(0xFF1E2840), MaterialTheme.colorScheme.surface)
                                         else listOf(Color(0xFF161C2C), Color(0xFF0D111A))
                                     )
                                 )
                                 .clickable {
-                                    AuraHaptic.click(null)
+                                    AuraHaptic.click(view)
                                     currentCrossfadeSec = seconds
                                     playlistManager.setCrossfadeSeconds(seconds)
                                     crossfadeManager.crossfadeSeconds = seconds.coerceIn(1, 10)
@@ -801,7 +831,7 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 text = label,
-                                color = if (isSelected) Color(0xFF38BDF8) else Color.White,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else Color.White,
                                 fontSize = 13.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                 modifier = Modifier.weight(1f)
@@ -810,7 +840,7 @@ fun SettingsScreen(
                                 Icon(
                                     imageVector = Icons.Default.Check,
                                     contentDescription = null,
-                                    tint = Color(0xFF38BDF8),
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -820,10 +850,10 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showCrossfadeDialog = false }) {
-                    Text("Cerrar", color = Color(0xFF38BDF8))
+                    Text("Cerrar", color = MaterialTheme.colorScheme.primary)
                 }
             },
-            containerColor = Color(0xFF101626),
+            containerColor = MaterialTheme.colorScheme.surface,
             tonalElevation = 8.dp
         )
     }
@@ -851,13 +881,13 @@ private fun SettingsSectionHeader(title: String, icon: ImageVector) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = Color(0xFF38BDF8),
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(15.dp)
         )
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = title,
-            color = Color(0xFF38BDF8),
+            color = MaterialTheme.colorScheme.primary,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.8.sp
@@ -874,7 +904,7 @@ private fun SettingsGroupCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp)),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF101626)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1E293B)),
         shape = RoundedCornerShape(18.dp)
     ) {
@@ -905,6 +935,7 @@ private fun SettingsToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.5f)
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -919,7 +950,7 @@ private fun SettingsToggleRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (checked) Color(0xFF38BDF8) else Color(0xFF94A3B8),
+                tint = if (checked) MaterialTheme.colorScheme.primary else Color(0xFF94A3B8),
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -949,7 +980,7 @@ private fun SettingsToggleRow(
             enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
-                checkedTrackColor = Color(0xFF38BDF8),
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
                 uncheckedThumbColor = Color(0xFF94A3B8),
                 uncheckedTrackColor = Color(0xFF1E293B)
             )
@@ -983,7 +1014,7 @@ private fun SettingsActionRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color(0xFF38BDF8),
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -1009,11 +1040,11 @@ private fun SettingsActionRow(
 
         Box(
             modifier = Modifier
-                .shadow(3.dp, RoundedCornerShape(10.dp), spotColor = Color(0xFF38BDF8).copy(alpha = 0.35f))
+                .shadow(3.dp, RoundedCornerShape(10.dp), spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
                 .clip(RoundedCornerShape(10.dp))
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF1E2840), Color(0xFF101626))
+                        listOf(Color(0xFF1E2840), MaterialTheme.colorScheme.surface)
                     )
                 )
                 .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -1022,13 +1053,13 @@ private fun SettingsActionRow(
             if (isLoading) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(16.dp),
-                    color = Color(0xFF38BDF8),
+                    color = MaterialTheme.colorScheme.primary,
                     strokeWidth = 2.dp
                 )
             } else {
                 Text(
                     text = actionText,
-                    color = Color(0xFF38BDF8),
+                    color = MaterialTheme.colorScheme.primary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )

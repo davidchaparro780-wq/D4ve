@@ -1,7 +1,7 @@
 {
-    "versionCode": 235,
-    "versionName": "5.4.0",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.4.0/app-release.apk",
-    "changelog": "v5.4.0 Suite Misteriosa Expandida & Colores Enigmáticos Globales:\n- 🕯️ 3 Nuevas Paletas Misteriosas: Oro Abisal, Terciopelo Carmesí y Velo Astral (sumándose a Misterio Arcano, Eclipse Enigmático, Espectro Abisal y Nebulosa Misteriosa).\n- 🔮 Colores Misteriosos Globales: Descubrir, Ajustes, Biblioteca y Mini-Reproductor Glass Pill ahora adoptan fielmente la paleta misteriosa activa sin tonos azules fijos.",
+    "versionCode": 236,
+    "versionName": "5.4.1",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.4.1/app-release.apk",
+    "changelog": "v5.4.1 Corrección de Bugs en Configuración:\n- 🔙 Botón Atrás (BackHandler) corregido dentro de Ajustes.\n- 🫧 Protección anti-crash al iniciar la Burbuja Flotante y actualización automática de estado al volver de permisos.\n- 📳 Háptica corregida en todos los interruptores y botones de Configuración.\n- 🔮 Colores misteriosos dinámicos aplicados a todas las tarjetas, interruptores y modales de Ajustes.",
     "fileSizeMb": 6.58
 }
