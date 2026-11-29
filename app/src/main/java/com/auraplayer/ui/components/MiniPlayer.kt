@@ -438,11 +438,10 @@ fun MiniPlayer(
                         // Precision Progress Bar with Single Purposeful Accent (Zero-Recomposition GPU Draw)
                         val primaryCol = MaterialTheme.colorScheme.primary
                         val secondaryCol = MaterialTheme.colorScheme.secondary
-                        val progressBrush = remember(isMysterious, primaryCol, secondaryCol) {
-                            if (isMysterious) Brush.horizontalGradient(listOf(Color(0xFFB388FF), Color(0xFF00E5FF)))
-                            else Brush.horizontalGradient(listOf(primaryCol, secondaryCol))
+                        val progressBrush = remember(primaryCol, secondaryCol) {
+                            Brush.horizontalGradient(listOf(primaryCol, secondaryCol))
                         }
-                        val beaconColor = remember(isMysterious) { if (isMysterious) Color(0xFF00E5FF) else Color.White }
+                        val beaconColor = remember(isMysterious, secondaryCol) { if (isMysterious) secondaryCol else Color.White }
 
                         Canvas(
                             modifier = Modifier

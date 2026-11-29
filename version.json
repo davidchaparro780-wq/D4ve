@@ -1,7 +1,7 @@
 {
-    "versionCode": 234,
-    "versionName": "5.3.0",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.3.0/app-release.apk",
-    "changelog": "v5.3.0 Rediseño Visual & Experiencia 120Hz:\n- 🫧 Mini-Reproductor Glass Pill: Cápsula flotante translúcida con tinte dinámico de carátula y gestos.\n- 🧘 Modo Zen en el Reproductor: Oculta botones secundarios con un toque para disfrutar solo la carátula/video y controles.\n- 🎤 Letras Inmersivas: Auto-centrado suave y botón de expansión total.\n- ⚡ Carrusel Recientes y Favoritos en Biblioteca con acento dinámico.\n- 🎛️ Filtros de Fuente visibles en Descubrir (Todas, YouTube, Jamendo, Deezer, Soulseek P2P) + acceso rápido ⚙️ Soulseek.\n- ✨ Transiciones suaves con escala + resorte al abrir el reproductor.",
+    "versionCode": 235,
+    "versionName": "5.4.0",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.4.0/app-release.apk",
+    "changelog": "v5.4.0 Suite Misteriosa Expandida & Colores Enigmáticos Globales:\n- 🕯️ 3 Nuevas Paletas Misteriosas: Oro Abisal, Terciopelo Carmesí y Velo Astral (sumándose a Misterio Arcano, Eclipse Enigmático, Espectro Abisal y Nebulosa Misteriosa).\n- 🔮 Colores Misteriosos Globales: Descubrir, Ajustes, Biblioteca y Mini-Reproductor Glass Pill ahora adoptan fielmente la paleta misteriosa activa sin tonos azules fijos.",
     "fileSizeMb": 6.58
 }

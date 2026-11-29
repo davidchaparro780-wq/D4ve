@@ -290,11 +290,11 @@ fun DiscoverScreen(
                 .fillMaxSize()
                 .background(
                     if (isMysterious) {
-                        // Void esotérico para la Suite Misteriosa
+                        // Void esotérico dinámico según la paleta misteriosa activa
                         Brush.verticalGradient(
                             listOf(
-                                Color(0xFF1B0D33).copy(alpha = 0.6f),
-                                Color(0xFF070310),
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
+                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.10f),
                                 MaterialTheme.colorScheme.background,
                                 MaterialTheme.colorScheme.background
                             )

@@ -112,6 +112,33 @@ fun MysteriousThemeDialog(
             secondaryColor = Color(0xFF00F0FF),
             tertiaryColor = Color(0xFFFFB300)
         ),
+        ThemeOption(
+            key = "ABYSSAL_GOLD",
+            title = "Oro Abisal 🕯️",
+            subtitle = "Oro ritual antiguo, amatista sombría y obsidiana catedral",
+            isMysterious = true,
+            primaryColor = Color(0xFFFFD166),
+            secondaryColor = Color(0xFFC084FC),
+            tertiaryColor = Color(0xFF38BDF8)
+        ),
+        ThemeOption(
+            key = "BLOOD_VELVET",
+            title = "Terciopelo Carmesí 🩸",
+            subtitle = "Carmesí nocturno, púrpura gótico y sombra profunda",
+            isMysterious = true,
+            primaryColor = Color(0xFFFF1E42),
+            secondaryColor = Color(0xFFA855F7),
+            tertiaryColor = Color(0xFFFF758F)
+        ),
+        ThemeOption(
+            key = "ASTRAL_TEAL",
+            title = "Velo Astral 🕸️",
+            subtitle = "Turquesa espectral, índigo abisal y bruma nocturna",
+            isMysterious = true,
+            primaryColor = Color(0xFF14F1D9),
+            secondaryColor = Color(0xFF818CF8),
+            tertiaryColor = Color(0xFFC084FC)
+        ),
 
         // --- ⚡ NEÓN & CLÁSICOS ---
         ThemeOption(

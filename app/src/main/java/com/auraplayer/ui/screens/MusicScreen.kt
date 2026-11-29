@@ -1433,8 +1433,8 @@ fun MusicScreen(
                                                                     .width(96.dp)
                                                                     .clip(RoundedCornerShape(14.dp))
                                                                     .background(
-                                                                        if (isPlayingThis) dynamicAccent.copy(alpha = 0.22f)
-                                                                        else Color(0xFF111726)
+                                                                        if (isPlayingThis) dynamicAccent.copy(alpha = 0.24f)
+                                                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
                                                                     )
                                                                     .border(
                                                                         width = if (isPlayingThis) 1.2.dp else 0.8.dp,
