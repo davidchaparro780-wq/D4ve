@@ -88,6 +88,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CameraAlt
@@ -569,6 +571,7 @@ fun PlayerScreen(
     val partyLinkManager = remember { PartyLinkManager.getInstance(context) }
     var showPartyLinkDialog by remember { mutableStateOf(false) }
     var showSmartTvCastDialog by remember { mutableStateOf(false) }
+    var isZenMode by remember { mutableStateOf(false) }
     var isSavingVideoOffline by remember { mutableStateOf(false) }
     val playerActionScope = rememberCoroutineScope()
     var isBubbleActive by remember { mutableStateOf(FloatingBubbleService.isRunning) }
@@ -1217,59 +1220,87 @@ fun PlayerScreen(
                         }
                     }
 
-                    // Right: Unified Action Buttons (Favorito, Letras, Cola, Más herramientas)
+                    // Right: Unified Action Buttons (Modo Zen, Favorito, Letras, Cola, Cast, Más)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        // 1. Favorito
-                        IconButton(onClick = {
-                            AuraHaptic.heavy(view)
-                            onToggleFavorite()
-                            showHeartBurst = true
-                        }, modifier = Modifier.size(34.dp).bounceClick()) {
-                            Icon(
-                                imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                contentDescription = "Favorito",
-                                tint = if (isFavorite) Color(0xFFEC4899) else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        // 2. Letras / Visualizador Toggle
-                        IconButton(onClick = { showLyricsView = !showLyricsView }, modifier = Modifier.size(34.dp).bounceClick()) {
-                            Icon(
-                                imageVector = if (showLyricsView) Icons.Default.Album else Icons.Default.Mic,
-                                contentDescription = "Letras",
-                                tint = if (showLyricsView) Color(0xFFEC4899) else MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        // 3. Cola de Reproducción
-                        IconButton(onClick = { showQueueSheet = true }, modifier = Modifier.size(34.dp).bounceClick()) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                                contentDescription = "Cola de Reproducción",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        // 3.5 Transmitir a Smart TV (Wi-Fi DLNA / Cast)
+                        // 0. Modo Zen (Limpia distracciones dejando solo carátula y controles)
                         IconButton(
                             onClick = {
                                 AuraHaptic.click(view)
-                                showSmartTvCastDialog = true
+                                isZenMode = !isZenMode
+                                Toast.makeText(
+                                    context,
+                                    if (isZenMode) "🧘 Modo Zen activado" else "✨ Controles completos",
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             },
                             modifier = Modifier.size(34.dp).bounceClick()
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Cast,
-                                contentDescription = "Transmitir a Smart TV",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                imageVector = if (isZenMode) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = "Modo Zen",
+                                tint = if (isZenMode) activeAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(19.dp)
                             )
+                        }
+
+                        AnimatedVisibility(visible = !isZenMode) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                // 1. Favorito
+                                IconButton(onClick = {
+                                    AuraHaptic.heavy(view)
+                                    onToggleFavorite()
+                                    showHeartBurst = true
+                                }, modifier = Modifier.size(34.dp).bounceClick()) {
+                                    Icon(
+                                        imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                        contentDescription = "Favorito",
+                                        tint = if (isFavorite) Color(0xFFEC4899) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+
+                                // 2. Letras / Visualizador Toggle
+                                IconButton(onClick = { showLyricsView = !showLyricsView }, modifier = Modifier.size(34.dp).bounceClick()) {
+                                    Icon(
+                                        imageVector = if (showLyricsView) Icons.Default.Album else Icons.Default.Mic,
+                                        contentDescription = "Letras",
+                                        tint = if (showLyricsView) Color(0xFFEC4899) else MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+
+                                // 3. Cola de Reproducción
+                                IconButton(onClick = { showQueueSheet = true }, modifier = Modifier.size(34.dp).bounceClick()) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                                        contentDescription = "Cola de Reproducción",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+
+                                // 3.5 Transmitir a Smart TV (Wi-Fi DLNA / Cast)
+                                IconButton(
+                                    onClick = {
+                                        AuraHaptic.click(view)
+                                        showSmartTvCastDialog = true
+                                    },
+                                    modifier = Modifier.size(34.dp).bounceClick()
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Cast,
+                                        contentDescription = "Transmitir a Smart TV",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                            }
                         }
 
                         // 4. Más Herramientas (Audífonos, Temporizador, Confort Ocular, Aura, etc.)
@@ -2430,6 +2461,20 @@ fun PlayerScreen(
                                                     modifier = Modifier.size(16.dp)
                                                 )
                                             }
+                                            IconButton(
+                                                onClick = {
+                                                    AuraHaptic.click(view)
+                                                    isZenMode = !isZenMode
+                                                },
+                                                modifier = Modifier.size(28.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Fullscreen,
+                                                    contentDescription = "Letras inmersivas",
+                                                    tint = if (isZenMode) activeAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
                                         }
                                     }
 
@@ -2442,7 +2487,7 @@ fun PlayerScreen(
 
                                         LaunchedEffect(activeIndex) {
                                             if (activeIndex >= 0) {
-                                                listState.animateScrollToItem(activeIndex)
+                                                listState.animateScrollToItem(index = activeIndex, scrollOffset = -200)
                                             }
                                         }
 
@@ -2967,7 +3012,7 @@ fun PlayerScreen(
                 }
 
                 AnimatedVisibility(
-                    visible = !isComfortView,
+                    visible = !isComfortView && !isZenMode,
                     enter = expandVertically(animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)) + fadeIn(tween(250)),
                     exit = shrinkVertically(animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)) + fadeOut(tween(200))
                 ) {

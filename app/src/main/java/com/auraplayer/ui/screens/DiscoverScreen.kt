@@ -168,6 +168,7 @@ fun DiscoverScreen(
     var facebookInitialUrl by remember { mutableStateOf("") }
     var showRadarDialog by remember { mutableStateOf(false) }
     var showSocialDownloaderSheet by remember { mutableStateOf(false) }
+    var showSoulseekConfig by remember { mutableStateOf(false) }
 
     // When searching or viewing specific genre, BackHandler resets to Trending
     BackHandler(enabled = searchQuery.isNotBlank() || selectedGenre != "Trending") {
@@ -613,6 +614,74 @@ fun DiscoverScreen(
                             fontSize = 12.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             color = if (isSelected) Color.White else Color(0xFF94A3B8)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // 3.5 Source Filter Chips (Todas, YouTube, Jamendo, Deezer, Soulseek P2P + Config)
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items(sourceFilters, key = { it.first }) { (sourceKey, sourceLabel) ->
+                    val isSelected = selectedSource == sourceKey
+                    val chipAccent = when (sourceKey) {
+                        "Soulseek" -> Color(0xFF06B6D4)
+                        "YouTube" -> Color(0xFFEF4444)
+                        "Jamendo" -> Color(0xFF8B5CF6)
+                        "Deezer" -> Color(0xFF3B82F6)
+                        else -> Color(0xFF38BDF8)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (isSelected) chipAccent.copy(alpha = 0.24f)
+                                else Color(0xFF101626)
+                            )
+                            .border(
+                                width = if (isSelected) 1.dp else 0.7.dp,
+                                color = if (isSelected) chipAccent else Color.White.copy(alpha = 0.1f),
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            .clickable {
+                                AuraHaptic.tick(view)
+                                selectedSource = sourceKey
+                                if (searchQuery.isNotBlank()) {
+                                    executeSearch()
+                                }
+                            }
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = sourceLabel,
+                            fontSize = 11.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) chipAccent else Color(0xFF94A3B8)
+                        )
+                    }
+                }
+                item(key = "soulseek_cfg_btn") {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFF101626))
+                            .border(0.7.dp, Color(0xFF06B6D4).copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                            .clickable {
+                                AuraHaptic.click(view)
+                                showSoulseekConfig = true
+                            }
+                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = "⚙️ Soulseek",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF06B6D4)
                         )
                     }
                 }
@@ -1087,6 +1156,12 @@ fun DiscoverScreen(
             onPlayTrackNow = { completedTrack ->
                 onPreviewTrack(completedTrack)
             }
+        )
+    }
+
+    if (showSoulseekConfig) {
+        com.auraplayer.ui.components.SoulseekConfigDialog(
+            onDismiss = { showSoulseekConfig = false }
         )
     }
 

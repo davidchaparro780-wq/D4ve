@@ -3080,20 +3080,23 @@ fun AuraApp(
     }
 }
 
-    // Animated Fullscreen Audio Player Screen (Slides up smoothly with spring physics)
+    // Animated Fullscreen Audio Player Screen (Smooth 120Hz spring expansion + slide)
     AnimatedVisibility(
         visible = showPlayerScreen && currentMedia != null,
         enter = slideInVertically(
-            initialOffsetY = { it },
+            initialOffsetY = { it / 2 },
             animationSpec = spring(
-                dampingRatio = Spring.DampingRatioLowBouncy,
-                stiffness = Spring.StiffnessLow
+                dampingRatio = 0.82f,
+                stiffness = Spring.StiffnessMediumLow
             )
-        ) + fadeIn(animationSpec = tween(250)),
+        ) + scaleIn(
+            initialScale = 0.94f,
+            animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+        ) + fadeIn(animationSpec = tween(220)),
         exit = slideOutVertically(
-            targetOffsetY = { it },
-            animationSpec = tween(250)
-        ) + fadeOut(animationSpec = tween(200))
+            targetOffsetY = { it / 2 },
+            animationSpec = tween(220)
+        ) + scaleOut(targetScale = 0.96f, animationSpec = tween(200)) + fadeOut(animationSpec = tween(180))
     ) {
         currentMedia?.let { media ->
             val isFav = favoritesTrigger.let { favoritesManager.isFavorite(media.id) }

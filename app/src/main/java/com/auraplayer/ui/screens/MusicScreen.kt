@@ -178,6 +178,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.auraplayer.util.DynamicArtworkTheme
 import coil.request.ImageRequest
 import androidx.compose.material.icons.filled.Settings
 import com.auraplayer.data.model.MediaModel
@@ -1383,6 +1384,111 @@ fun MusicScreen(
                                                             fontWeight = FontWeight.Bold,
                                                             color = Color.White
                                                         )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (searchQuery.isBlank() && !isSelectionMode) {
+                                        item(key = "quick_access_shelf") {
+                                            val quickShelfSongs = remember(songs, favoriteSongs) {
+                                                val byId = songs.associateBy { it.id }
+                                                val recents = playlistManager.getRecentlyPlayedIds().mapNotNull { byId[it] }
+                                                (recents + favoriteSongs).distinctBy { it.id }.take(10)
+                                            }
+                                            if (quickShelfSongs.isNotEmpty()) {
+                                                val dynamicAccent = DynamicArtworkTheme.current?.accent ?: themePrimary
+                                                Column(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(top = 4.dp, bottom = 10.dp)
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Text(
+                                                            text = "⚡ Recientes y Favoritos",
+                                                            fontSize = 13.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = Color.White
+                                                        )
+                                                        Text(
+                                                            text = "${quickShelfSongs.size} pistas",
+                                                            fontSize = 11.sp,
+                                                            color = dynamicAccent
+                                                        )
+                                                    }
+                                                    LazyRow(
+                                                        contentPadding = PaddingValues(horizontal = 16.dp),
+                                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                    ) {
+                                                        items(quickShelfSongs, key = { "shelf_${it.id}" }) { shelfSong ->
+                                                            val isPlayingThis = currentMedia?.id == shelfSong.id
+                                                            Column(
+                                                                modifier = Modifier
+                                                                    .width(96.dp)
+                                                                    .clip(RoundedCornerShape(14.dp))
+                                                                    .background(
+                                                                        if (isPlayingThis) dynamicAccent.copy(alpha = 0.22f)
+                                                                        else Color(0xFF111726)
+                                                                    )
+                                                                    .border(
+                                                                        width = if (isPlayingThis) 1.2.dp else 0.8.dp,
+                                                                        color = if (isPlayingThis) dynamicAccent else Color.White.copy(alpha = 0.08f),
+                                                                        shape = RoundedCornerShape(14.dp)
+                                                                    )
+                                                                    .clickable {
+                                                                        AuraHaptic.click(view)
+                                                                        onSongClick(shelfSong)
+                                                                    }
+                                                                    .padding(6.dp)
+                                                            ) {
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .fillMaxWidth()
+                                                                        .height(82.dp)
+                                                                        .clip(RoundedCornerShape(10.dp))
+                                                                        .background(Color(0xFF1A2236)),
+                                                                    contentAlignment = Alignment.Center
+                                                                ) {
+                                                                    if (shelfSong.artworkUri != null) {
+                                                                        AsyncImage(
+                                                                            model = shelfSong.artworkUri,
+                                                                            contentDescription = shelfSong.title,
+                                                                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                                                            modifier = Modifier.fillMaxSize()
+                                                                        )
+                                                                    } else {
+                                                                        Icon(
+                                                                            imageVector = Icons.Default.MusicNote,
+                                                                            contentDescription = null,
+                                                                            tint = dynamicAccent,
+                                                                            modifier = Modifier.size(28.dp)
+                                                                        )
+                                                                    }
+                                                                }
+                                                                Spacer(modifier = Modifier.height(5.dp))
+                                                                Text(
+                                                                    text = shelfSong.title,
+                                                                    fontSize = 11.sp,
+                                                                    fontWeight = FontWeight.SemiBold,
+                                                                    color = if (isPlayingThis) dynamicAccent else Color.White,
+                                                                    maxLines = 1,
+                                                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                                                )
+                                                                Text(
+                                                                    text = shelfSong.artist,
+                                                                    fontSize = 10.sp,
+                                                                    color = Color.White.copy(alpha = 0.6f),
+                                                                    maxLines = 1,
+                                                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                                                )
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }

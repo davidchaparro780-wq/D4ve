@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.auraplayer.audio.AuraHaptic
 import com.auraplayer.data.model.MediaModel
+import com.auraplayer.util.DynamicArtworkTheme
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -159,18 +160,39 @@ fun MiniPlayer(
                     }
                 }
 
-                // Precision Floating Dock Mini Player Card with Real-time Spring Drag Offset
+                val artworkPalette = DynamicArtworkTheme.current
+                val pillTint = if (isMysterious) {
+                    Color(0xE6110822)
+                } else {
+                    Color(0xE60B1120)
+                }
+                val glassGlowColor = if (isMysterious) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    artworkPalette?.accent ?: MaterialTheme.colorScheme.primary
+                }
+
+                // Precision Floating Glass Pill Mini Player with Real-time Spring Drag Offset
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .offset { IntOffset(dragOffsetX.value.roundToInt(), 0) }
                         .shadow(
-                            elevation = 14.dp,
-                            shape = RoundedCornerShape(22.dp),
-                            spotColor = if (isMysterious) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else Color.Black.copy(alpha = 0.65f),
-                            ambientColor = Color.Black.copy(alpha = 0.5f)
+                            elevation = 18.dp,
+                            shape = RoundedCornerShape(28.dp),
+                            spotColor = glassGlowColor.copy(alpha = if (isPlaying) 0.55f else 0.35f),
+                            ambientColor = Color.Black.copy(alpha = 0.55f)
                         )
-                        .clip(RoundedCornerShape(22.dp))
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    glassGlowColor.copy(alpha = 0.22f),
+                                    Color(0xE60A101E),
+                                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f)
+                                )
+                            )
+                        )
                         .border(
                             width = if (isMysterious) 1.2.dp else 1.dp,
                             brush = if (isMysterious) {
@@ -186,17 +208,17 @@ fun MiniPlayer(
                             } else if (isPlaying) {
                                 Brush.linearGradient(
                                     listOf(
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-                                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f),
-                                        Color.White.copy(alpha = 0.12f)
+                                        glassGlowColor.copy(alpha = 0.55f),
+                                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.30f),
+                                        Color.White.copy(alpha = 0.16f)
                                     )
                                 )
                             } else {
                                 Brush.linearGradient(
-                                    listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.06f))
+                                    listOf(Color.White.copy(alpha = 0.15f), Color.White.copy(alpha = 0.06f))
                                 )
                             },
-                            shape = RoundedCornerShape(22.dp)
+                            shape = RoundedCornerShape(28.dp)
                         )
                         .semantics {
                             contentDescription = "Reproductor mini: ${currentMedia.title} de ${currentMedia.artist}. Toca para abrir el reproductor completo."
@@ -248,7 +270,7 @@ fun MiniPlayer(
                         },
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp,
-                    color = if (isMysterious) Color(0xFF110822) else Color(0xFF0F1524)
+                    color = Color.Transparent
                 ) {
                     Column {
                         Row(
