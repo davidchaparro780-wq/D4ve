@@ -138,20 +138,25 @@ fun SettingsScreen(
         onDismiss()
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.background
+    androidx.compose.material3.Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                            MaterialTheme.colorScheme.background,
+                            MaterialTheme.colorScheme.background
+                        )
                     )
                 )
-            )
-            .statusBarsPadding()
-    ) {
+                .statusBarsPadding()
+        ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Header Top Bar
             Row(
@@ -632,6 +637,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(24.dp))
                 }
             }
+        }
         }
     }
 

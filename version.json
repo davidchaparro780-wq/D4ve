@@ -1,7 +1,7 @@
 {
-    "versionCode": 236,
-    "versionName": "5.4.1",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.4.1/app-release.apk",
-    "changelog": "v5.4.1 Corrección de Bugs en Configuración:\n- 🔙 Botón Atrás (BackHandler) corregido dentro de Ajustes.\n- 🫧 Protección anti-crash al iniciar la Burbuja Flotante y actualización automática de estado al volver de permisos.\n- 📳 Háptica corregida en todos los interruptores y botones de Configuración.\n- 🔮 Colores misteriosos dinámicos aplicados a todas las tarjetas, interruptores y modales de Ajustes.",
+    "versionCode": 237,
+    "versionName": "5.4.2",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.4.2/app-release.apk",
+    "changelog": "v5.4.2 Fix Fondo Opaco en Configuración:\n- 🛡️ Se corrigió el fondo translúcido de Configuración para que no se transparente la pantalla de música detrás.",
     "fileSizeMb": 6.58
 }
