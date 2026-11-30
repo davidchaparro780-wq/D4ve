@@ -207,6 +207,7 @@ fun DiscoverScreen(
     )
 
     var searchJob by remember { mutableStateOf<Job?>(null) }
+    val searchHistory = remember { com.auraplayer.data.repository.SearchHistoryManager.getInstance(context) }
 
     fun runSearch() {
         searchJob?.cancel()
@@ -250,6 +251,7 @@ fun DiscoverScreen(
             showFacebookDialog = true
             return
         }
+        searchHistory.addQuery(searchQuery)
         runSearch()
     }
 
@@ -691,6 +693,53 @@ fun DiscoverScreen(
             }
 
             Spacer(modifier = Modifier.height(6.dp))
+
+            if (searchQuery.isBlank() && searchHistory.historyList.isNotEmpty()) {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items(searchHistory.historyList, key = { "hist_$it" }) { q ->
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                                .border(0.6.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                                .clickable {
+                                    AuraHaptic.tick(view)
+                                    searchQuery = q
+                                    executeSearch()
+                                }
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "🕒 $q",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+                            )
+                        }
+                    }
+                    item(key = "clear_hist_btn") {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.White.copy(alpha = 0.06f))
+                                .clickable {
+                                    AuraHaptic.click(view)
+                                    searchHistory.clear()
+                                }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "✕",
+                                fontSize = 11.sp,
+                                color = Color(0xFF94A3B8)
+                            )
+                        }
+                    }
+                }
+            }
 
             // 4. Compact Results & Batch Download Action Bar (Replaces bulky 80dp box)
             if (!isLoading && trackList.isNotEmpty()) {

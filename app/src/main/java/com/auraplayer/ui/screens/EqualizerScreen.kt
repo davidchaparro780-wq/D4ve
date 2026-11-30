@@ -124,13 +124,21 @@ fun EqualizerScreen(
         )
     }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(atmosphericGradient)
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .background(themeBackground)
     ) {
+        if (com.auraplayer.ui.theme.isMysteriousAccent(playlistManager.getThemeAccent())) {
+            com.auraplayer.ui.components.MysteriousAtmosphereLayer(intensity = 0.8f)
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(atmosphericGradient)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp)
+        ) {
         // Master Toggle Card
         Card(
             modifier = Modifier
@@ -1101,5 +1109,6 @@ fun EqualizerScreen(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+    }
     }
 }

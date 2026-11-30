@@ -1,7 +1,7 @@
 {
-    "versionCode": 239,
-    "versionName": "5.6.0",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.6.0/app-release.apk",
-    "changelog": "v5.6.0 Crossfade Real A/B, Carátula 3D, Widget Misterioso & ViewModels:\n- 🎚️ Crossfade Real con Doble Deck (A/B): Mezcla real superpuesta entre la canción saliente y la entrante.\n- 🪩 Carátula Deslizable 3D: Perspectiva y escala fluida al deslizar para cambiar de pista.\n- 🧩 Widget de Escritorio Misterioso: Fondo obsidiana amatista y símbolo rúnico cuando usas temas misteriosos.\n- ⚡ ViewModels conectados (`PlayerViewModel` y `LibraryViewModel`) + nuevos tests unitarios.",
+    "versionCode": 240,
+    "versionName": "5.7.0",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.7.0/app-release.apk",
+    "changelog": "v5.7.0 Radio Mix Inteligente, Tarjetas Obsidian Glass & Historial Rápido:\n- 📻 Radio Mix Inteligente: Genera en 1 toque una cola continua con pistas similares de tu biblioteca.\n- 🔮 Tarjetas Obsidian Glass Dinámicas en Biblioteca: Cada tarjeta adopta fielmente tu paleta misteriosa activa.\n- 🕒 Historial de Búsquedas Rápidas en Descubrir con chips interactivos.\n- 🌫️ Atmósfera Arcana Viva extendida también al Ecualizador.",
     "fileSizeMb": 6.62
 }

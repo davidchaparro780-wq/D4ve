@@ -3368,6 +3368,63 @@ fun PlayerScreen(
                         )
                     )
 
+                    // Radio Inteligente de la Canción Actual
+                    FilterChip(
+                        selected = false,
+                        onClick = {
+                            AuraHaptic.click(view)
+                            playerActionScope.launch {
+                                val allLocal = withContext(Dispatchers.IO) {
+                                    com.auraplayer.data.repository.MediaRepository(context).loadAudioFiles()
+                                }
+                                val radioSongs = allLocal
+                                    .filter { it.id != currentMedia.id }
+                                    .sortedByDescending { candidate ->
+                                        var score = kotlin.random.Random.nextInt(0, 20)
+                                        if (candidate.artist.equals(currentMedia.artist, ignoreCase = true)) score += 50
+                                        if (candidate.album.equals(currentMedia.album, ignoreCase = true)) score += 30
+                                        if (kotlin.math.abs(candidate.duration - currentMedia.duration) <= 35_000L) score += 15
+                                        score
+                                    }
+                                    .take(25)
+                                val ctrl = MainActivity.activeController
+                                if (ctrl != null && radioSongs.isNotEmpty()) {
+                                    val curIdx = ctrl.currentMediaItemIndex.coerceAtLeast(0)
+                                    val items = radioSongs.map { song ->
+                                        androidx.media3.common.MediaItem.Builder()
+                                            .setMediaId(song.id.toString())
+                                            .setUri(song.uri)
+                                            .setMediaMetadata(
+                                                androidx.media3.common.MediaMetadata.Builder()
+                                                    .setTitle(song.title)
+                                                    .setArtist(song.artist)
+                                                    .setAlbumTitle(song.album)
+                                                    .setArtworkUri(song.artworkUri)
+                                                    .build()
+                                            )
+                                            .build()
+                                    }
+                                    if (curIdx + 1 <= ctrl.mediaItemCount) {
+                                        ctrl.replaceMediaItems(curIdx + 1, ctrl.mediaItemCount, items)
+                                    }
+                                    Toast.makeText(context, "📻 Radio de '${currentMedia.title}' activada (${radioSongs.size} pistas)", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    Toast.makeText(context, "No hay suficientes pistas para generar radio", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
+                        label = {
+                            Text(
+                                text = "📻 Radio Mix",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            labelColor = activeAccent
+                        )
+                    )
+
                     // Oráculo Arcano DaVE Chip
                     FilterChip(
                         selected = false,

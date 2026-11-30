@@ -3153,25 +3153,36 @@ fun SongListItem(
     onSwipePlayNext: (() -> Unit)? = null,
     onSwipeToggleFavorite: (() -> Unit)? = null
 ) {
+    val mystPrimary = MaterialTheme.colorScheme.primary
+    val mystSecondary = MaterialTheme.colorScheme.secondary
+    val mystSurface = MaterialTheme.colorScheme.surface
+    val mystSurfaceVar = MaterialTheme.colorScheme.surfaceVariant
+    val dynamicMystSelectedBrush = remember(mystPrimary, mystSurfaceVar, mystSurface) {
+        Brush.verticalGradient(listOf(mystPrimary.copy(alpha = 0.24f), mystSurfaceVar.copy(alpha = 0.94f), mystSurface.copy(alpha = 0.96f)))
+    }
+    val dynamicMystUnselectedBrush = remember(mystSurfaceVar, mystSurface) {
+        Brush.verticalGradient(listOf(mystSurfaceVar.copy(alpha = 0.52f), mystSurface.copy(alpha = 0.92f)))
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 3.5.dp)
             .clip(RoundedCornerShape(16.dp))
                 .border(
-                    width = if (isSelected) (if (isMysterious) 1.2.dp else 1.dp) else 0.5.dp,
+                    width = if (isSelected) (if (isMysterious) 1.2.dp else 1.dp) else 0.6.dp,
                     color = if (isSelected) {
-                        if (isMysterious) Color(0xFF00E5FF).copy(alpha = 0.75f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                        if (isMysterious) mystSecondary.copy(alpha = 0.78f) else mystPrimary.copy(alpha = 0.65f)
                     } else {
-                        if (isMysterious) Color(0xFFB388FF).copy(alpha = 0.18f) else Color(0x18FFFFFF)
+                        if (isMysterious) mystPrimary.copy(alpha = 0.20f) else Color(0x18FFFFFF)
                     },
                     shape = RoundedCornerShape(16.dp)
                 )
                 .background(
                     if (isSelected) {
-                        if (isMysterious) SongItemBgMystSelected else SongItemBgSelected
+                        if (isMysterious) dynamicMystSelectedBrush else SongItemBgSelected
                     } else {
-                        if (isMysterious) SongItemBgMystUnselected else SongItemBgUnselected
+                        if (isMysterious) dynamicMystUnselectedBrush else SongItemBgUnselected
                     }
                 )
                 .combinedClickable(
@@ -3188,7 +3199,7 @@ fun SongListItem(
                         .height(30.dp)
                         .clip(RoundedCornerShape(4.dp))
                         .background(
-                            if (isMysterious) Color(0xFF00E5FF) else MaterialTheme.colorScheme.primary
+                            if (isMysterious) mystSecondary else mystPrimary
                         )
                 )
                 Spacer(modifier = Modifier.width(8.dp))
