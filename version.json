@@ -1,7 +1,7 @@
 {
-    "versionCode": 240,
-    "versionName": "5.7.0",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.7.0/app-release.apk",
-    "changelog": "v5.7.0 Radio Mix Inteligente, Tarjetas Obsidian Glass & Historial Rápido:\n- 📻 Radio Mix Inteligente: Genera en 1 toque una cola continua con pistas similares de tu biblioteca.\n- 🔮 Tarjetas Obsidian Glass Dinámicas en Biblioteca: Cada tarjeta adopta fielmente tu paleta misteriosa activa.\n- 🕒 Historial de Búsquedas Rápidas en Descubrir con chips interactivos.\n- 🌫️ Atmósfera Arcana Viva extendida también al Ecualizador.",
+    "versionCode": 241,
+    "versionName": "5.8.0",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.8.0/app-release.apk",
+    "changelog": "v5.8.0 Descarga Instantánea Soulseek, Ecualizador Obsidian & Video Misterioso:\n- ⚡ Descarga Directa 1-Toque en Soulseek: Descarga archivos FLAC/MP3 directo sin pasar por el selector de video de YouTube.\n- 🎛️ Ecualizador Obsidian Glass con colores dinámicos de tu tema misterioso activo.\n- 🎬 Pestaña de Videos con Atmósfera Arcana Viva y badges dinámicos.",
     "fileSizeMb": 6.62
 }

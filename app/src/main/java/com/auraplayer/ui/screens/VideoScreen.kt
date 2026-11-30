@@ -265,20 +265,32 @@ fun VideoScreen(
         }
     }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.08f),
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.background
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        val isMyst = remember {
+            val accent = try { com.auraplayer.data.repository.PlaylistManager(context).getThemeAccent() } catch (_: Exception) { "MYSTIC_OBSIDIAN" }
+            com.auraplayer.ui.theme.isMysteriousAccent(accent)
+        }
+        if (isMyst) {
+            com.auraplayer.ui.components.MysteriousAtmosphereLayer(intensity = 0.8f)
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                            MaterialTheme.colorScheme.secondary.copy(alpha = 0.08f),
+                            Color.Transparent,
+                            Color.Transparent
+                        )
                     )
                 )
-            )
-    ) {
+        ) {
         // Top Header Bar with Vault Button
         Row(
             modifier = Modifier
@@ -763,7 +775,7 @@ fun VideoScreen(
                                         text = video.formattedDuration,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF38BDF8)
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
@@ -801,6 +813,7 @@ fun VideoScreen(
                 }
             }
         }
+    }
     }
 
     // WhatsApp Status Saver Dialog

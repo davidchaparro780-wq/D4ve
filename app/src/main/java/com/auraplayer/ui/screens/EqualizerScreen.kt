@@ -557,8 +557,18 @@ fun EqualizerScreen(
                     .clip(RoundedCornerShape(20.dp))
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color(0xFF1E2842), Color(0xFF101626))
+                            listOf(
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+                            )
                         )
+                    )
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.linearGradient(
+                            listOf(themePrimary.copy(alpha = 0.30f), themeSecondary.copy(alpha = 0.14f))
+                        ),
+                        shape = RoundedCornerShape(20.dp)
                     ),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent)

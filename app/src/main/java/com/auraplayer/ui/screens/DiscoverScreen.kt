@@ -1179,6 +1179,15 @@ fun DiscoverScreen(
                             onDownload = {
                                 if (!track.isDownloadable) {
                                     Toast.makeText(context, "⚠️ Esta pista es una muestra de 30s. Filtra por Jamendo o YouTube para canciones completas.", Toast.LENGTH_LONG).show()
+                                } else if (track.source == "Soulseek") {
+                                    Toast.makeText(context, "⚡ Descargando de Soulseek (${track.format})...", Toast.LENGTH_SHORT).show()
+                                    scope.launch {
+                                        downloadEngine.downloadTrack(
+                                            track = track,
+                                            onComplete = { onDownloadComplete() },
+                                            onError = { msg -> Toast.makeText(context, "⚠️ $msg", Toast.LENGTH_SHORT).show() }
+                                        )
+                                    }
                                 } else {
                                     trackForDownloadChoice = track
                                 }
