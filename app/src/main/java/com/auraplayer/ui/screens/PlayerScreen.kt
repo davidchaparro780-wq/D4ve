@@ -2757,7 +2757,7 @@ fun PlayerScreen(
                         Text(
                             text = artistDisplay,
                             fontSize = 13.sp,
-                            color = if (isMysteriousTheme || centerVisualizerMode == 7) Color(0xFFD8B4FE) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                            color = if (isMysteriousTheme || centerVisualizerMode == 7) MaterialTheme.colorScheme.secondary.copy(alpha = 0.88f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center

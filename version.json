@@ -1,7 +1,7 @@
 {
-    "versionCode": 242,
-    "versionName": "5.8.1",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.8.1/app-release.apk",
-    "changelog": "v5.8.1 Corrección de Bugs:\n- 🎚️ Crossfade A/B: Evita auto-crossfade cuando Repeat One está activo y limpia el deck secundario al saltar manualmente de pista.\n- 🔎 Soulseek P2P: Corregida condición de carrera (`ConcurrentModificationException`) en hilos de búsqueda distribuida.\n- 🎬 VideoScreen: Actualización reactiva del tema misterioso al cambiar paleta sin reiniciar.",
+    "versionCode": 243,
+    "versionName": "5.9.0",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.9.0/app-release.apk",
+    "changelog": "v5.9.0 Bóveda Misteriosa, Exportación M3U8 & Detalles Dinámicos:\n- 🔐 Bóveda Privada con colores misteriosos dinámicos en pantalla de PIN y avisos.\n- 🔮 Subtítulo de Artista/Álbum en PlayerScreen sincronizado con el color secundario del tema misterioso.\n- 📂 Exportador estándar `.m3u8` en `PlaylistManager` para respaldar y compartir playlists.",
     "fileSizeMb": 6.62
 }

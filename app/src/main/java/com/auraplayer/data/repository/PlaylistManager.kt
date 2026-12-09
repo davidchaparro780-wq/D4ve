@@ -316,4 +316,37 @@ class PlaylistManager(context: Context) {
     fun setDownloadQuality(quality: String) {
         prefs.edit().putString("download_quality", quality).apply()
     }
+
+    fun buildM3u8Content(playlist: Playlist, allSongs: List<com.auraplayer.data.model.MediaModel>): String {
+        val byId = allSongs.associateBy { it.id }
+        val sb = StringBuilder("#EXTM3U\n#PLAYLIST:${playlist.name}\n")
+        playlist.songIds.forEach { id ->
+            val song = byId[id] ?: return@forEach
+            val sec = (song.duration / 1000L).coerceAtLeast(0L)
+            sb.append("#EXTINF:$sec,${song.artist} - ${song.title}\n")
+            sb.append("${song.path.ifBlank { song.uri.toString() }}\n")
+        }
+        return sb.toString()
+    }
+
+    fun exportPlaylistToM3u8(
+        context: Context,
+        playlist: Playlist,
+        allSongs: List<com.auraplayer.data.model.MediaModel>
+    ): java.io.File? {
+        return try {
+            val dir = java.io.File(
+                android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MUSIC),
+                "DaVEPlayer/Playlists"
+            ).apply { mkdirs() }
+            val safeName = playlist.name.replace(Regex("[^a-zA-Z0-9._\\- ]"), "_").ifBlank { "playlist" }
+            val outFile = java.io.File(dir, "$safeName.m3u8")
+            outFile.writeText(buildM3u8Content(playlist, allSongs), Charsets.UTF_8)
+            android.media.MediaScannerConnection.scanFile(context, arrayOf(outFile.absolutePath), null, null)
+            outFile
+        } catch (t: Throwable) {
+            AppLog.w(TAG, "Error exportando M3U8: ${t.message}")
+            null
+        }
+    }
 }
