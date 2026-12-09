@@ -270,7 +270,8 @@ fun VideoScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        val isMyst = remember {
+        val primaryKey = MaterialTheme.colorScheme.primary
+        val isMyst = remember(primaryKey) {
             val accent = try { com.auraplayer.data.repository.PlaylistManager(context).getThemeAccent() } catch (_: Exception) { "MYSTIC_OBSIDIAN" }
             com.auraplayer.ui.theme.isMysteriousAccent(accent)
         }

@@ -200,7 +200,7 @@ class SoulseekRepository(private val context: Context? = null) {
 
             // Accept incoming PierceFirewall connections in background while listening for ConnectToPeer
             val searchDeadline = System.currentTimeMillis() + 6500
-            val workerThreads = mutableListOf<Thread>()
+            val workerThreads = CopyOnWriteArrayList<Thread>()
 
             val acceptThread = Thread {
                 while (System.currentTimeMillis() < searchDeadline && results.size < limit * 2) {

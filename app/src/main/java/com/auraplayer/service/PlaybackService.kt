@@ -39,6 +39,7 @@ class PlaybackService : MediaLibraryService() {
     lateinit var player: ExoPlayer
     private var crossfadeDeckPlayer: ExoPlayer? = null
     private var isOverlapActive = false
+    private var isPerformingCrossfadeHandoff = false
     private var overlapSourceMediaId: String? = null
 
     companion object {
@@ -127,11 +128,12 @@ class PlaybackService : MediaLibraryService() {
 
         player.addListener(object : androidx.media3.common.Player.Listener {
             override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
-                if (isOverlapActive && reason != androidx.media3.common.Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) {
+                if (isOverlapActive && !isPerformingCrossfadeHandoff) {
                     isOverlapActive = false
                     overlapSourceMediaId = null
                     try { crossfadeDeckPlayer?.stop() } catch (_: Exception) {}
                 }
+                isPerformingCrossfadeHandoff = false
                 EqualizerManager.instance.setReplayGainEnabled(playlistManager.isReplayGainEnabled())
                 com.auraplayer.audio.LoudnessNormalizerManager.getInstance(this@PlaybackService).applyLoudness()
                 val st = com.auraplayer.audio.SilenceTrimmerManager.getInstance(this@PlaybackService)
@@ -196,7 +198,12 @@ class PlaybackService : MediaLibraryService() {
                 val sleepFade = SleepTimerManager.globalFadeFactor
                 val effectiveFactor = (spatialFactor * sleepFade).coerceIn(0.0f, 1.0f)
 
-                if (crossfadeSec > 0 && player.duration > 15_000L && player.hasNextMediaItem()) {
+                if (crossfadeSec > 0 &&
+                    player.duration > 15_000L &&
+                    player.repeatMode != androidx.media3.common.Player.REPEAT_MODE_ONE &&
+                    player.hasNextMediaItem() &&
+                    player.nextMediaItemIndex != player.currentMediaItemIndex
+                ) {
                     val crossfadeMs = crossfadeSec * 1000L
                     val remainingMs = (player.duration - player.currentPosition).coerceAtLeast(0L)
                     val currentId = player.currentMediaItem?.mediaId
@@ -228,6 +235,7 @@ class PlaybackService : MediaLibraryService() {
                                 deck.pause()
                                 deck.stop()
                                 if (nextIdx in 0 until player.mediaItemCount) {
+                                    isPerformingCrossfadeHandoff = true
                                     player.seekTo(nextIdx, deckPos)
                                 }
                                 player.volume = effectiveFactor

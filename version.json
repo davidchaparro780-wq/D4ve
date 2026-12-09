@@ -1,7 +1,7 @@
 {
-    "versionCode": 241,
-    "versionName": "5.8.0",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.8.0/app-release.apk",
-    "changelog": "v5.8.0 Descarga Instantánea Soulseek, Ecualizador Obsidian & Video Misterioso:\n- ⚡ Descarga Directa 1-Toque en Soulseek: Descarga archivos FLAC/MP3 directo sin pasar por el selector de video de YouTube.\n- 🎛️ Ecualizador Obsidian Glass con colores dinámicos de tu tema misterioso activo.\n- 🎬 Pestaña de Videos con Atmósfera Arcana Viva y badges dinámicos.",
+    "versionCode": 242,
+    "versionName": "5.8.1",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.8.1/app-release.apk",
+    "changelog": "v5.8.1 Corrección de Bugs:\n- 🎚️ Crossfade A/B: Evita auto-crossfade cuando Repeat One está activo y limpia el deck secundario al saltar manualmente de pista.\n- 🔎 Soulseek P2P: Corregida condición de carrera (`ConcurrentModificationException`) en hilos de búsqueda distribuida.\n- 🎬 VideoScreen: Actualización reactiva del tema misterioso al cambiar paleta sin reiniciar.",
     "fileSizeMb": 6.62
 }
