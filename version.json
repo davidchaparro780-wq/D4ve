@@ -1,7 +1,7 @@
 {
-    "versionCode": 243,
-    "versionName": "5.9.0",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.9.0/app-release.apk",
-    "changelog": "v5.9.0 Bóveda Misteriosa, Exportación M3U8 & Detalles Dinámicos:\n- 🔐 Bóveda Privada con colores misteriosos dinámicos en pantalla de PIN y avisos.\n- 🔮 Subtítulo de Artista/Álbum en PlayerScreen sincronizado con el color secundario del tema misterioso.\n- 📂 Exportador estándar `.m3u8` en `PlaylistManager` para respaldar y compartir playlists.",
-    "fileSizeMb": 6.62
+    "versionCode": 244,
+    "versionName": "5.10.0",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.10.0/app-release.apk",
+    "changelog": "DaVE 5.10.0\n- Soulseek P2P con búsqueda, chat privado y carpetas compartidas.\n- Cola de descargas con reanudación. Las descargas pendientes se restauran en pausa.\n- Mejoras de M3U8 y correcciones en la bóveda y la reproducción.\nUsa una contraseña exclusiva para Soulseek. El protocolo envía las credenciales sin cifrado.",
+    "fileSizeMb": 6.23
 }
