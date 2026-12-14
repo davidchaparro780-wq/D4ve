@@ -14,6 +14,7 @@ class DaVEApplication : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        com.auraplayer.diagnostics.Diagnostics.install(this)
         try {
             // Crear canal de notificación de actualizaciones
             UpdateNotificationHelper.createNotificationChannel(this)

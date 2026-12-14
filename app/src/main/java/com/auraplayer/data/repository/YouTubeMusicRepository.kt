@@ -44,9 +44,11 @@ class YouTubeMusicRepository {
         if (query.isBlank()) return@withContext emptyList()
         val list = mutableListOf<OnlineTrack>()
 
+        var request: HttpURLConnection? = null
         try {
             val url = URL("https://www.youtube.com/youtubei/v1/search")
             val connection = (url.openConnection() as HttpURLConnection).apply {
+                request = this
                 connectTimeout = 8000
                 readTimeout = 8000
                 requestMethod = "POST"
@@ -70,7 +72,7 @@ class YouTubeMusicRepository {
             connection.outputStream.use { it.write(payload.toString().toByteArray()) }
 
             if (connection.responseCode == 200) {
-                val jsonStr = connection.inputStream.bufferedReader().use { it.readText() }
+                val jsonStr = connection.inputStream.bufferedReader().use { it.readVideoResponse() }
                 val root = JSONObject(jsonStr)
                 val sections = root.optJSONObject("contents")
                     ?.optJSONObject("twoColumnSearchResultsRenderer")
@@ -143,8 +145,12 @@ class YouTubeMusicRepository {
                     }
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLog.e(TAG, "Fallo en la petición de búsqueda de YouTube Music", e)
+        } finally {
+            request?.disconnect()
         }
         list
     }
@@ -179,7 +185,7 @@ class YouTubeMusicRepository {
                 requestMethod = "GET"
             }
             if (conn.responseCode == 200) {
-                val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                val json = JSONObject(conn.inputStream.bufferedReader().use { it.readVideoResponse() })
                 val cList = json.optJSONArray("cobaltInstances")
                 if (cList != null && cList.length() > 0) {
                     val list = mutableListOf<String>()
@@ -293,7 +299,7 @@ class YouTubeMusicRepository {
                     setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
                 }
                 if (conn.responseCode == 200) {
-                    val resp = conn.inputStream.bufferedReader().use { it.readText() }
+                    val resp = conn.inputStream.bufferedReader().use { it.readVideoResponse() }
                     val root = JSONObject(resp)
                     val formats = root.optJSONArray("adaptiveFormats") ?: root.optJSONArray("formatStreams")
                     if (formats != null) {
@@ -446,7 +452,7 @@ class YouTubeMusicRepository {
                     setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
                 }
                 if (conn.responseCode == 200) {
-                    val resp = conn.inputStream.bufferedReader().use { it.readText() }
+                    val resp = conn.inputStream.bufferedReader().use { it.readVideoResponse() }
                     val root = JSONObject(resp)
                     val formats = root.optJSONArray("formatStreams")
                     if (formats != null && formats.length() > 0) {
@@ -531,7 +537,7 @@ class YouTubeMusicRepository {
                 conn.outputStream.use { it.write(payload.toString().toByteArray()) }
 
                 if (conn.responseCode in 200..299) {
-                    val resp = conn.inputStream.bufferedReader().use { it.readText() }
+                    val resp = conn.inputStream.bufferedReader().use { it.readVideoResponse() }
                     val root = JSONObject(resp)
                     val status = root.optString("status")
                     var resultUrl = root.optString("url")
@@ -634,7 +640,7 @@ class YouTubeMusicRepository {
         conn.outputStream.use { it.write(payload.toString().toByteArray()) }
 
         if (conn.responseCode == 200) {
-            val resp = conn.inputStream.bufferedReader().use { it.readText() }
+            val resp = conn.inputStream.bufferedReader().use { it.readVideoResponse() }
             val root = JSONObject(resp)
             val playability = root.optJSONObject("playabilityStatus")
             val status = playability?.optString("status") ?: ""
@@ -761,7 +767,7 @@ class YouTubeMusicRepository {
             conn.outputStream.use { it.write(payload.toString().toByteArray()) }
 
             if (conn.responseCode == 200) {
-                val jsonStr = conn.inputStream.bufferedReader().use { it.readText() }
+                val jsonStr = conn.inputStream.bufferedReader().use { it.readVideoResponse() }
                 val root = JSONObject(jsonStr)
 
                 fun parseVideoItem(item: JSONObject) {
@@ -865,7 +871,7 @@ class YouTubeMusicRepository {
                     setRequestProperty("User-Agent", "Mozilla/5.0")
                 }
                 if (conn.responseCode == 200) {
-                    val resp = conn.inputStream.bufferedReader().use { it.readText() }
+                    val resp = conn.inputStream.bufferedReader().use { it.readVideoResponse() }
                     val root = JSONObject(resp)
                     val videos = root.optJSONArray("videos")
                     if (videos != null && videos.length() > 0) {
@@ -937,7 +943,7 @@ class YouTubeMusicRepository {
             }
             conn.outputStream.use { it.write(payload.toString().toByteArray()) }
             if (conn.responseCode == 200) {
-                val resp = conn.inputStream.bufferedReader().use { it.readText() }
+                val resp = conn.inputStream.bufferedReader().use { it.readVideoResponse() }
                 val root = JSONObject(resp)
                 val videoDetails = root.optJSONObject("videoDetails")
                 if (videoDetails != null) {
@@ -983,7 +989,7 @@ class YouTubeMusicRepository {
                 setRequestProperty("User-Agent", "Mozilla/5.0")
             }
             if (conn.responseCode == 200) {
-                val jsonStr = conn.inputStream.bufferedReader().use { it.readText() }
+                val jsonStr = conn.inputStream.bufferedReader().use { it.readVideoResponse() }
                 val root = JSONObject(jsonStr)
                 val title = root.optString("title", "Canción YouTube")
                 val author = root.optString("author_name", "YouTube")

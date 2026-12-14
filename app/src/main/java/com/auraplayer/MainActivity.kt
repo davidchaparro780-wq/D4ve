@@ -1,5 +1,7 @@
 package com.auraplayer
 
+import com.auraplayer.diagnostics.Diagnostics
+import com.auraplayer.diagnostics.Event as TraceEvent
 import android.Manifest
 import android.app.Activity
 import android.app.RecoverableSecurityException
@@ -735,6 +737,23 @@ fun AuraApp(
     var showSettingsScreen by remember { mutableStateOf(false) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
 
+    val clipRequests = remember { mutableSetOf<Long>() }
+    com.auraplayer.diagnostics.CrashPanel()
+    val screen = when {
+        showSettingsScreen -> TraceEvent.SETTINGS
+        activeVideo != null -> TraceEvent.PLAY
+        showVaultScreen || showDownloadsScreen -> TraceEvent.OTHER
+        showPlayerScreen -> TraceEvent.PLAYER
+        selectedNavTab == 0 -> TraceEvent.LIBRARY
+        selectedNavTab == 1 -> TraceEvent.DISCOVER
+        selectedNavTab == 2 -> TraceEvent.VIDEOS
+        else -> TraceEvent.EQ
+    }
+    LaunchedEffect(screen) {
+        Diagnostics.trail.screen = screen
+        Diagnostics.trail.record(screen)
+    }
+
     // In-App Auto Updater (DaVE Updater)
     val updateManager = remember { UpdateManager(context) }
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
@@ -928,11 +947,15 @@ fun AuraApp(
 
         downloadEngine.onDownloadCompleted = {
             scope.launch(Dispatchers.IO) {
-                mediaRepository.rescanDownloadDirectories()
-                val freshSongs = mediaRepository.loadAudioFiles()
-                val reloadedSongs = freshSongs.map(applyTagOverride)
-                withContext(Dispatchers.Main) {
-                    songs = reloadedSongs
+                try {
+                    mediaRepository.rescanDownloadDirectories()
+                    val reloadedSongs = mediaRepository.loadAudioFiles().map(applyTagOverride)
+                    withContext(Dispatchers.Main) { songs = reloadedSongs }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Diagnostics.trail.record(TraceEvent.FAILED)
+                    android.util.Log.w("Aura", "No se pudo actualizar la biblioteca", e)
                 }
             }
         }
@@ -3297,47 +3320,40 @@ fun AuraApp(
                 },
                 onDownloadVideoForSong = { song ->
                     scope.launch {
-                        Toast.makeText(context, "Buscando video musical: ${song.title}...", Toast.LENGTH_SHORT).show()
+                        if (!clipRequests.add(song.id)) {
+                            Toast.makeText(context, "Ya se está buscando o descargando este vídeo", Toast.LENGTH_SHORT).show()
+                            return@launch
+                        }
                         try {
+                            Diagnostics.trail.record(TraceEvent.CLIP)
+                            Toast.makeText(context, "Buscando vídeo musical…", Toast.LENGTH_SHORT).show()
                             val query = "${song.title} ${song.artist}".trim()
-                            val searchResults = downloadEngine.youtubeRepo.searchYouTube(query)
-                            val bestTrack = searchResults.firstOrNull() ?: com.auraplayer.data.model.OnlineTrack(
-                                id = "yt_${song.id}",
-                                title = song.title,
-                                artist = song.artist,
-                                album = song.album,
-                                durationSec = (song.duration / 1000L).toInt(),
-                                audioUrl = song.path,
-                                coverUrl = song.artworkUri?.toString() ?: "",
-                                format = "MP4",
-                                bitrateKbps = 320,
-                                source = "YouTube"
-                            )
-                            Toast.makeText(context, "Descargando video: ${bestTrack.title}...", Toast.LENGTH_SHORT).show()
-                            downloadEngine.downloadVideo(
-                                track = bestTrack,
-                                onComplete = {
-                                    Toast.makeText(context, "✓ Video descargado con éxito: ${song.title}", Toast.LENGTH_SHORT).show()
-                                    scope.launch {
-                                        val reloadedSongs = mediaRepository.loadAudioFiles()
-                                        val reloadedVideos = mediaRepository.loadVideoFiles()
-                                        withContext(Dispatchers.Main) {
-                                            songs = reloadedSongs
-                                            videos = reloadedVideos
-                                            val match = reloadedSongs.firstOrNull { it.id == song.id || it.path.contains(song.title, ignoreCase = true) }
-                                                ?: reloadedVideos.firstOrNull { it.title.contains(song.title, ignoreCase = true) }
-                                            if (match != null) {
-                                                currentMedia = match
-                                            }
-                                        }
-                                    }
-                                },
-                                onError = { err ->
-                                    Toast.makeText(context, "Error al descargar video: $err", Toast.LENGTH_SHORT).show()
-                                }
-                            )
+                            val track = downloadEngine.youtubeRepo.searchYouTube(query)
+                                .firstOrNull { it.id.startsWith("yt_") && it.id.length > 3 }
+                            if (track == null) {
+                                Toast.makeText(context, "Sin resultados. Comprueba la conexión e inténtalo de nuevo.", Toast.LENGTH_LONG).show()
+                                return@launch
+                            }
+                            Diagnostics.trail.record(TraceEvent.DOWNLOAD)
+                            Toast.makeText(context, "Descargando vídeo…", Toast.LENGTH_SHORT).show()
+                            var completed = false
+                            downloadEngine.downloadVideo(track, onComplete = { completed = true },
+                                onError = {
+                                    Diagnostics.trail.record(TraceEvent.FAILED)
+                                    Toast.makeText(context, "No se pudo descargar el vídeo", Toast.LENGTH_LONG).show()
+                                })
+                            if (completed) {
+                                Toast.makeText(context, "Vídeo guardado en la biblioteca", Toast.LENGTH_SHORT).show()
+                                Diagnostics.trail.record(TraceEvent.REFRESH)
+                                videos = mediaRepository.loadVideoFiles()
+                            }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
-                            Toast.makeText(context, "Error buscando video musical: ${e.message}", Toast.LENGTH_SHORT).show()
+                            Diagnostics.trail.record(TraceEvent.FAILED)
+                            Toast.makeText(context, "No se pudo completar la operación de vídeo", Toast.LENGTH_LONG).show()
+                        } finally {
+                            clipRequests.remove(song.id)
                         }
                     }
                 },

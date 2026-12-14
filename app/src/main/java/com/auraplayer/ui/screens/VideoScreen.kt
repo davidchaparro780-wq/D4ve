@@ -1,9 +1,12 @@
 package com.auraplayer.ui.screens
 
+import com.auraplayer.diagnostics.Diagnostics
+import com.auraplayer.diagnostics.Event as TraceEvent
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
-import android.media.ThumbnailUtils
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import android.os.Build
 import android.provider.MediaStore
 import android.util.LruCache
@@ -108,77 +111,43 @@ object VideoThumbnailCache {
     }
 }
 
-private suspend fun loadVideoThumbnail(context: Context, video: MediaModel): Bitmap? = withContext(Dispatchers.IO) {
-    // 1. Try ContentResolver.loadThumbnail (Android 10+ / API 29+)
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        try {
-            val thumb = context.contentResolver.loadThumbnail(video.uri, Size(512, 384), null)
-            if (thumb != null) return@withContext thumb
-        } catch (e: Exception) {
-            AppLog.d(TAG, "ContentResolver.loadThumbnail no disponible para el vídeo", e)
-        }
-    }
+private val thumbnailSlots = Semaphore(2)
 
-    // 2. Try MediaMetadataRetriever
-    val retriever = MediaMetadataRetriever()
-    try {
-        if (video.path.isNotBlank() && File(video.path).exists()) {
-            retriever.setDataSource(video.path)
-        } else {
-            retriever.setDataSource(context, video.uri)
-        }
-        val rawFrame: Bitmap? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            try {
-                retriever.getScaledFrameAtTime(1000000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 512, 384)
-            } catch (e: Exception) {
-                null
-            } ?: retriever.getFrameAtTime(1000000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: retriever.frameAtTime
-        } else {
-            retriever.getFrameAtTime(1000000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: retriever.frameAtTime
-        }
-
-        if (rawFrame != null) {
-            val maxDimension = 512
-            if (rawFrame.width > maxDimension || rawFrame.height > maxDimension) {
-                val ratio = rawFrame.width.toFloat() / rawFrame.height.toFloat()
-                val targetW: Int
-                val targetH: Int
-                if (ratio > 1f) {
-                    targetW = maxDimension
-                    targetH = (maxDimension / ratio).toInt().coerceAtLeast(1)
-                } else {
-                    targetH = maxDimension
-                    targetW = (maxDimension * ratio).toInt().coerceAtLeast(1)
+private suspend fun loadVideoThumbnail(context: Context, video: MediaModel): Bitmap? =
+    thumbnailSlots.withPermit {
+        withContext(Dispatchers.IO) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                try {
+                    return@withContext context.contentResolver.loadThumbnail(video.uri, Size(512, 384), null)
+                } catch (e: Exception) {
+                    AppLog.d(TAG, "Miniatura no disponible", e)
                 }
-                val scaled = Bitmap.createScaledBitmap(rawFrame, targetW, targetH, true)
-                if (scaled !== rawFrame) {
-                    rawFrame.recycle()
-                }
-                return@withContext scaled
             }
-            return@withContext rawFrame
+            // Never decode a full 4K frame as a fallback for a small card.
+            try {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {
+                    @Suppress("DEPRECATION")
+                    return@withContext MediaStore.Video.Thumbnails.getThumbnail(
+                        context.contentResolver, video.id, MediaStore.Video.Thumbnails.MINI_KIND, null
+                    )
+                }
+                val retriever = MediaMetadataRetriever()
+                try {
+                    if (video.path.isNotBlank() && File(video.path).exists()) {
+                        retriever.setDataSource(video.path)
+                    } else {
+                        retriever.setDataSource(context, video.uri)
+                    }
+                    retriever.getScaledFrameAtTime(1000000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 512, 384)
+                } finally {
+                    retriever.release()
+                }
+            } catch (e: Exception) {
+                AppLog.d(TAG, "No se pudo crear la miniatura", e)
+                null
+            }
         }
-    } catch (e: Exception) {
-        AppLog.d(TAG, "MediaMetadataRetriever no pudo extraer un fotograma", e)
-    } finally {
-        try {
-            retriever.release()
-        } catch (_: Exception) {}
     }
-
-    // 3. Fallback: ThumbnailUtils
-    try {
-        if (video.path.isNotBlank() && File(video.path).exists()) {
-            @Suppress("DEPRECATION")
-            val thumb = ThumbnailUtils.createVideoThumbnail(video.path, MediaStore.Images.Thumbnails.MINI_KIND)
-            if (thumb != null) return@withContext thumb
-        }
-    } catch (e: Exception) {
-        AppLog.d(TAG, "ThumbnailUtils no pudo crear la miniatura del vídeo", e)
-    }
-
-    null
-}
 
 @Composable
 fun VideoThumbnail(
@@ -262,7 +231,7 @@ fun VideoScreen(
                 video.title.contains(videoSearchQuery, ignoreCase = true) ||
                 video.folderName.contains(videoSearchQuery, ignoreCase = true)
             matchesFolder && matchesQuery
-        }
+        }.distinctBy { it.id }
     }
 
     Box(
@@ -308,7 +277,7 @@ fun VideoScreen(
                     color = Color.White
                 )
                 Text(
-                    text = "${videos.size} videos encontrados",
+                    text = "${filteredVideos.size} videos encontrados",
                     fontSize = 12.sp,
                     color = Color(0xFF94A3B8)
                 )
@@ -463,7 +432,7 @@ fun VideoScreen(
         ) {
             OutlinedTextField(
                 value = videoSearchQuery,
-                onValueChange = { videoSearchQuery = it },
+                onValueChange = { Diagnostics.trail.record(TraceEvent.FILTER); videoSearchQuery = it },
                 placeholder = {
                     Text("Buscar video o carpeta...", color = Color(0xFF64748B), fontSize = 13.sp)
                 },
@@ -546,7 +515,7 @@ fun VideoScreen(
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
-        } else if (videos.isEmpty()) {
+        } else if (filteredVideos.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
@@ -571,7 +540,7 @@ fun VideoScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                items(videos, key = { it.id }) { video ->
+                items(filteredVideos, key = { it.id }) { video ->
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()

@@ -1,5 +1,7 @@
 package com.auraplayer.ui.screens
 
+import com.auraplayer.diagnostics.Diagnostics
+import com.auraplayer.diagnostics.Event as TraceEvent
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -211,6 +213,7 @@ fun DiscoverScreen(
     val searchHistory = remember { com.auraplayer.data.repository.SearchHistoryManager.getInstance(context) }
 
     fun runSearch() {
+        Diagnostics.trail.record(TraceEvent.SEARCH)
         searchJob?.cancel()
         searchJob = scope.launch {
             isLoading = true
@@ -1163,7 +1166,7 @@ fun DiscoverScreen(
                         }
                     }
 
-                    items(trackList, key = { it.id }, contentType = { "online_track" }) { track ->
+                    items(trackList.distinctBy { it.id }, key = { it.id }, contentType = { "online_track" }) { track ->
                         val status = downloadStates[track.id] ?: DownloadStatus.Idle
                         val isPlayingThis = isPlaying && !currentPlayingTitle.isNullOrBlank() &&
                                 (currentPlayingTitle.equals(track.title, ignoreCase = true) ||

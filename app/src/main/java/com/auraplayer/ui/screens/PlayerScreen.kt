@@ -1,5 +1,7 @@
 package com.auraplayer.ui.screens
 
+import com.auraplayer.diagnostics.Diagnostics
+import com.auraplayer.diagnostics.Event as TraceEvent
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -607,8 +609,17 @@ fun PlayerScreen(
     LaunchedEffect(currentMedia.id, isVideoCoverEnabled, centerVisualizerMode, isVideoMode) {
         if (isVideoCoverEnabled && centerVisualizerMode == 0 && !isVideoMode) {
             isResolvingVideo = true
-            resolvedVideoCover = videoCoverManager.resolveVideoForSong(currentMedia)
-            isResolvingVideo = false
+            Diagnostics.trail.record(TraceEvent.COVER)
+            try {
+                resolvedVideoCover = videoCoverManager.resolveVideoForSong(currentMedia)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Diagnostics.trail.record(TraceEvent.FAILED)
+                resolvedVideoCover = null
+            } finally {
+                isResolvingVideo = false
+            }
         } else {
             resolvedVideoCover = null
             isResolvingVideo = false

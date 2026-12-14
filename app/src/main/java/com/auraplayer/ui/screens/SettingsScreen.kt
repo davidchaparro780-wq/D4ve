@@ -99,6 +99,8 @@ fun SettingsScreen(
     isCheckingUpdate: Boolean = false,
     appVersion: String = "2.6.0"
 ) {
+    var showReports by remember { mutableStateOf(false) }
+    if (showReports) com.auraplayer.diagnostics.Reports { showReports = false }
     val context = LocalContext.current
     val view = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -564,6 +566,14 @@ fun SettingsScreen(
                                 AuraHaptic.click(view)
                                 settings.setNotifyUpdatesEnabled(it)
                             }
+                        )
+                        SettingsDivider()
+                        SettingsActionRow(
+                            title = "Informes de cierres",
+                            subtitle = "Revisar, compartir o borrar los últimos cinco informes locales",
+                            icon = Icons.Default.Info,
+                            actionText = "Abrir",
+                            onClick = { showReports = true }
                         )
                         SettingsDivider()
                         SettingsActionRow(
