@@ -17,8 +17,6 @@ import com.auraplayer.util.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.security.MessageDigest
 
 data class VaultItem(
@@ -34,6 +32,9 @@ class VaultManager(private val context: Context) {
 
     companion object {
         private const val TAG = "VaultManager"
+        // Listing also creates replicas. Serialize it with writes and rollback across screens.
+        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+        private val vaultIo = Dispatchers.IO.limitedParallelism(1)
     }
 
     private val prefs = context.getSharedPreferences("dave_vault_prefs", Context.MODE_PRIVATE)
@@ -234,36 +235,25 @@ class VaultManager(private val context: Context) {
         if (path.isNullOrBlank()) return
         val current = prefs.getStringSet(hiddenPathsKey, emptySet())?.toMutableSet() ?: mutableSetOf()
         current.add(path)
-        val name = try { File(path).name } catch (e: Exception) {
-            AppLog.d(TAG, "No se pudo obtener el nombre del archivo oculto", e)
-            ""
-        }
-        if (name.isNotBlank()) current.add(name)
         prefs.edit().putStringSet(hiddenPathsKey, current).apply()
     }
 
     fun unmarkPathAsHidden(path: String?) {
         if (path.isNullOrBlank()) return
         val current = prefs.getStringSet(hiddenPathsKey, emptySet())?.toMutableSet() ?: mutableSetOf()
-        val name = try { File(path).name } catch (e: Exception) {
-            AppLog.d(TAG, "No se pudo obtener el nombre del archivo oculto", e)
-            ""
-        }
-        current.removeAll { it == path || (name.isNotBlank() && (it == name || it.endsWith(name))) }
+        current.remove(path)
         prefs.edit().putStringSet(hiddenPathsKey, current).apply()
     }
 
     fun isPathHidden(path: String?): Boolean {
         if (path.isNullOrBlank()) return false
-        if (path.contains(".secure_vault")) return true
-        val set = prefs.getStringSet(hiddenPathsKey, emptySet()) ?: emptySet()
-        if (set.contains(path)) return true
-        val name = try { File(path).name } catch (e: Exception) {
-            AppLog.d(TAG, "No se pudo obtener el nombre del archivo oculto", e)
-            ""
-        }
-        if (name.isNotBlank() && set.contains(name)) return true
-        return if (name.isNotBlank()) set.any { it.endsWith(name) } else false
+        return VaultFiles.hidden(path, prefs.getStringSet(hiddenPathsKey, emptySet()).orEmpty())
+    }
+
+    private fun clearSource(file: File, isVideo: Boolean) {
+        val key = "source_$isVideo:${file.name}"
+        unmarkPathAsHidden(prefs.getString(key, null))
+        prefs.edit().remove(key).remove("mirror_$isVideo:${file.name}").apply()
     }
 
     fun resolveRealPathFromUri(uri: Uri?): String? {
@@ -399,7 +389,7 @@ class VaultManager(private val context: Context) {
         return uri.lastPathSegment?.substringAfterLast("/")
     }
 
-    suspend fun getVaultItems(): List<VaultItem> = withContext(Dispatchers.IO) {
+    suspend fun getVaultItems(): List<VaultItem> = withContext(vaultIo) {
         if (isDecoyMode) {
             return@withContext emptyList<VaultItem>()
         }
@@ -434,8 +424,8 @@ class VaultManager(private val context: Context) {
                             val internalTarget = File(if (isVideo) videoVaultDir else photoVaultDir, f.name)
                             if (!internalTarget.exists() && f.absolutePath != internalTarget.absolutePath) {
                                 try {
-                                    FileInputStream(f).use { input ->
-                                        FileOutputStream(internalTarget).use { output -> input.copyTo(output) }
+                                    if (internalTarget.createNewFile()) {
+                                        VaultFiles.writeReserved(internalTarget, f.length()) { f.inputStream() }
                                     }
                                 } catch (e: Exception) {
                                     AppLog.w(TAG, "Fallo al replicar el archivo en el vault interno", e)
@@ -444,8 +434,9 @@ class VaultManager(private val context: Context) {
                             val persistentTarget = File(if (isVideo) persistentVideoVaultDir else persistentPhotoVaultDir, f.name)
                             if (!persistentTarget.exists() && f.absolutePath != persistentTarget.absolutePath) {
                                 try {
-                                    FileInputStream(f).use { input ->
-                                        FileOutputStream(persistentTarget).use { output -> input.copyTo(output) }
+                                    if (persistentTarget.createNewFile()) {
+                                        VaultFiles.writeReserved(persistentTarget, f.length()) { f.inputStream() }
+                                        prefs.edit().putBoolean("mirror_$isVideo:${f.name}", true).apply()
                                     }
                                 } catch (e: Exception) {
                                     AppLog.w(TAG, "Fallo al replicar el archivo en el vault persistente", e)
@@ -467,7 +458,7 @@ class VaultManager(private val context: Context) {
         sourceUri: Uri? = null,
         isVideo: Boolean,
         customName: String? = null
-    ): File? = withContext(Dispatchers.IO) {
+    ): File? = withContext(vaultIo) {
         try {
             val targetDir = if (isVideo) videoVaultDir else photoVaultDir
             val persistentDir = if (isVideo) persistentVideoVaultDir else persistentPhotoVaultDir
@@ -499,64 +490,46 @@ class VaultManager(private val context: Context) {
             }
             val sourceSize = if (!realSourcePath.isNullOrBlank()) File(realSourcePath).length() else 0L
 
-            var targetFile = File(targetDir, "${safeBaseName}${ext}")
-            var persistentFile = File(persistentDir, "${safeBaseName}${ext}")
-            var collisionIndex = 1
-
-            while (targetFile.exists() && targetFile.length() > 0) {
-                // If it's the exact same file (matching size), avoid duplicate copy
-                if (sourceSize > 0L && targetFile.length() == sourceSize) {
-                    if (realSourcePath != null) markPathAsHidden(realSourcePath)
-                    markPathAsHidden(targetFile.name)
-                    return@withContext targetFile
-                }
-                // Different file with same name -> disambiguate with collision index
-                targetFile = File(targetDir, "${safeBaseName}_${collisionIndex}${ext}")
-                persistentFile = File(persistentDir, "${safeBaseName}_${collisionIndex}${ext}")
-                collisionIndex++
+            val folder = if (isVideo) "videos" else "photos"
+            val targetFile = VaultFiles.reserve(targetDir, "$safeBaseName$ext", listOf(
+                persistentDir, File(externalAppVaultDir, folder),
+                File(Environment.getExternalStorageDirectory(), ".dave_vault/$folder")
+            ))
+            val source = realSourcePath?.let { File(it) }
+            VaultFiles.writeReserved(targetFile, sourceSize) {
+                if (source != null && source.exists()) source.inputStream()
+                else checkNotNull(context.contentResolver.openInputStream(checkNotNull(sourceUri)))
             }
-
-            if (realSourcePath != null && File(realSourcePath).exists()) {
-                FileInputStream(File(realSourcePath)).use { input ->
-                    FileOutputStream(targetFile).use { output ->
-                        input.copyTo(output)
-                    }
+            val persistentFile = File(persistentDir, targetFile.name)
+            prefs.edit().remove("mirror_$isVideo:${targetFile.name}").apply()
+            try {
+                if (persistentFile.createNewFile()) {
+                    VaultFiles.writeReserved(persistentFile, targetFile.length()) { targetFile.inputStream() }
+                    prefs.edit().putBoolean("mirror_$isVideo:${targetFile.name}", true).apply()
                 }
-            } else if (sourceUri != null) {
-                context.contentResolver.openInputStream(sourceUri)?.use { input ->
-                    FileOutputStream(targetFile).use { output ->
-                        input.copyTo(output)
-                    }
-                }
-            } else {
-                return@withContext null
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Fallo al replicar el archivo en el vault persistente", e)
             }
-
-            // Dual persistence: create mirrored replica in external Documents/.dave_vault
-            if (targetFile.exists() && targetFile.length() > 0) {
-                try {
-                    FileInputStream(targetFile).use { input ->
-                        FileOutputStream(persistentFile).use { output ->
-                            input.copyTo(output)
-                        }
-                    }
-                } catch (e: Exception) {
-                    AppLog.w(TAG, "Fallo al replicar el archivo en el vault persistente", e)
-                }
-
-                markPathAsHidden(realSourcePath ?: sourcePath)
-                markPathAsHidden(targetFile.name)
-                targetFile
-            } else null
+            prefs.edit().putString("source_$isVideo:${targetFile.name}", realSourcePath).apply()
+            markPathAsHidden(realSourcePath)
+            targetFile
         } catch (e: Exception) {
             AppLog.e(TAG, "Fallo al mover el archivo al vault", e)
             null
         }
     }
 
-    fun cleanVaultFile(file: File?) {
+    suspend fun cleanVaultFile(file: File?) = withContext(vaultIo) {
         try {
-            file?.delete()
+            if (file == null) return@withContext
+            val video = file.parentFile == videoVaultDir
+            val mirror = File(if (video) persistentVideoVaultDir else persistentPhotoVaultDir, file.name)
+            val owned = prefs.getBoolean("mirror_$video:${file.name}", false)
+            try {
+                VaultFiles.cancelImport(file, mirror.takeIf { owned })
+            } finally {
+                clearSource(file, video)
+            }
         } catch (e: Exception) {
             AppLog.d(TAG, "No se pudo limpiar el archivo del vault", e)
         }
@@ -820,7 +793,7 @@ class VaultManager(private val context: Context) {
         deleted
     }
 
-    suspend fun restoreMedia(item: VaultItem): Boolean = withContext(Dispatchers.IO) {
+    suspend fun restoreMedia(item: VaultItem): Boolean = withContext(vaultIo) {
         try {
             var restoredSuccessfully = false
             var restoredFilePath: String? = null
@@ -834,16 +807,10 @@ class VaultManager(private val context: Context) {
                 }
                 if (!publicDir.exists()) publicDir.mkdirs()
 
-                val destFile = File(publicDir, item.file.name)
-                FileInputStream(item.file).use { input ->
-                    FileOutputStream(destFile).use { output ->
-                        input.copyTo(output)
-                    }
-                }
-                if (destFile.exists() && destFile.length() > 0) {
-                    restoredSuccessfully = true
-                    restoredFilePath = destFile.absolutePath
-                }
+                val destFile = VaultFiles.reserve(publicDir, item.file.name)
+                VaultFiles.writeReserved(destFile, item.file.length()) { item.file.inputStream() }
+                restoredSuccessfully = true
+                restoredFilePath = destFile.absolutePath
             } catch (e: Exception) {
                 AppLog.d(TAG, "Direct file restore failed, falling back to MediaStore insert", e)
             }
@@ -870,17 +837,17 @@ class VaultManager(private val context: Context) {
                     }
                     val insertedUri = context.contentResolver.insert(targetCollection, contentValues)
                     if (insertedUri != null) {
-                        context.contentResolver.openOutputStream(insertedUri)?.use { out ->
-                            FileInputStream(item.file).use { input ->
-                                input.copyTo(out)
-                            }
-                        }
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            val updateValues = ContentValues().apply {
-                                put(MediaStore.MediaColumns.IS_PENDING, 0)
-                            }
-                            context.contentResolver.update(insertedUri, updateValues, null, null)
-                        }
+                        val resolver = context.contentResolver
+                        VaultFiles.publish(item.file,
+                            open = { resolver.openOutputStream(insertedUri) },
+                            publish = {
+                                Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+                                    resolver.update(insertedUri, ContentValues().apply {
+                                        put(MediaStore.MediaColumns.IS_PENDING, 0)
+                                    }, null, null) == 1
+                            },
+                            rollback = { resolver.delete(insertedUri, null, null) }
+                        )
                         restoredSuccessfully = true
                     }
                 } catch (e: Exception) {
@@ -900,10 +867,9 @@ class VaultManager(private val context: Context) {
                 }
 
                 if (restoredFilePath != null) {
-                    unmarkPathAsHidden(restoredFilePath)
                     MediaScannerConnection.scanFile(context, arrayOf(restoredFilePath), null, null)
                 }
-                unmarkPathAsHidden(item.file.name)
+                clearSource(item.file, item.isVideo)
                 true
             } else {
                 false
@@ -914,9 +880,9 @@ class VaultManager(private val context: Context) {
         }
     }
 
-    suspend fun deletePermanently(item: VaultItem): Boolean = withContext(Dispatchers.IO) {
+    suspend fun deletePermanently(item: VaultItem): Boolean = withContext(vaultIo) {
         try {
-            unmarkPathAsHidden(item.file.name)
+            clearSource(item.file, item.isVideo)
             item.file.delete()
             val persistentCopy = if (item.isVideo) File(persistentVideoVaultDir, item.file.name) else File(persistentPhotoVaultDir, item.file.name)
             try { persistentCopy.delete() } catch (e: Exception) {

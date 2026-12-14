@@ -168,6 +168,7 @@ fun DiscoverScreen(
     var facebookInitialUrl by remember { mutableStateOf("") }
     var showRadarDialog by remember { mutableStateOf(false) }
     var showSocialDownloaderSheet by remember { mutableStateOf(false) }
+    var showSoulseekHub by remember { mutableStateOf(false) }
     var showSoulseekConfig by remember { mutableStateOf(false) }
 
     // When searching or viewing specific genre, BackHandler resets to Trending
@@ -214,6 +215,7 @@ fun DiscoverScreen(
         searchJob = scope.launch {
             isLoading = true
             try {
+                trackList = emptyList()
                 trackList = searchService.searchOrExtract(searchQuery, selectedSource)
                 searchError = null
             } catch (e: SocketTimeoutException) {
@@ -225,9 +227,9 @@ fun DiscoverScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                searchError = "Hubo un problema al procesar los resultados"
+                searchError = if (selectedSource == "Soulseek") e.message ?: "Error de Soulseek" else "Hubo un problema al procesar los resultados"
             } finally {
-                isLoading = false
+                if (coroutineContext[Job]?.isActive == true) isLoading = false
             }
         }
     }
@@ -670,6 +672,11 @@ fun DiscoverScreen(
                         )
                     }
                 }
+                item(key = "soulseek_panel") {
+                    val unread by com.auraplayer.data.repository.SoulseekHub.unread.collectAsState()
+                    Text(if (unread > 0) "Soulseek · Chat ($unread)" else "Soulseek · Cola y chat", color = Color(0xFF67E8F9), fontSize = 12.sp,
+                        modifier = Modifier.clickable { showSoulseekHub = true }.padding(8.dp))
+                }
                 item(key = "soulseek_cfg_btn") {
                     Box(
                         modifier = Modifier
@@ -1050,7 +1057,9 @@ fun DiscoverScreen(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            "No se encontraron canciones.",
+                            if (selectedSource == "Soulseek" && searchQuery.isBlank())
+                                "Escribe un artista, álbum o canción para buscar en Soulseek."
+                            else "No se encontraron canciones.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1169,7 +1178,7 @@ fun DiscoverScreen(
                                 if (track.source == "Soulseek") {
                                     Toast.makeText(
                                         context,
-                                        "📥 Archivo Soulseek (${track.format} ${track.bitrateKbps} kbps). Toca Descargar para guardarlo.",
+                                        "Archivo ${track.format} de ${track.license}. Toca Descargar para guardarlo.",
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 } else {
@@ -1180,6 +1189,7 @@ fun DiscoverScreen(
                                 if (!track.isDownloadable) {
                                     Toast.makeText(context, "⚠️ Esta pista es una muestra de 30s. Filtra por Jamendo o YouTube para canciones completas.", Toast.LENGTH_LONG).show()
                                 } else if (track.source == "Soulseek") {
+                                    if (track.audioUrl.startsWith("slsk://")) showSoulseekHub = true
                                     Toast.makeText(context, "⚡ Descargando de Soulseek (${track.format})...", Toast.LENGTH_SHORT).show()
                                     scope.launch {
                                         downloadEngine.downloadTrack(
@@ -1221,6 +1231,9 @@ fun DiscoverScreen(
         )
     }
 
+    if (showSoulseekHub) {
+        com.auraplayer.ui.components.SoulseekPanel { showSoulseekHub = false }
+    }
     if (showSoulseekConfig) {
         com.auraplayer.ui.components.SoulseekConfigDialog(
             onDismiss = { showSoulseekConfig = false }
@@ -1601,7 +1614,9 @@ fun OnlineTrackCard(
             Spacer(modifier = Modifier.height(2.dp))
 
             Text(
-                text = "${track.artist} • ${track.durationFormatted}",
+                text = if (track.source == "Soulseek") {
+                    "${track.license} • ${track.artist} • ${track.durationFormatted}"
+                } else "${track.artist} • ${track.durationFormatted}",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color(0xFF94A3B8),
                 fontSize = 12.sp,
@@ -1637,7 +1652,8 @@ fun OnlineTrackCard(
                         .padding(horizontal = 5.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = track.format,
+                        text = if (track.source == "Soulseek" && track.bitrateKbps > 0)
+                            "${track.format} · ${track.bitrateKbps} kbps" else track.format,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Medium,
                         color = Color.White.copy(alpha = 0.75f)
@@ -1824,7 +1840,7 @@ fun OnlineTrackCard(
                             )
                         )
                 ) {
-                    DropdownMenuItem(
+                    if (track.source != "Soulseek") DropdownMenuItem(
                         text = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(

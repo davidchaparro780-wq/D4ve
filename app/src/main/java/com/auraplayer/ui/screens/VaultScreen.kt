@@ -100,15 +100,14 @@ import com.auraplayer.util.AppLog
 import com.auraplayer.util.BiometricHelper
 import kotlinx.coroutines.launch
 import java.io.File
+import androidx.compose.runtime.saveable.rememberSaveable
 
 private const val TAG = "VaultScreen"
 
 data class PendingVaultDelete(
     val vaultFile: File,
-    val sourceUri: Uri?,
-    val sourcePath: String?,
-    val isVideo: Boolean
-)
+    val sourcePath: String?
+) : java.io.Serializable
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -216,7 +215,7 @@ fun VaultScreen(
     var pickerSearchQuery by remember { mutableStateOf("") }
     var isDeviceMediaLoading by remember { mutableStateOf(false) }
 
-    var pendingVaultItemsToDelete by remember { mutableStateOf<List<PendingVaultDelete>>(emptyList()) }
+    var pendingVaultItemsToDelete by rememberSaveable { mutableStateOf<List<PendingVaultDelete>>(emptyList()) }
     val vaultDeleteLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
@@ -225,7 +224,7 @@ fun VaultScreen(
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             val count = pendingList.size
             pendingList.forEach { pending ->
-                val realPath = pending.sourcePath ?: pending.sourceUri?.let { vaultManager.resolveRealPathFromUri(it) }
+                val realPath = pending.sourcePath
                 if (realPath != null) {
                     try {
                         android.media.MediaScannerConnection.scanFile(context, arrayOf(realPath), null, null)
@@ -242,10 +241,11 @@ fun VaultScreen(
                 onVideosChanged?.invoke(updated)
             }
         } else {
-            pendingList.forEach { pending ->
-                val realPath = pending.sourcePath ?: pending.sourceUri?.let { vaultManager.resolveRealPathFromUri(it) }
-                if (realPath != null) vaultManager.unmarkPathAsHidden(realPath)
-                vaultManager.cleanVaultFile(pending.vaultFile)
+            scope.launch {
+                pendingList.forEach { pending ->
+                    vaultManager.cleanVaultFile(pending.vaultFile)
+                }
+                refreshItems()
             }
             Toast.makeText(context, "Cancelado: los archivos permanecen en tu galería", Toast.LENGTH_SHORT).show()
         }
@@ -281,7 +281,7 @@ fun VaultScreen(
                             AppLog.w(TAG, "No se pudo refrescar el índice multimedia del sistema", e)
                         }
                     } else {
-                        pendingDeleteList.add(PendingVaultDelete(copiedVaultFile, media.uri, media.path, isVideo))
+                        pendingDeleteList.add(PendingVaultDelete(copiedVaultFile, media.path))
                         pendingDeleteUris.add(Pair(media.uri, media.path))
                     }
                 } else {
@@ -350,7 +350,7 @@ fun VaultScreen(
                             }
                         }
                     } else {
-                        pendingDeleteList.add(PendingVaultDelete(copiedVaultFile, uri, realPath, isVideo))
+                        pendingDeleteList.add(PendingVaultDelete(copiedVaultFile, realPath))
                         pendingDeleteUris.add(Pair(uri, realPath))
                     }
                 } else {

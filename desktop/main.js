@@ -131,3 +131,48 @@ ipcMain.handle('fs:parse-metadata', async (event, filePath) => {
     };
   }
 });
+
+// Keep socket access in the main process. Only the current search can supply a download target.
+const { Hub } = require('./soulseek-hub');
+let hub;
+ipcMain.handle('soulseek', async (event, action, credentials, value) => {
+  if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame ||
+      event.senderFrame.url !== require('node:url').pathToFileURL(path.join(__dirname, 'src', 'index.html')).href) {
+    throw Error('Origen no válido');
+  }
+  if (!hub) {
+    const sender = event.sender;
+    hub = new Hub(app.getPath('userData'), path.join(app.getPath('music'), 'DaVEPlayer'), state => {
+      if (!sender.isDestroyed()) sender.send('soulseek-progress', state);
+    });
+    sender.once('destroyed', () => { hub?.disconnect(); hub = null; });
+  }
+  if (action === 'state') return hub.state();
+  if (action === 'read') { hub.unread = 0; hub.notify(); return; }
+  if (action === 'disconnect') return hub.disconnect();
+  if (action === 'unshare') return hub.unshare();
+  if (['remove', 'pause'].includes(action)) return hub.control(action, value);
+  const client = await hub.connect(credentials);
+  if (action === 'test') return hub.state();
+  if (action === 'resume') return hub.control(action, value);
+  if (action === 'share') {
+    const choice = await dialog.showOpenDialog(mainWindow, {
+      title:'Compartir todos los audios y subcarpetas en Soulseek',
+      buttonLabel:'Compartir audio', properties:['openDirectory']
+    });
+    if (!choice.canceled && hub?.client === client) await hub.share(choice.filePaths[0]);
+    return;
+  }
+  if (action === 'chat') {
+    client.chat(value.peer, value.text);
+    hub.log('Tú → ' + value.peer + ' · ' + value.text);
+    return;
+  }
+  if (action === 'search' && typeof value === 'string' && value.trim() && value.length <= 300) {
+    hub.hits = [];
+    hub.hits = await client.run(value.trim());
+    return hub.hits;
+  }
+  if (action === 'download' && Number.isInteger(value)) return hub.enqueue(hub.hits[value]);
+  throw Error('Operación no válida');
+});

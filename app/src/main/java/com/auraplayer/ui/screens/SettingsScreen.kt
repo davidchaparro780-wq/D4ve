@@ -317,12 +317,11 @@ fun SettingsScreen(
                         SettingsDivider()
                         SettingsActionRow(
                             title = "Soulseek P2P / API",
-                            subtitle = if (settings.soulseekMode == "slskd" && settings.slskdUrl.isNotBlank()) {
-                                "Conectado a slskd (${settings.slskdUrl})"
-                            } else if (settings.soulseekEnabled) {
-                                "P2P Directo activo (${settings.soulseekUsername})"
-                            } else {
-                                "Desactivado"
+                            subtitle = when {
+                                !settings.soulseekEnabled -> "Desactivado"
+                                settings.soulseekMode == "slskd" -> "Servidor slskd · ${settings.slskdUrl}"
+                                settings.soulseekUsername.isBlank() || settings.soulseekPassword.isBlank() -> "Configura tu cuenta"
+                                else -> "P2P directo · ${settings.soulseekUsername}"
                             },
                             icon = Icons.Default.Audiotrack,
                             actionText = "Configurar",

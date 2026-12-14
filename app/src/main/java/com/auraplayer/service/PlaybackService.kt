@@ -127,6 +127,17 @@ class PlaybackService : MediaLibraryService() {
         com.auraplayer.audio.BassHapticManager.instance.init(this)
 
         player.addListener(object : androidx.media3.common.Player.Listener {
+            private val plays = PlayCounter(playlistManager::recordPlay)
+
+            override fun onEvents(player: androidx.media3.common.Player, events: androidx.media3.common.Player.Events) {
+                plays.update(
+                    player.currentMediaItem?.mediaId,
+                    transition = events.contains(androidx.media3.common.Player.EVENT_MEDIA_ITEM_TRANSITION),
+                    playing = player.isPlaying,
+                    ended = player.playbackState == androidx.media3.common.Player.STATE_ENDED
+                )
+            }
+
             override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
                 if (isOverlapActive && !isPerformingCrossfadeHandoff) {
                     isOverlapActive = false

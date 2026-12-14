@@ -1,5 +1,9 @@
 @echo off
 title DaVE Player Desktop
+if exist "%~dp0desktop\node_modules\electron\dist\electron.exe" (
+    start "" "%~dp0desktop\node_modules\electron\dist\electron.exe" "%~dp0desktop"
+    exit /b
+)
 cd /d "%~dp0\desktop\src"
 
 set HTML_PATH=%cd%\index.html

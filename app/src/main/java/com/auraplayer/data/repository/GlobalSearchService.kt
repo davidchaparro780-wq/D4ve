@@ -25,11 +25,13 @@ class GlobalSearchService(
     suspend fun searchOrExtract(input: String, selectedSource: String = "Todas"): List<OnlineTrack> = withContext(Dispatchers.IO) {
         val trimmed = input.trim()
         if (trimmed.isBlank()) return@withContext emptyList()
+        if (selectedSource == "Soulseek") return@withContext soulseekRepo.search(trimmed)
         if (isUrl(trimmed)) return@withContext extractFromUrl(trimmed)
         searchFederated(trimmed, selectedSource)
     }
 
     suspend fun getTrending(genre: String = "Trending", selectedSource: String = "Todas"): List<OnlineTrack> = withContext(Dispatchers.IO) {
+        if (selectedSource == "Soulseek") return@withContext emptyList()
         val cacheKey = "${genre.lowercase().trim()}_$selectedSource"
         trendingCache[cacheKey]?.let { cached ->
             if (cached.isNotEmpty()) return@withContext cached
@@ -423,11 +425,12 @@ class GlobalSearchService(
         }
 
         val soulseekDeferred = async {
-            if (selectedSource == "Todas" || selectedSource == "Soulseek") {
-                withTimeoutOrNull(7500) {
-                    soulseekRepo.search(query)
-                } ?: emptyList()
-            } else {
+            if (selectedSource != "Todas") return@async emptyList<OnlineTrack>()
+            try {
+                withTimeoutOrNull(18000) { soulseekRepo.search(query) } ?: emptyList()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
                 emptyList()
             }
         }

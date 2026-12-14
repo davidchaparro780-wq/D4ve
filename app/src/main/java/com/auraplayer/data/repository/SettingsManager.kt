@@ -82,22 +82,10 @@ class SettingsManager private constructor(context: Context) {
     var soulseekMode by mutableStateOf(prefs.getString(KEY_SOULSEEK_MODE, "direct") ?: "direct")
         private set
 
-    var soulseekUsername by mutableStateOf(
-        prefs.getString(KEY_SOULSEEK_USERNAME, null) ?: run {
-            val generated = "dave_slsk_${(10000..99999).random()}"
-            prefs.edit().putString(KEY_SOULSEEK_USERNAME, generated).apply()
-            generated
-        }
-    )
+    var soulseekUsername by mutableStateOf(prefs.getString(KEY_SOULSEEK_USERNAME, "").orEmpty())
         private set
 
-    var soulseekPassword by mutableStateOf(
-        prefs.getString(KEY_SOULSEEK_PASSWORD, null) ?: run {
-            val generated = "dave_${(100000..999999).random()}"
-            prefs.edit().putString(KEY_SOULSEEK_PASSWORD, generated).apply()
-            generated
-        }
-    )
+    var soulseekPassword by mutableStateOf(prefs.getString(KEY_SOULSEEK_PASSWORD, "").orEmpty())
         private set
 
     var slskdUrl by mutableStateOf(prefs.getString(KEY_SLSKD_URL, "") ?: "")
@@ -119,8 +107,8 @@ class SettingsManager private constructor(context: Context) {
         slskdKey: String
     ) {
         soulseekMode = mode.ifBlank { "direct" }
-        soulseekUsername = username.trim().ifBlank { soulseekUsername }
-        soulseekPassword = password.ifBlank { soulseekPassword }
+        soulseekUsername = username.trim()
+        soulseekPassword = password
         slskdUrl = slskdServerUrl.trim().trimEnd('/')
         slskdApiKey = slskdKey.trim()
         prefs.edit()

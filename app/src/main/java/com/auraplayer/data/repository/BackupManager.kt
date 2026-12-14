@@ -97,6 +97,7 @@ class BackupManager(private val context: Context) {
                 )
             }
 
+            if (root.has("playlists")) validatePlaylists(root.getJSONArray("playlists"))
             val playlistsRestored = restorePlaylists(root.optJSONArray("playlists"))
             val favoritesRestored = restoreFavorites(root.optJSONArray("favorites"))
 

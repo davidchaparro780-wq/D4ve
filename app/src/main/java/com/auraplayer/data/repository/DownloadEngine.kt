@@ -190,8 +190,19 @@ class DownloadEngine(
             _trackRegistry.value = _trackRegistry.value + (track.id to track)
         }
 
+        val peerJobs = withContext(Dispatchers.Main) {
+            SoulseekHub.attach(context, this@DownloadEngine)
+            downloadable.filter { it.audioUrl.startsWith("slsk://") }
+                .associate { it.id to SoulseekHub.enqueue(it) }
+        }
         for (track in downloadable) {
             onProgress(done, total, track.title)
+            val peerJob = peerJobs[track.id]
+            if (peerJob != null) {
+                peerJob.await()
+                onProgress(++done, total, track.title)
+                continue
+            }
             try {
                 downloadTrack(
                     track = track,
@@ -219,6 +230,14 @@ class DownloadEngine(
         onComplete: (() -> Unit)? = null,
         onError: ((String) -> Unit)? = null
     ) = withContext(Dispatchers.IO) {
+        if (track.audioUrl.startsWith("slsk://")) {
+            withContext(Dispatchers.Main) {
+                SoulseekHub.attach(context, this@DownloadEngine)
+                val error = SoulseekHub.enqueue(track).await()
+                if (error == null) onComplete?.invoke() else onError?.invoke(error)
+            }
+            return@withContext
+        }
         _trackRegistry.value = _trackRegistry.value + (track.id to track)
         updateState(track.id, DownloadStatus.Downloading(0))
 
@@ -230,10 +249,10 @@ class DownloadEngine(
             var resolvedAudioUrl = track.audioUrl
 
             // If the track is from Deezer or has a 30s preview CDN, upgrade to the full song via YouTube
-            val isDeezerPreview = resolvedAudioUrl.contains("dzcdn.net", ignoreCase = true) ||
+            val isDeezerPreview = track.source != "Soulseek" && (resolvedAudioUrl.contains("dzcdn.net", ignoreCase = true) ||
                 resolvedAudioUrl.contains("cdns-preview-", ignoreCase = true) ||
                 resolvedAudioUrl.contains("cdnt-preview", ignoreCase = true) ||
-                track.source == "Deezer"
+                track.source == "Deezer")
 
             if (isDeezerPreview) {
                 try {
@@ -305,6 +324,7 @@ class DownloadEngine(
                     }
                     return@withContext // SUCCESS - exit
                 } catch (e: Exception) {
+                    if (track.source == "Soulseek") throw e
                     lastException = e
                     AppLog.w(TAG, "Intento de descarga $attempt falló: ${e.message}", e)
 
@@ -361,37 +381,57 @@ class DownloadEngine(
         }
     }
 
+    internal fun soulseekProgress(track: OnlineTrack, percent: Int) {
+        updateState(track.id, DownloadStatus.Downloading(percent))
+    }
+
+    internal fun soulseekPaused(track: OnlineTrack) {
+        updateState(track.id, DownloadStatus.Error("Reanudar desde Soulseek → Cola"))
+    }
+
+    internal suspend fun publishPeerFile(track: OnlineTrack, file: File) {
+        performSoulseekDownload(track.audioUrl, track, sanitize(track.artist), sanitize(track.title), file)
+        _trackRegistry.value = _trackRegistry.value + (track.id to track)
+        updateState(track.id, DownloadStatus.Completed)
+        runCatching { showDownloadCompletedNotification(track.title, track.artist) }
+        runCatching { onDownloadCompleted?.invoke(track) }
+    }
+
     private suspend fun performSoulseekDownload(
         audioUrl: String,
         track: OnlineTrack,
         safeArtist: String,
-        safeTitle: String
+        safeTitle: String,
+        ready: File? = null
     ) {
         val ext = track.format.lowercase().let {
-            if (it in setOf("flac", "mp3", "m4a", "ogg", "opus", "wav", "aac")) it else "mp3"
+            if (it in setOf("flac", "mp3", "m4a", "ogg", "opus", "wav", "aac", "alac")) it else "mp3"
         }
         val mimeType = when (ext) {
             "flac" -> "audio/flac"
-            "m4a", "aac" -> "audio/mp4"
+            "m4a", "alac" -> "audio/mp4"
+            "aac" -> "audio/aac"
             "ogg", "opus" -> "audio/ogg"
             "wav" -> "audio/wav"
             else -> "audio/mpeg"
         }
         val safeFileName = "${safeArtist} - ${safeTitle}.$ext"
         val soulseekRepo = SoulseekRepository.getInstance(context)
-        val onProgress: (Long, Long) -> Unit = { dl, total ->
-            val pct = if (total > 0L) ((dl * 100L) / total).toInt().coerceIn(0, 100) else 0
+        var lastPercent = -1
+        val onProgress: (Long, Long) -> Unit = progress@{ dl, total ->
+            val pct = if (total > 0L) (dl * 100.0 / total).toInt().coerceIn(0, 100) else 0
+            if (pct == lastPercent) return@progress
+            lastPercent = pct
             updateState(track.id, DownloadStatus.Downloading(pct))
             showProgressNotification(track.id, track.title, track.artist, pct, isIndeterminate = total <= 0L)
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val selection = "${MediaStore.Audio.Media.DISPLAY_NAME} = ? AND ${MediaStore.Audio.Media.RELATIVE_PATH} = ?"
-            val selectionArgs = arrayOf(safeFileName, "Music/DaVEPlayer/")
-            try {
-                context.contentResolver.delete(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, selection, selectionArgs)
-            } catch (_: Exception) {}
+        suspend fun writeAudio(out: OutputStream): Boolean {
+            if (ready == null) return soulseekRepo.downloadTrackToStream(audioUrl, out, onProgress)
+            return ready.inputStream().use { it.copyTo(out) } == ready.length()
+        }
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Audio.Media.DISPLAY_NAME, safeFileName)
                 put(MediaStore.Audio.Media.TITLE, track.title)
@@ -406,16 +446,14 @@ class DownloadEngine(
                 ?: throw IllegalStateException("No se pudo crear archivo en MediaStore")
             try {
                 val ok = context.contentResolver.openOutputStream(uri)?.use { out ->
-                    soulseekRepo.downloadTrackToStream(audioUrl, out, onProgress)
+                    writeAudio(out)
                 } ?: false
                 if (!ok) {
                     try { context.contentResolver.delete(uri, null, null) } catch (_: Exception) {}
                     throw IllegalStateException("El peer de Soulseek no respondió o rechazó la descarga")
                 }
                 val updateValues = ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }
-                context.contentResolver.update(uri, updateValues, null, null)
-                val audioFullPath = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "DaVEPlayer/$safeFileName").absolutePath
-                MediaScannerConnection.scanFile(context, arrayOf(audioFullPath), arrayOf(mimeType), null)
+                check(context.contentResolver.update(uri, updateValues, null, null) == 1)
             } catch (e: Exception) {
                 try { context.contentResolver.delete(uri, null, null) } catch (_: Exception) {}
                 throw e
@@ -424,13 +462,14 @@ class DownloadEngine(
             val publicMusicDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "DaVEPlayer")
             val targetDir = if (publicMusicDir.exists() || publicMusicDir.mkdirs()) publicMusicDir
             else File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "DaVEPlayer").apply { mkdirs() }
-            val targetFile = File(targetDir, safeFileName)
-            val ok = FileOutputStream(targetFile).use { out ->
-                soulseekRepo.downloadTrackToStream(audioUrl, out, onProgress)
-            }
-            if (!ok) {
-                try { targetFile.delete() } catch (_: Exception) {}
-                throw IllegalStateException("El peer de Soulseek no respondió o rechazó la descarga")
+            val targetFile = VaultFiles.reserve(targetDir, safeFileName)
+            try {
+                check(FileOutputStream(targetFile).use { out ->
+                    writeAudio(out)
+                }) { "No se completó la descarga de Soulseek" }
+            } catch (e: Exception) {
+                targetFile.delete()
+                throw e
             }
             MediaScannerConnection.scanFile(context, arrayOf(targetFile.absolutePath), arrayOf(mimeType), null)
         }

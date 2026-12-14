@@ -1,6 +1,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('electronAPI', {
+  soulseek: (action, credentials, value) => ipcRenderer.invoke("soulseek", action, credentials, value),
+  onSoulseekProgress: (callback) => ipcRenderer.on("soulseek-progress", (_, percent) => callback(percent)),
   minimize: () => ipcRenderer.send('window-minimize'),
   maximize: () => ipcRenderer.send('window-maximize'),
   close: () => ipcRenderer.send('window-close'),

@@ -3053,6 +3053,9 @@
             <i class="fa-solid fa-mobile-screen-button"></i> <span>Mi Celular</span>
             <span class="badge-pill" id="phone-songs-count">30</span>
           </button>
+          <button class="nav-btn" id="slsk-open" style="display:none">
+            <i class="fa-solid fa-network-wired"></i> <span>Soulseek P2P</span>
+          </button>
           <button class="nav-btn" data-tab="folders">
             <i class="fa-solid fa-folder-open"></i> <span>Carpetas PC</span>
           </button>
@@ -4470,6 +4473,48 @@
   <audio id="audio-player"></audio>
 
   <!-- Script -->
+  <dialog id="slsk-panel" aria-labelledby="slsk-title">
+    <header><h2 id="slsk-title">Soulseek P2P</h2><button id="slsk-close" aria-label="Cerrar">×</button></header>
+    <p>Usa tu cuenta en un dispositivo a la vez. Soulseek transmite la contraseña sin cifrar. Cerrar este panel mantiene la sesión activa. Desconecta para salir.</p>
+    <form id="slsk-form">
+      <div class="slsk-row">
+        <input required id="slsk-user" aria-label="Usuario Soulseek" placeholder="Usuario" maxlength="80">
+        <input required id="slsk-password" aria-label="Contraseña Soulseek" type="password" placeholder="Contraseña" autocomplete="off" maxlength="200">
+        <button type="button" id="slsk-test">Conectar</button>
+        <button type="button" id="slsk-disconnect" hidden>Desconectar</button>
+      </div>
+      <div class="slsk-row">
+        <input required id="slsk-query" aria-label="Buscar música" placeholder="Artista, álbum o canción" maxlength="300">
+        <button type="submit">Buscar</button>
+      </div>
+    </form>
+    <p id="slsk-status" role="status">Las descargas se guardan en Música / DaVEPlayer.</p>
+    <div id="slsk-tabs" class="slsk-row">
+      <button data-view="results" aria-pressed="true">Resultados</button>
+      <button data-view="queue">Cola</button>
+      <button data-view="messages">Chat</button>
+      <button data-view="sharing">Compartir</button>
+    </div>
+    <section id="slsk-results"></section>
+    <section id="slsk-queue" hidden></section>
+    <section id="slsk-messages" hidden>
+      <form id="slsk-chat" class="slsk-row">
+        <input required id="slsk-peer" aria-label="Destinatario" placeholder="Usuario" maxlength="80">
+        <input required id="slsk-text" aria-label="Mensaje" placeholder="Mensaje privado" maxlength="2000">
+        <button>Enviar</button>
+      </form>
+      <div id="slsk-history"></div>
+    </section>
+    <section id="slsk-sharing" hidden>
+      <p>Los demás usuarios podrán consultar y descargar el audio de cada carpeta y sus subcarpetas durante la sesión. No se incluyen enlaces ni nombres que comienzan con punto.</p>
+      <div class="slsk-row">
+        <button id="slsk-share">Compartir carpeta</button>
+        <button id="slsk-stop">Dejar de compartir todo</button>
+      </div>
+      <div id="slsk-folders"></div>
+    </section>
+  </dialog>
   <script src="app.js?v=4.9.68"></script>
+  <script src="soulseek-ui.js"></script>
 </body>
 </html>

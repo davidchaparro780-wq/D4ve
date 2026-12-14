@@ -66,7 +66,7 @@ class MediaRepository(private val context: Context) {
                 val size = if (sizeCol >= 0) cursor.getLong(sizeCol) else 0L
 
                 // 1. Skip if empty, inside vault, or marked as hidden
-                if (data.isBlank() || data.contains(".secure_vault") || data.contains(".dave_vault") || vaultManager.isPathHidden(data)) {
+                if (data.isBlank() || vaultManager.isPathHidden(data)) {
                     continue
                 }
 
@@ -247,7 +247,7 @@ class MediaRepository(private val context: Context) {
                     val size = if (sizeCol >= 0) cursor.getLong(sizeCol) else 0L
 
                     // 1. Skip if empty, inside vault, or marked as hidden
-                    if (data.isBlank() || data.contains(".secure_vault") || data.contains(".dave_vault") || vaultManager.isPathHidden(data)) {
+                    if (data.isBlank() || vaultManager.isPathHidden(data)) {
                         continue
                     }
 
@@ -328,7 +328,7 @@ class MediaRepository(private val context: Context) {
                     val data = if (dataCol >= 0) cursor.getString(dataCol) ?: "" else ""
                     val size = if (sizeCol >= 0) cursor.getLong(sizeCol) else 0L
 
-                    if (data.isBlank() || data.contains(".secure_vault") || data.contains(".dave_vault") || vaultManager.isPathHidden(data)) {
+                    if (data.isBlank() || vaultManager.isPathHidden(data)) {
                         continue
                     }
 

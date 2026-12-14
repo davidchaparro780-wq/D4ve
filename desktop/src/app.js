@@ -86,7 +86,7 @@ let activeRadioStation = null;
 
 // DJ Automix State
 let isDJAutomix = localStorage.getItem('dave_dj_automix') === 'true';
-let isDJTransitioning = false;
+let djTimer = null;
 
 // 3D Visualizer State
 let viz3dMode = 'tunnel';
@@ -768,15 +768,17 @@ function renderLyrics(currentTime) {
 // ==========================================
 // 8. CORE PLAYBACK ENGINE
 // ==========================================
-function playTrack(index) {
+function playTrack(index, restart = false) {
+  cancelDJTransition();
   if (index < 0 || index >= playlist.length) return;
   initAudioEngine();
   if (audioCtx && audioCtx.state === 'suspended') {
     audioCtx.resume();
   }
 
-  // If already playing this track, toggle play/pause smoothly
-  if (currentIndex === index && audio.src) {
+  const sameTrack = currentIndex === index && audio.src && !activeRadioStation;
+  // A user click toggles playback. An automatic repeat reuses the loaded source.
+  if (!restart && sameTrack) {
     if (isPlaying) {
       audio.pause();
       isPlaying = false;
@@ -796,7 +798,6 @@ function playTrack(index) {
 
   currentIndex = index;
   const track = playlist[index];
-  isDJTransitioning = false;
 
   if (activeRadioStation) {
     activeRadioStation = null;
@@ -813,7 +814,9 @@ function playTrack(index) {
   }
 
   // Set audio source
-  if (track.demoUrl) {
+  if (restart && sameTrack) {
+    audio.currentTime = 0;
+  } else if (track.demoUrl) {
     audio.src = track.demoUrl;
   } else if (track.streamUrl) {
     audio.src = track.streamUrl;
@@ -964,6 +967,7 @@ shuffleBtn?.addEventListener('click', () => {
 
 // Repeat Button Toggle (Off -> Repeat All -> Repeat One -> Off)
 repeatBtn?.addEventListener('click', () => {
+  cancelDJTransition();
   repeatMode = (repeatMode + 1) % 3;
   if (repeatMode === 0) {
     repeatBtn.classList.remove('active');
@@ -1004,9 +1008,9 @@ audio.addEventListener('timeupdate', () => {
   renderLyrics(audio.currentTime);
 
   // DaVE DJ Automix Crossfade
-  if (isDJAutomix && !activeRadioStation && playlist.length > 1 && audio.duration > 20) {
+  if (canMixNext() && audio.duration > 20) {
     const remaining = audio.duration - audio.currentTime;
-    if (remaining <= 5.5 && !isDJTransitioning) {
+    if (remaining <= 5.5 && djTimer === null) {
       triggerDJCrossfade();
     }
   }
@@ -1032,7 +1036,11 @@ audio.addEventListener('timeupdate', () => {
 });
 
 // Audio Ended Event
+audio.addEventListener('pause', cancelDJTransition);
+audio.addEventListener('seeking', cancelDJTransition);
+audio.addEventListener('emptied', cancelDJTransition);
 audio.addEventListener('ended', () => {
+  cancelDJTransition();
   if (sleepTimerMode === 'end-track') {
     cancelSleepTimer();
     audio.pause();
@@ -1041,18 +1049,13 @@ audio.addEventListener('ended', () => {
     showToast('🌙 Temporizador finalizado al terminar la canción.', 'info', 'fa-moon');
     return;
   }
-  if (repeatMode === 2) {
-    playTrack(currentIndex);
-  } else if (repeatMode === 1 || isShuffle) {
-    nextBtn.click();
+  if (repeatMode === 2 && currentIndex >= 0) {
+    playTrack(currentIndex, true);
+  } else if (hasNextTrack()) {
+    advanceTrack();
   } else {
-    // Repeat off: advance if not at the end, else stop
-    if (currentIndex < playlist.length - 1) {
-      playTrack(currentIndex + 1);
-    } else {
-      isPlaying = false;
-      updatePlayPauseUI();
-    }
+    isPlaying = false;
+    updatePlayPauseUI();
   }
 });
 
@@ -3375,6 +3378,7 @@ document.querySelectorAll('.timer-preset-btn').forEach(btn => {
     const mins = btn.dataset.minutes;
     if (mins === 'end-track') {
       cancelSleepTimer();
+      cancelDJTransition();
       sleepTimerMode = 'end-track';
       btnSleepTimer?.classList.add('active');
       if (sleepTimerBadge) {
@@ -4302,6 +4306,7 @@ function playRadioStation(station) {
     audioCtx.resume();
   }
 
+  cancelDJTransition();
   activeRadioStation = station;
   audio.src = station.streamUrl;
   applyPlaybackRateAndPitch();
@@ -4554,6 +4559,7 @@ const btnToggleDJ = document.getElementById('btn-toggle-dj');
 
 function toggleDJAutomix() {
   isDJAutomix = !isDJAutomix;
+  if (!isDJAutomix) cancelDJTransition();
   localStorage.setItem('dave_dj_automix', isDJAutomix);
   btnToggleDJ?.classList.toggle('dj-active', isDJAutomix);
   showToast(
@@ -4564,9 +4570,37 @@ function toggleDJAutomix() {
   if (typeof updateActiveFXBadge === 'function') updateActiveFXBadge();
 }
 
+function hasNextTrack() {
+  return playlist.length > 0 && (isShuffle || repeatMode === 1 || currentIndex < playlist.length - 1);
+}
+
+function advanceTrack() {
+  let index = (currentIndex + 1) % playlist.length;
+  if (isShuffle && playlist.length > 1) {
+    index = (index + Math.floor(Math.random() * (playlist.length - 1))) % playlist.length;
+  }
+  playTrack(index, true);
+}
+
+function canMixNext() {
+  return isDJAutomix && !activeRadioStation && !audio.paused && !audio.ended &&
+    !audio.seeking && !isABLooping && playlist.length > 1 && sleepTimerMode !== 'end-track' &&
+    repeatMode !== 2 && hasNextTrack();
+}
+
+function cancelDJTransition() {
+  if (djTimer === null) return;
+  clearTimeout(djTimer);
+  djTimer = null;
+  if (masterGain && audioCtx) {
+    masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+    masterGain.gain.setValueAtTime(currentVolume, audioCtx.currentTime);
+  }
+}
+
 function triggerDJCrossfade() {
-  if (isDJTransitioning || playlist.length <= 1) return;
-  isDJTransitioning = true;
+  if (djTimer !== null || !canMixNext()) return;
+  const source = playlist[currentIndex];
 
   showToast('🎧 DaVE DJ: Mezclando con la siguiente canción...', 'info', 'fa-compact-disc');
 
@@ -4578,14 +4612,9 @@ function triggerDJCrossfade() {
     } catch (e) {}
   }
 
-  setTimeout(() => {
-    if (isShuffle) {
-      const nextIdx = Math.floor(Math.random() * playlist.length);
-      playTrack(nextIdx);
-    } else {
-      const nextIdx = (currentIndex + 1) % playlist.length;
-      playTrack(nextIdx);
-    }
+  djTimer = setTimeout(() => {
+    cancelDJTransition();
+    if (canMixNext() && playlist[currentIndex] === source) advanceTrack();
   }, 3600);
 }
 

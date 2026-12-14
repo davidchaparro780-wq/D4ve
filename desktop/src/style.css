@@ -742,3 +742,31 @@ mark.search-highlight {
     font-size: 0.9rem;
   }
 }
+
+#slsk-panel {
+  margin:auto; width:min(680px,92vw); max-height:86vh; padding:24px; color:#f4f6ff;
+  background:#101522; border:1px solid #344768; border-radius:22px; overflow:auto;
+  box-shadow:0 20px 90px #0009; -webkit-app-region:no-drag;
+}
+#slsk-panel::backdrop { background:#030613bc; backdrop-filter:blur(6px); }
+#slsk-panel header, #slsk-panel .slsk-row {
+  display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;
+}
+#slsk-panel p { font-size:13px; color:#bac8df; line-height:1.5; margin:12px 0; }
+#slsk-panel button, #slsk-panel input {
+  padding:11px 14px; background:#202c46; color:white; border:1px solid #344768;
+  font:inherit; font-size:13px; border-radius:10px;
+}
+#slsk-panel input { min-width:0; flex:1; background:#090f1b; }
+#slsk-panel button { cursor:pointer; color:#81e8fe; }
+#slsk-panel button:hover { background:#29446a; }
+#slsk-panel button:disabled { opacity:.45; cursor:wait; }
+#slsk-panel #slsk-status { color:#81e8fe; }
+#slsk-results .slsk-row { font-size:14px; border-top:1px solid #27334a; padding-top:12px; overflow-wrap:anywhere; }
+#slsk-results small { display:block; color:#a1b0ca; margin-top:4px; }
+#slsk-panel [hidden] { display:none !important; }
+#slsk-tabs button { flex:1; }
+#slsk-tabs button[aria-pressed=true] { background:#126477; color:white; }
+#slsk-panel section { overflow-wrap:anywhere; }
+#slsk-panel #slsk-queue p, #slsk-panel #slsk-text { flex:2; min-width:0; }
+#slsk-history p, #slsk-folders p { padding:10px; background:#192237; border-radius:8px; }

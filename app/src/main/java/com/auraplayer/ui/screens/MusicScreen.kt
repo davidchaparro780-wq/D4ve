@@ -313,6 +313,33 @@ fun MusicScreen(
     var selectedSongIds by remember { mutableStateOf(setOf<Long>()) }
 
     // Custom Playlist & Album view / create state
+    var exportPlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
+    val exportM3u8 = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/vnd.apple.mpegurl")
+    ) { destination ->
+        val id = exportPlaylistId
+        exportPlaylistId = null
+        if (destination != null && id != null) {
+            scope.launch {
+                val message = try {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val list = playlistManager.getPlaylists().first { it.id == id }
+                        val ids = list.songIds.toHashSet()
+                        val available = songs.filter { it.id in ids }
+                        playlistManager.exportPlaylistToM3u8(context, destination, list, available)
+                        val missing = ids.size - available.size
+                        "M3U8 guardado · ${available.size} canciones" +
+                            if (missing > 0) " · $missing no disponibles" else ""
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    "No se pudo guardar la lista M3U8"
+                }
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     var selectedPlaylistForView by remember { mutableStateOf<Playlist?>(null) }
     var selectedAlbumForView by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedFolderForView by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1869,7 +1896,8 @@ fun MusicScreen(
                         // Inside a specific playlist
                         val pl = selectedPlaylistForView!!
                         val plSongs = remember(pl, songs) {
-                            songs.filter { pl.songIds.contains(it.id) }
+                            val byId = songs.associateBy { it.id }
+                            pl.songIds.mapNotNull { byId[it] }
                         }
 
                         Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
@@ -1886,6 +1914,14 @@ fun MusicScreen(
                                     Text(text = "${plSongs.size} canciones", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 if (plSongs.isNotEmpty()) {
+                                    IconButton(onClick = {
+                                        exportPlaylistId = pl.id
+                                        val name = pl.name.map { if (it.isLetterOrDigit() || it in " ._-") it else '_' }
+                                            .joinToString("").trim().take(60).ifBlank { "Playlist" }
+                                        exportM3u8.launch("$name.m3u8")
+                                    }) {
+                                        Icon(Icons.Filled.Download, contentDescription = "Exportar lista M3U8")
+                                    }
                                     Button(
                                         onClick = { onSongClick(plSongs.first()) },
                                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),

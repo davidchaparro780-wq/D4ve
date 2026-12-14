@@ -122,7 +122,7 @@ fun SoulseekConfigDialog(
 
                 if (mode == "direct") {
                     Text(
-                        text = "Conecta directo a server.slsknet.org:2242 sin servidor externo. Ya incluye usuario automático o usa tu cuenta.",
+                        text = "Usa tu cuenta de Soulseek. Cierra otras sesiones de la misma cuenta. El protocolo transmite la contraseña sin cifrar.",
                         color = Color(0xFF38BDF8),
                         fontSize = 11.sp
                     )
@@ -203,6 +203,10 @@ fun SoulseekConfigDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    if (!enabled || mode != "direct" || settings.soulseekUsername != username.trim() ||
+                        settings.soulseekPassword != password) {
+                        com.auraplayer.data.repository.SoulseekHub.disconnect()
+                    }
                     settings.setSoulseekIntegrationEnabled(enabled)
                     settings.updateSoulseekConfig(
                         mode = mode,

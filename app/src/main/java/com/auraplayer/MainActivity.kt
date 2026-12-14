@@ -456,7 +456,10 @@ fun AuraApp(
             )
         )
     }
-    val downloadEngine = remember { DownloadEngine(context, coverArtManager, lyricsManager) }
+    val downloadEngine = remember { DownloadEngine(context.applicationContext, coverArtManager, lyricsManager) }
+    LaunchedEffect(downloadEngine) {
+        com.auraplayer.data.repository.SoulseekHub.attach(context, downloadEngine)
+    }
 
     val appPrefs = remember { context.getSharedPreferences("dave_app_prefs", Context.MODE_PRIVATE) }
     val permKey = "media_permissions_granted"
@@ -1248,7 +1251,7 @@ fun AuraApp(
         }
     }
 
-    var pendingVaultVideoToHide by remember { mutableStateOf<Pair<MediaModel, java.io.File>?>(null) }
+    var pendingVaultVideoToHide by rememberSaveable { mutableStateOf<Pair<String, java.io.File>?>(null) }
     val hideVideoDeleteLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
@@ -1257,19 +1260,19 @@ fun AuraApp(
         if (result.resultCode == Activity.RESULT_OK) {
             Toast.makeText(context, "🔒 Video ocultado de la galería y protegido en Bóveda", Toast.LENGTH_SHORT).show()
             scope.launch {
-                pending?.let { (video, _) ->
+                pending?.let { (path, _) ->
                     try {
-                        android.media.MediaScannerConnection.scanFile(context, arrayOf(video.path), null, null)
+                        android.media.MediaScannerConnection.scanFile(context, arrayOf(path), null, null)
                     } catch (e: Exception) { AppLog.d(TAG, "No se pudo reescanear la galería tras ocultar el video", e) }
                 }
                 videos = mediaRepository.loadVideoFiles()
             }
         } else {
-            pending?.first?.let { video ->
-                vaultManager.unmarkPathAsHidden(video.path)
+            pending?.first?.let { path ->
+                vaultManager.unmarkPathAsHidden(path)
             }
-            vaultManager.cleanVaultFile(pending?.second)
             scope.launch {
+                vaultManager.cleanVaultFile(pending?.second)
                 videos = mediaRepository.loadVideoFiles()
             }
             Toast.makeText(context, "Cancelado: el video permanece en tu galería", Toast.LENGTH_SHORT).show()
@@ -1409,7 +1412,6 @@ fun AuraApp(
                         if (found != null) {
                             currentMedia = found
                             durationMs = found.duration
-                            playlistManager.recordPlay(found.id)
                         }
                     } else if (item != null) {
                         val meta = item.mediaMetadata
@@ -1629,7 +1631,6 @@ fun AuraApp(
         if (listToShuffle.isNotEmpty()) {
             val shuffled = listToShuffle.shuffled()
             currentMedia = shuffled.first()
-            playlistManager.recordPlay(shuffled.first().id)
             controller?.run {
                 val mediaItemList = shuffled.map { s ->
                     androidx.media3.common.MediaItem.Builder()
@@ -2249,7 +2250,6 @@ fun AuraApp(
                                     val target = songs.find { it.id == savedResumeSongId }
                                     if (target != null) {
                                         currentMedia = target
-                                        playlistManager.recordPlay(target.id)
                                         controller?.run {
                                             val songIndex = songs.indexOfFirst { it.id == target.id }.coerceAtLeast(0)
                                             val mediaItemList = songs.map { s ->
@@ -2645,7 +2645,6 @@ fun AuraApp(
                     playlistManager = playlistManager,
                     onSongClick = { song ->
                         currentMedia = song
-                        playlistManager.recordPlay(song.id)
                         controller?.run {
                             val songIndex = songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
                             val mediaItemList = songs.map { s ->
@@ -3090,7 +3089,7 @@ fun AuraApp(
                                 isVideo = true
                             )
                             if (pendingIntent != null) {
-                                pendingVaultVideoToHide = Pair(videoToHide, vaultFile)
+                                pendingVaultVideoToHide = Pair(videoToHide.path, vaultFile)
                                 hideVideoDeleteLauncher.launch(
                                     androidx.activity.result.IntentSenderRequest.Builder(pendingIntent.intentSender).build()
                                 )
@@ -3180,7 +3179,6 @@ fun AuraApp(
                 queueSongs = controllerQueue,
                 onQueueSongClick = { song, index ->
                     currentMedia = song
-                    playlistManager.recordPlay(song.id)
                     controller?.let { ctrl ->
                         var targetIdx = -1
                         for (i in 0 until ctrl.mediaItemCount) {
@@ -3585,7 +3583,6 @@ fun AuraApp(
             isPlaying = isPlaying,
             onSongClick = { song ->
                 currentMedia = song
-                playlistManager.recordPlay(song.id)
                 controller?.run {
                     val songIndex = songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
                     val mediaItemList = songs.map { s ->
