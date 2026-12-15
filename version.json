@@ -1,7 +1,7 @@
 {
-    "versionCode": 244,
-    "versionName": "5.10.0",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.10.0/app-release.apk",
-    "changelog": "DaVE 5.10.0\n- Soulseek P2P con búsqueda, chat privado y carpetas compartidas.\n- Cola de descargas con reanudación. Las descargas pendientes se restauran en pausa.\n- Mejoras de M3U8 y correcciones en la bóveda y la reproducción.\nUsa una contraseña exclusiva para Soulseek. El protocolo envía las credenciales sin cifrado.",
-    "fileSizeMb": 6.23
+    "versionCode": 245,
+    "versionName": "5.10.1",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v5.10.1/app-release.apk",
+    "changelog": "DaVE 5.10.1\n- Mejoras al buscar el vídeo musical de una canción.\n- Corrección del filtro de vídeos y menor uso de memoria al cargar miniaturas.\n- Informes de cierres en Ajustes. Se guardan en el teléfono y solo se comparten si tú lo decides.",
+    "fileSizeMb": 6.24
 }
