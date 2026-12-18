@@ -1,7 +1,7 @@
 {
-    "versionCode": 247,
-    "versionName": "6.1.0",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v6.1.0/app-release.apk",
-    "changelog": "v6.1.0 Estética Cursed Notebook (Tinta, Hueso y Rojo Sangre):\n- Paleta estricta #070707 / #101010 / #E6DFD3 / #777777 / #B31217.\n- Tipografía serif gótica/editorial para títulos y pistas + sans-serif condensada para controles.\n- Textura de papel envejecido, renglones finos de cuaderno, viñeta oscura, marca de agua de ala de cuervo y pulso rojo solo al reproducir.\n- Carátulas en blanco y negro de alto contraste con borde rojo de 1dp y sombra sólida desplazada.\n- Botón Play/Pause circular negro con anillo rojo que se invierte al pulsar, barra hueso+rojo recta y visualizador de barras finas.",
+    "versionCode": 248,
+    "versionName": "6.2.0",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v6.2.0/app-release.apk",
+    "changelog": "v6.2.0 Sistema de Movimiento Cursed Notebook (11 animaciones):\n- Entradas escalonadas tipo tinta y filas que se escriben sobre la página.\n- Botón Play/Pause con onda de gota de tinta, anillo rojo pulsante solo al reproducir y rotación 90° del icono.\n- Visualizador vertical con física de resorte (stiffness 180, damping 22) y jitter orgánico del 20%.\n- Carátula con escala sutil, balanceo lento y máscara radial ink-bleed al cambiar de pista.\n- Barra hueso+rojo con ink-wipe al cambiar de canción, giro de página en cabecera, timestamps deslizantes y viñeta/grano en pausa cero.",
     "fileSizeMb": 6.24
 }
