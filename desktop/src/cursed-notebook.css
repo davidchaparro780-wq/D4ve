@@ -1,0 +1,677 @@
+/* ============================================================================
+   DaVE Player — Cursed Notebook Aesthetic Override
+   Black ink (#070707), aged panels (#101010), bone (#E6DFD3), ash (#777777),
+   and restrained blood red (#B31217). Hard shadows, 0–2px cuts, zero glass.
+   ============================================================================ */
+
+:root {
+  --cn-void: #070707;
+  --cn-panel: #101010;
+  --cn-hover: #151515;
+  --cn-bone: #E6DFD3;
+  --cn-ash: #777777;
+  --cn-crimson: #B31217;
+  --cn-black: #000000;
+  --cn-ink-border: rgba(230, 223, 211, 0.14);
+  --cn-rule: rgba(230, 223, 211, 0.08);
+  --cn-font-serif: 'Cinzel', 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --cn-font-ui: 'Barlow Condensed', 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  --cn-shadow: 6px 6px 0 #000;
+  --cn-shadow-sm: 3px 3px 0 #000;
+  --cn-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Remap legacy tokens so inline styles and secondary dialogs inherit cleanly */
+  --bg-dark: #070707 !important;
+  --bg-surface: #101010 !important;
+  --bg-panel: #101010 !important;
+  --bg-card: #101010 !important;
+  --border-subtle: rgba(230, 223, 211, 0.14) !important;
+  --border-glow: #B31217 !important;
+  --primary: #B31217 !important;
+  --primary-glow: rgba(179, 18, 23, 0.35) !important;
+  --accent-cyan: #B31217 !important;
+  --accent-pink: #B31217 !important;
+  --accent-green: #E6DFD3 !important;
+  --text-main: #E6DFD3 !important;
+  --text-muted: #777777 !important;
+  --text-dim: #777777 !important;
+  --radius-xl: 2px !important;
+  --radius-lg: 2px !important;
+  --radius-md: 2px !important;
+}
+
+/* Base typography & ink background (preserve FontAwesome icon fonts!) */
+* {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+body,
+button,
+input,
+select,
+textarea,
+td,
+th,
+span,
+div,
+p,
+a,
+label,
+small {
+  font-family: var(--cn-font-ui);
+}
+
+.fa,
+.fas,
+.far,
+.fab,
+.fa-solid,
+.fa-regular,
+.fa-brands,
+i[class*="fa-"] {
+  font-family: "Font Awesome 6 Free", "Font Awesome 6 Brands" !important;
+}
+
+body {
+  background-color: var(--cn-void) !important;
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 35px,
+      rgba(230, 223, 211, 0.032) 35px,
+      rgba(230, 223, 211, 0.032) 36px
+    ) !important;
+  color: var(--cn-bone) !important;
+}
+
+/* Hide neon ambient blur completely */
+.ambient-glow {
+  display: none !important;
+}
+
+/* Subtle paper/noise texture (0.045 opacity), vignette, crow watermark, red pulse */
+.cn-noise-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0.045;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-size: 220px 220px;
+}
+
+.cn-vignette-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 38%,
+    rgba(0, 0, 0, 0.56) 78%,
+    rgba(0, 0, 0, 0.90) 100%
+  );
+}
+
+.cn-crow-watermark {
+  position: fixed;
+  right: -24px;
+  bottom: 64px;
+  width: min(46vw, 440px);
+  height: auto;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.045;
+  color: var(--cn-bone);
+}
+
+.cn-red-pulse-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle at 50% 82%,
+    rgba(179, 18, 23, 0.14),
+    transparent 55%
+  );
+  transition: opacity 180ms var(--cn-ease);
+}
+
+body.is-playing .cn-red-pulse-overlay {
+  animation: cnCrimsonPulse 2.4s linear infinite alternate;
+}
+
+@keyframes cnCrimsonPulse {
+  from { opacity: 0.25; }
+  to { opacity: 0.85; }
+}
+
+.app-viewport {
+  z-index: 4;
+}
+
+/* Serif titles & track names */
+.brand-title,
+.banner-text h2,
+.empty-shelf h3,
+.song-title-text,
+.track-title-text,
+.stem-header h3,
+.lyric-line,
+.fx-tray-title,
+#slsk-title,
+.floating-mini-meta strong,
+h1, h2, h3 {
+  font-family: var(--cn-font-serif) !important;
+  letter-spacing: 0.04em;
+}
+
+/* Top Navigation Bar */
+.topbar {
+  background: var(--cn-panel) !important;
+  border-bottom: 1px solid var(--cn-ink-border) !important;
+  box-shadow: 0 4px 0 #000 !important;
+}
+
+.brand-icon {
+  color: var(--cn-crimson) !important;
+  animation: none !important;
+}
+
+.brand-title {
+  color: var(--cn-bone) !important;
+  font-weight: 700 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.12em !important;
+}
+
+.brand-badge {
+  background: var(--cn-void) !important;
+  border: 1px solid var(--cn-crimson) !important;
+  color: var(--cn-bone) !important;
+  border-radius: 2px !important;
+  letter-spacing: 0.12em;
+}
+
+/* Search & Action Buttons */
+.search-input {
+  background: var(--cn-void) !important;
+  border: 1px solid var(--cn-ink-border) !important;
+  border-radius: 2px !important;
+  color: var(--cn-bone) !important;
+  box-shadow: none !important;
+  transition: border-color 140ms var(--cn-ease) !important;
+}
+
+.search-input:focus {
+  background: var(--cn-void) !important;
+  border-color: var(--cn-crimson) !important;
+  box-shadow: var(--cn-shadow-sm) !important;
+}
+
+.btn-action-pill,
+.btn-glow-primary,
+.btn-outline-secondary,
+.btn-dock-chip,
+.btn-fx-pill,
+.filter-chip,
+.chip-btn {
+  background: var(--cn-panel) !important;
+  border: 1px solid var(--cn-ink-border) !important;
+  border-radius: 2px !important;
+  color: var(--cn-bone) !important;
+  box-shadow: var(--cn-shadow-sm) !important;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  transition: background 140ms var(--cn-ease), border-color 140ms var(--cn-ease), color 140ms var(--cn-ease) !important;
+  transform: none !important;
+}
+
+.btn-action-pill:hover,
+.btn-outline-secondary:hover,
+.btn-dock-chip:hover,
+.btn-fx-pill:hover,
+.filter-chip:hover,
+.chip-btn:hover {
+  background: var(--cn-hover) !important;
+  border-color: var(--cn-crimson) !important;
+  color: var(--cn-bone) !important;
+  transform: none !important;
+}
+
+.btn-glow-primary,
+.btn-action-pill.btn-download-apk,
+.filter-chip.active,
+.chip-btn.active,
+.btn-fx-pill.active {
+  background: var(--cn-crimson) !important;
+  border-color: var(--cn-crimson) !important;
+  color: var(--cn-bone) !important;
+  box-shadow: var(--cn-shadow-sm) !important;
+}
+
+.fx-active-badge {
+  background: var(--cn-void) !important;
+  color: var(--cn-bone) !important;
+  border: 1px solid var(--cn-bone) !important;
+  border-radius: 0 !important;
+}
+
+/* Sidebar */
+.sidebar {
+  background: var(--cn-panel) !important;
+  border-right: 1px solid var(--cn-ink-border) !important;
+}
+
+.sidebar-section-title {
+  color: var(--cn-ash) !important;
+  letter-spacing: 0.16em !important;
+}
+
+.nav-btn {
+  border-radius: 0 !important;
+  color: var(--cn-ash) !important;
+  border-left: 3px solid transparent !important;
+  letter-spacing: 0.05em;
+  transition: background 140ms var(--cn-ease), color 140ms var(--cn-ease), border-color 140ms var(--cn-ease) !important;
+}
+
+.nav-btn:hover {
+  background: var(--cn-hover) !important;
+  color: var(--cn-bone) !important;
+}
+
+.nav-btn.active {
+  background: var(--cn-hover) !important;
+  color: var(--cn-bone) !important;
+  border-left: 3px solid var(--cn-crimson) !important;
+}
+
+.nav-btn .badge-pill,
+.nav-btn .pill-neon {
+  background: var(--cn-void) !important;
+  color: var(--cn-bone) !important;
+  border: 1px solid var(--cn-ink-border) !important;
+  border-radius: 0 !important;
+}
+
+.nav-btn.active .badge-pill {
+  border-color: var(--cn-crimson) !important;
+  color: var(--cn-crimson) !important;
+}
+
+/* Main Workspace & Panels */
+.viewport-content {
+  background: transparent !important;
+}
+
+.welcome-banner,
+.table-container,
+.stem-view,
+.eq-view,
+.lyrics-view,
+.party-view,
+.modal-box,
+.fx-studio-tray,
+.more-tools-dropdown {
+  background: var(--cn-panel) !important;
+  border: 1px solid var(--cn-ink-border) !important;
+  border-radius: 2px !important;
+  box-shadow: var(--cn-shadow) !important;
+}
+
+.welcome-banner {
+  border-left: 3px solid var(--cn-crimson) !important;
+}
+
+.filter-chips-bar {
+  background: var(--cn-void) !important;
+  border-bottom: 1px solid var(--cn-ink-border) !important;
+}
+
+/* Track List — Horizontal Notebook-Ruled Rows */
+.song-table th {
+  background: var(--cn-void) !important;
+  color: var(--cn-ash) !important;
+  border-bottom: 1px solid var(--cn-ink-border) !important;
+  letter-spacing: 0.14em !important;
+}
+
+.song-table td {
+  border-bottom: 1px solid var(--cn-rule) !important;
+  color: var(--cn-ash) !important;
+}
+
+.track-row {
+  position: relative;
+  border-left: 3px solid transparent;
+  transition: background 130ms var(--cn-ease), border-color 130ms var(--cn-ease) !important;
+}
+
+.track-row:hover {
+  background: var(--cn-hover) !important;
+  border-left-color: var(--cn-crimson) !important;
+}
+
+.track-row:hover td:first-child {
+  box-shadow: inset 3px 0 0 var(--cn-crimson);
+}
+
+.track-row.playing {
+  background: var(--cn-hover) !important;
+}
+
+.track-row.playing td {
+  color: var(--cn-bone) !important;
+}
+
+.track-row.playing td:first-child {
+  box-shadow: inset 3px 0 0 var(--cn-crimson);
+}
+
+.track-row.playing .track-title-text {
+  color: var(--cn-crimson) !important;
+}
+
+.row-hover-play {
+  color: var(--cn-crimson) !important;
+}
+
+.track-title-text {
+  color: var(--cn-bone) !important;
+  font-weight: 600 !important;
+}
+
+.track-artist-sub {
+  color: var(--cn-ash) !important;
+  letter-spacing: 0.04em;
+}
+
+/* Album Art — High-contrast grayscale + 1px red border + hard shadow */
+.track-cover-mini,
+.cover-thumb,
+.art-frame img,
+.floating-mini-art {
+  filter: grayscale(1) contrast(1.2) !important;
+  border: 1px solid var(--cn-crimson) !important;
+  border-radius: 0 !important;
+  box-shadow: 4px 4px 0 #000 !important;
+  transition: filter 150ms var(--cn-ease) !important;
+}
+
+.track-row:hover .track-cover-mini {
+  transform: none !important;
+}
+
+.art-frame {
+  border-radius: 0 !important;
+}
+
+.art-pulse {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  border: 1px solid var(--cn-crimson) !important;
+  pointer-events: none;
+}
+
+body.is-playing .art-pulse {
+  animation: cnArtRingPulse 1.8s linear infinite alternate;
+}
+
+@keyframes cnArtRingPulse {
+  from { opacity: 0.25; }
+  to { opacity: 0.9; }
+}
+
+/* Thin vertical bars visualizer (bone & blood red only) */
+.sound-wave-bars span,
+.mini-wave-bars span {
+  width: 2px !important;
+  border-radius: 0 !important;
+  background: var(--cn-bone) !important;
+}
+
+.sound-wave-bars span:nth-child(odd),
+.mini-wave-bars span:nth-child(odd) {
+  background: var(--cn-crimson) !important;
+}
+
+.cn-player-visualizer {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 18px;
+  padding: 0 4px;
+  flex-shrink: 0;
+}
+
+.cn-player-visualizer span {
+  display: block;
+  width: 2px;
+  height: 3px;
+  background: var(--cn-bone);
+  transition: height 130ms var(--cn-ease);
+}
+
+.cn-player-visualizer span:nth-child(3n+1) {
+  background: var(--cn-crimson);
+}
+
+/* Bottom Player Dock */
+.bottom-player {
+  background: var(--cn-panel) !important;
+  border-top: 1px solid var(--cn-ink-border) !important;
+  box-shadow: 0 -4px 0 #000 !important;
+}
+
+.song-title-text {
+  color: var(--cn-bone) !important;
+  font-size: 0.95rem !important;
+}
+
+.song-artist-text {
+  color: var(--cn-ash) !important;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-size: 0.72rem !important;
+}
+
+.btn-icon-round {
+  border-radius: 2px !important;
+  color: var(--cn-ash) !important;
+  transition: color 130ms var(--cn-ease), background 130ms var(--cn-ease) !important;
+}
+
+.btn-icon-round:hover {
+  color: var(--cn-bone) !important;
+  background: var(--cn-hover) !important;
+  transform: none !important;
+}
+
+.btn-icon-round.active,
+.btn-icon-round.heart.active {
+  color: var(--cn-crimson) !important;
+}
+
+/* Circular Play/Pause Button: black fill, red ring, inverts on hover */
+.btn-play-hero,
+#fmini-btn-play {
+  border-radius: 50% !important;
+  background: var(--cn-void) !important;
+  border: 2px solid var(--cn-crimson) !important;
+  color: var(--cn-bone) !important;
+  box-shadow: 4px 4px 0 #000 !important;
+  transition: background 140ms var(--cn-ease), color 140ms var(--cn-ease), transform 120ms var(--cn-ease) !important;
+}
+
+.btn-play-hero:hover,
+#fmini-btn-play:hover {
+  background: var(--cn-crimson) !important;
+  color: var(--cn-void) !important;
+  transform: none !important;
+  box-shadow: 2px 2px 0 #000 !important;
+}
+
+/* Progress Bar: thin bone line, red progress, 0px corners */
+.scrubber-bar-bg {
+  height: 2px !important;
+  background: rgba(230, 223, 211, 0.30) !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+}
+
+.scrubber-bar-wrap:hover .scrubber-bar-bg {
+  height: 3px !important;
+}
+
+.scrubber-bar-fill {
+  background: var(--cn-crimson) !important;
+  border-radius: 0 !important;
+}
+
+.scrubber-bar-fill::after {
+  width: 3px !important;
+  height: 12px !important;
+  right: -1px !important;
+  border-radius: 0 !important;
+  background: var(--cn-bone) !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+}
+
+.scrubber-tooltip {
+  background: var(--cn-panel) !important;
+  border: 1px solid var(--cn-crimson) !important;
+  color: var(--cn-bone) !important;
+  border-radius: 0 !important;
+  box-shadow: var(--cn-shadow-sm) !important;
+}
+
+.time-tag {
+  color: var(--cn-bone) !important;
+  font-family: var(--cn-font-ui) !important;
+  letter-spacing: 0.06em;
+}
+
+/* Lyrics & FX tray */
+.lyric-line {
+  color: var(--cn-ash) !important;
+  transition: color 140ms var(--cn-ease) !important;
+}
+
+.lyric-line.active {
+  color: var(--cn-crimson) !important;
+  text-shadow: none !important;
+}
+
+.fx-tile-btn {
+  background: var(--cn-void) !important;
+  border: 1px solid var(--cn-ink-border) !important;
+  border-radius: 2px !important;
+  color: var(--cn-ash) !important;
+  transition: border-color 140ms var(--cn-ease), color 140ms var(--cn-ease), background 140ms var(--cn-ease) !important;
+}
+
+.fx-tile-btn:hover,
+.fx-tile-btn.active {
+  background: var(--cn-hover) !important;
+  border-color: var(--cn-crimson) !important;
+  color: var(--cn-bone) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.fx-tile-btn.active i {
+  color: var(--cn-crimson) !important;
+  filter: none !important;
+}
+
+/* Sliders */
+.vol-slider,
+.vertical-slider {
+  background: rgba(230, 223, 211, 0.25) !important;
+  border-radius: 0 !important;
+  height: 2px !important;
+}
+
+.vol-slider::-webkit-slider-thumb,
+.vertical-slider::-webkit-slider-thumb {
+  border-radius: 0 !important;
+  background: var(--cn-crimson) !important;
+  border: 1px solid var(--cn-bone) !important;
+  box-shadow: none !important;
+}
+
+/* Modals, Toasts, Soulseek Dialog */
+.toast {
+  background: var(--cn-panel) !important;
+  border: 1px solid var(--cn-crimson) !important;
+  border-radius: 0 !important;
+  color: var(--cn-bone) !important;
+  box-shadow: var(--cn-shadow) !important;
+}
+
+.kbd-badge {
+  background: var(--cn-void) !important;
+  border: 1px solid var(--cn-ink-border) !important;
+  border-radius: 0 !important;
+  color: var(--cn-bone) !important;
+}
+
+#slsk-panel {
+  background: var(--cn-panel) !important;
+  color: var(--cn-bone) !important;
+  border: 1px solid var(--cn-ink-border) !important;
+  border-radius: 2px !important;
+  box-shadow: var(--cn-shadow) !important;
+}
+
+#slsk-panel::backdrop {
+  background: rgba(0, 0, 0, 0.82) !important;
+}
+
+#slsk-panel button,
+#slsk-panel input {
+  background: var(--cn-void) !important;
+  color: var(--cn-bone) !important;
+  border: 1px solid var(--cn-ink-border) !important;
+  border-radius: 2px !important;
+}
+
+#slsk-panel button:hover,
+#slsk-tabs button[aria-pressed=true] {
+  background: var(--cn-crimson) !important;
+  border-color: var(--cn-crimson) !important;
+  color: var(--cn-void) !important;
+}
+
+#slsk-panel #slsk-status {
+  color: var(--cn-crimson) !important;
+}
+
+#slsk-results .slsk-row {
+  border-top: 1px solid var(--cn-rule) !important;
+}
+
+/* Mobile responsiveness tweaks */
+@media (max-width: 768px) {
+  .cn-player-visualizer {
+    display: none;
+  }
+  .sidebar {
+    background: var(--cn-panel) !important;
+    border-top: 1px solid var(--cn-ink-border) !important;
+  }
+  .bottom-player {
+    height: 76px !important;
+    padding: 0 0.7rem !important;
+  }
+  .btn-play-hero {
+    width: 38px !important;
+    height: 38px !important;
+  }
+}

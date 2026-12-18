@@ -1,6 +1,6 @@
 package com.auraplayer.ui.components
 
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -14,98 +14,78 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.auraplayer.audio.RealtimeVisualizerManager
+import com.auraplayer.ui.theme.CursedNotebookColors
+import kotlin.math.abs
+import kotlin.math.sin
 
 /**
- * Analizador de Ondas & Espectro Neón FFT.
- * Barras animadas a 60 fps que pulsan reactivamente con la música
- * en degradados Cyan, Violeta y Rosa Neón.
+ * Visualizador de barras verticales finas estilo "Cursed Notebook":
+ * hueso (#E6DFD3) y rojo sangre (#B31217), esquinas rectas (0dp),
+ * movimiento orgánico contenido que reacciona al estado de reproducción.
  */
 @Composable
 fun WaveformVisualizer(
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
-    barCount: Int = 20,
-    maxHeight: Dp = 48.dp,
-    barWidth: Dp = 4.dp
+    barCount: Int = 24,
+    maxHeight: Dp = 42.dp,
+    barWidth: Dp = 2.dp
 ) {
-    val transition = rememberInfiniteTransition(label = "waveform")
-
-    // Variaciones senoidales sincronizadas para las barras de frecuencias
-    val animPhase1 by transition.animateFloat(
-        initialValue = 0.2f,
-        targetValue = 1.0f,
+    val transition = rememberInfiniteTransition(label = "notebook_waveform")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (Math.PI * 2.0).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 450, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
+            animation = tween(durationMillis = 1600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
         ),
-        label = "phase1"
+        label = "wavePhase"
     )
 
-    val animPhase2 by transition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 620, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "phase2"
-    )
-
-    val animPhase3 by transition.animateFloat(
-        initialValue = 0.15f,
-        targetValue = 0.85f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 530, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "phase3"
-    )
+    val liveBass = if (isPlaying) {
+        RealtimeVisualizerManager.instance.getBassEnergy(true).coerceIn(0f, 1f)
+    } else 0f
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(maxHeight),
         horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.Bottom
     ) {
         for (i in 0 until barCount) {
-            val factor = when (i % 3) {
-                0 -> animPhase1
-                1 -> animPhase2
-                else -> animPhase3
-            }
-            // Altura relativa
             val scale = if (isPlaying) {
-                val weight = ((i.toFloat() / barCount) * 0.4f + 0.6f)
-                (factor * weight).coerceIn(0.12f, 1.0f)
+                val offset = i * 0.62f
+                val waveA = abs(sin(phase + offset))
+                val waveB = abs(sin(phase * 1.7f + offset * 0.55f))
+                val centerBias = 1f - (abs(i - barCount / 2f) / (barCount / 2f)) * 0.45f
+                ((0.18f + waveA * 0.44f + waveB * 0.24f + liveBass * 0.22f) * centerBias)
+                    .coerceIn(0.10f, 0.96f)
             } else {
-                0.12f
+                0.08f
+            }
+
+            // Acentos rojos contenidos únicamente en crestas / cada cuarta barra
+            val isCrimsonBar = isPlaying && (i % 4 == 1 || scale > 0.72f)
+            val barColor: Color = when {
+                !isPlaying -> CursedNotebookColors.Ash.copy(alpha = 0.45f)
+                isCrimsonBar -> CursedNotebookColors.Crimson
+                else -> CursedNotebookColors.Bone.copy(alpha = 0.85f)
             }
 
             Box(
                 modifier = Modifier
                     .width(barWidth)
                     .fillMaxHeight(scale)
-                    .clip(RoundedCornerShape(percent = 50))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xFF00F5FF), // Cyan Neón
-                                Color(0xFF9D4EDD), // Violeta Eléctrico
-                                Color(0xFFFF007F)  // Rosa Neón
-                            )
-                        )
-                    )
+                    .background(barColor)
             )
         }
     }

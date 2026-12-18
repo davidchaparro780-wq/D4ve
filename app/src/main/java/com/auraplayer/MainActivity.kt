@@ -160,6 +160,7 @@ import com.auraplayer.ui.screens.VaultScreen
 import com.auraplayer.ui.screens.VideoPlayerScreen
 import com.auraplayer.ui.screens.VideoScreen
 import com.auraplayer.ui.theme.AuraTheme
+import com.auraplayer.ui.theme.notebookHardShadow
 import com.auraplayer.ui.components.TikTokDownloaderDialog
 import com.auraplayer.ui.components.InstagramDownloaderDialog
 import com.auraplayer.ui.components.WhatsAppStatusDialog
@@ -2481,71 +2482,34 @@ fun AuraApp(
                     }
                 )
 
-                // Floating Glass Navigation Dock
-                val isMystNav = com.auraplayer.ui.theme.isMysteriousAccent(currentAccent)
-                val tab0Scale by animateFloatAsState(targetValue = if (selectedNavTab == 0) 1.14f else 1.0f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow), label = "tab0")
-                val tab1Scale by animateFloatAsState(targetValue = if (selectedNavTab == 1) 1.14f else 1.0f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow), label = "tab1")
-                val tab2Scale by animateFloatAsState(targetValue = if (selectedNavTab == 2) 1.14f else 1.0f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow), label = "tab2")
-                val tab3Scale by animateFloatAsState(targetValue = if (selectedNavTab == 3) 1.14f else 1.0f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow), label = "tab3")
+                // Cursed Notebook Ink Navigation Dock (flat #101010, hard black shadow, 2dp cut)
+                val tab0Scale by animateFloatAsState(targetValue = if (selectedNavTab == 0) 1.04f else 1.0f, animationSpec = tween(140, easing = FastOutSlowInEasing), label = "tab0")
+                val tab1Scale by animateFloatAsState(targetValue = if (selectedNavTab == 1) 1.04f else 1.0f, animationSpec = tween(140, easing = FastOutSlowInEasing), label = "tab1")
+                val tab2Scale by animateFloatAsState(targetValue = if (selectedNavTab == 2) 1.04f else 1.0f, animationSpec = tween(140, easing = FastOutSlowInEasing), label = "tab2")
+                val tab3Scale by animateFloatAsState(targetValue = if (selectedNavTab == 3) 1.04f else 1.0f, animationSpec = tween(140, easing = FastOutSlowInEasing), label = "tab3")
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 14.dp, end = 14.dp, bottom = 10.dp, top = 2.dp)
+                        .padding(start = 12.dp, end = 12.dp, bottom = 10.dp, top = 2.dp)
                 ) {
                     NavigationBar(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(66.dp)
-                            .shadow(
-                                elevation = if (isMystNav) 24.dp else 20.dp,
-                                shape = RoundedCornerShape(28.dp),
-                                spotColor = if (isMystNav) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-                                ambientColor = Color.Black
-                            )
-                            .clip(RoundedCornerShape(28.dp))
+                            .height(64.dp)
+                            .notebookHardShadow(offsetX = 6.dp, offsetY = 6.dp, cornerRadius = 2.dp)
+                            .clip(com.auraplayer.ui.theme.CursedCutShape)
                             .border(
-                                width = if (isMystNav) 1.2.dp else 1.dp,
-                                brush = if (isMystNav) {
-                                    Brush.horizontalGradient(
-                                        listOf(
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.72f),
-                                            MaterialTheme.colorScheme.secondary.copy(alpha = 0.36f),
-                                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f),
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
-                                        )
-                                    )
-                                } else {
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            Color.White.copy(alpha = 0.16f),
-                                            Color.White.copy(alpha = 0.04f)
-                                        )
-                                    )
-                                },
-                                shape = RoundedCornerShape(28.dp)
+                                width = 1.dp,
+                                color = com.auraplayer.ui.theme.CursedNotebookColors.InkStroke,
+                                shape = com.auraplayer.ui.theme.CursedCutShape
                             )
-                            .background(
-                                if (isMystNav) {
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.90f),
-                                            MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
-                                        )
-                                    )
-                                } else {
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.88f),
-                                            MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
-                                        )
-                                    )
-                                }
-                            ),
+                            .background(com.auraplayer.ui.theme.CursedNotebookColors.Panel),
                         containerColor = Color.Transparent,
                         tonalElevation = 0.dp
                     ) {
-                        val navUnselected = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.56f)
+                        val navUnselected = com.auraplayer.ui.theme.CursedNotebookColors.Ash
+                        val navSelected = com.auraplayer.ui.theme.CursedNotebookColors.Crimson
                         NavigationBarItem(
                             selected = selectedNavTab == 0,
                             onClick = {
@@ -2554,14 +2518,14 @@ fun AuraApp(
                                     selectedNavTab = 0
                                 }
                             },
-                            icon = { Icon(Icons.Default.MusicNote, contentDescription = null, modifier = Modifier.size(22.dp).graphicsLayer { scaleX = tab0Scale; scaleY = tab0Scale }) },
-                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_biblioteca), fontWeight = if (selectedNavTab == 0) FontWeight.Bold else FontWeight.Medium, fontSize = 11.sp, letterSpacing = 0.2.sp) },
+                            icon = { Icon(Icons.Default.MusicNote, contentDescription = null, modifier = Modifier.size(21.dp).graphicsLayer { scaleX = tab0Scale; scaleY = tab0Scale }) },
+                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_biblioteca).uppercase(), fontFamily = com.auraplayer.ui.theme.CursedCondensedFamily, fontWeight = if (selectedNavTab == 0) FontWeight.Bold else FontWeight.Medium, fontSize = 10.5.sp, letterSpacing = 0.9.sp) },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.primary,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                selectedIconColor = navSelected,
+                                selectedTextColor = com.auraplayer.ui.theme.CursedNotebookColors.Bone,
                                 unselectedIconColor = navUnselected,
                                 unselectedTextColor = navUnselected,
-                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
+                                indicatorColor = navSelected.copy(alpha = 0.16f)
                             )
                         )
                         NavigationBarItem(
@@ -2572,14 +2536,14 @@ fun AuraApp(
                                     selectedNavTab = 1
                                 }
                             },
-                            icon = { Icon(Icons.Default.Explore, contentDescription = null, modifier = Modifier.size(22.dp).graphicsLayer { scaleX = tab1Scale; scaleY = tab1Scale }) },
-                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_explorar), fontWeight = if (selectedNavTab == 1) FontWeight.Bold else FontWeight.Medium, fontSize = 11.sp, letterSpacing = 0.2.sp) },
+                            icon = { Icon(Icons.Default.Explore, contentDescription = null, modifier = Modifier.size(21.dp).graphicsLayer { scaleX = tab1Scale; scaleY = tab1Scale }) },
+                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_explorar).uppercase(), fontFamily = com.auraplayer.ui.theme.CursedCondensedFamily, fontWeight = if (selectedNavTab == 1) FontWeight.Bold else FontWeight.Medium, fontSize = 10.5.sp, letterSpacing = 0.9.sp) },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.primary,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                selectedIconColor = navSelected,
+                                selectedTextColor = com.auraplayer.ui.theme.CursedNotebookColors.Bone,
                                 unselectedIconColor = navUnselected,
                                 unselectedTextColor = navUnselected,
-                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
+                                indicatorColor = navSelected.copy(alpha = 0.16f)
                             )
                         )
                         NavigationBarItem(
@@ -2590,14 +2554,14 @@ fun AuraApp(
                                     selectedNavTab = 2
                                 }
                             },
-                            icon = { Icon(Icons.Default.VideoLibrary, contentDescription = null, modifier = Modifier.size(22.dp).graphicsLayer { scaleX = tab2Scale; scaleY = tab2Scale }) },
-                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_videos), fontWeight = if (selectedNavTab == 2) FontWeight.Bold else FontWeight.Medium, fontSize = 11.sp, letterSpacing = 0.2.sp) },
+                            icon = { Icon(Icons.Default.VideoLibrary, contentDescription = null, modifier = Modifier.size(21.dp).graphicsLayer { scaleX = tab2Scale; scaleY = tab2Scale }) },
+                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_videos).uppercase(), fontFamily = com.auraplayer.ui.theme.CursedCondensedFamily, fontWeight = if (selectedNavTab == 2) FontWeight.Bold else FontWeight.Medium, fontSize = 10.5.sp, letterSpacing = 0.9.sp) },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.primary,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                selectedIconColor = navSelected,
+                                selectedTextColor = com.auraplayer.ui.theme.CursedNotebookColors.Bone,
                                 unselectedIconColor = navUnselected,
                                 unselectedTextColor = navUnselected,
-                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
+                                indicatorColor = navSelected.copy(alpha = 0.16f)
                             )
                         )
                         NavigationBarItem(
@@ -2608,14 +2572,14 @@ fun AuraApp(
                                     selectedNavTab = 3
                                 }
                             },
-                            icon = { Icon(Icons.Default.Equalizer, contentDescription = null, modifier = Modifier.size(22.dp).graphicsLayer { scaleX = tab3Scale; scaleY = tab3Scale }) },
-                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_equalizer), fontWeight = if (selectedNavTab == 3) FontWeight.Bold else FontWeight.Medium, fontSize = 11.sp, letterSpacing = 0.2.sp) },
+                            icon = { Icon(Icons.Default.Equalizer, contentDescription = null, modifier = Modifier.size(21.dp).graphicsLayer { scaleX = tab3Scale; scaleY = tab3Scale }) },
+                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_equalizer).uppercase(), fontFamily = com.auraplayer.ui.theme.CursedCondensedFamily, fontWeight = if (selectedNavTab == 3) FontWeight.Bold else FontWeight.Medium, fontSize = 10.5.sp, letterSpacing = 0.9.sp) },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.primary,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                selectedIconColor = navSelected,
+                                selectedTextColor = com.auraplayer.ui.theme.CursedNotebookColors.Bone,
                                 unselectedIconColor = navUnselected,
                                 unselectedTextColor = navUnselected,
-                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
+                                indicatorColor = navSelected.copy(alpha = 0.16f)
                             )
                         )
                     }
@@ -2627,11 +2591,9 @@ fun AuraApp(
             targetState = selectedNavTab,
             transitionSpec = {
                 if (com.auraplayer.ui.theme.isMysteriousAccent(currentAccent)) {
-                    // Velo arcano: las pantallas se desvanecen entre bruma y escalan suavemente
-                    (fadeIn(animationSpec = tween(420, easing = FastOutSlowInEasing)) +
-                        scaleIn(initialScale = 0.97f, animationSpec = tween(420, easing = FastOutSlowInEasing))) togetherWith (
-                        fadeOut(animationSpec = tween(280, easing = FastOutSlowInEasing))
-                    )
+                    // Transición seca y contenida como tinta secándose (150ms)
+                    fadeIn(animationSpec = tween(150, easing = FastOutSlowInEasing)) togetherWith
+                        fadeOut(animationSpec = tween(120, easing = FastOutSlowInEasing))
                 } else if (targetState > initialState) {
                     (slideInHorizontally(
                         animationSpec = tween(220, easing = FastOutSlowInEasing),

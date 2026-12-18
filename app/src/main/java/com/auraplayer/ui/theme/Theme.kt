@@ -15,15 +15,15 @@ fun getAuraDarkPalette(accent: String): androidx.compose.material3.ColorScheme {
     val upper = accent.uppercase()
 
     val (primary, secondary, tertiary, bg, surf, surfVar, onSurf) = when (upper) {
-        // --- 🔮 COLORES MISTERIOSOS & ENIGMÁTICOS ---
-        "MYSTIC_OBSIDIAN", "MYSTIC", "OBSIDIAN" -> PaletteDefinition(
-            primary = Color(0xFFB388FF),      // Electric Amethyst
-            secondary = Color(0xFF00E5FF),    // Ethereal Phantom Cyan
-            tertiary = Color(0xFF7C4DFF),     // Astral Deep Violet
-            background = Color(0xFF05030B),   // Obsidian Void
-            surface = Color(0xFF0D0818),      // Dark Amethyst Glass
-            surfaceVariant = Color(0xFF19112E), // Mystic Shadow
-            onSurface = Color(0xFFF3EEFF)
+        // --- 🔮 COLORES MISTERIOSOS & ENIGMÁTICOS (Default: Cursed Notebook) ---
+        "MYSTIC_OBSIDIAN", "MYSTIC", "OBSIDIAN", "CURSED_NOTEBOOK", "DEATH_NOTE" -> PaletteDefinition(
+            primary = CursedNotebookColors.Crimson,      // Blood Red #B31217 (actions/active only)
+            secondary = CursedNotebookColors.Bone,       // Aged Bone #E6DFD3
+            tertiary = CursedNotebookColors.Ash,         // Muted Ash #777777
+            background = CursedNotebookColors.Void,      // Black Ink #070707
+            surface = CursedNotebookColors.Panel,        // Aged Dark Panel #101010
+            surfaceVariant = CursedNotebookColors.Hover, // Ink Hover #151515
+            onSurface = CursedNotebookColors.Bone        // Bone #E6DFD3
         )
         "MIDNIGHT_ECLIPSE", "ECLIPSE" -> PaletteDefinition(
             primary = Color(0xFFFF2A55),      // Blood Moon Rose
@@ -180,12 +180,14 @@ fun getAuraDarkPalette(accent: String): androidx.compose.material3.ColorScheme {
         background = bg,
         surface = surf,
         surfaceVariant = surfVar,
-        onPrimary = Color.White,
-        onSecondary = Color.White,
-        onTertiary = Color.White,
+        onPrimary = CursedNotebookColors.Bone,
+        onSecondary = CursedNotebookColors.Void,
+        onTertiary = CursedNotebookColors.Bone,
         onBackground = onSurf,
         onSurface = onSurf,
-        onSurfaceVariant = Color(0xFF94A3B8)
+        onSurfaceVariant = CursedNotebookColors.Ash,
+        outline = CursedNotebookColors.InkStroke,
+        outlineVariant = CursedNotebookColors.RuledLine
     )
 }
 
@@ -225,6 +227,7 @@ fun AuraTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
+        typography = CursedTypography,
         content = content
     )
 }

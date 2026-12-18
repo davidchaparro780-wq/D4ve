@@ -155,6 +155,12 @@ import com.auraplayer.ui.components.CanvasLoopsOverlay
 import com.auraplayer.ui.components.CanvasLoopTheme
 import com.auraplayer.ui.components.AudioQualityDialog
 import com.auraplayer.ui.components.WaveformVisualizer
+import com.auraplayer.ui.theme.CursedCondensedFamily
+import com.auraplayer.ui.theme.CursedCutShape
+import com.auraplayer.ui.theme.CursedNotebookColors
+import com.auraplayer.ui.theme.CursedSerifFamily
+import com.auraplayer.ui.theme.GrayscaleHighContrastFilter
+import com.auraplayer.ui.theme.notebookHardShadow
 import com.auraplayer.ui.components.MysteriousThemeDialog
 import com.auraplayer.ui.components.ArcaneRunicOrbit
 import com.auraplayer.ui.components.ArcaneMonolithSkin
@@ -895,13 +901,11 @@ fun PlayerScreen(
             1 -> Brush.verticalGradient(listOf(Color(0xFF191108), Color(0xFF0D0804)))
             2 -> Brush.verticalGradient(listOf(Color(0xFF000000), Color(0xFF000000)))
             else -> if (isMysteriousTheme || centerVisualizerMode == 7) {
-                Brush.radialGradient(
+                Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF180A2E),
-                        Color(0xFF0C0418),
-                        Color(0xFF040108)
-                    ),
-                    radius = 1600f
+                        CursedNotebookColors.Void,
+                        CursedNotebookColors.Void
+                    )
                 )
             } else {
                 rootBackgroundBrush
@@ -913,9 +917,15 @@ fun PlayerScreen(
                 .fillMaxSize()
                 .background(comfortBackground)
         ) {
+            if (isMysteriousTheme && eyeComfortMode == 0) {
+                com.auraplayer.ui.components.MysteriousAtmosphereLayer(
+                    intensity = 1.0f,
+                    isPlaying = isPlaying
+                )
+            }
             if (eyeComfortMode == 0) {
-                // High-Performance Blurred Artwork Background (Cached Static RenderNode a 120 FPS)
-                if (currentMedia.artworkUri != null) {
+                // Subtle grayscale background wash (never washes out the dark notebook ink)
+                if (currentMedia.artworkUri != null && !isMysteriousTheme) {
                     val blurredBgRequest = remember(currentMedia.artworkUri) {
                         coil.request.ImageRequest.Builder(context)
                             .data(currentMedia.artworkUri)
@@ -2734,18 +2744,19 @@ fun PlayerScreen(
                     AnimatedContent(
                         targetState = currentMedia.title,
                         transitionSpec = {
-                            (slideInVertically { it / 2 } + fadeIn(tween(260)))
-                                .togetherWith(slideOutVertically { -it / 2 } + fadeOut(tween(180)))
+                            fadeIn(tween(150, easing = FastOutSlowInEasing))
+                                .togetherWith(fadeOut(tween(120, easing = FastOutSlowInEasing)))
                         },
                         label = "titleAnim"
                     ) { t ->
                         Text(
                             text = t,
-                            fontSize = 18.sp,
-                            lineHeight = 22.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = (-0.2).sp,
-                            color = MaterialTheme.colorScheme.onBackground,
+                            fontFamily = CursedSerifFamily,
+                            fontSize = 20.sp,
+                            lineHeight = 25.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp,
+                            color = CursedNotebookColors.Bone,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -2755,20 +2766,18 @@ fun PlayerScreen(
                     AnimatedContent(
                         targetState = currentMedia.artist,
                         transitionSpec = {
-                            (slideInVertically { it / 2 } + fadeIn(tween(260)))
-                                .togetherWith(slideOutVertically { -it / 2 } + fadeOut(tween(180)))
+                            fadeIn(tween(150, easing = FastOutSlowInEasing))
+                                .togetherWith(fadeOut(tween(120, easing = FastOutSlowInEasing)))
                         },
                         label = "artistAnim"
                     ) { a ->
-                        val artistDisplay = if (isMysteriousTheme || centerVisualizerMode == 7) {
-                            "$a • ${currentMedia.album.ifEmpty { "Aura Audio" }} ᛉ"
-                        } else {
-                            "$a • ${currentMedia.album.ifEmpty { "Aura Audio" }}"
-                        }
+                        val artistDisplay = "$a • ${currentMedia.album.ifEmpty { "Archivo Local" }}".uppercase()
                         Text(
                             text = artistDisplay,
-                            fontSize = 13.sp,
-                            color = if (isMysteriousTheme || centerVisualizerMode == 7) MaterialTheme.colorScheme.secondary.copy(alpha = 0.88f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                            fontFamily = CursedCondensedFamily,
+                            fontSize = 12.sp,
+                            letterSpacing = 1.2.sp,
+                            color = CursedNotebookColors.Ash,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -2965,6 +2974,15 @@ fun PlayerScreen(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
+                // Organic thin bone & blood-red vertical bar visualizer
+                WaveformVisualizer(
+                    isPlaying = isPlaying,
+                    barCount = 28,
+                    maxHeight = 24.dp,
+                    barWidth = 2.dp,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                )
+
                 // Seek Bar & Timeline
                 Column(modifier = Modifier.fillMaxWidth()) {
                     val sliderValue = if (effectiveDurationMs > 0L) (currentPositionMs.toFloat() / effectiveDurationMs.toFloat()) else 0f
@@ -2980,8 +2998,8 @@ fun PlayerScreen(
                             val targetMs = (percent * effectiveDurationMs).toLong()
                             onSeek(targetMs)
                         },
-                        activeColor = activeAccent,
-                        secondaryColor = MaterialTheme.colorScheme.secondary,
+                        activeColor = CursedNotebookColors.Crimson,
+                        secondaryColor = CursedNotebookColors.Bone,
                         durationMs = effectiveDurationMs,
                         waveform = realWaveform
                     )
@@ -2992,32 +3010,38 @@ fun PlayerScreen(
                     ) {
                         Text(
                             text = formatTime(currentPositionMs),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontFamily = CursedCondensedFamily,
+                            fontSize = 11.5.sp,
+                            letterSpacing = 0.8.sp,
+                            color = CursedNotebookColors.Bone
                         )
                         val dispA = abPointA ?: abLoopA
                         val dispB = abPointB ?: abLoopB
                         val isLoopOn = isAbActive || (isAbLoopActive && dispA != null && dispB != null)
                         if (isLoopOn && dispA != null && dispB != null) {
                             Text(
-                                text = "🔁 ${formatTime(dispA)} ➔ ${formatTime(dispB)}",
-                                style = MaterialTheme.typography.labelSmall,
+                                text = "A-B ${formatTime(dispA)} → ${formatTime(dispB)}",
+                                fontFamily = CursedCondensedFamily,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF10B981)
+                                color = CursedNotebookColors.Crimson
                             )
                         } else if (dispA != null) {
                             Text(
-                                text = "🅰️ ${formatTime(dispA)} ➔ [B?]",
-                                style = MaterialTheme.typography.labelSmall,
+                                text = "A ${formatTime(dispA)} → [B?]",
+                                fontFamily = CursedCondensedFamily,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFF59E0B)
+                                color = CursedNotebookColors.Crimson
                             )
                         }
                         val remainingMs = (effectiveDurationMs - currentPositionMs).coerceAtLeast(0L)
                         Text(
-                            text = if (effectiveDurationMs > 0L) "-${formatTime(remainingMs)}" else "--:--",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = if (effectiveDurationMs > 0L) formatTime(effectiveDurationMs) else "--:--",
+                            fontFamily = CursedCondensedFamily,
+                            fontSize = 11.5.sp,
+                            letterSpacing = 0.8.sp,
+                            color = CursedNotebookColors.Ash
                         )
                     }
                 }
@@ -4081,70 +4105,70 @@ fun PlayerScreen(
                         )
                     }
 
-                    // Previous
+                    // Previous (hard-cut notebook ink button)
                     IconButton(
                         onClick = {
                             AuraHaptic.tick(view)
                             coroutineScope.launch {
                                 prevNudge.snapTo(0f)
-                                prevNudge.animateTo(-10f, tween(70))
-                                prevNudge.animateTo(0f, spring(dampingRatio = 0.52f, stiffness = Spring.StiffnessMediumLow))
+                                prevNudge.animateTo(-6f, tween(70, easing = FastOutSlowInEasing))
+                                prevNudge.animateTo(0f, tween(90, easing = FastOutSlowInEasing))
                             }
                             onPreviousClick()
                         },
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(48.dp)
                             .graphicsLayer { translationX = prevNudge.value }
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f))
-                            .border(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), CircleShape)
-                            .bounceClick()
+                            .notebookHardShadow(offsetX = 4.dp, offsetY = 4.dp, cornerRadius = 2.dp)
+                            .clip(CursedCutShape)
+                            .background(CursedNotebookColors.Panel)
+                            .border(1.dp, CursedNotebookColors.InkStroke, CursedCutShape)
                     ) {
                         Icon(
                             imageVector = Icons.Default.SkipPrevious,
                             contentDescription = "Anterior",
-                            modifier = Modifier.size(30.dp),
-                            tint = MaterialTheme.colorScheme.onSurface
+                            modifier = Modifier.size(26.dp),
+                            tint = CursedNotebookColors.Bone
                         )
                     }
 
-                    // Aesthetic Glowing Play / Pause with Elastic Morphing & Glow Burst
+                    // Cursed Notebook Play / Pause (black circle, blood-red ring, inverts on press)
                     PlayPauseMorphButton(
                         isPlaying = isPlaying,
                         onClick = {
                             AuraHaptic.heavy(view)
                             onPlayPauseClick()
                         },
-                        size = 78.dp,
-                        iconSize = 42.dp,
-                        primaryColor = MaterialTheme.colorScheme.primary,
-                        secondaryColor = MaterialTheme.colorScheme.secondary
+                        size = 74.dp,
+                        iconSize = 38.dp,
+                        primaryColor = CursedNotebookColors.Crimson,
+                        secondaryColor = CursedNotebookColors.Bone
                     )
 
-                    // Next
+                    // Next (hard-cut notebook ink button)
                     IconButton(
                         onClick = {
                             AuraHaptic.tick(view)
                             coroutineScope.launch {
                                 nextNudge.snapTo(0f)
-                                nextNudge.animateTo(10f, tween(70))
-                                nextNudge.animateTo(0f, spring(dampingRatio = 0.52f, stiffness = Spring.StiffnessMediumLow))
+                                nextNudge.animateTo(6f, tween(70, easing = FastOutSlowInEasing))
+                                nextNudge.animateTo(0f, tween(90, easing = FastOutSlowInEasing))
                             }
                             onNextClick()
                         },
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(48.dp)
                             .graphicsLayer { translationX = nextNudge.value }
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f))
-                            .border(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), CircleShape)
-                            .bounceClick()
+                            .notebookHardShadow(offsetX = 4.dp, offsetY = 4.dp, cornerRadius = 2.dp)
+                            .clip(CursedCutShape)
+                            .background(CursedNotebookColors.Panel)
+                            .border(1.dp, CursedNotebookColors.InkStroke, CursedCutShape)
                     ) {
                         Icon(
                             imageVector = Icons.Default.SkipNext,
                             contentDescription = "Siguiente",
-                            modifier = Modifier.size(30.dp),
-                            tint = MaterialTheme.colorScheme.onSurface
+                            modifier = Modifier.size(26.dp),
+                            tint = CursedNotebookColors.Bone
                         )
                     }
 

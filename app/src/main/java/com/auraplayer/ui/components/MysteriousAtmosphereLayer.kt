@@ -8,7 +8,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -16,67 +15,56 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
+import androidx.compose.ui.unit.dp
+import com.auraplayer.ui.theme.CursedNotebookColors
+import com.auraplayer.ui.theme.drawCrowWingWatermark
+import kotlin.random.Random
 
-private data class ArcaneMote(
-    val xFraction: Float,
-    val yFraction: Float,
-    val radius: Float,
-    val speed: Float,
-    val phase: Float,
-    val useSecondary: Boolean
+private data class PaperGrainSpeck(
+    val x: Float,
+    val y: Float,
+    val size: Float,
+    val alpha: Float,
+    val isLight: Boolean
 )
 
 /**
- * Capa atmosférica estética de alto acabado: cinta aurora etérea, orbes difusos,
- * partículas bioluminiscentes con halo y viñeta inferior de profundidad.
+ * Capa atmosférica "Cursed Notebook":
+ * - Fondo de tinta negra (#070707) que respira profundidad.
+ * - Textura sutil de grano de papel (opacidad 0.03–0.06).
+ * - Renglones finos de cuaderno y margen vertical muy tenue.
+ * - Marca de agua de ala / pluma de cuervo.
+ * - Viñeta radial oscura en los bordes.
+ * - Pulso rojo sangre (#B31217) muy contenido únicamente mientras la música está sonando.
  */
 @Composable
 fun MysteriousAtmosphereLayer(
     modifier: Modifier = Modifier,
-    intensity: Float = 1.0f
+    intensity: Float = 1.0f,
+    isPlaying: Boolean = false
 ) {
-    val primary = MaterialTheme.colorScheme.primary
-    val secondary = MaterialTheme.colorScheme.secondary
-    val tertiary = MaterialTheme.colorScheme.tertiary
-    val bg = MaterialTheme.colorScheme.background
-
-    val transition = rememberInfiniteTransition(label = "mystic_atmosphere")
-    val drift by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
+    val transition = rememberInfiniteTransition(label = "notebook_pulse")
+    val redPulse by transition.animateFloat(
+        initialValue = 0.025f,
+        targetValue = 0.085f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 20000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "mist_drift"
-    )
-    val pulse by transition.animateFloat(
-        initialValue = 0.78f,
-        targetValue = 1.16f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 7200, easing = LinearEasing),
+            animation = tween(durationMillis = 1900, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "mist_pulse"
+        label = "crimson_pulse"
     )
 
-    val motes = remember {
-        listOf(
-            ArcaneMote(0.12f, 0.14f, 2.0f, 1.0f, 0.3f, false),
-            ArcaneMote(0.84f, 0.10f, 1.6f, 1.3f, 1.7f, true),
-            ArcaneMote(0.36f, 0.28f, 2.3f, 0.85f, 2.5f, false),
-            ArcaneMote(0.70f, 0.42f, 1.5f, 1.45f, 4.1f, true),
-            ArcaneMote(0.20f, 0.56f, 1.9f, 1.05f, 0.9f, true),
-            ArcaneMote(0.90f, 0.66f, 2.1f, 0.8f, 3.3f, false),
-            ArcaneMote(0.48f, 0.78f, 1.4f, 1.35f, 5.2f, true),
-            ArcaneMote(0.09f, 0.86f, 2.0f, 1.15f, 2.1f, false),
-            ArcaneMote(0.62f, 0.20f, 1.3f, 1.6f, 0.8f, false),
-            ArcaneMote(0.28f, 0.74f, 1.7f, 0.95f, 4.8f, true)
-        )
+    val grain = remember {
+        val rng = Random(1309)
+        List(260) {
+            PaperGrainSpeck(
+                x = rng.nextFloat(),
+                y = rng.nextFloat(),
+                size = 0.7f + rng.nextFloat() * 1.4f,
+                alpha = 0.03f + rng.nextFloat() * 0.03f,
+                isLight = rng.nextBoolean()
+            )
+        }
     }
 
     Canvas(modifier = modifier.fillMaxSize()) {
@@ -84,107 +72,70 @@ fun MysteriousAtmosphereLayer(
         val h = size.height
         if (w <= 0f || h <= 0f) return@Canvas
 
-        // 1. Cinta aurora diagonal sutil (estilo editorial dark-glass)
-        val auroraOffsetY = h * (0.04f * sin(drift))
-        val auroraPath = Path().apply {
-            moveTo(-w * 0.1f, h * 0.22f + auroraOffsetY)
-            cubicTo(
-                w * 0.28f, h * 0.04f - auroraOffsetY,
-                w * 0.68f, h * 0.34f + auroraOffsetY,
-                w * 1.1f, h * 0.14f - auroraOffsetY
-            )
-            lineTo(w * 1.1f, h * 0.46f)
-            cubicTo(
-                w * 0.65f, h * 0.58f + auroraOffsetY,
-                w * 0.25f, h * 0.26f - auroraOffsetY,
-                -w * 0.1f, h * 0.44f
-            )
-            close()
-        }
-        drawPath(
-            path = auroraPath,
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    Color.Transparent,
-                    primary.copy(alpha = 0.075f * intensity),
-                    tertiary.copy(alpha = 0.055f * intensity),
-                    secondary.copy(alpha = 0.045f * intensity),
-                    Color.Transparent
-                ),
-                start = Offset(0f, 0f),
-                end = Offset(w, h * 0.55f)
-            )
-        )
+        // 1. Base oscura de tinta negra (#070707)
+        drawRect(color = CursedNotebookColors.Void)
 
-        // 2. Orbe de neblina arcana superior
-        val topOrbCenter = Offset(
-            x = w * (0.26f + 0.13f * cos(drift)),
-            y = h * (0.12f + 0.04f * sin(drift))
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    primary.copy(alpha = 0.19f * intensity),
-                    tertiary.copy(alpha = 0.07f * intensity),
-                    Color.Transparent
-                ),
-                center = topOrbCenter,
-                radius = w * 0.68f * pulse
-            ),
-            radius = w * 0.68f * pulse,
-            center = topOrbCenter
-        )
-
-        // 3. Orbe espectral inferior-derecho
-        val bottomOrbCenter = Offset(
-            x = w * (0.78f + 0.10f * sin(drift * 0.75f)),
-            y = h * (0.72f + 0.05f * cos(drift * 0.75f))
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    secondary.copy(alpha = 0.13f * intensity),
-                    primary.copy(alpha = 0.04f * intensity),
-                    Color.Transparent
-                ),
-                center = bottomOrbCenter,
-                radius = w * 0.58f
-            ),
-            radius = w * 0.58f,
-            center = bottomOrbCenter
-        )
-
-        // 4. Partículas bioluminiscentes con halo suave + núcleo brillante
-        motes.forEach { mote ->
-            val t = drift * mote.speed + mote.phase
-            val cx = w * ((mote.xFraction + 0.032f * sin(t)).coerceIn(0.02f, 0.98f))
-            val cy = h * ((mote.yFraction - ((t / (2f * PI.toFloat())) * 0.14f) % 0.22f + 0.22f) % 1f)
-            val moteAlpha = (0.26f + 0.24f * sin(t * 2f)) * intensity
-            val baseColor = if (mote.useSecondary) secondary else primary
-            val center = Offset(cx, cy)
-            val coreRadius = mote.radius * density
-
+        // 2. Pulso rojo sangre sutil únicamente cuando está reproduciendo
+        if (isPlaying) {
             drawCircle(
-                color = baseColor.copy(alpha = (moteAlpha * 0.30f).coerceIn(0f, 0.22f)),
-                radius = coreRadius * 2.8f,
-                center = center
-            )
-            drawCircle(
-                color = baseColor.copy(alpha = moteAlpha.coerceIn(0f, 0.62f)),
-                radius = coreRadius * 0.85f,
-                center = center
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        CursedNotebookColors.Crimson.copy(alpha = redPulse * intensity),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.5f, h * 0.42f),
+                    radius = w.coerceAtLeast(h) * 0.62f
+                ),
+                radius = w.coerceAtLeast(h) * 0.62f,
+                center = Offset(w * 0.5f, h * 0.42f)
             )
         }
 
-        // 5. Viñeta inferior de profundidad para hacer resaltar el Glass Pill y el Dock
+        // 3. Renglones finos de cuaderno envejecido + línea vertical de margen tenue
+        val lineSpacing = 34.dp.toPx()
+        var y = lineSpacing
+        while (y < h) {
+            drawLine(
+                color = CursedNotebookColors.Bone.copy(alpha = 0.038f * intensity),
+                start = Offset(0f, y),
+                end = Offset(w, y),
+                strokeWidth = 0.6.dp.toPx()
+            )
+            y += lineSpacing
+        }
+        drawLine(
+            color = CursedNotebookColors.Crimson.copy(alpha = 0.08f * intensity),
+            start = Offset(24.dp.toPx(), 0f),
+            end = Offset(24.dp.toPx(), h),
+            strokeWidth = 0.7.dp.toPx()
+        )
+
+        // 4. Marca de agua estilizada de alas / pluma de cuervo
+        drawCrowWingWatermark(
+            color = CursedNotebookColors.Bone.copy(alpha = 0.038f * intensity),
+            strokeColor = CursedNotebookColors.Bone.copy(alpha = 0.052f * intensity)
+        )
+
+        // 5. Textura de grano / ruido de papel envejecido (opacidad 0.03–0.06)
+        grain.forEach { speck ->
+            val speckColor = if (speck.isLight) CursedNotebookColors.Bone else CursedNotebookColors.InkBlack
+            drawCircle(
+                color = speckColor.copy(alpha = (speck.alpha * intensity).coerceIn(0.01f, 0.06f)),
+                radius = speck.size * density,
+                center = Offset(speck.x * w, speck.y * h)
+            )
+        }
+
+        // 6. Viñeta radial oscura en los bordes para dar tensión y profundidad
         drawRect(
-            brush = Brush.verticalGradient(
+            brush = Brush.radialGradient(
                 colors = listOf(
                     Color.Transparent,
-                    bg.copy(alpha = 0.58f)
+                    CursedNotebookColors.InkBlack.copy(alpha = 0.42f),
+                    CursedNotebookColors.InkBlack.copy(alpha = 0.84f)
                 ),
-                startY = h * 0.72f,
-                endY = h
+                center = Offset(w * 0.5f, h * 0.46f),
+                radius = (w.coerceAtLeast(h) * 0.82f)
             )
         )
     }

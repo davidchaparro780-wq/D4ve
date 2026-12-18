@@ -1,8 +1,8 @@
 package com.auraplayer.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Icon
@@ -28,9 +27,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -46,12 +43,19 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.auraplayer.audio.AuraHaptic
 import com.auraplayer.data.model.MediaModel
+import com.auraplayer.ui.theme.CursedCondensedFamily
+import com.auraplayer.ui.theme.CursedCutShape
+import com.auraplayer.ui.theme.CursedNotebookColors
+import com.auraplayer.ui.theme.CursedSerifFamily
+import com.auraplayer.ui.theme.GrayscaleHighContrastFilter
+import com.auraplayer.ui.theme.drawCrowWingWatermark
+import com.auraplayer.ui.theme.notebookHardShadow
 import kotlinx.coroutines.launch
 
 /**
- * Skin de Carátula Cuadrada Completa HD (Full Square Album Art 1:1).
- * Muestra la portada del álbum en su proporción cuadrada original completa sin recortes,
- * esquinas redondeadas de 24dp, borde de cristal líquido iridiscente y fondo reactivo de alta fidelidad.
+ * Carátula cuadrada estilo "Cursed Notebook":
+ * blanco y negro de alto contraste (grayscale(1) contrast(1.2)), borde rojo sangre de 1dp,
+ * esquinas casi rectas (2dp) y sombra dura desplazada (#000).
  */
 @Composable
 fun SquareAlbumArtSkin(
@@ -82,33 +86,12 @@ fun SquareAlbumArtSkin(
             .aspectRatio(1f)
             .graphicsLayer {
                 translationX = dragOffset.value
-                rotationZ = (dragOffset.value / 30f).coerceIn(-7f, 7f)
-                rotationY = (dragOffset.value / 14f).coerceIn(-10f, 10f)
-                cameraDistance = 14f * density
-                val dragFraction = (kotlin.math.abs(dragOffset.value) / 130f).coerceIn(0f, 1f)
-                val s = 1f - (dragFraction * 0.06f)
-                scaleX = s
-                scaleY = s
+                rotationZ = (dragOffset.value / 42f).coerceIn(-4f, 4f)
             }
-            .shadow(
-                elevation = if (isPlaying) 18.dp else 8.dp,
-                shape = RoundedCornerShape(24.dp),
-                spotColor = accentColor.copy(alpha = 0.50f),
-                ambientColor = Color.Black
-            )
-            .clip(RoundedCornerShape(24.dp))
-            .background(Color(0xFF0F1424))
-            .border(
-                1.5.dp,
-                Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.45f),
-                        accentColor.copy(alpha = 0.65f),
-                        Color.White.copy(alpha = 0.15f)
-                    )
-                ),
-                RoundedCornerShape(24.dp)
-            )
+            .notebookHardShadow(offsetX = 6.dp, offsetY = 6.dp, cornerRadius = 2.dp)
+            .clip(CursedCutShape)
+            .background(CursedNotebookColors.Panel)
+            .border(1.dp, CursedNotebookColors.Crimson, CursedCutShape)
             .pointerInput(onSwipeNext, onSwipePrevious) {
                 if (onSwipeNext != null || onSwipePrevious != null) {
                     detectHorizontalDragGestures(
@@ -123,18 +106,18 @@ fun SquareAlbumArtSkin(
                                     AuraHaptic.click(view)
                                     onSwipePrevious()
                                 }
-                                dragOffset.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+                                dragOffset.animateTo(0f, tween(150, easing = FastOutSlowInEasing))
                             }
                         },
                         onDragCancel = {
                             coroutineScope.launch {
-                                dragOffset.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+                                dragOffset.animateTo(0f, tween(150, easing = FastOutSlowInEasing))
                             }
                         },
                         onHorizontalDrag = { change, dragAmount ->
                             change.consume()
                             coroutineScope.launch {
-                                dragOffset.snapTo((dragOffset.value + dragAmount * 0.72f).coerceIn(-130f, 130f))
+                                dragOffset.snapTo((dragOffset.value + dragAmount * 0.72f).coerceIn(-120f, 120f))
                             }
                         }
                     )
@@ -152,72 +135,72 @@ fun SquareAlbumArtSkin(
             },
         contentAlignment = Alignment.Center
     ) {
-        // Fondo HD por defecto: Card vinilo / gradiente de alta fidelidad que se muestra siempre
-        // garantizando que NUNCA aparezca un cuadro negro vacío si la canción no tiene carátula o si Coil está cargando
+        // Fondo editorial por defecto: tinta negra con líneas de cuaderno y marca de cuervo
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0xFF1E1B4B),
-                            Color(0xFF0F172A),
-                            Color(0xFF090D1A)
-                        )
-                    )
-                ),
+                .background(CursedNotebookColors.Panel),
             contentAlignment = Alignment.Center
         ) {
-            // Anillos concéntricos de vinilo decorativos de fondo
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val center = Offset(size.width / 2f, size.height / 2f)
-                val maxR = size.width * 0.45f
-                for (i in 1..4) {
-                    drawCircle(
-                        color = Color.White.copy(alpha = 0.04f + (i * 0.015f)),
-                        radius = maxR * (i / 4f),
-                        center = center
+                val step = 28.dp.toPx()
+                var lineY = step
+                while (lineY < size.height) {
+                    drawLine(
+                        color = CursedNotebookColors.Bone.copy(alpha = 0.06f),
+                        start = Offset(0f, lineY),
+                        end = Offset(size.width, lineY),
+                        strokeWidth = 0.6.dp.toPx()
                     )
+                    lineY += step
                 }
+                drawCrowWingWatermark(
+                    color = CursedNotebookColors.Bone.copy(alpha = 0.055f),
+                    strokeColor = CursedNotebookColors.Bone.copy(alpha = 0.09f)
+                )
             }
 
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(20.dp),
+                    .padding(22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
                 Box(
                     modifier = Modifier
-                        .size(64.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(accentColor.copy(alpha = 0.15f))
-                        .border(1.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(16.dp)),
+                        .size(58.dp)
+                        .clip(CursedCutShape)
+                        .background(CursedNotebookColors.Void)
+                        .border(1.dp, CursedNotebookColors.Crimson, CursedCutShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.MusicNote,
                         contentDescription = null,
-                        modifier = Modifier.size(36.dp),
-                        tint = accentColor
+                        modifier = Modifier.size(30.dp),
+                        tint = CursedNotebookColors.Bone
                     )
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(14.dp))
                 Text(
                     text = song.title.ifBlank { "DaVE Player" },
-                    fontSize = 14.sp,
+                    fontFamily = CursedSerifFamily,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    maxLines = 1,
+                    letterSpacing = 0.6.sp,
+                    color = CursedNotebookColors.Bone,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = song.artist.ifBlank { "Música Local HD" },
+                    text = song.artist.ifBlank { "Archivo Local" }.uppercase(),
+                    fontFamily = CursedCondensedFamily,
                     fontSize = 11.5.sp,
-                    color = Color(0xFF94A3B8),
+                    letterSpacing = 1.2.sp,
+                    color = CursedNotebookColors.Ash,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center
@@ -225,19 +208,20 @@ fun SquareAlbumArtSkin(
             }
         }
 
-        // Si existe carátula real del archivo/álbum, se superpone en alta definición
+        // Carátula real con filtro grayscale(1) + contrast(1.2)
         if (song.artworkUri != null) {
             AsyncImage(
                 model = song.artworkUri,
                 contentDescription = "Carátula Cuadrada Completa",
                 contentScale = ContentScale.Crop,
+                colorFilter = GrayscaleHighContrastFilter,
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(CursedCutShape)
             )
         }
 
-        // Video en Carátula en bucle silenciado (Local, Personalizado o Videoclip Oficial)
+        // Video en carátula (mantiene sincronización de audio existente)
         if (videoCoverUri != null) {
             VideoCoverSurface(
                 videoUri = videoCoverUri,
@@ -248,20 +232,19 @@ fun SquareAlbumArtSkin(
                 onVideoError = onVideoError,
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(CursedCutShape)
             )
         }
 
-        // Borde interior sutil de cristal líquido para realce de bordes 1:1
+        // Marco fino de tinta interior
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .border(
                     1.dp,
-                    Color.White.copy(alpha = 0.12f),
-                    RoundedCornerShape(24.dp)
+                    if (isPlaying) CursedNotebookColors.Crimson else CursedNotebookColors.InkStroke,
+                    CursedCutShape
                 )
         )
     }
 }
-

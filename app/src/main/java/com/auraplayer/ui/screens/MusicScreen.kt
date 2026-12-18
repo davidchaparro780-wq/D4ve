@@ -58,6 +58,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -479,34 +480,14 @@ fun MusicScreen(
         else songs[java.time.LocalDate.now().dayOfYear % songs.size]
     }
 
-    Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(modifier = modifier.fillMaxSize().background(com.auraplayer.ui.theme.CursedNotebookColors.Void)) {
         if (isMysterious) {
-            com.auraplayer.ui.components.MysteriousAtmosphereLayer(intensity = 0.9f)
+            com.auraplayer.ui.components.MysteriousAtmosphereLayer(intensity = 1.0f, isPlaying = false)
         }
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                if (isMysterious) {
-                    Brush.verticalGradient(
-                        listOf(
-                            themePrimary.copy(alpha = 0.22f),
-                            themeSecondary.copy(alpha = 0.08f),
-                            Color.Transparent,
-                            Color.Transparent
-                        )
-                    )
-                } else {
-                    Brush.verticalGradient(
-                        listOf(
-                            themePrimary.copy(alpha = 0.22f),
-                            themeSecondary.copy(alpha = 0.10f),
-                            MaterialTheme.colorScheme.background,
-                            MaterialTheme.colorScheme.background
-                        )
-                    )
-                }
-            )
+            .background(Color.Transparent)
     ) {
         // Top Header Bar: Branding & Quick Action Controls
         Row(
@@ -516,28 +497,24 @@ fun MusicScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // App Branding
+            // App Branding (Cursed Notebook Serif)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isMysterious) {
-                    Text(
-                        text = "ᛟ",
-                        fontSize = 19.sp,
-                        color = themeSecondary,
-                        modifier = Modifier.padding(end = 6.dp)
-                    )
-                }
                 Text(
                     text = "DaVE",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Black,
-                    color = Color.White
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = "Player",
-                    fontSize = 22.sp,
+                    fontFamily = com.auraplayer.ui.theme.CursedSerifFamily,
+                    fontSize = 23.sp,
                     fontWeight = FontWeight.Bold,
-                    color = themePrimary
+                    letterSpacing = 1.4.sp,
+                    color = com.auraplayer.ui.theme.CursedNotebookColors.Bone
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "PLAYER",
+                    fontFamily = com.auraplayer.ui.theme.CursedCondensedFamily,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.0.sp,
+                    color = com.auraplayer.ui.theme.CursedNotebookColors.Crimson
                 )
             }
 
@@ -3095,19 +3072,18 @@ fun LiveEqualizerIndicator(
     Canvas(
         modifier = modifier.size(width = 16.dp, height = 14.dp)
     ) {
-        val barWidth = 2.5.dp.toPx()
-        val spacing = 1.5.dp.toPx()
-        val cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
+        val barWidth = 2.dp.toPx()
+        val spacing = 2.dp.toPx()
 
-        val b1 = (h1 * size.height).coerceAtLeast(2.5.dp.toPx())
-        val b2 = (h2 * size.height).coerceAtLeast(2.5.dp.toPx())
-        val b3 = (h3 * size.height).coerceAtLeast(2.5.dp.toPx())
-        val b4 = (h4 * size.height).coerceAtLeast(2.5.dp.toPx())
+        val b1 = (h1 * size.height).coerceAtLeast(2.dp.toPx())
+        val b2 = (h2 * size.height).coerceAtLeast(2.dp.toPx())
+        val b3 = (h3 * size.height).coerceAtLeast(2.dp.toPx())
+        val b4 = (h4 * size.height).coerceAtLeast(2.dp.toPx())
 
-        drawRoundRect(barColor, Offset(0f, size.height - b1), Size(barWidth, b1), cornerRadius)
-        drawRoundRect(barColor, Offset(barWidth + spacing, size.height - b2), Size(barWidth, b2), cornerRadius)
-        drawRoundRect(barColor, Offset((barWidth + spacing) * 2f, size.height - b3), Size(barWidth, b3), cornerRadius)
-        drawRoundRect(barColor, Offset((barWidth + spacing) * 3f, size.height - b4), Size(barWidth, b4), cornerRadius)
+        drawRect(com.auraplayer.ui.theme.CursedNotebookColors.Crimson, Offset(0f, size.height - b1), Size(barWidth, b1))
+        drawRect(com.auraplayer.ui.theme.CursedNotebookColors.Bone, Offset(barWidth + spacing, size.height - b2), Size(barWidth, b2))
+        drawRect(com.auraplayer.ui.theme.CursedNotebookColors.Crimson, Offset((barWidth + spacing) * 2f, size.height - b3), Size(barWidth, b3))
+        drawRect(com.auraplayer.ui.theme.CursedNotebookColors.Bone, Offset((barWidth + spacing) * 3f, size.height - b4), Size(barWidth, b4))
     }
 }
 
@@ -3123,8 +3099,8 @@ fun HighlightedText(
     query: String,
     style: TextStyle,
     color: Color,
-    highlightColor: Color = Color(0xFF00E5FF),
-    highlightBg: Color = Color(0xFF00E5FF).copy(alpha = 0.25f),
+    highlightColor: Color = com.auraplayer.ui.theme.CursedNotebookColors.Bone,
+    highlightBg: Color = com.auraplayer.ui.theme.CursedNotebookColors.Crimson.copy(alpha = 0.42f),
     maxLines: Int = 1,
     overflow: TextOverflow = TextOverflow.Ellipsis,
     modifier: Modifier = Modifier
@@ -3264,83 +3240,59 @@ fun SongListItem(
         Brush.verticalGradient(listOf(mystSurfaceVar.copy(alpha = 0.52f), mystSurface.copy(alpha = 0.92f)))
     }
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 3.5.dp)
-            .clip(RoundedCornerShape(16.dp))
-                .border(
-                    width = if (isSelected) (if (isMysterious) 1.2.dp else 1.dp) else 0.6.dp,
-                    color = if (isSelected) {
-                        if (isMysterious) mystSecondary.copy(alpha = 0.78f) else mystPrimary.copy(alpha = 0.65f)
-                    } else {
-                        if (isMysterious) mystPrimary.copy(alpha = 0.20f) else Color(0x18FFFFFF)
-                    },
-                    shape = RoundedCornerShape(16.dp)
-                )
-                .background(
+            .background(
+                if (isSelected) com.auraplayer.ui.theme.CursedNotebookColors.Hover
+                else com.auraplayer.ui.theme.CursedNotebookColors.Void.copy(alpha = 0.88f)
+            )
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .drawBehind {
                     if (isSelected) {
-                        if (isMysterious) dynamicMystSelectedBrush else SongItemBgSelected
-                    } else {
-                        if (isMysterious) dynamicMystUnselectedBrush else SongItemBgUnselected
+                        drawRect(
+                            color = com.auraplayer.ui.theme.CursedNotebookColors.Crimson,
+                            topLeft = Offset.Zero,
+                            size = Size(3.dp.toPx(), size.height)
+                        )
                     }
-                )
-                .combinedClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick
-                )
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                }
+                .padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (isSelected) {
-                Box(
-                    modifier = Modifier
-                        .width(3.5.dp)
-                        .height(30.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(
-                            if (isMysterious) mystSecondary else mystPrimary
-                        )
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-            }
             if (isSelectionMode) {
                 Icon(
                     imageVector = if (isChecked) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
                     contentDescription = null,
-                    tint = if (isChecked) MaterialTheme.colorScheme.primary else Color(0xFF64748B),
-                    modifier = Modifier.size(22.dp)
+                    tint = if (isChecked) com.auraplayer.ui.theme.CursedNotebookColors.Crimson else com.auraplayer.ui.theme.CursedNotebookColors.Ash,
+                    modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
             }
             Box(
                 modifier = Modifier
-                    .size(50.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .size(46.dp)
+                    .clip(com.auraplayer.ui.theme.CursedCutShape)
                     .border(
-                        width = 0.5.dp,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f) else Color(0x22FFFFFF),
-                        shape = RoundedCornerShape(12.dp)
+                        width = 1.dp,
+                        color = if (isSelected) com.auraplayer.ui.theme.CursedNotebookColors.Crimson else com.auraplayer.ui.theme.CursedNotebookColors.InkStroke,
+                        shape = com.auraplayer.ui.theme.CursedCutShape
                     )
-                    .background(
-                        if (isSelected) {
-                            Brush.verticalGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-                                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)
-                                )
-                            )
-                        } else {
-                            SongArtBgUnselected
-                        }
-                    ),
+                    .background(com.auraplayer.ui.theme.CursedNotebookColors.Panel),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.MusicNote,
                     contentDescription = null,
-                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
-                    modifier = Modifier.size(24.dp)
+                    tint = if (isSelected) com.auraplayer.ui.theme.CursedNotebookColors.Crimson else com.auraplayer.ui.theme.CursedNotebookColors.Ash,
+                    modifier = Modifier.size(20.dp)
                 )
                 if (song.artworkUri != null) {
                     val context = LocalContext.current
@@ -3359,23 +3311,23 @@ fun SongListItem(
                         model = imageRequest,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
+                        colorFilter = com.auraplayer.ui.theme.GrayscaleHighContrastFilter,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
-                // Live micro-equalizer overlay on active song thumbnail
                 if (isSelected) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.45f)),
+                            .background(Color.Black.copy(alpha = 0.56f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        LiveEqualizerIndicator(barColor = Color(0xFF00F0FF))
+                        LiveEqualizerIndicator(barColor = com.auraplayer.ui.theme.CursedNotebookColors.Crimson)
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3383,11 +3335,13 @@ fun SongListItem(
                         text = song.title,
                         query = highlightQuery,
                         style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = com.auraplayer.ui.theme.CursedSerifFamily,
                             fontSize = 14.5.sp,
                             lineHeight = 19.sp,
+                            letterSpacing = 0.25.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                         ),
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
+                        color = if (isSelected) com.auraplayer.ui.theme.CursedNotebookColors.Crimson else com.auraplayer.ui.theme.CursedNotebookColors.Bone,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -3397,35 +3351,32 @@ fun SongListItem(
                         Icon(
                             imageVector = Icons.Default.Favorite,
                             contentDescription = "Favorito",
-                            tint = Color(0xFFEC4899),
-                            modifier = Modifier.size(14.dp)
+                            tint = com.auraplayer.ui.theme.CursedNotebookColors.Crimson,
+                            modifier = Modifier.size(13.dp)
                         )
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val badge = song.audioFormatBadge
                     if (badge.isNotBlank()) {
-                        val isLossless = song.isLossless || badge == "320k"
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(
-                                    if (isLossless) Color(0xFF0284C7).copy(alpha = 0.25f)
-                                    else Color(0xFF334155).copy(alpha = 0.4f)
-                                )
+                                .clip(com.auraplayer.ui.theme.CursedCutShapeSmall)
+                                .background(com.auraplayer.ui.theme.CursedNotebookColors.Panel)
                                 .border(
-                                    width = 0.5.dp,
-                                    color = if (isLossless) Color(0xFF38BDF8).copy(alpha = 0.6f)
-                                    else Color(0xFF64748B).copy(alpha = 0.4f),
-                                    shape = RoundedCornerShape(4.dp)
+                                    width = 0.6.dp,
+                                    color = if (song.isLossless || badge == "320k") com.auraplayer.ui.theme.CursedNotebookColors.Crimson.copy(alpha = 0.7f)
+                                    else com.auraplayer.ui.theme.CursedNotebookColors.InkStroke,
+                                    shape = com.auraplayer.ui.theme.CursedCutShapeSmall
                                 )
                                 .padding(horizontal = 4.dp, vertical = 1.dp)
                         ) {
                             Text(
                                 text = badge,
+                                fontFamily = com.auraplayer.ui.theme.CursedCondensedFamily,
                                 fontSize = 8.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isLossless) Color(0xFF38BDF8) else Color(0xFF94A3B8)
+                                color = if (song.isLossless || badge == "320k") com.auraplayer.ui.theme.CursedNotebookColors.Bone else com.auraplayer.ui.theme.CursedNotebookColors.Ash
                             )
                         }
                         Spacer(modifier = Modifier.width(6.dp))
@@ -3433,16 +3384,21 @@ fun SongListItem(
                     HighlightedText(
                         text = song.artist,
                         query = highlightQuery,
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = com.auraplayer.ui.theme.CursedCondensedFamily,
+                            fontSize = 12.5.sp,
+                            letterSpacing = 0.3.sp
+                        ),
+                        color = com.auraplayer.ui.theme.CursedNotebookColors.Ash,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     Text(
                         text = " • ${song.formattedDuration}",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        fontFamily = com.auraplayer.ui.theme.CursedCondensedFamily,
+                        fontSize = 12.sp,
+                        color = com.auraplayer.ui.theme.CursedNotebookColors.Ash,
                         maxLines = 1
                     )
                 }
@@ -3452,10 +3408,18 @@ fun SongListItem(
                 Icon(
                     imageVector = Icons.Default.MoreVert,
                     contentDescription = "Opciones",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = com.auraplayer.ui.theme.CursedNotebookColors.Ash
                 )
             }
         }
+        // Renglón horizontal de cuaderno separando cada pista
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.8.dp)
+                .background(com.auraplayer.ui.theme.CursedNotebookColors.RuledLine)
+        )
+    }
 }
 
 @Composable

@@ -7,9 +7,9 @@
   <meta name="description" content="DaVE Player: Reproductor de mÃºsica profesional con AI Stem Mixer, Ecualizador 10-Bandas y SincronizaciÃ³n con Celular.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#07090e">
+  <meta name="theme-color" content="#070707">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -2887,6 +2887,7 @@
       display: none !important;
     }
   </style>
+  <link rel="stylesheet" href="cursed-notebook.css?v=1.0.0">
 </head>
 <body>
 
@@ -4514,7 +4515,16 @@
       <div id="slsk-folders"></div>
     </section>
   </dialog>
+  <!-- Cursed Notebook Atmospheric Overlays (non-interactive) -->
+  <div class="cn-red-pulse-overlay" aria-hidden="true"></div>
+  <svg class="cn-crow-watermark" viewBox="0 0 320 220" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <path d="M312 18C228 30 164 68 104 148L152 132C186 106 232 90 296 86C228 106 172 134 128 184L184 168C228 148 268 138 312 138Z" fill="currentColor" stroke="currentColor" stroke-width="1.2"/>
+    <path d="M306 24L118 178" stroke="currentColor" stroke-width="1.5"/>
+  </svg>
+  <div class="cn-noise-overlay" aria-hidden="true"></div>
+  <div class="cn-vignette-overlay" aria-hidden="true"></div>
   <script src="app.js?v=4.9.68"></script>
   <script src="soulseek-ui.js"></script>
+  <script src="cursed-notebook.js?v=1.0.0"></script>
 </body>
 </html>

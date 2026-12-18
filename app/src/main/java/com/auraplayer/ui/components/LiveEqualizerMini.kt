@@ -11,64 +11,62 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.auraplayer.ui.theme.CursedNotebookColors
 
 /**
- * Indicador visual miniatura de ecualizador en vivo (Live Equalizer Mini).
- * 4 barras neón saltando a ritmos dinámicos para indicar reproducción activa.
+ * Indicador miniatura de barras verticales rectas en hueso y rojo sangre.
  */
 @Composable
 fun LiveEqualizerMini(
     modifier: Modifier = Modifier,
     isPlaying: Boolean = true,
-    barColor: Color = Color(0xFF38BDF8),
-    width: Dp = 16.dp,
+    barColor: Color = CursedNotebookColors.Crimson,
+    width: Dp = 15.dp,
     height: Dp = 14.dp
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "eq_bars_mini")
     val h1 by infiniteTransition.animateFloat(
-        initialValue = 0.2f, targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(tween(380, easing = LinearEasing), RepeatMode.Reverse),
+        initialValue = 0.2f, targetValue = 0.95f,
+        animationSpec = infiniteRepeatable(tween(420, easing = LinearEasing), RepeatMode.Reverse),
         label = "h1"
     )
     val h2 by infiniteTransition.animateFloat(
-        initialValue = 0.85f, targetValue = 0.15f,
-        animationSpec = infiniteRepeatable(tween(310, easing = LinearEasing), RepeatMode.Reverse),
+        initialValue = 0.85f, targetValue = 0.18f,
+        animationSpec = infiniteRepeatable(tween(340, easing = LinearEasing), RepeatMode.Reverse),
         label = "h2"
     )
     val h3 by infiniteTransition.animateFloat(
-        initialValue = 0.3f, targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(tween(460, easing = LinearEasing), RepeatMode.Reverse),
+        initialValue = 0.28f, targetValue = 0.90f,
+        animationSpec = infiniteRepeatable(tween(490, easing = LinearEasing), RepeatMode.Reverse),
         label = "h3"
     )
     val h4 by infiniteTransition.animateFloat(
-        initialValue = 0.7f, targetValue = 0.25f,
-        animationSpec = infiniteRepeatable(tween(390, easing = LinearEasing), RepeatMode.Reverse),
+        initialValue = 0.68f, targetValue = 0.22f,
+        animationSpec = infiniteRepeatable(tween(400, easing = LinearEasing), RepeatMode.Reverse),
         label = "h4"
     )
 
     Canvas(
         modifier = modifier.size(width = width, height = height)
     ) {
-        val barWidth = 2.5.dp.toPx()
-        val spacing = 1.5.dp.toPx()
-        val cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
-        val heights = if (isPlaying) floatArrayOf(h1, h2, h3, h4) else floatArrayOf(0.2f, 0.2f, 0.2f, 0.2f)
+        val barWidth = 2.dp.toPx()
+        val spacing = 2.dp.toPx()
+        val heights = if (isPlaying) floatArrayOf(h1, h2, h3, h4) else floatArrayOf(0.18f, 0.18f, 0.18f, 0.18f)
 
         for (i in 0 until 4) {
-            val barH = (heights[i] * size.height).coerceAtLeast(2.5.dp.toPx())
+            val barH = (heights[i] * size.height).coerceAtLeast(2.dp.toPx())
             val left = i * (barWidth + spacing)
             val top = size.height - barH
-            drawRoundRect(
-                color = barColor,
+            val color = if (isPlaying && i % 2 == 0) barColor else CursedNotebookColors.Bone.copy(alpha = if (isPlaying) 0.9f else 0.45f)
+            drawRect(
+                color = color,
                 topLeft = Offset(left, top),
-                size = Size(barWidth, barH),
-                cornerRadius = cornerRadius
+                size = Size(barWidth, barH)
             )
         }
     }
