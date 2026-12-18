@@ -15,7 +15,8 @@ import java.net.URLEncoder
 class GlobalSearchService(
     private val spotifyService: SpotifyMetadataService = SpotifyMetadataService(),
     private val youtubeRepo: YouTubeMusicRepository = YouTubeMusicRepository(),
-    private val soulseekRepo: SoulseekRepository = SoulseekRepository.getInstance()
+    private val soulseekRepo: SoulseekRepository = SoulseekRepository.getInstance(),
+    private val altRepo: AlternativeMusicRepository = AlternativeMusicRepository()
 ) {
 
     private val jamendoClientId = "3dce8b55"
@@ -26,12 +27,25 @@ class GlobalSearchService(
         val trimmed = input.trim()
         if (trimmed.isBlank()) return@withContext emptyList()
         if (selectedSource == "Soulseek") return@withContext soulseekRepo.search(trimmed)
+        if (selectedSource == "Audius") return@withContext altRepo.searchAudius(trimmed)
+        if (selectedSource == "Archive") return@withContext altRepo.searchArchive(trimmed)
         if (isUrl(trimmed)) return@withContext extractFromUrl(trimmed)
         searchFederated(trimmed, selectedSource)
     }
 
     suspend fun getTrending(genre: String = "Trending", selectedSource: String = "Todas"): List<OnlineTrack> = withContext(Dispatchers.IO) {
         if (selectedSource == "Soulseek") return@withContext emptyList()
+        if (selectedSource == "Audius") {
+            val audiusTrending = altRepo.getTrendingAudius(genre)
+            return@withContext if (audiusTrending.isNotEmpty()) audiusTrending else getRealFallbackCatalog()
+        }
+        if (selectedSource == "Archive") {
+            val archiveQuery = if (genre.isBlank() || genre.equals("Trending", true) || genre.equals("Todas", true)) {
+                "ambient OR electronic"
+            } else genre
+            val archiveTrending = altRepo.searchArchive(archiveQuery, limit = 6)
+            return@withContext if (archiveTrending.isNotEmpty()) archiveTrending else getRealFallbackCatalog()
+        }
         val cacheKey = "${genre.lowercase().trim()}_$selectedSource"
         trendingCache[cacheKey]?.let { cached ->
             if (cached.isNotEmpty()) return@withContext cached
@@ -67,10 +81,22 @@ class GlobalSearchService(
                     }
                 }
 
+                val audiusDeferred = async {
+                    if (!isTikTok && selectedSource == "Todas") {
+                        withTimeoutOrNull(3500) {
+                            altRepo.getTrendingAudius(if (genre == "Trending" || genre == "Todas") "" else genre, limit = 15)
+                        } ?: emptyList()
+                    } else {
+                        emptyList()
+                    }
+                }
+
                 val deezerTracks = deezerDeferred.await()
                 val jamendoTracks = jamendoDeferred.await()
+                val audiusTracks = audiusDeferred.await()
 
                 list.addAll(deezerTracks)
+                list.addAll(audiusTracks)
                 list.addAll(jamendoTracks)
             }
         } catch (e: Exception) {
@@ -114,6 +140,16 @@ class GlobalSearchService(
     }
 
     suspend fun resolveValidAudioUrl(track: OnlineTrack): String = withContext(Dispatchers.IO) {
+        // Audius and Internet Archive provide direct official stream URLs
+        if (track.audioUrl.contains("api.audius.co", ignoreCase = true)) {
+            return@withContext track.audioUrl
+        }
+        if (track.id.startsWith("au_")) {
+            return@withContext AlternativeMusicRepository.getAudiusStreamUrl(track.id)
+        }
+        if (track.id.startsWith("ia_") || track.audioUrl.contains("archive.org/download/", ignoreCase = true)) {
+            return@withContext track.audioUrl
+        }
         // If already a direct audio stream URL, return immediately
         if (track.audioUrl.contains("googlevideo.com", ignoreCase = true)) {
             AppLog.d(tag, "resolveValidAudioUrl: ya es stream directo de googlevideo")
@@ -135,7 +171,12 @@ class GlobalSearchService(
                     AppLog.d(tag, "resolveValidAudioUrl: URL de stream directo obtenida (${streamUrl.take(60)}...)")
                     return@withContext streamUrl
                 }
-                AppLog.w(tag, "resolveValidAudioUrl: falló resolución de YouTube videoId=$videoId")
+                AppLog.w(tag, "resolveValidAudioUrl: YouTube no disponible para videoId=$videoId, buscando alternativa abierta")
+                val openTrack = altRepo.searchAndResolveFullTrack(track.artist, track.title, requireDownloadable = false)
+                if (openTrack != null && openTrack.audioUrl.isNotBlank()) {
+                    AppLog.d(tag, "resolveValidAudioUrl: usando alternativa abierta ${openTrack.source} (${openTrack.title})")
+                    return@withContext openTrack.audioUrl
+                }
             }
         }
         if (track.audioUrl.contains("hdnea=") || track.audioUrl.contains("jamendo") || track.audioUrl.contains("tikwm") || track.audioUrl.contains("radio-browser") || track.audioUrl.contains("googlevideo.com")) {
@@ -424,6 +465,26 @@ class GlobalSearchService(
             }
         }
 
+        val audiusDeferred = async {
+            if (selectedSource == "Todas" || selectedSource == "Audius") {
+                withTimeoutOrNull(4000) {
+                    altRepo.searchAudius(query, limit = 15)
+                } ?: emptyList()
+            } else {
+                emptyList()
+            }
+        }
+
+        val archiveDeferred = async {
+            if (selectedSource == "Todas" || selectedSource == "Archive") {
+                withTimeoutOrNull(4500) {
+                    altRepo.searchArchive(query, limit = 5)
+                } ?: emptyList()
+            } else {
+                emptyList()
+            }
+        }
+
         val soulseekDeferred = async {
             if (selectedSource != "Todas") return@async emptyList<OnlineTrack>()
             try {
@@ -438,11 +499,13 @@ class GlobalSearchService(
 
         val ytResults = youtubeDeferred.await()
         val deezerResults = deezerDeferred.await()
+        val audiusResults = audiusDeferred.await()
+        val archiveResults = archiveDeferred.await()
         val jamendoResults = jamendoDeferred.await()
         val soulseekResults = soulseekDeferred.await()
 
-        // Intercalar resultados de todas las fuentes para no priorizar solo Soulseek ni ocultar las demás
-        val buckets = listOf(ytResults, deezerResults, soulseekResults, jamendoResults)
+        // Intercalar resultados de todas las fuentes para no priorizar solo una ni ocultar las demás
+        val buckets = listOf(ytResults, audiusResults, deezerResults, soulseekResults, jamendoResults, archiveResults)
         val maxLen = buckets.maxOfOrNull { it.size } ?: 0
         for (i in 0 until maxLen) {
             for (bucket in buckets) {
@@ -461,7 +524,12 @@ class GlobalSearchService(
         }
 
         if (list.isEmpty()) {
-            throw java.io.IOException("No se pudieron cargar resultados de $selectedSource. Verifica tu conexión y pulsa Reintentar.")
+            val reason = if (selectedSource == "YouTube" && youtubeRepo.lastBlockReason != null) {
+                YouTubeMusicRepository.formatUserFriendlyBlockMessage(youtubeRepo.lastBlockReason)
+            } else {
+                "No se pudieron cargar resultados de $selectedSource. Verifica tu conexión o prueba Audius, Jamendo o Archive."
+            }
+            throw java.io.IOException(reason)
         }
 
         list.distinctBy { "${it.title.lowercase().trim()}_${it.artist.lowercase().trim()}_${it.source}" }

@@ -192,7 +192,9 @@ fun DiscoverScreen(
     val sourceFilters = listOf(
         "Todas" to androidx.compose.ui.res.stringResource(com.auraplayer.R.string.discover_source_all),
         "YouTube" to androidx.compose.ui.res.stringResource(com.auraplayer.R.string.discover_source_youtube),
+        "Audius" to "Audius",
         "Jamendo" to androidx.compose.ui.res.stringResource(com.auraplayer.R.string.discover_source_jamendo),
+        "Archive" to "Archive",
         "Deezer" to "Deezer",
         "Soulseek" to "Soulseek P2P"
     )
@@ -226,7 +228,7 @@ fun DiscoverScreen(
             } catch (e: UnknownHostException) {
                 searchError = "No se pudo conectar. Comprueba tu internet y reintenta."
             } catch (e: IOException) {
-                searchError = "No se pudo conectar. Comprueba tu internet y reintenta."
+                searchError = e.message?.takeIf { it.isNotBlank() } ?: "No se pudo conectar. Comprueba tu internet y reintenta."
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -669,7 +671,9 @@ fun DiscoverScreen(
                     val chipAccent = when (sourceKey) {
                         "Soulseek" -> Color(0xFF06B6D4)
                         "YouTube" -> Color(0xFFEF4444)
+                        "Audius" -> Color(0xFFC026D3)
                         "Jamendo" -> Color(0xFF8B5CF6)
+                        "Archive" -> Color(0xFFF59E0B)
                         "Deezer" -> Color(0xFF3B82F6)
                         else -> Color(0xFF38BDF8)
                     }
@@ -1568,6 +1572,7 @@ fun OnlineTrackCard(
     val sourceBadgeColor = when (track.source) {
         "Soulseek" -> Color(0xFF06B6D4)
         "YouTube" -> Color(0xFFEF4444)
+        "Audius" -> Color(0xFFC026D3)
         "Jamendo" -> Color(0xFF8B5CF6)
         "Deezer" -> Color(0xFF3B82F6)
         "Archive" -> Color(0xFFF59E0B)

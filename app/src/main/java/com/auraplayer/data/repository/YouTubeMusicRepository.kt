@@ -37,6 +37,39 @@ class YouTubeMusicRepository {
         const val IOS_USER_AGENT = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
         const val WEB_CLIENT_VERSION = "2.20261201.00.00"
         const val WEB_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        const val RATE_LIMIT_COOLDOWN_MS = 300_000L
+
+        fun isBotBlockOrRateLimit(message: String?, httpCode: Int = 0): Boolean {
+            if (httpCode == 429 || httpCode == 403) return true
+            val m = message?.lowercase() ?: return false
+            return m.contains("429") ||
+                m.contains("403") ||
+                m.contains("login_required") ||
+                m.contains("not a bot") ||
+                m.contains("no eres un bot") ||
+                m.contains("sign in to confirm") ||
+                m.contains("inicia sesión") ||
+                m.contains("too many requests")
+        }
+
+        fun parseRetryAfterMs(headerValue: String?): Long {
+            val seconds = headerValue?.trim()?.toLongOrNull() ?: return RATE_LIMIT_COOLDOWN_MS
+            return (seconds * 1000L).coerceIn(30_000L, 1_800_000L)
+        }
+
+        fun formatUserFriendlyBlockMessage(reason: String?): String {
+            val r = reason?.lowercase() ?: ""
+            return when {
+                r.contains("429") || r.contains("too many") ->
+                    "YouTube limitó temporalmente las solicitudes (HTTP 429). Prueba Audius, Jamendo o Internet Archive."
+                r.contains("login_required") || r.contains("bot") || r.contains("sign in") || r.contains("inicia sesión") ->
+                    "YouTube solicitó verificación o inicio de sesión. No se omite esta protección; usa Audius, Jamendo o Internet Archive."
+                r.contains("403") ->
+                    "YouTube denegó el acceso (HTTP 403). Prueba Audius, Jamendo o Internet Archive."
+                else ->
+                    "YouTube no está disponible en este momento. Prueba Audius, Jamendo o Internet Archive."
+            }
+        }
 
         private val isInitialized = AtomicBoolean(false)
         @Volatile
@@ -108,7 +141,36 @@ class YouTubeMusicRepository {
     )
 
     var onYouTubeApiChangedDetected: (() -> Unit)? = null
+    @Volatile
+    var lastBlockReason: String? = null
+        private set
+    private val endpointCooldownUntilMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private var lastConfigFetchTime = 0L
+
+    internal fun isInCooldown(key: String, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val until = endpointCooldownUntilMs[key] ?: return false
+        if (nowMs >= until) {
+            endpointCooldownUntilMs.remove(key)
+            return false
+        }
+        return true
+    }
+
+    internal fun recordCooldown(
+        key: String,
+        durationMs: Long = RATE_LIMIT_COOLDOWN_MS,
+        reason: String,
+        nowMs: Long = System.currentTimeMillis()
+    ) {
+        endpointCooldownUntilMs[key] = nowMs + durationMs.coerceAtLeast(1000L)
+        lastBlockReason = reason
+        runCatching { AppLog.w(TAG, "Cooldown activo para $key durante ${durationMs / 1000}s: $reason") }
+    }
+
+    internal fun clearCooldowns() {
+        endpointCooldownUntilMs.clear()
+        lastBlockReason = null
+    }
 
     private fun refreshRemoteConfigIfNeeded() {
         val now = System.currentTimeMillis()
@@ -154,10 +216,15 @@ class YouTubeMusicRepository {
         if (query.isBlank()) return@withContext emptyList()
         val trimmed = query.trim()
 
-        // 1. Primary: InnerTube WEB search
-        val innerTubeResults = searchViaInnerTube(trimmed)
-        if (innerTubeResults.isNotEmpty()) {
-            return@withContext innerTubeResults
+        // 1. Primary: InnerTube WEB search (skipped while in rate-limit/auth cooldown)
+        if (!isInCooldown("youtube_search")) {
+            val innerTubeResults = searchViaInnerTube(trimmed)
+            if (innerTubeResults.isNotEmpty()) {
+                return@withContext innerTubeResults
+            }
+        } else {
+            AppLog.d(TAG, "YouTube search en cooldown; evitando reintentos repetidos.")
+            return@withContext emptyList()
         }
 
         // 2. Secondary: NewPipeExtractor v0.27.1 native YouTube Music & YouTube Search
@@ -279,7 +346,12 @@ class YouTubeMusicRepository {
                     }
                 }
             } else {
-                AppLog.w(TAG, "InnerTube search respondió HTTP ${connection.responseCode} para query=$query")
+                val code = connection.responseCode
+                AppLog.w(TAG, "InnerTube search respondió HTTP $code para query=$query")
+                if (code == 429 || code == 403) {
+                    val cooldownMs = parseRetryAfterMs(connection.getHeaderField("Retry-After"))
+                    recordCooldown("youtube_search", cooldownMs, "HTTP $code")
+                }
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -394,9 +466,13 @@ class YouTubeMusicRepository {
      */
     suspend fun resolveAudioStream(videoId: String): String? = withContext(Dispatchers.IO) {
         if (videoId.isBlank()) return@withContext null
+        if (isInCooldown("youtube_player")) {
+            AppLog.d(TAG, "YouTube player en cooldown ($lastBlockReason); omitiendo reintentos para $videoId")
+            return@withContext null
+        }
         refreshRemoteConfigIfNeeded()
 
-        // 1. Primary: InnerTube ANDROID 20.10.38 (adaptive audio direct URLs, no BotGuard)
+        // 1. Primary: InnerTube ANDROID 20.10.38 (adaptive audio direct URLs)
         try {
             val androidUrl = queryInnerTube(
                 videoId = videoId,
@@ -413,7 +489,10 @@ class YouTubeMusicRepository {
             AppLog.w(TAG, "Fallo InnerTube ANDROID $ANDROID_CLIENT_VERSION para $videoId: ${e.message}")
         }
 
-        // 2. Secondary: InnerTube IOS 20.10.4
+        // 2. Secondary: InnerTube IOS 20.10.4 (skipped if already blocked/rate-limited)
+        if (isInCooldown("youtube_player")) {
+            return@withContext null
+        }
         try {
             val iosUrl = queryInnerTube(
                 videoId = videoId,
@@ -792,6 +871,7 @@ class YouTubeMusicRepository {
         userAgent: String,
         deviceModel: String? = null
     ): JSONObject? {
+        if (isInCooldown("youtube_player")) return null
         val url = URL("https://www.youtube.com/youtubei/v1/player")
         val clientNumber = when (clientName) {
             "ANDROID" -> "3"
@@ -844,14 +924,23 @@ class YouTubeMusicRepository {
                 put("contentCheckOk", true)
             }
             conn.outputStream.use { it.write(payload.toString().toByteArray()) }
-            if (conn.responseCode == 200) {
+            val code = conn.responseCode
+            if (code == 200) {
                 val root = JSONObject(conn.inputStream.bufferedReader().use { it.readVideoResponse() })
-                val status = root.optJSONObject("playabilityStatus")?.optString("status") ?: ""
+                val playability = root.optJSONObject("playabilityStatus")
+                val status = playability?.optString("status") ?: ""
+                val reason = playability?.optString("reason") ?: ""
                 if (status != "OK") {
-                    AppLog.w(TAG, "InnerTube $clientName $clientVersion playabilityStatus=$status para $videoId")
+                    AppLog.w(TAG, "InnerTube $clientName $clientVersion playabilityStatus=$status ($reason) para $videoId")
+                    if (isBotBlockOrRateLimit("$status $reason")) {
+                        recordCooldown("youtube_player", RATE_LIMIT_COOLDOWN_MS, "$status: $reason")
+                    }
                     return null
                 }
                 return root
+            } else if (code == 429 || code == 403) {
+                val cooldownMs = parseRetryAfterMs(conn.getHeaderField("Retry-After"))
+                recordCooldown("youtube_player", cooldownMs, "HTTP $code")
             }
         } finally {
             conn.disconnect()

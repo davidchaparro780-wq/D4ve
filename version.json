@@ -1,7 +1,7 @@
 {
-    "versionCode": 250,
-    "versionName": "6.4.0",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v6.4.0/app-release.apk",
-    "changelog": "v6.4.0 Fix Búsqueda y Descargas de Música + Video:\n- Actualizado NewPipeExtractor a v0.27.1 (latest) con API moderna `.content` y comprobación automática de actualizaciones.\n- Corregidos clientes InnerTube obsoletos (ahora ANDROID 20.10.38 / IOS 20.10.4 verificados HTTP 206).\n- Descargas de música con video MP4 ahora combinan streams adaptativos video/mp4 + audio/mp4 sin pérdida vía Android MediaMuxer.\n- Búsqueda YouTube multi-capa (InnerTube WEB 2026 → NewPipeExtractor → Invidious) con timeout Soulseek optimizado (4s en Todas) y estado de error + Reintentar.",
+    "versionCode": 251,
+    "versionName": "6.5.0",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v6.5.0/app-release.apk",
+    "changelog": "v6.5.0 Fuentes Abiertas Alternativas y Manejo de Límites:\n- Nueva integración con APIs públicas y documentadas: Audius v1 (respetando is_stream_gated e is_downloadable) e Internet Archive (collection:opensource_audio, excluyendo ítems restringidos o privados).\n- Nuevos filtros Audius y Archive en Descubrir y respaldo automático en búsqueda/descarga cuando YouTube devuelve HTTP 429/403 o requiere verificación.\n- Cooldown inteligente con soporte Retry-After y mensajes claros al usuario (sin omitir protecciones anti-bot).\n- Conserva intacta la estética Cursed Notebook, animaciones e intro cinemática.",
     "fileSizeMb": 6.30
 }
