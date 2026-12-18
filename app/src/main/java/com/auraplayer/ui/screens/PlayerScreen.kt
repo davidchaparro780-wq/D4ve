@@ -4093,17 +4093,17 @@ fun PlayerScreen(
                             onPreviousClick()
                         },
                         modifier = Modifier
-                            .size(50.dp)
+                            .size(52.dp)
                             .graphicsLayer { translationX = prevNudge.value }
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.06f))
-                            .border(0.6.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f))
+                            .border(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), CircleShape)
                             .bounceClick()
                     ) {
                         Icon(
                             imageVector = Icons.Default.SkipPrevious,
                             contentDescription = "Anterior",
-                            modifier = Modifier.size(32.dp),
+                            modifier = Modifier.size(30.dp),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -4115,10 +4115,10 @@ fun PlayerScreen(
                             AuraHaptic.heavy(view)
                             onPlayPauseClick()
                         },
-                        size = 76.dp,
+                        size = 78.dp,
                         iconSize = 42.dp,
-                        primaryColor = if (isMysteriousTheme || centerVisualizerMode == 7) Color(0xFFA855F7) else MaterialTheme.colorScheme.primary,
-                        secondaryColor = if (isMysteriousTheme || centerVisualizerMode == 7) Color(0xFF00E5FF) else MaterialTheme.colorScheme.secondary
+                        primaryColor = MaterialTheme.colorScheme.primary,
+                        secondaryColor = MaterialTheme.colorScheme.secondary
                     )
 
                     // Next
@@ -4133,17 +4133,17 @@ fun PlayerScreen(
                             onNextClick()
                         },
                         modifier = Modifier
-                            .size(50.dp)
+                            .size(52.dp)
                             .graphicsLayer { translationX = nextNudge.value }
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.06f))
-                            .border(0.6.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f))
+                            .border(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), CircleShape)
                             .bounceClick()
                     ) {
                         Icon(
                             imageVector = Icons.Default.SkipNext,
                             contentDescription = "Siguiente",
-                            modifier = Modifier.size(32.dp),
+                            modifier = Modifier.size(30.dp),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }

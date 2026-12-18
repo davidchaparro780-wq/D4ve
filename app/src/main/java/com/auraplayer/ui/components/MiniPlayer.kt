@@ -288,13 +288,13 @@ fun MiniPlayer(
                                         shape = RoundedCornerShape(12.dp),
                                         spotColor = if (isMysterious) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f) else Color.Black.copy(alpha = 0.5f)
                                     )
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(14.dp))
                                     .border(
-                                        0.5.dp,
-                                        if (isMysterious) Color(0xFFB388FF).copy(alpha = 0.3f) else Color.White.copy(alpha = 0.15f),
-                                        RoundedCornerShape(12.dp)
+                                        0.7.dp,
+                                        if (isMysterious) MaterialTheme.colorScheme.primary.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.16f),
+                                        RoundedCornerShape(14.dp)
                                     )
-                                    .background(if (isMysterious) Color(0xFF1D0E38) else Color(0xFF182032)),
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (currentMedia.artworkUri != null) {
@@ -321,7 +321,7 @@ fun MiniPlayer(
                                     if (isPlaying) {
                                         LiveEqualizerMini(
                                             isPlaying = true,
-                                            barColor = if (isMysterious) Color(0xFF00E5FF) else MaterialTheme.colorScheme.primary,
+                                            barColor = if (isMysterious) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.padding(end = 6.dp)
                                         )
                                     }
@@ -329,6 +329,8 @@ fun MiniPlayer(
                                         text = if (isMysterious) "ᛟ ${currentMedia.title}" else currentMedia.title,
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-0.1).sp,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -337,7 +339,7 @@ fun MiniPlayer(
                                     Text(
                                         text = if (isMysterious) "${currentMedia.artist} ᛉ" else currentMedia.artist,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = if (isMysterious) Color(0xFFCE93D8) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (isMysterious) MaterialTheme.colorScheme.secondary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -383,17 +385,18 @@ fun MiniPlayer(
                             Box(
                                 modifier = Modifier
                                     .size(44.dp)
+                                    .shadow(
+                                        elevation = if (isPlaying) 8.dp else 4.dp,
+                                        shape = CircleShape,
+                                        spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                                    )
                                     .clip(CircleShape)
                                     .background(
-                                        Brush.horizontalGradient(
-                                            if (isMysterious) {
-                                                listOf(Color(0xFFB388FF), Color(0xFF00E5FF))
-                                            } else {
-                                                listOf(
-                                                    MaterialTheme.colorScheme.primary,
-                                                    MaterialTheme.colorScheme.secondary
-                                                )
-                                            }
+                                        Brush.linearGradient(
+                                            listOf(
+                                                MaterialTheme.colorScheme.primary,
+                                                MaterialTheme.colorScheme.secondary
+                                            )
                                         )
                                     )
                                     .bounceClick(scaleDown = 0.88f) { onPlayPauseClick() },

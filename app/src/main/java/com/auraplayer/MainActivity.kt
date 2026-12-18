@@ -2529,15 +2529,15 @@ fun AuraApp(
                                 if (isMystNav) {
                                     Brush.verticalGradient(
                                         listOf(
-                                            Color(0xF0150B28), // Deep Obsidian Amethyst Glass
-                                            Color(0xF007030F)  // Abyss Void Black
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.90f),
+                                            MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
                                         )
                                     )
                                 } else {
                                     Brush.verticalGradient(
                                         listOf(
-                                            Color(0xF01A2438),
-                                            Color(0xF00D1220)
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.88f),
+                                            MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
                                         )
                                     )
                                 }
@@ -2545,6 +2545,7 @@ fun AuraApp(
                         containerColor = Color.Transparent,
                         tonalElevation = 0.dp
                     ) {
+                        val navUnselected = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.56f)
                         NavigationBarItem(
                             selected = selectedNavTab == 0,
                             onClick = {
@@ -2554,13 +2555,13 @@ fun AuraApp(
                                 }
                             },
                             icon = { Icon(Icons.Default.MusicNote, contentDescription = null, modifier = Modifier.size(22.dp).graphicsLayer { scaleX = tab0Scale; scaleY = tab0Scale }) },
-                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_biblioteca), fontWeight = if (selectedNavTab == 0) FontWeight.Bold else FontWeight.Medium, fontSize = 11.sp) },
+                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_biblioteca), fontWeight = if (selectedNavTab == 0) FontWeight.Bold else FontWeight.Medium, fontSize = 11.sp, letterSpacing = 0.2.sp) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
-                                unselectedIconColor = Color(0xFF94A3B8),
-                                unselectedTextColor = Color(0xFF94A3B8),
-                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                unselectedIconColor = navUnselected,
+                                unselectedTextColor = navUnselected,
+                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
                             )
                         )
                         NavigationBarItem(
@@ -2572,13 +2573,13 @@ fun AuraApp(
                                 }
                             },
                             icon = { Icon(Icons.Default.Explore, contentDescription = null, modifier = Modifier.size(22.dp).graphicsLayer { scaleX = tab1Scale; scaleY = tab1Scale }) },
-                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_explorar), fontWeight = if (selectedNavTab == 1) FontWeight.Bold else FontWeight.Medium, fontSize = 11.sp) },
+                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_explorar), fontWeight = if (selectedNavTab == 1) FontWeight.Bold else FontWeight.Medium, fontSize = 11.sp, letterSpacing = 0.2.sp) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
-                                unselectedIconColor = Color(0xFF94A3B8),
-                                unselectedTextColor = Color(0xFF94A3B8),
-                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                unselectedIconColor = navUnselected,
+                                unselectedTextColor = navUnselected,
+                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
                             )
                         )
                         NavigationBarItem(
@@ -2590,13 +2591,13 @@ fun AuraApp(
                                 }
                             },
                             icon = { Icon(Icons.Default.VideoLibrary, contentDescription = null, modifier = Modifier.size(22.dp).graphicsLayer { scaleX = tab2Scale; scaleY = tab2Scale }) },
-                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_videos), fontWeight = if (selectedNavTab == 2) FontWeight.Bold else FontWeight.Medium, fontSize = 11.sp) },
+                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_videos), fontWeight = if (selectedNavTab == 2) FontWeight.Bold else FontWeight.Medium, fontSize = 11.sp, letterSpacing = 0.2.sp) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
-                                unselectedIconColor = Color(0xFF94A3B8),
-                                unselectedTextColor = Color(0xFF94A3B8),
-                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                unselectedIconColor = navUnselected,
+                                unselectedTextColor = navUnselected,
+                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
                             )
                         )
                         NavigationBarItem(
@@ -2608,13 +2609,13 @@ fun AuraApp(
                                 }
                             },
                             icon = { Icon(Icons.Default.Equalizer, contentDescription = null, modifier = Modifier.size(22.dp).graphicsLayer { scaleX = tab3Scale; scaleY = tab3Scale }) },
-                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_equalizer), fontWeight = if (selectedNavTab == 3) FontWeight.Bold else FontWeight.Medium, fontSize = 11.sp) },
+                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_equalizer), fontWeight = if (selectedNavTab == 3) FontWeight.Bold else FontWeight.Medium, fontSize = 11.sp, letterSpacing = 0.2.sp) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
-                                unselectedIconColor = Color(0xFF94A3B8),
-                                unselectedTextColor = Color(0xFF94A3B8),
-                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                unselectedIconColor = navUnselected,
+                                unselectedTextColor = navUnselected,
+                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
                             )
                         )
                     }

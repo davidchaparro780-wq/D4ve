@@ -151,8 +151,21 @@ fun EqualizerScreen(
                 .clip(RoundedCornerShape(20.dp))
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF1E2842), Color(0xFF101626))
+                        listOf(
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f),
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+                        )
                     )
+                )
+                .border(
+                    width = 1.dp,
+                    brush = Brush.linearGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.34f),
+                            MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f)
+                        )
+                    ),
+                    shape = RoundedCornerShape(20.dp)
                 ),
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = Color.Transparent)
@@ -205,9 +218,9 @@ fun EqualizerScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF0F1524))
-                .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.90f))
+                .border(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
                 .padding(4.dp)
         ) {
             val tabs = listOf("Ecualizador y Presets", "Efectos e Inmersión")

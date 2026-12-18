@@ -457,12 +457,12 @@ fun VideoScreen(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Color(0xFF1E293B).copy(alpha = 0.5f),
-                    unfocusedContainerColor = Color(0xFF0F172A).copy(alpha = 0.4f),
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
                     focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
+                    unfocusedBorderColor = Color.White.copy(alpha = 0.14f),
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White
                 ),
@@ -550,9 +550,10 @@ fun VideoScreen(
                                 spotColor = Color.Black.copy(alpha = 0.5f)
                             )
                             .clip(RoundedCornerShape(18.dp))
+                            .border(0.7.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp))
                             .clickable { onVideoClick(video) },
                         shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF13182C))
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
                     ) {
                         Column {
                             // Thumbnail with duration badge and play icon
@@ -586,7 +587,7 @@ fun VideoScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(38.dp)
-                                        .shadow(4.dp, CircleShape, spotColor = Color(0xFF38BDF8).copy(alpha = 0.5f))
+                                        .shadow(4.dp, CircleShape, spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
                                         .clip(CircleShape)
                                         .background(
                                             Brush.verticalGradient(

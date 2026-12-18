@@ -404,16 +404,20 @@ fun DiscoverScreen(
 
                     // Compact Glassmorphic Quality Toggle Pill
                     val is320 = downloadQuality == "320"
+                    val qAccent = if (is320) MaterialTheme.colorScheme.primary else Color(0xFFF59E0B)
                     Box(
                         modifier = Modifier
-                            .shadow(3.dp, RoundedCornerShape(14.dp), spotColor = if (is320) Color(0xFF38BDF8).copy(alpha = 0.35f) else Color(0xFFF59E0B).copy(alpha = 0.35f))
+                            .shadow(3.dp, RoundedCornerShape(14.dp), spotColor = qAccent.copy(alpha = 0.35f))
                             .clip(RoundedCornerShape(14.dp))
                             .background(
                                 Brush.verticalGradient(
-                                    if (is320) listOf(Color(0xFF1E2642), Color(0xFF0F1524))
-                                    else listOf(Color(0xFF261D18), Color(0xFF150F0D))
+                                    listOf(
+                                        qAccent.copy(alpha = 0.20f),
+                                        MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                                    )
                                 )
                             )
+                            .border(0.7.dp, qAccent.copy(alpha = 0.40f), RoundedCornerShape(14.dp))
                             .clickable {
                                 AuraHaptic.tick(view)
                                 val next = if (is320) "160" else "320"
@@ -429,7 +433,7 @@ fun DiscoverScreen(
                             text = if (is320) "💎 320k" else "⚡ 160k",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (is320) Color(0xFF38BDF8) else Color(0xFFF59E0B)
+                            color = qAccent
                         )
                     }
                 }
@@ -444,17 +448,31 @@ fun DiscoverScreen(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // 2. Omnibar Global Input
+            // 2. Omnibar Global Input (Obsidian Glass)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
-                    .shadow(8.dp, RoundedCornerShape(24.dp), spotColor = Color(0xFF8B5CF6).copy(alpha = 0.35f))
-                    .clip(RoundedCornerShape(24.dp))
+                    .height(50.dp)
+                    .shadow(8.dp, RoundedCornerShape(25.dp), spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.32f))
+                    .clip(RoundedCornerShape(25.dp))
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color(0xFF1C243B), Color(0xFF0E1322))
+                            listOf(
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                            )
                         )
+                    )
+                    .border(
+                        width = 0.85.dp,
+                        brush = Brush.horizontalGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.38f),
+                                Color.White.copy(alpha = 0.08f),
+                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.28f)
+                            )
+                        ),
+                        shape = RoundedCornerShape(25.dp)
                     ),
                 contentAlignment = Alignment.CenterStart
             ) {
@@ -479,7 +497,7 @@ fun DiscoverScreen(
                             Icon(
                                 imageVector = Icons.Default.Search,
                                 contentDescription = "Buscar",
-                                tint = Color(0xFF38BDF8),
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -519,7 +537,7 @@ fun DiscoverScreen(
                                     Icon(
                                         imageVector = Icons.Default.ContentPaste,
                                         contentDescription = "Pegar enlace",
-                                        tint = Color(0xFF38BDF8),
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -536,7 +554,7 @@ fun DiscoverScreen(
                                     Icon(
                                         imageVector = Icons.Default.Download,
                                         contentDescription = "Descargas",
-                                        tint = Color(0xFF38BDF8),
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(20.dp)
                                     )
                                     if (activeDownloadCount > 0) {
@@ -593,19 +611,28 @@ fun DiscoverScreen(
                     Box(
                         modifier = Modifier
                             .shadow(
-                                if (isSelected) 5.dp else 2.5.dp,
+                                if (isSelected) 6.dp else 2.dp,
                                 RoundedCornerShape(16.dp),
-                                spotColor = if (isSelected) Color(0xFF8B5CF6).copy(alpha = 0.5f) else Color.Black
+                                spotColor = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f) else Color.Black
                             )
                             .clip(RoundedCornerShape(16.dp))
+                            .border(
+                                width = if (isSelected) 1.dp else 0.6.dp,
+                                brush = if (isSelected) Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.45f), Color.Transparent))
+                                else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.Transparent)),
+                                shape = RoundedCornerShape(16.dp)
+                            )
                             .background(
                                 if (isSelected) {
-                                    Brush.verticalGradient(
-                                        listOf(Color(0xFF8B5CF6), Color(0xFF4338CA))
+                                    Brush.horizontalGradient(
+                                        listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary)
                                     )
                                 } else {
                                     Brush.verticalGradient(
-                                        listOf(Color(0xFF1E2840), Color(0xFF101626))
+                                        listOf(
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.66f),
+                                            MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)
+                                        )
                                     )
                                 }
                             )
@@ -1534,33 +1561,47 @@ fun OnlineTrackCard(
         modifier = modifier
             .fillMaxWidth()
             .shadow(
-                if (isPlayingThis) 6.dp else 3.dp,
-                RoundedCornerShape(14.dp),
-                spotColor = if (isPlayingThis) Color(0xFF38BDF8).copy(alpha = 0.35f) else Color.Black
+                if (isPlayingThis) 8.dp else 3.dp,
+                RoundedCornerShape(16.dp),
+                spotColor = if (isPlayingThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else Color.Black
             )
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .border(
+                width = if (isPlayingThis) 1.1.dp else 0.6.dp,
+                color = if (isPlayingThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.09f),
+                shape = RoundedCornerShape(16.dp)
+            )
             .background(
                 Brush.verticalGradient(
-                    if (isPlayingThis) listOf(Color(0xFF231E4D), Color(0xFF13102C))
-                    else listOf(Color(0xFF1C243B), Color(0xFF0F1422))
+                    if (isPlayingThis) listOf(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f)
+                    )
+                    else listOf(
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.60f),
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                    )
                 )
             )
             .clickable {
                 AuraHaptic.click(view)
                 onPreview()
             }
-            .padding(8.dp),
+            .padding(9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Album Cover Art with Playing Overlay / Animated Bars
         Box(
             modifier = Modifier
                 .size(56.dp)
-                .shadow(3.dp, RoundedCornerShape(12.dp))
+                .shadow(4.dp, RoundedCornerShape(12.dp))
                 .clip(RoundedCornerShape(12.dp))
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF251F42), Color(0xFF131122))
+                        listOf(
+                            MaterialTheme.colorScheme.surfaceVariant,
+                            MaterialTheme.colorScheme.surface
+                        )
                     )
                 ),
             contentAlignment = Alignment.Center
@@ -1568,7 +1609,7 @@ fun OnlineTrackCard(
             Icon(
                 imageVector = Icons.Default.MusicNote,
                 contentDescription = null,
-                tint = Color(0xFF8B5CF6).copy(alpha = 0.7f),
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
                 modifier = Modifier.size(24.dp)
             )
             if (track.coverUrl.isNotBlank()) {

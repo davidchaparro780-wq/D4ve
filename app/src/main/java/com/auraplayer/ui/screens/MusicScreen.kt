@@ -812,8 +812,22 @@ fun MusicScreen(
                     .clip(RoundedCornerShape(24.dp))
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color(0xFF1F293D), Color(0xFF111726))
+                            listOf(
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.90f)
+                            )
                         )
+                    )
+                    .border(
+                        width = 0.8.dp,
+                        brush = Brush.horizontalGradient(
+                            listOf(
+                                themePrimary.copy(alpha = 0.34f),
+                                Color.White.copy(alpha = 0.08f),
+                                themeSecondary.copy(alpha = 0.24f)
+                            )
+                        ),
+                        shape = RoundedCornerShape(24.dp)
                     )
                     .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.CenterStart
@@ -891,7 +905,7 @@ fun MusicScreen(
                             Icon(
                                 imageVector = Icons.Default.Mic,
                                 contentDescription = "Búsqueda por voz",
-                                tint = Color(0xFF38BDF8),
+                                tint = themePrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -913,15 +927,15 @@ fun MusicScreen(
                     .clip(RoundedCornerShape(16.dp))
                     .background(
                         Brush.verticalGradient(
-                            if (selectedSortMode != 0) listOf(Color(0xFF1E3A5F), Color(0xFF132338))
-                            else listOf(Color(0xFF1F293D), Color(0xFF111726))
+                            if (selectedSortMode != 0) listOf(themePrimary.copy(alpha = 0.28f), MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f))
+                            else listOf(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f), MaterialTheme.colorScheme.surface.copy(alpha = 0.90f))
                         )
                     )
                     .border(
                         androidx.compose.foundation.BorderStroke(
                             1.dp,
-                            if (selectedSortMode != 0) Color(0xFF38BDF8).copy(alpha = 0.7f)
-                            else Color(0xFF26354D)
+                            if (selectedSortMode != 0) themePrimary.copy(alpha = 0.75f)
+                            else Color.White.copy(alpha = 0.12f)
                         ),
                         RoundedCornerShape(16.dp)
                     )
@@ -934,7 +948,7 @@ fun MusicScreen(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.Sort,
                     contentDescription = "Ordenar biblioteca",
-                    tint = if (selectedSortMode != 0) Color(0xFF38BDF8) else Color(0xFF94A3B8),
+                    tint = if (selectedSortMode != 0) themePrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -1030,11 +1044,16 @@ fun MusicScreen(
                             .padding(horizontal = 4.dp, vertical = 6.dp)
                             .shadow(4.dp, RoundedCornerShape(20.dp), spotColor = themePrimary.copy(alpha = 0.5f))
                             .clip(RoundedCornerShape(20.dp))
+                            .border(
+                                0.8.dp,
+                                Brush.horizontalGradient(listOf(themePrimary.copy(alpha = 0.5f), themeSecondary.copy(alpha = 0.25f))),
+                                RoundedCornerShape(20.dp)
+                            )
                             .background(
                                 Brush.verticalGradient(
                                     listOf(
-                                        themePrimary.copy(alpha = 0.35f),
-                                        themePrimary.copy(alpha = 0.18f)
+                                        themePrimary.copy(alpha = 0.30f),
+                                        themeSecondary.copy(alpha = 0.14f)
                                     )
                                 )
                             )
@@ -1106,9 +1125,14 @@ fun MusicScreen(
                             )
                             .background(
                                 if (isSelected) {
-                                    Brush.verticalGradient(listOf(themePrimary, themeSecondary))
+                                    Brush.horizontalGradient(listOf(themePrimary, themeSecondary))
                                 } else {
-                                    Brush.verticalGradient(listOf(Color(0xFF222B40), Color(0xFF141926)))
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                            MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)
+                                        )
+                                    )
                                 }
                             )
                             .clickable {
@@ -1459,29 +1483,41 @@ fun MusicScreen(
                                                             val isPlayingThis = currentMedia?.id == shelfSong.id
                                                             Column(
                                                                 modifier = Modifier
-                                                                    .width(96.dp)
-                                                                    .clip(RoundedCornerShape(14.dp))
+                                                                    .width(106.dp)
+                                                                    .shadow(
+                                                                        elevation = if (isPlayingThis) 10.dp else 4.dp,
+                                                                        shape = RoundedCornerShape(16.dp),
+                                                                        spotColor = if (isPlayingThis) dynamicAccent.copy(alpha = 0.5f) else Color.Black.copy(alpha = 0.5f)
+                                                                    )
+                                                                    .clip(RoundedCornerShape(16.dp))
                                                                     .background(
-                                                                        if (isPlayingThis) dynamicAccent.copy(alpha = 0.24f)
-                                                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+                                                                        Brush.verticalGradient(
+                                                                            if (isPlayingThis) listOf(
+                                                                                dynamicAccent.copy(alpha = 0.28f),
+                                                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.90f)
+                                                                            ) else listOf(
+                                                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                                                                MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                                                                            )
+                                                                        )
                                                                     )
                                                                     .border(
                                                                         width = if (isPlayingThis) 1.2.dp else 0.8.dp,
-                                                                        color = if (isPlayingThis) dynamicAccent else Color.White.copy(alpha = 0.08f),
-                                                                        shape = RoundedCornerShape(14.dp)
+                                                                        color = if (isPlayingThis) dynamicAccent.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.10f),
+                                                                        shape = RoundedCornerShape(16.dp)
                                                                     )
                                                                     .clickable {
                                                                         AuraHaptic.click(view)
                                                                         onSongClick(shelfSong)
                                                                     }
-                                                                    .padding(6.dp)
+                                                                    .padding(7.dp)
                                                             ) {
                                                                 Box(
                                                                     modifier = Modifier
                                                                         .fillMaxWidth()
-                                                                        .height(82.dp)
-                                                                        .clip(RoundedCornerShape(10.dp))
-                                                                        .background(Color(0xFF1A2236)),
+                                                                        .height(88.dp)
+                                                                        .clip(RoundedCornerShape(12.dp))
+                                                                        .background(MaterialTheme.colorScheme.surfaceVariant),
                                                                     contentAlignment = Alignment.Center
                                                                 ) {
                                                                     if (shelfSong.artworkUri != null) {
@@ -1498,6 +1534,34 @@ fun MusicScreen(
                                                                             tint = dynamicAccent,
                                                                             modifier = Modifier.size(28.dp)
                                                                         )
+                                                                    }
+                                                                    // Subtle depth scrim at bottom of artwork
+                                                                    Box(
+                                                                        modifier = Modifier
+                                                                            .fillMaxSize()
+                                                                            .background(
+                                                                                Brush.verticalGradient(
+                                                                                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.42f))
+                                                                                )
+                                                                            )
+                                                                    )
+                                                                    if (isPlayingThis) {
+                                                                        Box(
+                                                                            modifier = Modifier
+                                                                                .align(Alignment.BottomEnd)
+                                                                                .padding(5.dp)
+                                                                                .size(22.dp)
+                                                                                .clip(CircleShape)
+                                                                                .background(dynamicAccent),
+                                                                            contentAlignment = Alignment.Center
+                                                                        ) {
+                                                                            Icon(
+                                                                                imageVector = Icons.Default.PlayArrow,
+                                                                                contentDescription = null,
+                                                                                tint = Color.Black,
+                                                                                modifier = Modifier.size(14.dp)
+                                                                            )
+                                                                        }
                                                                     }
                                                                 }
                                                                 Spacer(modifier = Modifier.height(5.dp))
