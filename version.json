@@ -1,7 +1,7 @@
 {
-    "versionCode": 246,
-    "versionName": "6.0.0",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v6.0.0/app-release.apk",
-    "changelog": "v6.0.0 Rediseño Aesthetic Dark Obsidian Glass:\n- 🌌 Atmósfera Aurora Mejorada: Cinta aurora diagonal etérea, partículas bioluminiscentes con halo y viñeta inferior de profundidad.\n- 🫧 Glass Dock & Mini-Player unificados con el color real de cada una de las 10 paletas misteriosas.\n- 💎 Biblioteca, Descubrir, Ecualizador y Videos con acabado Obsidian Glass, bordes luminosos finos y botones redondeados armónicos.\n- 🎵 Controles del Reproductor (Play/Pause, Anterior, Siguiente) sincronizados con tu tema activo.\n- Incluye todas las mejoras de 5.10.1 (Soulseek P2P, informes locales de cierres y filtro de vídeos).",
+    "versionCode": 247,
+    "versionName": "6.1.0",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v6.1.0/app-release.apk",
+    "changelog": "v6.1.0 Estética Cursed Notebook (Tinta, Hueso y Rojo Sangre):\n- Paleta estricta #070707 / #101010 / #E6DFD3 / #777777 / #B31217.\n- Tipografía serif gótica/editorial para títulos y pistas + sans-serif condensada para controles.\n- Textura de papel envejecido, renglones finos de cuaderno, viñeta oscura, marca de agua de ala de cuervo y pulso rojo solo al reproducir.\n- Carátulas en blanco y negro de alto contraste con borde rojo de 1dp y sombra sólida desplazada.\n- Botón Play/Pause circular negro con anillo rojo que se invierte al pulsar, barra hueso+rojo recta y visualizador de barras finas.",
     "fileSizeMb": 6.24
 }
