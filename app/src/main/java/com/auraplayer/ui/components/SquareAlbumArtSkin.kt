@@ -2,6 +2,12 @@ package com.auraplayer.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -22,13 +28,19 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -49,13 +61,17 @@ import com.auraplayer.ui.theme.CursedNotebookColors
 import com.auraplayer.ui.theme.CursedSerifFamily
 import com.auraplayer.ui.theme.GrayscaleHighContrastFilter
 import com.auraplayer.ui.theme.drawCrowWingWatermark
+import com.auraplayer.ui.theme.inkBleedPressGlow
 import com.auraplayer.ui.theme.notebookHardShadow
+import com.auraplayer.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.launch
 
 /**
- * Carátula cuadrada estilo "Cursed Notebook":
- * blanco y negro de alto contraste (grayscale(1) contrast(1.2)), borde rojo sangre de 1dp,
- * esquinas casi rectas (2dp) y sombra dura desplazada (#000).
+ * #6 Carátula cuadrada estilo "Cursed Notebook":
+ * - Grayscale alto contraste (`grayscale(1) contrast(1.2)`), borde rojo sangre de 1dp, sombra dura `#000`.
+ * - Al reproducir: scale 1->1.02 (400ms ease-out) y balanceo lento -0.4° <-> 0.4° (6s ease-in-out).
+ *   Al pausar o con movimiento reducido: vuelve a 1.0 y se detiene el bucle.
+ * - Al cambiar de pista: cross-fade + máscara radial expanding ink-bleed (250ms).
  */
 @Composable
 fun SquareAlbumArtSkin(
@@ -75,8 +91,49 @@ fun SquareAlbumArtSkin(
     modifier: Modifier = Modifier
 ) {
     val view = LocalView.current
+    val reducedMotion = rememberReducedMotion()
     val coroutineScope = rememberCoroutineScope()
     val dragOffset = remember { Animatable(0f) }
+
+    // #6 On play scale 1 -> 1.02 (400ms ease-out) and hold; return to 1 on pause
+    val playingScale by animateFloatAsState(
+        targetValue = if (isPlaying && !reducedMotion) 1.02f else 1f,
+        animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
+        label = "album_art_play_scale"
+    )
+
+    // #6 Subtle breathing tilt -0.4° <-> 0.4° over 6s ONLY while playing & not reduced motion
+    val tiltDeg = if (isPlaying && !reducedMotion) {
+        val transition = rememberInfiniteTransition(label = "art_breathing_tilt")
+        val angle by transition.animateFloat(
+            initialValue = -0.4f,
+            targetValue = 0.4f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3000, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "art_tilt_angle"
+        )
+        angle
+    } else {
+        0f
+    }
+
+    // #6 Cross-fade + expanding radial ink-bleed reveal mask on track change (250ms)
+    val revealProgress = remember { Animatable(1f) }
+    val revealAlpha = remember { Animatable(1f) }
+    LaunchedEffect(song.id) {
+        if (reducedMotion) {
+            revealProgress.snapTo(1f)
+            revealAlpha.snapTo(0.2f)
+            revealAlpha.animateTo(1f, tween(180, easing = LinearEasing))
+        } else {
+            revealProgress.snapTo(0.05f)
+            revealAlpha.snapTo(0f)
+            launch { revealProgress.animateTo(1f, tween(250, easing = FastOutSlowInEasing)) }
+            revealAlpha.animateTo(1f, tween(250, easing = FastOutSlowInEasing))
+        }
+    }
 
     Box(
         modifier = modifier
@@ -86,12 +143,16 @@ fun SquareAlbumArtSkin(
             .aspectRatio(1f)
             .graphicsLayer {
                 translationX = dragOffset.value
-                rotationZ = (dragOffset.value / 42f).coerceIn(-4f, 4f)
+                rotationZ = tiltDeg + (dragOffset.value / 42f).coerceIn(-4f, 4f)
+                scaleX = playingScale
+                scaleY = playingScale
+                alpha = revealAlpha.value
             }
             .notebookHardShadow(offsetX = 6.dp, offsetY = 6.dp, cornerRadius = 2.dp)
             .clip(CursedCutShape)
             .background(CursedNotebookColors.Panel)
             .border(1.dp, CursedNotebookColors.Crimson, CursedCutShape)
+            .inkBleedPressGlow()
             .pointerInput(onSwipeNext, onSwipePrevious) {
                 if (onSwipeNext != null || onSwipePrevious != null) {
                     detectHorizontalDragGestures(
@@ -132,10 +193,24 @@ fun SquareAlbumArtSkin(
                         onLongPress?.invoke()
                     }
                 )
+            }
+            .drawWithContent {
+                val p = revealProgress.value
+                if (p < 0.99f) {
+                    val r = (size.maxDimension * 0.75f) * p
+                    val path = Path().apply {
+                        addOval(Rect(center = Offset(size.width / 2f, size.height / 2f), radius = r))
+                    }
+                    clipPath(path) {
+                        this@drawWithContent.drawContent()
+                    }
+                } else {
+                    drawContent()
+                }
             },
         contentAlignment = Alignment.Center
     ) {
-        // Fondo editorial por defecto: tinta negra con líneas de cuaderno y marca de cuervo
+        // Fondo editorial con líneas de cuaderno y marca de agua de cuervo
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -208,7 +283,6 @@ fun SquareAlbumArtSkin(
             }
         }
 
-        // Carátula real con filtro grayscale(1) + contrast(1.2)
         if (song.artworkUri != null) {
             AsyncImage(
                 model = song.artworkUri,
@@ -221,7 +295,6 @@ fun SquareAlbumArtSkin(
             )
         }
 
-        // Video en carátula (mantiene sincronización de audio existente)
         if (videoCoverUri != null) {
             VideoCoverSurface(
                 videoUri = videoCoverUri,
@@ -236,7 +309,6 @@ fun SquareAlbumArtSkin(
             )
         }
 
-        // Marco fino de tinta interior
         Box(
             modifier = Modifier
                 .fillMaxSize()

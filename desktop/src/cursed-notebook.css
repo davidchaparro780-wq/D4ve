@@ -1,7 +1,9 @@
 /* ============================================================================
-   DaVE Player — Cursed Notebook Aesthetic Override
-   Black ink (#070707), aged panels (#101010), bone (#E6DFD3), ash (#777777),
-   and restrained blood red (#B31217). Hard shadows, 0–2px cuts, zero glass.
+   DaVE Player — Cursed Notebook Aesthetic & 11-Point Motion System
+   Palette: #070707 void, #101010 panel, #151515 hover, #E6DFD3 bone,
+            #777777 ash, #B31217 blood red. Hard shadows, 0–2px cuts, zero glass.
+   Motion:  transform / opacity / clip-path only (width only on progress fill).
+            Infinite loops run ONLY while `body.is-playing`. Full reduced-motion.
    ============================================================================ */
 
 :root {
@@ -18,9 +20,8 @@
   --cn-font-ui: 'Barlow Condensed', 'Roboto Condensed', 'Arial Narrow', sans-serif;
   --cn-shadow: 6px 6px 0 #000;
   --cn-shadow-sm: 3px 3px 0 #000;
-  --cn-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --cn-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
-  /* Remap legacy tokens so inline styles and secondary dialogs inherit cleanly */
   --bg-dark: #070707 !important;
   --bg-surface: #101010 !important;
   --bg-panel: #101010 !important;
@@ -40,36 +41,17 @@
   --radius-md: 2px !important;
 }
 
-/* Base typography & ink background (preserve FontAwesome icon fonts!) */
+/* Preserve FontAwesome icon fonts, kill glass blur everywhere */
 * {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 
-body,
-button,
-input,
-select,
-textarea,
-td,
-th,
-span,
-div,
-p,
-a,
-label,
-small {
+body, button, input, select, textarea, td, th, span, div, p, a, label, small {
   font-family: var(--cn-font-ui);
 }
 
-.fa,
-.fas,
-.far,
-.fab,
-.fa-solid,
-.fa-regular,
-.fa-brands,
-i[class*="fa-"] {
+.fa, .fas, .far, .fab, .fa-solid, .fa-regular, .fa-brands, i[class*="fa-"] {
   font-family: "Font Awesome 6 Free", "Font Awesome 6 Brands" !important;
 }
 
@@ -86,20 +68,31 @@ body {
   color: var(--cn-bone) !important;
 }
 
-/* Hide neon ambient blur completely */
 .ambient-glow {
   display: none !important;
 }
 
-/* Subtle paper/noise texture (0.045 opacity), vignette, crow watermark, red pulse */
+/* #10 Ambient paper noise texture (0.045 opacity), vignette, crow watermark, red pulse */
 .cn-noise-overlay {
   position: fixed;
-  inset: 0;
+  inset: -4px;
   z-index: 2;
   pointer-events: none;
   opacity: 0.045;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
   background-size: 220px 220px;
+}
+
+body.is-playing .cn-noise-overlay {
+  animation: cnGrainShift 800ms steps(2) infinite;
+}
+
+@keyframes cnGrainShift {
+  0% { transform: translate(0px, 0px); }
+  25% { transform: translate(1px, -1px); }
+  50% { transform: translate(-2px, 1px); }
+  75% { transform: translate(1px, 2px); }
+  100% { transform: translate(-1px, -1px); }
 }
 
 .cn-vignette-overlay {
@@ -134,24 +127,59 @@ body {
   pointer-events: none;
   opacity: 0;
   background: radial-gradient(
-    circle at 50% 82%,
-    rgba(179, 18, 23, 0.14),
-    transparent 55%
+    ellipse at center,
+    transparent 28%,
+    rgba(179, 18, 23, 0.85) 100%
   );
-  transition: opacity 180ms var(--cn-ease);
+  transition: opacity 220ms var(--cn-ease);
 }
 
 body.is-playing .cn-red-pulse-overlay {
-  animation: cnCrimsonPulse 2.4s linear infinite alternate;
+  animation: cnAmbientRedVignette 4s ease-in-out infinite;
 }
 
-@keyframes cnCrimsonPulse {
-  from { opacity: 0.25; }
-  to { opacity: 0.85; }
+@keyframes cnAmbientRedVignette {
+  0%, 100% { opacity: 0.05; }
+  50% { opacity: 0.10; }
 }
 
 .app-viewport {
   z-index: 4;
+}
+
+/* #1 Entrance / reveal stagger on mount (60–80ms delay, 400ms [0.22,1,0.36,1]) */
+@keyframes cnRevealUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.topbar { animation: cnRevealUp 400ms var(--cn-ease) 0ms both; }
+.sidebar { animation: cnRevealUp 400ms var(--cn-ease) 70ms both; }
+.viewport-content { animation: cnRevealUp 400ms var(--cn-ease) 140ms both; }
+.bottom-player { animation: cnRevealUp 400ms var(--cn-ease) 200ms both; }
+.art-frame { animation: cnRevealUp 400ms var(--cn-ease) 260ms both; will-change: transform; }
+.scrubber-dock { animation: cnRevealUp 400ms var(--cn-ease) 320ms both; }
+
+/* #1 Track row entrance like lines written on a page (translateX -6px -> 0, 40ms stagger) */
+@keyframes cnRowWriteIn {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.track-row.cn-row-enter {
+  animation: cnRowWriteIn 260ms var(--cn-ease) both;
 }
 
 /* Serif titles & track names */
@@ -197,7 +225,7 @@ h1, h2, h3 {
   letter-spacing: 0.12em;
 }
 
-/* Search & Action Buttons */
+/* Search */
 .search-input {
   background: var(--cn-void) !important;
   border: 1px solid var(--cn-ink-border) !important;
@@ -213,6 +241,42 @@ h1, h2, h3 {
   box-shadow: var(--cn-shadow-sm) !important;
 }
 
+/* #2 Ink-bleed hover layer using cursor-tracking ::before (never box-shadow anim) */
+.btn-action-pill,
+.btn-glow-primary,
+.btn-outline-secondary,
+.btn-dock-chip,
+.btn-fx-pill,
+.filter-chip,
+.chip-btn,
+.btn-play-hero,
+.btn-icon-round,
+.art-frame {
+  position: relative;
+  overflow: hidden;
+}
+
+.cn-ink-bleed::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle 90px at var(--mx, 50%) var(--my, 50%),
+    rgba(179, 18, 23, 0.28),
+    transparent 70%
+  );
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 180ms ease-out, transform 180ms ease-out;
+}
+
+.cn-ink-bleed:hover::before {
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+/* #11 Dry button micro-interactions: hover 1.03 (120ms), active 0.97 (80ms) */
 .btn-action-pill,
 .btn-glow-primary,
 .btn-outline-secondary,
@@ -227,8 +291,7 @@ h1, h2, h3 {
   box-shadow: var(--cn-shadow-sm) !important;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  transition: background 140ms var(--cn-ease), border-color 140ms var(--cn-ease), color 140ms var(--cn-ease) !important;
-  transform: none !important;
+  transition: background 140ms var(--cn-ease), border-color 140ms var(--cn-ease), color 140ms var(--cn-ease), transform 120ms ease-out !important;
 }
 
 .btn-action-pill:hover,
@@ -240,7 +303,18 @@ h1, h2, h3 {
   background: var(--cn-hover) !important;
   border-color: var(--cn-crimson) !important;
   color: var(--cn-bone) !important;
-  transform: none !important;
+  transform: scale(1.03) !important;
+}
+
+.btn-action-pill:active,
+.btn-outline-secondary:active,
+.btn-dock-chip:active,
+.btn-fx-pill:active,
+.filter-chip:active,
+.chip-btn:active,
+.btn-icon-round:active {
+  transform: scale(0.97) !important;
+  transition-duration: 80ms !important;
 }
 
 .btn-glow-primary,
@@ -280,11 +354,7 @@ h1, h2, h3 {
   transition: background 140ms var(--cn-ease), color 140ms var(--cn-ease), border-color 140ms var(--cn-ease) !important;
 }
 
-.nav-btn:hover {
-  background: var(--cn-hover) !important;
-  color: var(--cn-bone) !important;
-}
-
+.nav-btn:hover,
 .nav-btn.active {
   background: var(--cn-hover) !important;
   color: var(--cn-bone) !important;
@@ -304,7 +374,7 @@ h1, h2, h3 {
   color: var(--cn-crimson) !important;
 }
 
-/* Main Workspace & Panels */
+/* Panels */
 .viewport-content {
   background: transparent !important;
 }
@@ -344,23 +414,37 @@ h1, h2, h3 {
 .song-table td {
   border-bottom: 1px solid var(--cn-rule) !important;
   color: var(--cn-ash) !important;
+  position: relative;
 }
 
 .track-row {
   position: relative;
-  border-left: 3px solid transparent;
-  transition: background 130ms var(--cn-ease), border-color 130ms var(--cn-ease) !important;
+  transition: background 150ms var(--cn-ease) !important;
+}
+
+/* #2 Red left border grows height 0 -> 100% via scaleY(0->1) origin top in 150ms */
+.track-row td:first-child::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--cn-crimson);
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 150ms ease-out;
 }
 
 .track-row:hover {
   background: var(--cn-hover) !important;
-  border-left-color: var(--cn-crimson) !important;
 }
 
-.track-row:hover td:first-child {
-  box-shadow: inset 3px 0 0 var(--cn-crimson);
+.track-row:hover td:first-child::before {
+  transform: scaleY(1);
 }
 
+/* #5 Active track: 2px left red pulse (1.6s infinite) */
 .track-row.playing {
   background: var(--cn-hover) !important;
 }
@@ -369,12 +453,55 @@ h1, h2, h3 {
   color: var(--cn-bone) !important;
 }
 
-.track-row.playing td:first-child {
-  box-shadow: inset 3px 0 0 var(--cn-crimson);
+.track-row.playing td:first-child::before {
+  transform: scaleY(1);
+}
+
+body.is-playing .track-row.playing td:first-child::before {
+  animation: cnActiveIndicatorPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes cnActiveIndicatorPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
 }
 
 .track-row.playing .track-title-text {
   color: var(--cn-crimson) !important;
+  position: relative;
+  display: inline-block;
+}
+
+/* #5 Faint ink stroke draws itself under active track title over 500ms */
+.track-row.playing .track-title-text::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--cn-crimson);
+  opacity: 0.72;
+  transform-origin: left;
+  animation: cnInkStrokeDraw 500ms var(--cn-ease) both;
+}
+
+@keyframes cnInkStrokeDraw {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* #11 Sealed 100ms horizontal shake (±1px) on track row click */
+.track-row.cn-sealed-shake {
+  animation: cnSealedShake 100ms linear;
+}
+
+@keyframes cnSealedShake {
+  0% { transform: translateX(0); }
+  25% { transform: translateX(-1px); }
+  50% { transform: translateX(1px); }
+  75% { transform: translateX(-1px); }
+  100% { transform: translateX(0); }
 }
 
 .row-hover-play {
@@ -391,7 +518,7 @@ h1, h2, h3 {
   letter-spacing: 0.04em;
 }
 
-/* Album Art — High-contrast grayscale + 1px red border + hard shadow */
+/* #6 Album Art: grayscale high contrast, 1px red border, hard shadow, breathing tilt, ink-bleed reveal */
 .track-cover-mini,
 .cover-thumb,
 .art-frame img,
@@ -400,7 +527,37 @@ h1, h2, h3 {
   border: 1px solid var(--cn-crimson) !important;
   border-radius: 0 !important;
   box-shadow: 4px 4px 0 #000 !important;
-  transition: filter 150ms var(--cn-ease) !important;
+  transition: transform 400ms ease-out !important;
+}
+
+#player-art {
+  will-change: transform;
+  transform-origin: center;
+}
+
+body.is-playing #player-art {
+  transform: scale(1.02);
+  animation: cnArtTiltBreathe 6s ease-in-out infinite;
+}
+
+@keyframes cnArtTiltBreathe {
+  0%, 100% { transform: scale(1.02) rotate(-0.4deg); }
+  50% { transform: scale(1.02) rotate(0.4deg); }
+}
+
+.art-frame.cn-art-reveal img {
+  animation: cnArtInkReveal 250ms ease-out both;
+}
+
+@keyframes cnArtInkReveal {
+  from {
+    opacity: 0;
+    clip-path: circle(0% at 50% 50%);
+  }
+  to {
+    opacity: 1;
+    clip-path: circle(145% at 50% 50%);
+  }
 }
 
 .track-row:hover .track-cover-mini {
@@ -409,6 +566,7 @@ h1, h2, h3 {
 
 .art-frame {
   border-radius: 0 !important;
+  overflow: visible !important;
 }
 
 .art-pulse {
@@ -416,18 +574,27 @@ h1, h2, h3 {
   box-shadow: none !important;
   border: 1px solid var(--cn-crimson) !important;
   pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
 }
 
 body.is-playing .art-pulse {
-  animation: cnArtRingPulse 1.8s linear infinite alternate;
+  opacity: 0.55;
 }
 
-@keyframes cnArtRingPulse {
-  from { opacity: 0.25; }
-  to { opacity: 0.9; }
+/* #9 Quick page turn on track change (rotateY 0 -> -8deg -> 0 + opacity 0.7, 260ms) */
+.now-playing.cn-page-turn {
+  perspective: 700px;
+  animation: cnPageTurn 260ms var(--cn-ease);
 }
 
-/* Thin vertical bars visualizer (bone & blood red only) */
+@keyframes cnPageTurn {
+  0% { transform: perspective(700px) rotateY(0deg); opacity: 1; }
+  50% { transform: perspective(700px) rotateY(-8deg); opacity: 0.7; }
+  100% { transform: perspective(700px) rotateY(0deg); opacity: 1; }
+}
+
+/* #7 Thin vertical bars visualizer (bone & blood red, spring-driven from JS) */
 .sound-wave-bars span,
 .mini-wave-bars span {
   width: 2px !important;
@@ -447,14 +614,16 @@ body.is-playing .art-pulse {
   height: 18px;
   padding: 0 4px;
   flex-shrink: 0;
+  will-change: transform;
 }
 
 .cn-player-visualizer span {
   display: block;
   width: 2px;
-  height: 3px;
+  height: 18px;
   background: var(--cn-bone);
-  transition: height 130ms var(--cn-ease);
+  transform-origin: bottom;
+  transform: scaleY(0.22);
 }
 
 .cn-player-visualizer span:nth-child(3n+1) {
@@ -483,13 +652,13 @@ body.is-playing .art-pulse {
 .btn-icon-round {
   border-radius: 2px !important;
   color: var(--cn-ash) !important;
-  transition: color 130ms var(--cn-ease), background 130ms var(--cn-ease) !important;
+  transition: color 130ms var(--cn-ease), background 130ms var(--cn-ease), transform 120ms ease-out !important;
 }
 
 .btn-icon-round:hover {
   color: var(--cn-bone) !important;
   background: var(--cn-hover) !important;
-  transform: none !important;
+  transform: scale(1.03) !important;
 }
 
 .btn-icon-round.active,
@@ -497,26 +666,81 @@ body.is-playing .art-pulse {
   color: var(--cn-crimson) !important;
 }
 
-/* Circular Play/Pause Button: black fill, red ring, inverts on hover */
+/* #3 Circular Play/Pause Button: black fill, red ring, ink drop ripple, pulsing ring on play */
 .btn-play-hero,
 #fmini-btn-play {
+  overflow: visible !important;
   border-radius: 50% !important;
   background: var(--cn-void) !important;
   border: 2px solid var(--cn-crimson) !important;
   color: var(--cn-bone) !important;
   box-shadow: 4px 4px 0 #000 !important;
-  transition: background 140ms var(--cn-ease), color 140ms var(--cn-ease), transform 120ms var(--cn-ease) !important;
+  will-change: transform;
+  transition: background 140ms var(--cn-ease), color 140ms var(--cn-ease), transform 120ms ease-out !important;
 }
 
 .btn-play-hero:hover,
 #fmini-btn-play:hover {
   background: var(--cn-crimson) !important;
   color: var(--cn-void) !important;
-  transform: none !important;
+  transform: scale(1.03) !important;
   box-shadow: 2px 2px 0 #000 !important;
 }
 
-/* Progress Bar: thin bone line, red progress, 0px corners */
+.btn-play-hero:active,
+#fmini-btn-play:active {
+  transform: scale(0.97) !important;
+  transition-duration: 80ms !important;
+}
+
+/* #3 Subtle red ring pulse ONLY while playing */
+.btn-play-hero::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 1px solid var(--cn-crimson);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+body.is-playing .btn-play-hero::after {
+  opacity: 0.5;
+  animation: cnPlayRingPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes cnPlayRingPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03); }
+}
+
+/* #3 Single restartable ink-drop ripple on click (scale 1 -> 2.2, opacity -> 0, 420ms ease-out) */
+.cn-ink-drop {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--cn-crimson);
+  pointer-events: none;
+  animation: cnInkDrop 420ms ease-out forwards;
+}
+
+@keyframes cnInkDrop {
+  from { transform: scale(1); opacity: 0.75; }
+  to { transform: scale(2.2); opacity: 0; }
+}
+
+/* #11 90° icon swap + crossfade (140ms) inside play button */
+.btn-play-hero i.cn-icon-swap {
+  animation: cnIconRotateSwap 140ms ease-out;
+}
+
+@keyframes cnIconRotateSwap {
+  from { transform: rotate(-90deg); opacity: 0.25; }
+  to { transform: rotate(0deg); opacity: 1; }
+}
+
+/* #4 Progress bar: thin bone line, red progress (120ms linear), ink wipe reset, scaling red dot */
 .scrubber-bar-bg {
   height: 2px !important;
   background: rgba(230, 223, 211, 0.30) !important;
@@ -525,22 +749,40 @@ body.is-playing .art-pulse {
 }
 
 .scrubber-bar-wrap:hover .scrubber-bar-bg {
-  height: 3px !important;
+  height: 2px !important;
 }
 
 .scrubber-bar-fill {
   background: var(--cn-crimson) !important;
   border-radius: 0 !important;
+  transition: width 120ms linear !important;
+  transform-origin: left;
+}
+
+.scrubber-bar-fill.cn-ink-wipe {
+  animation: cnInkWipe 300ms ease-out;
+}
+
+@keyframes cnInkWipe {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
 }
 
 .scrubber-bar-fill::after {
-  width: 3px !important;
-  height: 12px !important;
-  right: -1px !important;
-  border-radius: 0 !important;
-  background: var(--cn-bone) !important;
+  width: 7px !important;
+  height: 7px !important;
+  right: -3.5px !important;
+  border-radius: 50% !important;
+  background: var(--cn-crimson) !important;
+  border: 1px solid var(--cn-bone) !important;
   box-shadow: none !important;
   opacity: 1 !important;
+  transform: translateY(-50%) scale(1) !important;
+  transition: transform 200ms ease-out !important;
+}
+
+.scrubber-bar-wrap:hover .scrubber-bar-fill::after {
+  transform: translateY(-50%) scale(1.4) !important;
 }
 
 .scrubber-tooltip {
@@ -551,10 +793,21 @@ body.is-playing .art-pulse {
   box-shadow: var(--cn-shadow-sm) !important;
 }
 
+/* #8 Dry vertical slide on time / duration change (150ms) */
 .time-tag {
   color: var(--cn-bone) !important;
   font-family: var(--cn-font-ui) !important;
   letter-spacing: 0.06em;
+  display: inline-block;
+}
+
+.time-tag.cn-time-slide {
+  animation: cnTimeSlideIn 150ms ease-out;
+}
+
+@keyframes cnTimeSlideIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 /* Lyrics & FX tray */
@@ -573,7 +826,7 @@ body.is-playing .art-pulse {
   border: 1px solid var(--cn-ink-border) !important;
   border-radius: 2px !important;
   color: var(--cn-ash) !important;
-  transition: border-color 140ms var(--cn-ease), color 140ms var(--cn-ease), background 140ms var(--cn-ease) !important;
+  transition: border-color 140ms var(--cn-ease), color 140ms var(--cn-ease), background 140ms var(--cn-ease), transform 120ms ease-out !important;
 }
 
 .fx-tile-btn:hover,
@@ -582,7 +835,7 @@ body.is-playing .art-pulse {
   border-color: var(--cn-crimson) !important;
   color: var(--cn-bone) !important;
   box-shadow: none !important;
-  transform: none !important;
+  transform: scale(1.03) !important;
 }
 
 .fx-tile-btn.active i {
@@ -657,7 +910,7 @@ body.is-playing .art-pulse {
   border-top: 1px solid var(--cn-rule) !important;
 }
 
-/* Mobile responsiveness tweaks */
+/* Mobile responsiveness */
 @media (max-width: 768px) {
   .cn-player-visualizer {
     display: none;
@@ -673,5 +926,28 @@ body.is-playing .art-pulse {
   .btn-play-hero {
     width: 38px !important;
     height: 38px !important;
+  }
+}
+
+/* Respect prefers-reduced-motion: replace all animations with clean opacity fades */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.16s !important;
+    animation-iteration-count: 1 !important;
+    transition-property: opacity !important;
+    transition-duration: 150ms !important;
+  }
+  body.is-playing .cn-noise-overlay,
+  body.is-playing #player-art,
+  body.is-playing .btn-play-hero::after,
+  body.is-playing .track-row.playing td:first-child::before,
+  body.is-playing .cn-red-pulse-overlay {
+    animation: none !important;
+  }
+  body.is-playing .cn-red-pulse-overlay {
+    opacity: 0.06 !important;
+  }
+  body.is-playing #player-art {
+    transform: none !important;
   }
 }

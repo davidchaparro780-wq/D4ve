@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
@@ -72,7 +73,10 @@ import com.auraplayer.ui.theme.CursedCutShape
 import com.auraplayer.ui.theme.CursedNotebookColors
 import com.auraplayer.ui.theme.CursedSerifFamily
 import com.auraplayer.ui.theme.GrayscaleHighContrastFilter
+import com.auraplayer.ui.theme.notebookButtonScale
 import com.auraplayer.ui.theme.notebookHardShadow
+import com.auraplayer.ui.theme.notebookReveal
+import com.auraplayer.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -173,9 +177,25 @@ fun MiniPlayer(
                     label = "miniPlayTint"
                 )
 
+                val miniReducedMotion = rememberReducedMotion()
+                val miniIconRot = remember { Animatable(0f) }
+                androidx.compose.runtime.LaunchedEffect(isPlaying, miniReducedMotion) {
+                    if (miniReducedMotion) miniIconRot.snapTo(0f)
+                    else {
+                        miniIconRot.snapTo(-90f)
+                        miniIconRot.animateTo(0f, tween(140, easing = FastOutSlowInEasing))
+                    }
+                }
+                val miniLinearProgress by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = progress.coerceIn(0f, 1f),
+                    animationSpec = tween(durationMillis = if (miniReducedMotion) 0 else 120, easing = androidx.compose.animation.core.LinearEasing),
+                    label = "mini_progress_linear"
+                )
+
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .notebookReveal(delayMillis = 140)
                         .offset { IntOffset(dragOffsetX.value.roundToInt(), 0) }
                         .notebookHardShadow(offsetX = 6.dp, offsetY = 6.dp, cornerRadius = 2.dp)
                         .clip(CursedCutShape)
@@ -333,6 +353,7 @@ fun MiniPlayer(
                             Box(
                                 modifier = Modifier
                                     .size(42.dp)
+                                    .notebookButtonScale(playInteraction)
                                     .notebookHardShadow(offsetX = 2.dp, offsetY = 2.dp, isCircle = true)
                                     .clip(CircleShape)
                                     .background(playBg)
@@ -355,7 +376,9 @@ fun MiniPlayer(
                                         imageVector = if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
                                         contentDescription = if (playing) "Pausar" else "Reproducir",
                                         tint = playTint,
-                                        modifier = Modifier.size(22.dp)
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .graphicsLayer { rotationZ = miniIconRot.value }
                                     )
                                 }
                             }
@@ -391,7 +414,7 @@ fun MiniPlayer(
                             val w = size.width
                             val h = size.height
                             drawRect(CursedNotebookColors.Bone.copy(alpha = 0.25f))
-                            val barW = w * progress.coerceIn(0f, 1f)
+                            val barW = w * miniLinearProgress
                             if (barW > 0f) {
                                 drawRect(
                                     color = CursedNotebookColors.Crimson,

@@ -3240,15 +3240,62 @@ fun SongListItem(
         Brush.verticalGradient(listOf(mystSurfaceVar.copy(alpha = 0.52f), mystSurface.copy(alpha = 0.92f)))
     }
 
+    // #5 Active track slow crimson pulse on 2dp left indicator (1.6s infinite ONLY while selected)
+    val rowReducedMotion = com.auraplayer.ui.theme.rememberReducedMotion()
+    val activePulseAlpha = if (isSelected && !rowReducedMotion) {
+        val pulseTransition = rememberInfiniteTransition(label = "active_row_pulse")
+        val a by pulseTransition.animateFloat(
+            initialValue = 1f,
+            targetValue = 0.35f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "row_indicator_alpha"
+        )
+        a
+    } else {
+        1f
+    }
+
+    // #5 Ink stroke draws itself horizontally under active track title (500ms)
+    val inkStrokeProgress = remember { Animatable(if (isSelected) 1f else 0f) }
+    LaunchedEffect(isSelected, rowReducedMotion) {
+        if (isSelected) {
+            if (rowReducedMotion) inkStrokeProgress.snapTo(1f)
+            else {
+                inkStrokeProgress.snapTo(0f)
+                inkStrokeProgress.animateTo(1f, tween(500, easing = com.auraplayer.ui.theme.InkSettleEasing))
+            }
+        } else {
+            inkStrokeProgress.snapTo(0f)
+        }
+    }
+
+    // #11 Subtle 100ms horizontal shake (±1dp) on click ("sealed" feedback)
+    val clickShake = remember { Animatable(0f) }
+    val rowScope = rememberCoroutineScope()
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer { translationX = clickShake.value }
             .background(
                 if (isSelected) com.auraplayer.ui.theme.CursedNotebookColors.Hover
                 else com.auraplayer.ui.theme.CursedNotebookColors.Void.copy(alpha = 0.88f)
             )
             .combinedClickable(
-                onClick = onClick,
+                onClick = {
+                    if (!rowReducedMotion) {
+                        rowScope.launch {
+                            clickShake.snapTo(-1.5f)
+                            clickShake.animateTo(1.5f, tween(34))
+                            clickShake.animateTo(-1f, tween(33))
+                            clickShake.animateTo(0f, tween(33))
+                        }
+                    }
+                    onClick()
+                },
                 onLongClick = onLongClick
             )
     ) {
@@ -3258,9 +3305,9 @@ fun SongListItem(
                 .drawBehind {
                     if (isSelected) {
                         drawRect(
-                            color = com.auraplayer.ui.theme.CursedNotebookColors.Crimson,
+                            color = com.auraplayer.ui.theme.CursedNotebookColors.Crimson.copy(alpha = activePulseAlpha),
                             topLeft = Offset.Zero,
-                            size = Size(3.dp.toPx(), size.height)
+                            size = Size(2.dp.toPx(), size.height)
                         )
                     }
                 }
@@ -3353,6 +3400,22 @@ fun SongListItem(
                             contentDescription = "Favorito",
                             tint = com.auraplayer.ui.theme.CursedNotebookColors.Crimson,
                             modifier = Modifier.size(13.dp)
+                        )
+                    }
+                }
+                // #5 Horizontal ink stroke drawing itself under the active track title (0 -> 1, 500ms)
+                if (inkStrokeProgress.value > 0.01f) {
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth(0.72f)
+                            .height(1.dp)
+                            .padding(vertical = 0.dp)
+                    ) {
+                        drawLine(
+                            color = com.auraplayer.ui.theme.CursedNotebookColors.Crimson.copy(alpha = 0.72f),
+                            start = Offset.Zero,
+                            end = Offset(size.width * inkStrokeProgress.value, 0f),
+                            strokeWidth = 1.dp.toPx()
                         )
                     }
                 }

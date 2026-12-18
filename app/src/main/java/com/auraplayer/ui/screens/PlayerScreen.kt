@@ -160,7 +160,12 @@ import com.auraplayer.ui.theme.CursedCutShape
 import com.auraplayer.ui.theme.CursedNotebookColors
 import com.auraplayer.ui.theme.CursedSerifFamily
 import com.auraplayer.ui.theme.GrayscaleHighContrastFilter
+import com.auraplayer.ui.theme.InkSettleEasing
+import com.auraplayer.ui.theme.InkTimeLabel
+import com.auraplayer.ui.theme.inkBleedPressGlow
 import com.auraplayer.ui.theme.notebookHardShadow
+import com.auraplayer.ui.theme.notebookReveal
+import com.auraplayer.ui.theme.rememberReducedMotion
 import com.auraplayer.ui.components.MysteriousThemeDialog
 import com.auraplayer.ui.components.ArcaneRunicOrbit
 import com.auraplayer.ui.components.ArcaneMonolithSkin
@@ -2734,10 +2739,37 @@ fun PlayerScreen(
                     }
                 }
 
-                // Song Title & Artist
+                // #9 Quick "page turn" on track change: rotateY 0 -> -8deg -> 0 with alpha dip 0.7 (260ms)
+                val playerReducedMotion = rememberReducedMotion()
+                val pageTurnRotY = remember { Animatable(0f) }
+                val pageTurnAlpha = remember { Animatable(1f) }
+                LaunchedEffect(currentMedia.id) {
+                    if (playerReducedMotion) {
+                        pageTurnRotY.snapTo(0f)
+                        pageTurnAlpha.snapTo(0.75f)
+                        pageTurnAlpha.animateTo(1f, tween(160))
+                    } else {
+                        pageTurnRotY.snapTo(0f)
+                        pageTurnAlpha.snapTo(1f)
+                        launch {
+                            pageTurnRotY.animateTo(-8f, tween(130, easing = FastOutSlowInEasing))
+                            pageTurnRotY.animateTo(0f, tween(130, easing = InkSettleEasing))
+                        }
+                        pageTurnAlpha.animateTo(0.7f, tween(130, easing = FastOutSlowInEasing))
+                        pageTurnAlpha.animateTo(1f, tween(130, easing = InkSettleEasing))
+                    }
+                }
+
+                // Song Title & Artist (#1 staggered reveal + #9 page turn)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .notebookReveal(delayMillis = 120)
+                        .graphicsLayer {
+                            rotationY = pageTurnRotY.value
+                            cameraDistance = 12f * density
+                            alpha = pageTurnAlpha.value
+                        }
                         .padding(horizontal = 16.dp, vertical = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -2974,17 +3006,23 @@ fun PlayerScreen(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // Organic thin bone & blood-red vertical bar visualizer
+                // #7 Organic thin bone & blood-red vertical bar visualizer (spring physics)
                 WaveformVisualizer(
                     isPlaying = isPlaying,
                     barCount = 28,
                     maxHeight = 24.dp,
                     barWidth = 2.dp,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                    modifier = Modifier
+                        .notebookReveal(delayMillis = 180)
+                        .padding(horizontal = 12.dp, vertical = 2.dp)
                 )
 
-                // Seek Bar & Timeline
-                Column(modifier = Modifier.fillMaxWidth()) {
+                // Seek Bar & Timeline (#1 reveal + #4 ink wipe + #8 vertical slide time labels)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .notebookReveal(delayMillis = 220)
+                ) {
                     val sliderValue = if (effectiveDurationMs > 0L) (currentPositionMs.toFloat() / effectiveDurationMs.toFloat()) else 0f
 
                     DynamicWaveformSeekbar(
@@ -3001,18 +3039,16 @@ fun PlayerScreen(
                         activeColor = CursedNotebookColors.Crimson,
                         secondaryColor = CursedNotebookColors.Bone,
                         durationMs = effectiveDurationMs,
-                        waveform = realWaveform
+                        waveform = realWaveform,
+                        trackKey = currentMedia.id
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
+                        InkTimeLabel(
                             text = formatTime(currentPositionMs),
-                            fontFamily = CursedCondensedFamily,
-                            fontSize = 11.5.sp,
-                            letterSpacing = 0.8.sp,
                             color = CursedNotebookColors.Bone
                         )
                         val dispA = abPointA ?: abLoopA
@@ -3035,12 +3071,8 @@ fun PlayerScreen(
                                 color = CursedNotebookColors.Crimson
                             )
                         }
-                        val remainingMs = (effectiveDurationMs - currentPositionMs).coerceAtLeast(0L)
-                        Text(
+                        InkTimeLabel(
                             text = if (effectiveDurationMs > 0L) formatTime(effectiveDurationMs) else "--:--",
-                            fontFamily = CursedCondensedFamily,
-                            fontSize = 11.5.sp,
-                            letterSpacing = 0.8.sp,
                             color = CursedNotebookColors.Ash
                         )
                     }
@@ -4073,9 +4105,11 @@ fun PlayerScreen(
                     }
                 }
 
-                // Primary Playback Controls
+                // Primary Playback Controls (#1 staggered reveal)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .notebookReveal(delayMillis = 280),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
