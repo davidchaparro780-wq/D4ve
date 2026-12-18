@@ -1,613 +1,367 @@
 package com.auraplayer.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.auraplayer.R
-import com.auraplayer.audio.AuraHaptic
-import com.auraplayer.audio.LunarPhaseManager
+import com.auraplayer.ui.theme.CursedNotebookColors
+import com.auraplayer.ui.theme.CursedSerifFamily
+import com.auraplayer.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.sin
 
 /**
- * DaveSplashIntro: Introducción cinemática 120 FPS ultra-fluida.
- * Arquitectura de CERO recomposiciones: todos los estados de animación se evalúan
- * exclusivamente en RenderNode / graphicsLayer y DrawScope de hardware.
+ * Sesión de intro: se reproduce una sola vez por proceso/sesión.
+ */
+object CursedIntroSession {
+    @Volatile
+    var hasPlayed: Boolean = false
+}
+
+private val IntroEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+private val InkBleedEase = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+
+/**
+ * DaveSplashIntro — Secuencia cinemática "Cursed Notebook" (~3.2s):
+ *  1) 0.0s — Negro puro. Línea hueso horizontal de 2px se traza izq->der en 500ms con borde ink-bleed.
+ *  2) 0.4s — Pulso rojo radial detrás de la línea (0 -> 0.25 -> 0.05 en 900ms).
+ *  3) 0.7s — Tres plumas estilizadas (#3A3A3A) caen suavemente sin cubrir el título central.
+ *  4) 1.1s — Nombre de la app letra por letra (serif gótico, 0.18em) + subrayado rojo (500ms).
+ *  5) 1.6s — Gota de tinta hueso (4px) cae del centro (scaleY 1->6) y dispara anillo rojo de 140vmax (900ms).
+ *  6) 2.0s — La app comienza a revelarse DEBAJO mientras el intro se desvanece (400ms, solapado 200ms).
+ *  7) 2.4s — El componente se desmonta limpiamente liberando memoria y listeners.
+ *
+ * Saltable con toque o tecla (salta directamente al paso 6 sin corte brusco).
  */
 @Composable
 fun DaveSplashIntro(
     onFinish: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var isVisible by remember { mutableStateOf(true) }
-    val view = LocalView.current
+    val reducedMotion = rememberReducedMotion()
+    val scope = rememberCoroutineScope()
+    var isSkipping by remember { mutableStateOf(false) }
 
-    // Animators for cinematic sequences (evaluated purely in graphicsLayer / DrawScope)
-    val vortexProgress = remember { Animatable(0f) }
-    val shockwaveProgress = remember { Animatable(0f) }
-    val logoScaleAnim = remember { Animatable(0.35f) }
-    val logoAlphaAnim = remember { Animatable(0f) }
-    val logoRotationYAnim = remember { Animatable(60f) }
-    val textAlphaAnim = remember { Animatable(0f) }
-    val shimmerAnim = remember { Animatable(0f) }
+    val lineProgress = remember { Animatable(0f) }
+    val pulseAlpha = remember { Animatable(0f) }
+    val feather0 = remember { Animatable(0f) }
+    val feather1 = remember { Animatable(0f) }
+    val feather2 = remember { Animatable(0f) }
+    val appTitle = "DaVE PLAYER"
+    val letterAlphas = remember { List(appTitle.length) { Animatable(0f) } }
+    val underlineProgress = remember { Animatable(0f) }
+    val dropProgress = remember { Animatable(0f) }
+    val rippleProgress = remember { Animatable(0f) }
+    val overlayAlpha = remember { Animatable(1f) }
 
-    val lunarPhase = remember { LunarPhaseManager.getCurrentPhase() }
-
-    // Seeded background stars (24 estrellas ligeras, 0 asignaciones por frame)
-    val stars = remember {
-        val rng = kotlin.random.Random(1337)
-        List(24) {
-            Triple(
-                rng.nextFloat(),
-                rng.nextFloat(),
-                rng.nextFloat() * 2.2f + 1f
-            )
+    fun finishGracefully() {
+        if (isSkipping) return
+        isSkipping = true
+        CursedIntroSession.hasPlayed = true
+        scope.launch {
+            overlayAlpha.animateTo(0f, tween(if (reducedMotion) 180 else 400, easing = IntroEase))
+            onFinish()
         }
     }
 
-    val cachedPlasmaPath = remember { Path() }
-    val sweepBrushColors = remember {
-        listOf(
-            Color(0xFF00E5FF),
-            Color(0xFF8B5CF6),
-            Color(0xFFEC4899),
-            Color(0xFF00E5FF)
-        )
-    }
-    val plasmaSweepBrush = remember(sweepBrushColors) {
-        Brush.sweepGradient(sweepBrushColors)
-    }
-    val auraBreathingBrush = remember {
-        Brush.radialGradient(
-            colors = listOf(
-                Color(0xFF00E5FF).copy(alpha = 0.40f),
-                Color(0xFF8B5CF6).copy(alpha = 0.30f),
-                Color(0xFFE040FB).copy(alpha = 0.15f),
-                Color.Transparent
-            )
-        )
-    }
-
-    // Continuous infinite transitions (kept as State<Float> to avoid composition phase invalidation)
-    val infiniteTransition = rememberInfiniteTransition(label = "IntroInfinite")
-
-    val starTwinkle = infiniteTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "StarTwinkle"
-    )
-
-    val outerRingRotation = infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(16000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "OuterRingRotation"
-    )
-
-    val plasmaRotation = infiniteTransition.animateFloat(
-        initialValue = 360f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(7000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "PlasmaRotation"
-    )
-
-    val auraBreathingScale = infiniteTransition.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.18f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "AuraBreathingScale"
-    )
-
-    val auraBreathingAlpha = infiniteTransition.animateFloat(
-        initialValue = 0.40f,
-        targetValue = 0.85f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "AuraBreathingAlpha"
-    )
-
-    val eqPhase = infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(1100, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "EqPhase"
-    )
-
-    // Master cinematic timeline (~900ms snappy and responsive)
     LaunchedEffect(Unit) {
-        // Phase 1: Inflow Quantum Vortex (200ms)
-        vortexProgress.animateTo(1f, tween(200, easing = FastOutSlowInEasing))
-
-        // Phase 2: Supernova Detonation & Haptic Blast
-        AuraHaptic.click(view)
-
-        launch {
-            shockwaveProgress.animateTo(1f, tween(360, easing = LinearOutSlowInEasing))
+        if (CursedIntroSession.hasPlayed) {
+            onFinish()
+            return@LaunchedEffect
         }
-        launch {
-            logoScaleAnim.animateTo(
-                targetValue = 1f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            )
-        }
-        launch {
-            logoAlphaAnim.animateTo(1f, tween(180))
-        }
-        launch {
-            logoRotationYAnim.animateTo(0f, tween(300, easing = FastOutSlowInEasing))
-        }
-        launch {
-            delay(70)
-            textAlphaAnim.animateTo(1f, tween(240, easing = FastOutSlowInEasing))
-        }
-        launch {
-            delay(150)
-            shimmerAnim.animateTo(1f, tween(340, easing = FastOutSlowInEasing))
+        if (reducedMotion) {
+            lineProgress.snapTo(1f)
+            letterAlphas.forEach { it.snapTo(1f) }
+            underlineProgress.snapTo(1f)
+            delay(420L)
+            finishGracefully()
+            return@LaunchedEffect
         }
 
-        // Phase 3: Hold and smooth portal transition
-        delay(550)
-        isVisible = false
-        delay(180)
-        onFinish()
+        // 1) 0.0s — Thin bone line draws left->right in 500ms with ink-bleed glow
+        launch {
+            lineProgress.animateTo(1f, tween(500, easing = InkBleedEase))
+        }
+
+        // 2) 0.4s — Heartbeat radial red pulse behind line (0 -> 0.25 -> 0.05 over 900ms)
+        launch {
+            delay(400L)
+            pulseAlpha.animateTo(0.25f, tween(340, easing = FastOutSlowInEasing))
+            pulseAlpha.animateTo(0.05f, tween(560, easing = IntroEase))
+        }
+
+        // 3) 0.7s — Three stylized dark-bone feathers (#3A3A3A) drift down (0/120/240ms)
+        launch {
+            delay(700L)
+            launch { feather0.animateTo(1f, tween(1600, easing = FastOutSlowInEasing)) }
+            launch { delay(120L); feather1.animateTo(1f, tween(1600, easing = FastOutSlowInEasing)) }
+            launch { delay(240L); feather2.animateTo(1f, tween(1600, easing = FastOutSlowInEasing)) }
+        }
+
+        // 4) 1.1s — App name letter-by-letter (40ms stagger) + thin red underline (500ms)
+        launch {
+            delay(1100L)
+            launch { underlineProgress.animateTo(1f, tween(500, easing = InkBleedEase)) }
+            letterAlphas.forEachIndexed { idx, anim ->
+                launch {
+                    delay(idx * 40L)
+                    anim.animateTo(1f, tween(320, easing = IntroEase))
+                }
+            }
+        }
+
+        // 5) 1.6s — Single bone ink drop falls & triggers screen-wide 1px crimson ring (140vmax)
+        launch {
+            delay(1600L)
+            dropProgress.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+            rippleProgress.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
+        }
+
+        // 6) 2.0s — Reveal main UI beneath the ripple (fade out over 400ms, overlapped)
+        delay(2000L)
+        if (!isSkipping) {
+            isSkipping = true
+            CursedIntroSession.hasPlayed = true
+            overlayAlpha.animateTo(0f, tween(400, easing = IntroEase))
+            onFinish()
+        }
     }
 
-    AnimatedVisibility(
-        visible = isVisible,
-        enter = fadeIn(tween(120)),
-        exit = fadeOut(tween(250)) + scaleOut(targetScale = 1.15f, animationSpec = tween(250, easing = FastOutSlowInEasing)),
+    Box(
         modifier = modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = overlayAlpha.value }
+            .background(Color(0xFF000000))
+            .onKeyEvent {
+                finishGracefully()
+                true
+            }
+            .clickable(
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() }
+            ) {
+                finishGracefully()
+            },
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.radialGradient(
+        // Background effects: pulse, feathers, center line, drop, screen-wide ring
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val cx = w / 2f
+            val cy = h / 2f
+
+            // Step 2: Heartbeat crimson radial glow behind center line
+            if (pulseAlpha.value > 0.005f) {
+                drawCircle(
+                    brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFF13092B), // Deep Amethyst Nebula Core
-                            Color(0xFF070314), // Midnight Void
-                            Color(0xFF010005)  // Absolute Space Abyss
-                        )
-                    )
+                            CursedNotebookColors.Crimson.copy(alpha = pulseAlpha.value),
+                            Color.Transparent
+                        ),
+                        center = Offset(cx, cy),
+                        radius = w * 0.65f
+                    ),
+                    radius = w * 0.65f,
+                    center = Offset(cx, cy)
                 )
-                .clickable(
-                    indication = null,
-                    interactionSource = remember { MutableInteractionSource() }
-                ) {
-                    AuraHaptic.click(view)
-                    onFinish()
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            // Unified Background Canvas: Stardust Field + Inflow Vortex + Supernova Shockwave (0 recompositions)
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val twinkle = starTwinkle.value
-                stars.forEachIndexed { idx, (xr, yr, sz) ->
-                    val alpha = if (idx % 2 == 0) twinkle else (1.35f - twinkle).coerceIn(0.2f, 1f)
-                    drawCircle(
-                        color = Color.White.copy(alpha = alpha * 0.75f),
-                        radius = sz.dp.toPx(),
-                        center = Offset(size.width * xr, size.height * yr)
-                    )
-                }
-
-                val vortexProg = vortexProgress.value
-                if (vortexProg < 0.98f) {
-                    val invProg = 1f - vortexProg
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    val maxDist = size.minDimension * 0.65f
-                    for (i in 0 until 12) {
-                        val baseAngle = (i * (360f / 12f) * (PI / 180f)).toFloat()
-                        val angle = baseAngle + (vortexProg * 3.8f)
-                        val currentDist = maxDist * invProg * (0.6f + (i % 5) * 0.1f)
-                        val px = center.x + currentDist * cos(angle)
-                        val py = center.y + currentDist * sin(angle)
-                        val particleAlpha = (vortexProg * 1.5f).coerceIn(0f, 1f) * (1f - invProg * 0.3f)
-                        val pColor = if (i % 2 == 0) Color(0xFF00E5FF) else Color(0xFFE040FB)
-
-                        drawCircle(
-                            color = pColor.copy(alpha = particleAlpha.coerceIn(0f, 0.95f)),
-                            radius = (2.2f + (i % 3) * 1.3f).dp.toPx(),
-                            center = Offset(px, py)
-                        )
-                    }
-                }
-
-                val shockProg = shockwaveProgress.value
-                if (shockProg in 0.01f..0.99f) {
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    val maxR = size.minDimension * 0.95f
-                    val r1 = maxR * shockProg
-                    val alpha1 = (1f - shockProg).coerceIn(0f, 1f)
-
-                    // Wave 1: Celestial Cyan
-                    drawCircle(
-                        color = Color(0xFF00E5FF).copy(alpha = alpha1 * 0.65f),
-                        radius = r1,
-                        center = center,
-                        style = Stroke(width = (5.dp.toPx() * (1f - shockProg)).coerceAtLeast(1.5f))
-                    )
-                    // Wave 2: Radiant Amethyst
-                    if (shockProg > 0.15f) {
-                        val prog2 = (shockProg - 0.15f) / 0.85f
-                        val r2 = maxR * prog2
-                        val alpha2 = (1f - prog2).coerceIn(0f, 1f)
-                        drawCircle(
-                            color = Color(0xFFE040FB).copy(alpha = alpha2 * 0.5f),
-                            radius = r2,
-                            center = center,
-                            style = Stroke(width = (3.5.dp.toPx() * (1f - prog2)).coerceAtLeast(1.2f))
-                        )
-                    }
-                    // Central luminous burst flash
-                    if (shockProg < 0.5f) {
-                        val flashAlpha = (1f - (shockProg * 2f)).coerceIn(0f, 1f)
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = flashAlpha * 0.55f),
-                                    Color(0xFF00E5FF).copy(alpha = flashAlpha * 0.35f),
-                                    Color.Transparent
-                                ),
-                                center = center,
-                                radius = maxR * 0.45f
-                            ),
-                            radius = maxR * 0.45f,
-                            center = center
-                        )
-                    }
-                }
             }
 
-            // Ambient Radiant Breathing Nebula Glow behind Logo (RenderNode GPU-accelerated)
-            Box(
-                modifier = Modifier
-                    .size(260.dp)
-                    .graphicsLayer {
-                        scaleX = auraBreathingScale.value
-                        scaleY = auraBreathingScale.value
-                        alpha = auraBreathingAlpha.value
-                    }
-                    .clip(CircleShape)
-                    .background(auraBreathingBrush)
+            // Step 3: Three stylized feathers (#3A3A3A) keeping clear of center title
+            drawDriftingFeather(
+                progress = feather0.value,
+                startX = w * 0.14f,
+                height = h,
+                baseAngle = -8f,
+                scale = 1.0f
+            )
+            drawDriftingFeather(
+                progress = feather1.value,
+                startX = w * 0.85f,
+                height = h,
+                baseAngle = 4f,
+                scale = 0.88f
+            )
+            drawDriftingFeather(
+                progress = feather2.value,
+                startX = w * 0.24f,
+                height = h,
+                baseAngle = -3f,
+                scale = 0.72f
             )
 
-            // Outer Sacred Astrolabe & Runic Ring (250dp, Hardware Layer Rotation)
-            Box(
-                modifier = Modifier
-                    .size(250.dp)
-                    .graphicsLayer { rotationZ = outerRingRotation.value }
-            ) {
-                // Astrolabe geometry canvas
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    val radius = size.minDimension / 2f - 6.dp.toPx()
-
-                    // Perimeter Ring
-                    drawCircle(
-                        color = Color(0xFF00E5FF).copy(alpha = 0.45f),
-                        radius = radius,
-                        center = center,
-                        style = Stroke(width = 1.5.dp.toPx())
+            // Step 1: Thin horizontal bone line (2px) drawing left->right with ink-bleed edge
+            val lineLen = w * 0.68f
+            val lineLeft = cx - lineLen / 2f
+            val lineY = cy + 28.dp.toPx()
+            val lp = lineProgress.value
+            if (lp > 0.01f) {
+                clipRect(left = lineLeft, top = lineY - 8.dp.toPx(), right = lineLeft + lineLen * lp, bottom = lineY + 8.dp.toPx()) {
+                    // Ink-bleed soft duplicate beneath
+                    drawLine(
+                        color = CursedNotebookColors.Bone.copy(alpha = 0.22f),
+                        start = Offset(lineLeft, lineY),
+                        end = Offset(lineLeft + lineLen, lineY),
+                        strokeWidth = 6.dp.toPx()
                     )
-                    // Inner Dotted Orbit
-                    drawCircle(
-                        color = Color(0xFF8B5CF6).copy(alpha = 0.35f),
-                        radius = radius * 0.88f,
-                        center = center,
-                        style = Stroke(
-                            width = 1.dp.toPx(),
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 16f), 0f)
-                        )
+                    drawLine(
+                        color = CursedNotebookColors.Bone,
+                        start = Offset(lineLeft, lineY),
+                        end = Offset(lineLeft + lineLen, lineY),
+                        strokeWidth = 2.dp.toPx()
                     )
-                    // 32 Precision Clockwork / Astrolabe Ticks
-                    for (step in 0 until 32) {
-                        val angleRad = (step * (360f / 32f) * (PI / 180f)).toFloat()
-                        val isMajor = step % 4 == 0
-                        val tickLen = if (isMajor) 8.dp.toPx() else 3.5.dp.toPx()
-                        val startR = radius - tickLen
-                        val startX = center.x + startR * cos(angleRad)
-                        val startY = center.y + startR * sin(angleRad)
-                        val endX = center.x + radius * cos(angleRad)
-                        val endY = center.y + radius * sin(angleRad)
-                        drawLine(
-                            color = if (isMajor) Color(0xFF00E5FF).copy(alpha = 0.7f) else Color(0xFF818CF8).copy(alpha = 0.35f),
-                            start = Offset(startX, startY),
-                            end = Offset(endX, endY),
-                            strokeWidth = if (isMajor) 1.6f else 1f,
-                            cap = StrokeCap.Round
-                        )
-                    }
-                }
-
-                // 8 Arcane Nordic Runes around circumference (Static cached layout)
-                val runes = remember { listOf("ᛟ", "ᚱ", "ᚦ", "ᛉ", "ᚲ", "ᛊ", "ᛗ", "ᛚ") }
-                runes.forEachIndexed { i, rune ->
-                    val angleDeg = i * 45f
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer { rotationZ = angleDeg },
-                        contentAlignment = Alignment.TopCenter
-                    ) {
-                        Text(
-                            text = rune,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFD8B4FE).copy(alpha = 0.90f),
-                            modifier = Modifier.padding(top = 2.dp)
-                        )
-                    }
                 }
             }
 
-            // Inner Liquid Plasma Orbit (175dp) in counter-rotation
-            Canvas(
-                modifier = Modifier
-                    .size(175.dp)
-                    .graphicsLayer {
-                        scaleX = auraBreathingScale.value
-                        scaleY = auraBreathingScale.value
-                        rotationZ = plasmaRotation.value
-                    }
-            ) {
-                val center = Offset(size.width / 2f, size.height / 2f)
-                val baseR = size.minDimension * 0.44f
-                val rot = plasmaRotation.value
-                cachedPlasmaPath.reset()
-                val numPoints = 14
-                for (i in 0 until numPoints) {
-                    val angle = (i * (360f / numPoints) * (PI / 180f)).toFloat()
-                    val waveOffset = sin(i * 1.8f + rot * 0.05f) * 4.5.dp.toPx()
-                    val r = baseR + waveOffset
-                    val px = center.x + r * cos(angle)
-                    val py = center.y + r * sin(angle)
-                    if (i == 0) cachedPlasmaPath.moveTo(px, py) else cachedPlasmaPath.lineTo(px, py)
-                }
-                cachedPlasmaPath.close()
-
-                drawPath(
-                    path = cachedPlasmaPath,
-                    brush = plasmaSweepBrush,
-                    style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
+            // Step 4: Thin red underline beneath title (left->right)
+            val ul = underlineProgress.value
+            if (ul > 0.01f) {
+                val uLen = minOf(w * 0.56f, 240.dp.toPx())
+                val uLeft = cx - uLen / 2f
+                val uY = cy + 24.dp.toPx()
+                drawLine(
+                    color = CursedNotebookColors.Crimson,
+                    start = Offset(uLeft, uY),
+                    end = Offset(uLeft + uLen * ul, uY),
+                    strokeWidth = 1.5.dp.toPx(),
+                    cap = StrokeCap.Square
                 )
             }
 
-            // Central Branding Column with 3D Flip & Zoom Spring (0 recompositions)
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier.graphicsLayer {
-                    scaleX = logoScaleAnim.value
-                    scaleY = logoScaleAnim.value
-                    alpha = logoAlphaAnim.value
-                }
+            // Step 5: Falling bone ink drop (4px, stretches scaleY 1 -> 6)
+            val dpProg = dropProgress.value
+            if (dpProg in 0.01f..0.99f) {
+                val dropStartY = cy + 24.dp.toPx()
+                val dropY = dropStartY + (dpProg * 72.dp.toPx())
+                val stretchY = 1f + sin(dpProg * Math.PI).toFloat() * 5f
+                val dotSize = 4.dp.toPx()
+                val dropAlpha = (1f - dpProg * 0.4f).coerceIn(0f, 1f)
+                drawOval(
+                    color = CursedNotebookColors.Bone.copy(alpha = dropAlpha),
+                    topLeft = Offset(cx - dotSize / 2f, dropY - (dotSize * stretchY) / 2f),
+                    size = Size(dotSize, dotSize * stretchY)
+                )
+            }
+
+            // Step 5: Screen-wide 1px crimson ripple expanding to 140vmax
+            val rp = rippleProgress.value
+            if (rp in 0.01f..0.99f) {
+                val maxV = max(w, h) * 1.4f
+                drawCircle(
+                    color = CursedNotebookColors.Crimson.copy(alpha = (1f - rp) * 0.85f),
+                    radius = maxV * rp,
+                    center = Offset(cx, cy + 96.dp.toPx()),
+                    style = Stroke(width = 1.dp.toPx())
+                )
+            }
+        }
+
+        // Step 4: Gothic serif title letter-by-letter fade + translateY 8dp -> 0
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // Holographic 3D Logo Badge
-                Box(
-                    modifier = Modifier
-                        .size(118.dp)
-                        .graphicsLayer {
-                            rotationY = logoRotationYAnim.value
-                            cameraDistance = 16f * density
-                        }
-                        .clip(CircleShape)
-                        .background(
-                            Brush.sweepGradient(
-                                listOf(
-                                    Color(0xFF00E5FF),
-                                    Color(0xFF818CF8),
-                                    Color(0xFFEC4899),
-                                    Color(0xFF00E5FF)
-                                )
-                            )
-                        )
-                        .padding(3.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape)
-                            .background(Color(0xFF070514)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_dave_foreground),
-                            contentDescription = "DaVE Logo",
-                            modifier = Modifier
-                                .size(96.dp)
-                                .clip(CircleShape)
-                        )
-
-                        // Shimmer Light Sweep across Logo (Hardware DrawScope, 0 recomposition)
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val shim = shimmerAnim.value
-                            if (shim in 0.01f..0.99f) {
-                                val shimmerX = shim * 220.dp.toPx() - 60.dp.toPx()
-                                drawLine(
-                                    brush = Brush.horizontalGradient(
-                                        colors = listOf(
-                                            Color.Transparent,
-                                            Color.White.copy(alpha = 0.65f),
-                                            Color.Transparent
-                                        ),
-                                        startX = shimmerX - 35f,
-                                        endX = shimmerX + 35f
-                                    ),
-                                    start = Offset(shimmerX, 0f),
-                                    end = Offset(shimmerX, size.height),
-                                    strokeWidth = size.width
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                // Brand Name with High-End Chromatic Gradient
-                Box(
-                    modifier = Modifier.graphicsLayer { alpha = textAlphaAnim.value },
-                    contentAlignment = Alignment.Center
-                ) {
+                appTitle.forEachIndexed { idx, ch ->
+                    val a = letterAlphas[idx].value
                     Text(
-                        text = "DaVE",
-                        fontSize = 40.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontFamily = FontFamily.SansSerif,
-                        letterSpacing = 1.sp,
-                        style = androidx.compose.ui.text.TextStyle(
-                            brush = Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color(0xFF00F0FF), // Electric Cyan
-                                    Color(0xFFC084FC), // Radiant Lavender
-                                    Color(0xFFF43F5E)  // Electric Rose
-                                )
-                            )
-                        )
+                        text = ch.toString(),
+                        fontFamily = CursedSerifFamily,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 4.5.sp,
+                        color = CursedNotebookColors.Bone,
+                        modifier = Modifier.graphicsLayer {
+                            alpha = a
+                            translationY = (1f - a) * 8.dp.toPx()
+                        }
                     )
-                }
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                // Subtitle
-                Text(
-                    text = "S T U D I O   S O U N D",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 3.5.sp,
-                    color = Color(0xFF94A3B8),
-                    modifier = Modifier.graphicsLayer { alpha = textAlphaAnim.value }
-                )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                // Sacred Lunar Resonance Indicator
-                Text(
-                    text = "✨ ${lunarPhase.phaseEmoji} ${lunarPhase.illuminationPercent}% · 432 Hz RESONANCIA ᛟ",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 2.sp,
-                    color = Color(0xFF818CF8),
-                    modifier = Modifier.graphicsLayer { alpha = textAlphaAnim.value }
-                )
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                // 9-Band Harmonic Dancing Spectrum Equalizer (GPU zero-layout Canvas a 120 FPS, 0 recomposiciones)
-                Canvas(
-                    modifier = Modifier
-                        .size(width = 68.dp, height = 44.dp)
-                        .graphicsLayer { alpha = textAlphaAnim.value }
-                ) {
-                    val phase = eqPhase.value
-                    val count = 9
-                    val barW = 3.5.dp.toPx()
-                    val gap = (size.width - (count * barW)) / (count - 1).coerceAtLeast(1)
-                    val baseHeights = floatArrayOf(
-                        12.dp.toPx(), 20.dp.toPx(), 28.dp.toPx(), 38.dp.toPx(), 44.dp.toPx(),
-                        38.dp.toPx(), 28.dp.toPx(), 20.dp.toPx(), 12.dp.toPx()
-                    )
-                    val barColors = arrayOf(
-                        Color(0xFF00E5FF), Color(0xFF38BDF8), Color(0xFF818CF8),
-                        Color(0xFFA855F7), Color(0xFFE040FB), Color(0xFFA855F7),
-                        Color(0xFF818CF8), Color(0xFF38BDF8), Color(0xFF00E5FF)
-                    )
-                    val corner = CornerRadius(2.dp.toPx(), 2.dp.toPx())
-
-                    for (i in 0 until count) {
-                        val harmonic = abs(sin(phase * 1.6f + i * 0.72f)).toFloat()
-                        val barH = (baseHeights[i] * (0.30f + 0.70f * harmonic)).coerceIn(5.dp.toPx(), size.height)
-                        val left = i * (barW + gap)
-                        val top = (size.height - barH) / 2f
-                        drawRoundRect(
-                            color = barColors[i],
-                            topLeft = Offset(left, top),
-                            size = Size(barW, barH),
-                            cornerRadius = corner
-                        )
-                    }
                 }
             }
+            Spacer(modifier = Modifier.height(34.dp))
+        }
+    }
+}
+
+private fun DrawScope.drawDriftingFeather(
+    progress: Float,
+    startX: Float,
+    height: Float,
+    baseAngle: Float,
+    scale: Float
+) {
+    if (progress <= 0.01f || progress >= 0.99f) return
+    val y = -40.dp.toPx() + progress * (height + 80.dp.toPx())
+    val swayX = sin(progress * Math.PI * 2.0).toFloat() * 14.dp.toPx()
+    val rot = baseAngle + sin(progress * Math.PI * 2.0).toFloat() * 6f
+    val alpha = when {
+        progress < 0.12f -> progress / 0.12f
+        progress > 0.72f -> (1f - progress) / 0.28f
+        else -> 1f
+    }.coerceIn(0f, 1f) * 0.75f
+
+    val featherH = 44.dp.toPx() * scale
+    val featherW = 14.dp.toPx() * scale
+    val color = Color(0xFF3A3A3A).copy(alpha = alpha)
+
+    translate(left = startX + swayX, top = y) {
+        rotate(degrees = rot, pivot = Offset.Zero) {
+            val path = Path().apply {
+                moveTo(0f, -featherH / 2f)
+                cubicTo(featherW, -featherH * 0.15f, featherW * 0.7f, featherH * 0.28f, 0f, featherH / 2f)
+                cubicTo(-featherW * 0.7f, featherH * 0.28f, -featherW, -featherH * 0.15f, 0f, -featherH / 2f)
+                close()
+            }
+            drawPath(path, color = color)
+            drawLine(
+                color = CursedNotebookColors.Bone.copy(alpha = alpha * 0.45f),
+                start = Offset(0f, -featherH * 0.55f),
+                end = Offset(0f, featherH * 0.65f),
+                strokeWidth = 0.8.dp.toPx()
+            )
         }
     }
 }

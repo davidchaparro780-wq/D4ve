@@ -1,7 +1,7 @@
 {
-    "versionCode": 248,
-    "versionName": "6.2.0",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v6.2.0/app-release.apk",
-    "changelog": "v6.2.0 Sistema de Movimiento Cursed Notebook (11 animaciones):\n- Entradas escalonadas tipo tinta y filas que se escriben sobre la página.\n- Botón Play/Pause con onda de gota de tinta, anillo rojo pulsante solo al reproducir y rotación 90° del icono.\n- Visualizador vertical con física de resorte (stiffness 180, damping 22) y jitter orgánico del 20%.\n- Carátula con escala sutil, balanceo lento y máscara radial ink-bleed al cambiar de pista.\n- Barra hueso+rojo con ink-wipe al cambiar de canción, giro de página en cabecera, timestamps deslizantes y viñeta/grano en pausa cero.",
+    "versionCode": 249,
+    "versionName": "6.3.0",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v6.3.0/app-release.apk",
+    "changelog": "v6.3.0 Intro Cinemática, Sistema de Movimiento & Estética Cursed Notebook:\n- Intro de arranque (~3.2s) tipo cuaderno maldito: línea hueso ink-bleed, pulso rojo, tres plumas cayendo, título serif letra por letra, gota de tinta + anillo 140vmax. Saltable y una sola vez por sesión.\n- Tema de ventana oscuro (#070707) sin destello blanco al abrir.\n- Viñeta roja fija 0.03 en pausa / 0.05↔0.10 en reproducción, línea diagonal de escaneo cada 12s y parada total en segundo plano.\n- Visualizador no-senoidal con física de resorte (stiffness 180, damping 22) y jitter del 20%.\n- Barra con rastro rojo al arrastrar y hairline de vista previa en Desktop; carátula ink-bleed 350ms y botón 0.96.",
     "fileSizeMb": 6.24
 }

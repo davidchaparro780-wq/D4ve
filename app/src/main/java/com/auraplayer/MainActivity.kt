@@ -980,7 +980,7 @@ fun AuraApp(
         }
     }
 
-    var showAppIntro by remember { mutableStateOf(true) }
+    var showAppIntro by remember { mutableStateOf(!com.auraplayer.ui.components.CursedIntroSession.hasPlayed) }
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(showAppIntro) {

@@ -68,12 +68,38 @@ fun isReducedMotionActive(context: Context): Boolean {
 }
 
 /**
+ * Rastrea si la Activity está en primer plano (ON_RESUME) para detener loops infinitos en segundo plano.
+ */
+@Composable
+fun rememberIsAppInForeground(): Boolean {
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var isForeground by remember(lifecycleOwner) {
+        mutableStateOf(
+            lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+        )
+    }
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> isForeground = true
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE,
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> isForeground = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    return isForeground
+}
+
+/**
  * #1 Entrance / reveal (vertical): opacity 0->1, translateY 10dp->0, 400ms InkSettleEasing.
  */
 fun Modifier.notebookReveal(
     delayMillis: Int = 0,
     offsetYDp: Float = 10f,
-    durationMillis: Int = 400
+    durationMillis: Int = 420
 ): Modifier = composed {
     val reduced = rememberReducedMotion()
     val alphaAnim = remember { Animatable(0f) }
@@ -112,8 +138,8 @@ fun Modifier.notebookRowReveal(
         if (reduced) {
             alphaAnim.animateTo(1f, tween(140, easing = FastOutSlowInEasing))
         } else {
-            launch { alphaAnim.animateTo(1f, tween(280, easing = InkSettleEasing)) }
-            translateXAnim.animateTo(0f, tween(280, easing = InkSettleEasing))
+            launch { alphaAnim.animateTo(1f, tween(300, easing = InkSettleEasing)) }
+            translateXAnim.animateTo(0f, tween(300, easing = InkSettleEasing))
         }
     }
 

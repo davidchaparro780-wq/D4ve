@@ -3013,7 +3013,7 @@ fun PlayerScreen(
                     maxHeight = 24.dp,
                     barWidth = 2.dp,
                     modifier = Modifier
-                        .notebookReveal(delayMillis = 180)
+                        .notebookReveal(delayMillis = 190)
                         .padding(horizontal = 12.dp, vertical = 2.dp)
                 )
 
@@ -3021,7 +3021,7 @@ fun PlayerScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .notebookReveal(delayMillis = 220)
+                        .notebookReveal(delayMillis = 260)
                 ) {
                     val sliderValue = if (effectiveDurationMs > 0L) (currentPositionMs.toFloat() / effectiveDurationMs.toFloat()) else 0f
 
@@ -4109,7 +4109,7 @@ fun PlayerScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .notebookReveal(delayMillis = 280),
+                        .notebookReveal(delayMillis = 140),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {

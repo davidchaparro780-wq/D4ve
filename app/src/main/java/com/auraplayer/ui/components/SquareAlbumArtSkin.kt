@@ -63,6 +63,7 @@ import com.auraplayer.ui.theme.GrayscaleHighContrastFilter
 import com.auraplayer.ui.theme.drawCrowWingWatermark
 import com.auraplayer.ui.theme.inkBleedPressGlow
 import com.auraplayer.ui.theme.notebookHardShadow
+import com.auraplayer.ui.theme.rememberIsAppInForeground
 import com.auraplayer.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.launch
 
@@ -92,6 +93,7 @@ fun SquareAlbumArtSkin(
 ) {
     val view = LocalView.current
     val reducedMotion = rememberReducedMotion()
+    val inForeground = rememberIsAppInForeground()
     val coroutineScope = rememberCoroutineScope()
     val dragOffset = remember { Animatable(0f) }
 
@@ -102,8 +104,8 @@ fun SquareAlbumArtSkin(
         label = "album_art_play_scale"
     )
 
-    // #6 Subtle breathing tilt -0.4° <-> 0.4° over 6s ONLY while playing & not reduced motion
-    val tiltDeg = if (isPlaying && !reducedMotion) {
+    // #6 Subtle breathing tilt -0.4° <-> 0.4° over 6s ONLY while playing in foreground & not reduced motion
+    val tiltDeg = if (isPlaying && inForeground && !reducedMotion) {
         val transition = rememberInfiniteTransition(label = "art_breathing_tilt")
         val angle by transition.animateFloat(
             initialValue = -0.4f,
@@ -119,7 +121,7 @@ fun SquareAlbumArtSkin(
         0f
     }
 
-    // #6 Cross-fade + expanding radial ink-bleed reveal mask on track change (250ms)
+    // #6 Cross-fade + expanding radial ink-bleed reveal mask on track change (350ms)
     val revealProgress = remember { Animatable(1f) }
     val revealAlpha = remember { Animatable(1f) }
     LaunchedEffect(song.id) {
@@ -130,8 +132,8 @@ fun SquareAlbumArtSkin(
         } else {
             revealProgress.snapTo(0.05f)
             revealAlpha.snapTo(0f)
-            launch { revealProgress.animateTo(1f, tween(250, easing = FastOutSlowInEasing)) }
-            revealAlpha.animateTo(1f, tween(250, easing = FastOutSlowInEasing))
+            launch { revealProgress.animateTo(1f, tween(350, easing = FastOutSlowInEasing)) }
+            revealAlpha.animateTo(1f, tween(350, easing = FastOutSlowInEasing))
         }
     }
 

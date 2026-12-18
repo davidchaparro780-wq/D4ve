@@ -205,6 +205,23 @@ fun DynamicWaveformSeekbar(
                 )
             }
 
+            // Faint red trail behind thumb while dragging
+            if (isDragging && playX > 2f) {
+                val trailW = (34.dp.toPx()).coerceAtMost(playX)
+                drawRect(
+                    brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            CursedNotebookColors.Crimson.copy(alpha = 0.45f)
+                        ),
+                        startX = playX - trailW,
+                        endX = playX
+                    ),
+                    topLeft = Offset(playX - trailW, trackTop - 3.dp.toPx()),
+                    size = Size(trailW, trackH + 6.dp.toPx())
+                )
+            }
+
             // #4 Small red dot thumb scaling 1 -> 1.4 on hover/drag (200ms)
             drawCircle(
                 color = CursedNotebookColors.Crimson,

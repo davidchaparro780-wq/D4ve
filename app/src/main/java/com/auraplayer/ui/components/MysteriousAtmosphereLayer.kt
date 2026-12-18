@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.auraplayer.ui.theme.CursedNotebookColors
 import com.auraplayer.ui.theme.drawCrowWingWatermark
+import com.auraplayer.ui.theme.rememberIsAppInForeground
 import com.auraplayer.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -37,9 +38,10 @@ private data class PaperGrainSpeck(
 
 /**
  * Capa atmosférica "Cursed Notebook":
- * - #10 Ambient tension: viñeta roja muy tenue respira (0.05 <-> 0.10, 4s ease-in-out)
- *   y grano de papel se desplaza 1–2px cada 800ms SOLO mientras reproduce (se apaga al pausar).
- * - Respeta preferencias de movimiento reducido.
+ * - Viñeta roja: respira 0.05 <-> 0.10 (4s infinite) SOLO al reproducir en primer plano;
+ *   0.03 fija cuando está en pausa.
+ * - Grano de papel se desplaza 1–2px cada 800ms (solo en primer plano y sin reduced motion).
+ * - Línea diagonal de escaneo muy tenue (1px hueso, 0->0.08->0 en 1.4s cada 12s).
  */
 @Composable
 fun MysteriousAtmosphereLayer(
@@ -48,9 +50,11 @@ fun MysteriousAtmosphereLayer(
     isPlaying: Boolean = false
 ) {
     val reducedMotion = rememberReducedMotion()
+    val inForeground = rememberIsAppInForeground()
+    val shouldAnimateLoops = isPlaying && inForeground && !reducedMotion
 
-    // #10 Kill all infinite loops immediately when paused or reduced motion
-    val pulseAlpha = if (isPlaying && !reducedMotion) {
+    // Red vignette: 0.05 <-> 0.10 breathing when playing; fixed 0.03 when paused
+    val vignetteAlpha = if (shouldAnimateLoops) {
         val transition = rememberInfiniteTransition(label = "notebook_ambient_tension")
         val value by transition.animateFloat(
             initialValue = 0.05f,
@@ -62,17 +66,30 @@ fun MysteriousAtmosphereLayer(
             label = "crimson_ambient_alpha"
         )
         value
-    } else if (isPlaying) {
-        0.07f
     } else {
-        0f
+        0.03f
     }
 
-    // #10 Barely-visible grain shift (1-2px every 800ms while playing, disabled on reduced motion)
+    // Diagonal faint bone scan line sweeps once every 12s (1.4s linear)
+    val scanProgress = remember { Animatable(-1f) }
+    LaunchedEffect(inForeground, reducedMotion) {
+        if (!inForeground || reducedMotion) {
+            scanProgress.snapTo(-1f)
+            return@LaunchedEffect
+        }
+        while (isActive) {
+            delay(10_600L)
+            scanProgress.snapTo(0f)
+            scanProgress.animateTo(1f, tween(1400, easing = LinearEasing))
+            scanProgress.snapTo(-1f)
+        }
+    }
+
+    // Barely-visible grain shift (1-2px every 800ms while playing/foreground)
     var grainShiftX by remember { mutableFloatStateOf(0f) }
     var grainShiftY by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(isPlaying, reducedMotion) {
-        if (!isPlaying || reducedMotion) {
+    LaunchedEffect(shouldAnimateLoops) {
+        if (!shouldAnimateLoops) {
             grainShiftX = 0f
             grainShiftY = 0f
             return@LaunchedEffect
@@ -83,11 +100,6 @@ fun MysteriousAtmosphereLayer(
             grainShiftY = (rng.nextInt(-2, 3)).toFloat()
             delay(800L)
         }
-    }
-
-    val fadePulse = remember { Animatable(0f) }
-    LaunchedEffect(isPlaying) {
-        fadePulse.animateTo(if (isPlaying) 1f else 0f, tween(220))
     }
 
     val grain = remember {
@@ -111,20 +123,17 @@ fun MysteriousAtmosphereLayer(
         // 1. Base de tinta negra (#070707)
         drawRect(color = CursedNotebookColors.Void)
 
-        // 2. Viñeta roja respirando muy tenue SOLO mientras está reproduciendo (0.05 <-> 0.10)
-        val effectivePulse = pulseAlpha * fadePulse.value * intensity
-        if (effectivePulse > 0.002f) {
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        CursedNotebookColors.Crimson.copy(alpha = effectivePulse)
-                    ),
-                    center = Offset(w * 0.5f, h * 0.45f),
-                    radius = w.coerceAtLeast(h) * 0.85f
-                )
+        // 2. Viñeta roja (0.03 fija en pausa; 0.05<->0.10 respirando en reproducción)
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    CursedNotebookColors.Crimson.copy(alpha = (vignetteAlpha * intensity).coerceIn(0f, 0.14f))
+                ),
+                center = Offset(w * 0.5f, h * 0.45f),
+                radius = w.coerceAtLeast(h) * 0.85f
             )
-        }
+        )
 
         // 3. Renglones finos de cuaderno envejecido + margen vertical carmesí tenue
         val lineSpacing = 34.dp.toPx()
@@ -151,7 +160,20 @@ fun MysteriousAtmosphereLayer(
             strokeColor = CursedNotebookColors.Bone.copy(alpha = 0.052f * intensity)
         )
 
-        // 5. Textura de grano / ruido de papel envejecido (shift 1-2px solo al reproducir)
+        // 5. Línea diagonal de escaneo (1px hueso, opacity 0->0.08->0 cada 12s)
+        val sp = scanProgress.value
+        if (sp in 0f..1f) {
+            val scanAlpha = (if (sp < 0.5f) sp * 2f else (1f - sp) * 2f) * 0.08f
+            val xOff = -w * 0.35f + sp * (w * 1.7f)
+            drawLine(
+                color = CursedNotebookColors.Bone.copy(alpha = scanAlpha),
+                start = Offset(xOff, 0f),
+                end = Offset(xOff - w * 0.32f, h),
+                strokeWidth = 1.dp.toPx()
+            )
+        }
+
+        // 6. Textura de grano / ruido de papel envejecido (shift 1-2px solo al reproducir)
         val sx = grainShiftX * density
         val sy = grainShiftY * density
         grain.forEach { speck ->
@@ -166,7 +188,7 @@ fun MysteriousAtmosphereLayer(
             )
         }
 
-        // 6. Viñeta radial oscura en los bordes
+        // 7. Viñeta radial oscura en los bordes
         drawRect(
             brush = Brush.radialGradient(
                 colors = listOf(

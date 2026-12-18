@@ -21,10 +21,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.auraplayer.audio.RealtimeVisualizerManager
 import com.auraplayer.ui.theme.CursedNotebookColors
+import com.auraplayer.ui.theme.rememberIsAppInForeground
 import com.auraplayer.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.isActive
 import kotlin.math.abs
-import kotlin.math.sin
 import kotlin.random.Random
 
 /**
@@ -43,26 +43,27 @@ fun WaveformVisualizer(
     barWidth: Dp = 2.dp
 ) {
     val reducedMotion = rememberReducedMotion()
+    val inForeground = rememberIsAppInForeground()
+    val activePlayback = isPlaying && inForeground
     val restingScale = remember(maxHeight) { (4f / maxHeight.value.coerceAtLeast(4f)).coerceIn(0.08f, 0.25f) }
     val heights = remember(barCount) { mutableStateListOf<Float>().apply { repeat(barCount) { add(restingScale) } } }
     val velocities = remember(barCount) { FloatArray(barCount) }
+    val randomTargets = remember(barCount) { FloatArray(barCount) { restingScale } }
     val jitters = remember(barCount) {
         val rng = Random(404)
         FloatArray(barCount) { 0.8f + rng.nextFloat() * 0.4f } // ±20% jitter
     }
 
-    LaunchedEffect(isPlaying, reducedMotion, barCount, restingScale) {
+    LaunchedEffect(activePlayback, reducedMotion, barCount, restingScale) {
         val stiffness = 180f
         val damping = 22f
         val rng = Random(System.currentTimeMillis())
         var lastNs = 0L
-        var elapsed = 0f
-        var jitterTimer = 0f
-        val liveTargets = FloatArray(barCount) { restingScale }
+        var targetTimer = 0f
 
         if (reducedMotion) {
             for (i in 0 until barCount) {
-                heights[i] = if (isPlaying) 0.45f else restingScale
+                heights[i] = if (activePlayback) 0.45f else restingScale
             }
             return@LaunchedEffect
         }
@@ -75,30 +76,23 @@ fun WaveformVisualizer(
             }
             val dt = ((frameNs - lastNs) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
             lastNs = frameNs
-            elapsed += dt
-            jitterTimer += dt
+            targetTimer += dt
 
-            if (isPlaying && jitterTimer >= 0.09f) {
-                jitterTimer = 0f
+            if (activePlayback && targetTimer >= 0.11f) {
+                targetTimer = 0f
+                val bass = RealtimeVisualizerManager.instance.getBassEnergy(true).coerceIn(0f, 1f)
                 for (i in 0 until barCount) {
-                    jitters[i] = 0.80f + rng.nextFloat() * 0.40f // 20% organic random jitter
+                    val centerBias = 1f - (abs(i - barCount / 2f) / (barCount / 2f)) * 0.35f
+                    jitters[i] = 0.80f + rng.nextFloat() * 0.40f
+                    val noiseEnergy = 0.18f + rng.nextFloat() * 0.56f + bass * 0.28f
+                    randomTargets[i] = (noiseEnergy * centerBias * jitters[i]).coerceIn(restingScale, 0.96f)
                 }
             }
 
-            val bass = if (isPlaying) RealtimeVisualizerManager.instance.getBassEnergy(true).coerceIn(0f, 1f) else 0f
             var allSettled = true
 
             for (i in 0 until barCount) {
-                val target = if (isPlaying) {
-                    val centerBias = 1f - (abs(i - barCount / 2f) / (barCount / 2f)) * 0.40f
-                    val waveA = abs(sin(elapsed * 3.1f + i * 0.62f))
-                    val waveB = abs(sin(elapsed * 5.2f + i * 0.37f))
-                    ((0.18f + waveA * 0.42f + waveB * 0.22f + bass * 0.24f) * centerBias * jitters[i])
-                        .coerceIn(restingScale, 0.96f)
-                } else {
-                    restingScale
-                }
-                liveTargets[i] = target
+                val target = if (activePlayback) randomTargets[i] else restingScale
 
                 // Spring integrator: a = k*(target - x) - c*v
                 val x = heights[i]
@@ -114,8 +108,8 @@ fun WaveformVisualizer(
                 }
             }
 
-            // Kill loop completely once paused and settled onto the flat 4px baseline
-            if (!isPlaying && allSettled) {
+            // Kill loop completely once paused/backgrounded and settled onto flat 4px baseline
+            if (!activePlayback && allSettled) {
                 for (i in 0 until barCount) {
                     heights[i] = restingScale
                     velocities[i] = 0f

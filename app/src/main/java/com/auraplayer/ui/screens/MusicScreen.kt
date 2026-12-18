@@ -3240,9 +3240,10 @@ fun SongListItem(
         Brush.verticalGradient(listOf(mystSurfaceVar.copy(alpha = 0.52f), mystSurface.copy(alpha = 0.92f)))
     }
 
-    // #5 Active track slow crimson pulse on 2dp left indicator (1.6s infinite ONLY while selected)
+    // #5 Active track slow crimson pulse on 2dp left indicator (1.6s infinite ONLY while selected in foreground)
     val rowReducedMotion = com.auraplayer.ui.theme.rememberReducedMotion()
-    val activePulseAlpha = if (isSelected && !rowReducedMotion) {
+    val rowInForeground = com.auraplayer.ui.theme.rememberIsAppInForeground()
+    val activePulseAlpha = if (isSelected && rowInForeground && !rowReducedMotion) {
         val pulseTransition = rememberInfiniteTransition(label = "active_row_pulse")
         val a by pulseTransition.animateFloat(
             initialValue = 1f,

@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.auraplayer.ui.theme.CursedNotebookColors
 import com.auraplayer.ui.theme.notebookHardShadow
+import com.auraplayer.ui.theme.rememberIsAppInForeground
 import com.auraplayer.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -63,6 +64,7 @@ fun PlayPauseMorphButton(
 ) {
     val view = LocalView.current
     val reducedMotion = rememberReducedMotion()
+    val inForeground = rememberIsAppInForeground()
     val coroutineScope = rememberCoroutineScope()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -72,8 +74,8 @@ fun PlayPauseMorphButton(
     val rippleAlpha = remember { Animatable(0f) }
     val rippleJobHolder = remember { arrayOfNulls<Job>(1) }
 
-    // #3 Subtle red ring pulse ONLY while playing (stops immediately on pause)
-    val ringScale = if (isPlaying && !reducedMotion) {
+    // #3 Subtle red ring pulse ONLY while playing in foreground (stops immediately on pause/background)
+    val ringScale = if (isPlaying && inForeground && !reducedMotion) {
         val transition = rememberInfiniteTransition(label = "play_ring_pulse")
         val value by transition.animateFloat(
             initialValue = 1f,
@@ -103,7 +105,7 @@ fun PlayPauseMorphButton(
     val pressScale = remember { Animatable(1f) }
     androidx.compose.runtime.LaunchedEffect(isPressed, reducedMotion) {
         if (reducedMotion) pressScale.snapTo(1f)
-        else pressScale.animateTo(if (isPressed) 0.97f else 1f, tween(if (isPressed) 80 else 120, easing = FastOutSlowInEasing))
+        else pressScale.animateTo(if (isPressed) 0.96f else 1f, tween(if (isPressed) 80 else 120, easing = FastOutSlowInEasing))
     }
 
     // #11 90-degree icon swap rotation
