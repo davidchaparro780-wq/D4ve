@@ -1,20 +1,17 @@
 {
-  "version": 2,
-  "lastUpdated": "2026-10-23",
+  "version": 3,
+  "lastUpdated": "2026-12-18",
+  "newPipeExtractorVersion": "v0.27.1",
   "cobaltInstances": [
-    "https://api.cobalt.tools",
-    "https://cobalt-api.kwiatekm.pl",
-    "https://cobalt.api.sciter.io"
+    "https://api.cobalt.tools"
   ],
   "invidiousInstances": [
+    "https://yt.chocolatemoo53.com",
     "https://inv.nadeko.net",
     "https://invidious.nerdvpn.de",
-    "https://invidious.tiekoetter.com",
-    "https://yt.chocolatemoo53.com",
-    "https://invidious.f5.si"
+    "https://invidious.tiekoetter.com"
   ],
   "pipedInstances": [
-    "https://pipedapi.kavin.rocks",
-    "https://piped-api.lunar.icu"
+    "https://pipedapi.kavin.rocks"
   ]
 }

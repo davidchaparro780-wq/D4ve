@@ -396,7 +396,7 @@ class GlobalSearchService(
         // Execute searches concurrently with quick timeouts
         val youtubeDeferred = async {
             if (selectedSource == "Todas" || selectedSource == "YouTube") {
-                withTimeoutOrNull(7000) {
+                withTimeoutOrNull(10000) {
                     youtubeRepo.searchYouTube(query)
                 } ?: emptyList()
             } else {
@@ -427,7 +427,8 @@ class GlobalSearchService(
         val soulseekDeferred = async {
             if (selectedSource != "Todas") return@async emptyList<OnlineTrack>()
             try {
-                withTimeoutOrNull(18000) { soulseekRepo.search(query) } ?: emptyList()
+                // Fast cap inside federated search so Soulseek never blocks YouTube/Deezer results for 18s
+                withTimeoutOrNull(4000) { soulseekRepo.search(query) } ?: emptyList()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -457,6 +458,10 @@ class GlobalSearchService(
                 it.title.lowercase().contains(q) || it.artist.lowercase().contains(q)
             }
             list.addAll(matchedFallback)
+        }
+
+        if (list.isEmpty()) {
+            throw java.io.IOException("No se pudieron cargar resultados de $selectedSource. Verifica tu conexión y pulsa Reintentar.")
         }
 
         list.distinctBy { "${it.title.lowercase().trim()}_${it.artist.lowercase().trim()}_${it.source}" }

@@ -1,7 +1,7 @@
 {
-    "versionCode": 249,
-    "versionName": "6.3.0",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v6.3.0/app-release.apk",
-    "changelog": "v6.3.0 Intro Cinemática, Sistema de Movimiento & Estética Cursed Notebook:\n- Intro de arranque (~3.2s) tipo cuaderno maldito: línea hueso ink-bleed, pulso rojo, tres plumas cayendo, título serif letra por letra, gota de tinta + anillo 140vmax. Saltable y una sola vez por sesión.\n- Tema de ventana oscuro (#070707) sin destello blanco al abrir.\n- Viñeta roja fija 0.03 en pausa / 0.05↔0.10 en reproducción, línea diagonal de escaneo cada 12s y parada total en segundo plano.\n- Visualizador no-senoidal con física de resorte (stiffness 180, damping 22) y jitter del 20%.\n- Barra con rastro rojo al arrastrar y hairline de vista previa en Desktop; carátula ink-bleed 350ms y botón 0.96.",
-    "fileSizeMb": 6.24
+    "versionCode": 250,
+    "versionName": "6.4.0",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v6.4.0/app-release.apk",
+    "changelog": "v6.4.0 Fix Búsqueda y Descargas de Música + Video:\n- Actualizado NewPipeExtractor a v0.27.1 (latest) con API moderna `.content` y comprobación automática de actualizaciones.\n- Corregidos clientes InnerTube obsoletos (ahora ANDROID 20.10.38 / IOS 20.10.4 verificados HTTP 206).\n- Descargas de música con video MP4 ahora combinan streams adaptativos video/mp4 + audio/mp4 sin pérdida vía Android MediaMuxer.\n- Búsqueda YouTube multi-capa (InnerTube WEB 2026 → NewPipeExtractor → Invidious) con timeout Soulseek optimizado (4s en Todas) y estado de error + Reintentar.",
+    "fileSizeMb": 6.30
 }

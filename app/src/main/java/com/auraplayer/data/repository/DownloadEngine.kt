@@ -338,11 +338,11 @@ class DownloadEngine(
                             ""
                         }
                         if (videoId.isNotBlank()) {
-                            // On attempt 2, query Cobalt API directly to bypass local IP restrictions
+                            // Attempt 2 tries fresh primary resolver; attempt 3 tries Cobalt gateway fallback
                             val freshUrl = if (attempt == 2) {
-                                youtubeRepo.queryCobaltApi(videoId, isVideo = false) ?: youtubeRepo.resolveAudioStream(videoId)
+                                youtubeRepo.resolveAudioStream(videoId) ?: youtubeRepo.queryCobaltApi(videoId, isVideo = false)
                             } else {
-                                youtubeRepo.resolveAudioStream(videoId)
+                                youtubeRepo.queryCobaltApi(videoId, isVideo = false) ?: youtubeRepo.resolveAudioStream(videoId)
                             }
                             if (!freshUrl.isNullOrBlank() && freshUrl != resolvedAudioUrl) {
                                 resolvedAudioUrl = freshUrl
@@ -496,13 +496,13 @@ class DownloadEngine(
                 isGoogleVideo && currentUrl.contains("c=VISIONOS", ignoreCase = true) ->
                     "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15"
                 isGoogleVideo && currentUrl.contains("c=ANDROID", ignoreCase = true) ->
-                    "com.google.android.youtube/21.26.364 (Linux; U; Android 14)"
+                    YouTubeMusicRepository.ANDROID_USER_AGENT
                 isGoogleVideo && currentUrl.contains("c=IOS", ignoreCase = true) ->
-                    "com.google.ios.youtube/21.26.4 (iPhone16,2; U; CPU iOS 18_1_1 like Mac OS X; en_US)"
+                    YouTubeMusicRepository.IOS_USER_AGENT
                 isGoogleVideo && currentUrl.contains("c=TVHTML5", ignoreCase = true) ->
                     "Mozilla/5.0 (SMART-TV; Linux; Tizen 5.0) AppleWebKit/538.1 (KHTML, like Gecko) Version/5.0 TV Safari/538.1"
                 isGoogleVideo ->
-                    "Mozilla/5.0 (Linux; Android 12; Quest 3) AppleWebKit/537.36"
+                    YouTubeMusicRepository.ANDROID_USER_AGENT
                 else ->
                     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
             }
@@ -817,6 +817,7 @@ class DownloadEngine(
 
     /**
      * Downloads a full video MP4 (video + audio muxed) to Movies/DaVEPlayer gallery with progress.
+     * Supports modern YouTube adaptive MP4+M4A streams via lossless Android MediaMuxer.
      */
     suspend fun downloadVideo(
         track: OnlineTrack,
@@ -828,49 +829,56 @@ class DownloadEngine(
         updateState(downloadId, DownloadStatus.Downloading(0))
 
         try {
-            val videoId = when {
+            var videoId = when {
                 track.id.startsWith("yt_") -> track.id.removePrefix("yt_")
-                track.audioUrl.contains("v=") -> track.audioUrl.substringAfter("v=").substringBefore("&")
-                track.audioUrl.contains("youtu.be/") -> track.audioUrl.substringAfter("youtu.be/").substringBefore("?")
+                track.audioUrl.contains("v=") -> track.audioUrl.substringAfter("v=").substringBefore("&").substringBefore("#")
+                track.audioUrl.contains("youtu.be/") -> track.audioUrl.substringAfter("youtu.be/").substringBefore("?").substringBefore("#")
+                track.audioUrl.contains("/shorts/") -> track.audioUrl.substringAfter("/shorts/").substringBefore("?").substringBefore("#")
                 else -> ""
             }
 
-            var videoStreamUrl: String? = null
+            if (videoId.isBlank() && !track.audioUrl.contains(".mp4", ignoreCase = true)) {
+                val query = "${track.artist} ${track.title}".trim()
+                if (query.isNotBlank()) {
+                    val fallbackBest = youtubeRepo.searchYouTube(query).firstOrNull()
+                    videoId = fallbackBest?.id?.removePrefix("yt_").orEmpty()
+                }
+            }
+
+            val safeTitle = sanitize(track.title).ifBlank { "DaVE_Video_${System.currentTimeMillis()}" }
+            val fileName = "$safeTitle.mp4"
+
+            // 1. Primary for YouTube: Adaptive video/mp4 (avc1) + audio/mp4 (m4a) muxed losslessly via MediaMuxer
             if (videoId.isNotBlank()) {
-                videoStreamUrl = youtubeRepo.resolveVideoStream(videoId)
-            }
-
-            if (videoStreamUrl.isNullOrBlank()) {
-                if (track.audioUrl.contains(".mp4", ignoreCase = true)) {
-                    videoStreamUrl = track.audioUrl
-                }
-            }
-
-            if (videoStreamUrl.isNullOrBlank()) {
-                // Intento de rescate por búsqueda si el videoId era inválido o local
-                try {
-                    val query = "${track.artist} ${track.title}".trim()
-                    if (query.isNotBlank()) {
-                        val fallbackSearch = youtubeRepo.searchYouTube(query)
-                        val fallbackBest = fallbackSearch.firstOrNull()
-                        if (fallbackBest != null) {
-                            val fbId = fallbackBest.id.removePrefix("yt_")
-                            if (fbId.isNotBlank()) {
-                                videoStreamUrl = youtubeRepo.resolveVideoStream(fbId)
-                            }
-                        }
+                val adaptivePair = youtubeRepo.resolveAdaptiveVideoAudioPair(videoId)
+                if (adaptivePair != null) {
+                    try {
+                        AppLog.d(TAG, "Descargando y muxando MP4+M4A adaptativo (${adaptivePair.qualityLabel}) para ${track.title}")
+                        downloadAndMuxAdaptiveVideo(adaptivePair, downloadId, fileName, track.title)
+                        updateState(downloadId, DownloadStatus.Completed)
+                        cancelProgressNotification(downloadId)
+                        showDownloadCompletedNotification(track.title, "Video MP4")
+                        onDownloadCompleted?.invoke(track)
+                        withContext(Dispatchers.Main) { onComplete?.invoke() }
+                        return@withContext
+                    } catch (muxErr: Exception) {
+                        AppLog.w(TAG, "Fallo en muxing adaptativo MP4+M4A, intentando stream directo muxed: ${muxErr.message}")
                     }
-                } catch (e: Throwable) {
-                    AppLog.w(TAG, "Error en búsqueda de rescate de video: ${e.message}")
                 }
+            }
+
+            // 2. Fallback: direct muxed MP4 stream (NewPipe / Invidious / Cobalt / direct .mp4 URL)
+            var videoStreamUrl: String? = if (videoId.isNotBlank()) {
+                youtubeRepo.resolveVideoStream(videoId)
+            } else null
+
+            if (videoStreamUrl.isNullOrBlank() && track.audioUrl.contains(".mp4", ignoreCase = true)) {
+                videoStreamUrl = track.audioUrl
             }
 
             if (videoStreamUrl.isNullOrBlank()) {
                 throw IllegalStateException("No se pudo obtener el stream de video MP4 de YouTube.")
             }
-
-            val safeTitle = sanitize(track.title).ifBlank { "DaVE_Video_${System.currentTimeMillis()}" }
-            val fileName = "$safeTitle.mp4"
 
             var lastVideoException: Exception? = null
             for (attempt in 1..3) {
@@ -891,7 +899,6 @@ class DownloadEngine(
                     AppLog.w(TAG, "Intento de descarga de video $attempt falló: ${e.message}", e)
 
                     if (attempt < 3 && videoId.isNotBlank()) {
-                        // On retry, re-resolve with Cobalt API or secondary player
                         val freshVideoUrl = if (attempt == 2) {
                             youtubeRepo.queryCobaltApi(videoId, isVideo = true) ?: youtubeRepo.resolveVideoStream(videoId)
                         } else {
@@ -899,7 +906,6 @@ class DownloadEngine(
                         }
                         if (!freshVideoUrl.isNullOrBlank() && freshVideoUrl != videoStreamUrl) {
                             videoStreamUrl = freshVideoUrl
-                            AppLog.d(TAG, "Stream de video re-resuelto para intento ${attempt + 1}")
                             continue
                         }
                     }
@@ -915,6 +921,214 @@ class DownloadEngine(
                 onError?.invoke(userMsg)
             }
         }
+    }
+
+    private suspend fun downloadAndMuxAdaptiveVideo(
+        pair: AdaptiveMediaPair,
+        downloadId: String,
+        fileName: String,
+        videoTitle: String
+    ) = withContext(Dispatchers.IO) {
+        val stamp = System.currentTimeMillis()
+        val tempVideo = File(context.cacheDir, "dave_v_$stamp.mp4")
+        val tempAudio = File(context.cacheDir, "dave_a_$stamp.m4a")
+        val tempMuxed = File(context.cacheDir, "dave_mux_$stamp.mp4")
+        try {
+            downloadRawToFile(pair.videoUrl, tempVideo, pair.userAgent, downloadId, videoTitle, "Video", 0, 55)
+            downloadRawToFile(pair.audioUrl, tempAudio, pair.userAgent, downloadId, videoTitle, "Audio", 55, 85)
+            updateState(downloadId, DownloadStatus.Downloading(88))
+            showProgressNotification(downloadId, videoTitle, "Uniendo audio y video...", 88, isIndeterminate = true)
+
+            muxMp4AndM4a(tempVideo, tempAudio, tempMuxed)
+            check(tempMuxed.exists() && tempMuxed.length() > 1024L) { "El archivo MP4 combinado quedó vacío" }
+
+            updateState(downloadId, DownloadStatus.Downloading(96))
+            saveCompletedVideoFile(tempMuxed, fileName, videoTitle)
+        } finally {
+            runCatching { tempVideo.delete() }
+            runCatching { tempAudio.delete() }
+            runCatching { tempMuxed.delete() }
+        }
+    }
+
+    private fun downloadRawToFile(
+        rawUrl: String,
+        dest: File,
+        userAgent: String,
+        downloadId: String,
+        title: String,
+        stageLabel: String,
+        startPct: Int,
+        endPct: Int
+    ) {
+        var currentUrl = rawUrl
+        var redirects = 0
+        var useRange = true
+        var conn: HttpURLConnection
+        while (true) {
+            conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 25000
+                readTimeout = 30000
+                requestMethod = "GET"
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", userAgent)
+                setRequestProperty("Accept", "*/*")
+                setRequestProperty("Accept-Encoding", "identity;q=1, *;q=0")
+                if (useRange) setRequestProperty("Range", "bytes=0-")
+            }
+            val code = conn.responseCode
+            if (code in 301..308 && code != 304 && redirects < 8) {
+                val loc = conn.getHeaderField("Location")
+                if (!loc.isNullOrBlank()) {
+                    currentUrl = loc
+                    redirects++
+                    conn.disconnect()
+                    continue
+                }
+            }
+            if ((code == 403 || code == 416) && useRange) {
+                useRange = false
+                conn.disconnect()
+                continue
+            }
+            break
+        }
+        val code = conn.responseCode
+        if (code !in 200..299) {
+            conn.disconnect()
+            throw IllegalStateException("Error HTTP $code descargando $stageLabel")
+        }
+        val totalBytes = conn.getHeaderField("Content-Length")?.toLongOrNull() ?: conn.contentLengthLong
+        try {
+            conn.inputStream.buffered(65536).use { input ->
+                FileOutputStream(dest).buffered(65536).use { output ->
+                    val buf = ByteArray(65536)
+                    var read: Int
+                    var downloaded = 0L
+                    var lastPct = -1
+                    while (input.read(buf).also { read = it } != -1) {
+                        output.write(buf, 0, read)
+                        downloaded += read
+                        if (totalBytes > 0L) {
+                            val ratio = (downloaded.toDouble() / totalBytes.toDouble()).coerceIn(0.0, 1.0)
+                            val pct = startPct + (ratio * (endPct - startPct)).toInt()
+                            if (pct != lastPct) {
+                                lastPct = pct
+                                updateState(downloadId, DownloadStatus.Downloading(pct))
+                                if (pct % 5 == 0) showProgressNotification(downloadId, title, stageLabel, pct, false)
+                            }
+                        }
+                    }
+                    output.flush()
+                }
+            }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun muxMp4AndM4a(videoFile: File, audioFile: File, outputFile: File) {
+        val videoExtractor = android.media.MediaExtractor()
+        val audioExtractor = android.media.MediaExtractor()
+        var muxer: android.media.MediaMuxer? = null
+        try {
+            videoExtractor.setDataSource(videoFile.absolutePath)
+            audioExtractor.setDataSource(audioFile.absolutePath)
+
+            var videoTrackIndex = -1
+            for (i in 0 until videoExtractor.trackCount) {
+                val fmt = videoExtractor.getTrackFormat(i)
+                if (fmt.getString(android.media.MediaFormat.KEY_MIME)?.startsWith("video/") == true) {
+                    videoTrackIndex = i
+                    break
+                }
+            }
+            var audioTrackIndex = -1
+            for (i in 0 until audioExtractor.trackCount) {
+                val fmt = audioExtractor.getTrackFormat(i)
+                if (fmt.getString(android.media.MediaFormat.KEY_MIME)?.startsWith("audio/") == true) {
+                    audioTrackIndex = i
+                    break
+                }
+            }
+            check(videoTrackIndex >= 0 && audioTrackIndex >= 0) { "No se encontraron pistas de video/audio compatibles" }
+
+            videoExtractor.selectTrack(videoTrackIndex)
+            audioExtractor.selectTrack(audioTrackIndex)
+
+            muxer = android.media.MediaMuxer(outputFile.absolutePath, android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            val muxVideoTrack = muxer.addTrack(videoExtractor.getTrackFormat(videoTrackIndex))
+            val muxAudioTrack = muxer.addTrack(audioExtractor.getTrackFormat(audioTrackIndex))
+            muxer.start()
+
+            val buffer = java.nio.ByteBuffer.allocate(1024 * 1024)
+            val info = android.media.MediaCodec.BufferInfo()
+
+            while (true) {
+                info.size = videoExtractor.readSampleData(buffer, 0)
+                if (info.size < 0) break
+                info.offset = 0
+                info.presentationTimeUs = videoExtractor.sampleTime
+                info.flags = if ((videoExtractor.sampleFlags and android.media.MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
+                    android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME
+                } else 0
+                muxer.writeSampleData(muxVideoTrack, buffer, info)
+                videoExtractor.advance()
+            }
+
+            while (true) {
+                info.size = audioExtractor.readSampleData(buffer, 0)
+                if (info.size < 0) break
+                info.offset = 0
+                info.presentationTimeUs = audioExtractor.sampleTime
+                info.flags = if ((audioExtractor.sampleFlags and android.media.MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
+                    android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME
+                } else 0
+                muxer.writeSampleData(muxAudioTrack, buffer, info)
+                audioExtractor.advance()
+            }
+        } finally {
+            runCatching { muxer?.stop() }
+            runCatching { muxer?.release() }
+            runCatching { videoExtractor.release() }
+            runCatching { audioExtractor.release() }
+        }
+    }
+
+    private fun saveCompletedVideoFile(sourceFile: File, fileName: String, videoTitle: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val selection = "${MediaStore.Video.Media.DISPLAY_NAME} = ? AND ${MediaStore.Video.Media.RELATIVE_PATH} = ?"
+            val selectionArgs = arrayOf(fileName, "Movies/DaVEPlayer/")
+            runCatching { context.contentResolver.delete(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, selection, selectionArgs) }
+            val values = ContentValues().apply {
+                put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
+                put(MediaStore.Video.Media.TITLE, videoTitle)
+                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/DaVEPlayer")
+                put(MediaStore.Video.Media.IS_PENDING, 1)
+            }
+            val uri = context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+            if (uri != null) {
+                try {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        sourceFile.inputStream().buffered(65536).use { it.copyTo(out) }
+                    }
+                    context.contentResolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
+                    val fullPath = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "DaVEPlayer/$fileName").absolutePath
+                    MediaScannerConnection.scanFile(context, arrayOf(fullPath), arrayOf("video/mp4"), null)
+                    return
+                } catch (e: Exception) {
+                    runCatching { context.contentResolver.delete(uri, null, null) }
+                    AppLog.w(TAG, "Escritura de video combinado en MediaStore falló, usando almacenamiento directo: ${e.message}")
+                }
+            }
+        }
+        val publicMoviesDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "DaVEPlayer")
+        val targetDir = if (publicMoviesDir.exists() || publicMoviesDir.mkdirs()) publicMoviesDir
+        else File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "DaVEPlayer").apply { mkdirs() }
+        val targetFile = File(targetDir, fileName)
+        sourceFile.copyTo(targetFile, overwrite = true)
+        MediaScannerConnection.scanFile(context, arrayOf(targetFile.absolutePath), arrayOf("video/mp4"), null)
     }
 
     private suspend fun performVideoDownload(
@@ -937,13 +1151,13 @@ class DownloadEngine(
                 isGoogleVideo && currentUrl.contains("c=VISIONOS", ignoreCase = true) ->
                     "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15"
                 isGoogleVideo && currentUrl.contains("c=ANDROID", ignoreCase = true) ->
-                    "com.google.android.youtube/21.26.364 (Linux; U; Android 14)"
+                    YouTubeMusicRepository.ANDROID_USER_AGENT
                 isGoogleVideo && currentUrl.contains("c=IOS", ignoreCase = true) ->
-                    "com.google.ios.youtube/21.26.4 (iPhone16,2; U; CPU iOS 18_1_1 like Mac OS X; en_US)"
+                    YouTubeMusicRepository.IOS_USER_AGENT
                 isGoogleVideo && currentUrl.contains("c=TVHTML5", ignoreCase = true) ->
                     "Mozilla/5.0 (SMART-TV; Linux; Tizen 5.0) AppleWebKit/538.1 (KHTML, like Gecko) Version/5.0 TV Safari/538.1"
                 isGoogleVideo ->
-                    "Mozilla/5.0 (Linux; Android 12; Quest 3) AppleWebKit/537.36"
+                    YouTubeMusicRepository.ANDROID_USER_AGENT
                 else ->
                     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
             }

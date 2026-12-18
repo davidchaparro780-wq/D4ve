@@ -14,8 +14,8 @@ android {
         applicationId = "com.auraplayer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 249
-        versionName = "6.3.0"
+        versionCode = 250
+        versionName = "6.4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -100,8 +100,8 @@ dependencies {
     // Coil Image Loading
     implementation(libs.coil.compose)
 
-    // NewPipeExtractor (YouTube Stream Extractor) & OkHttp
-    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.26.5")
+    // NewPipeExtractor v0.27.1 (latest maintained YouTube/YTMusic extractor) & OkHttp
+    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     // Palette API for dynamic album art color extraction

@@ -1100,6 +1100,24 @@ fun DiscoverScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                             textAlign = TextAlign.Center
                         )
+                        if (searchQuery.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Button(
+                                onClick = { runSearch() },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = com.auraplayer.ui.theme.CursedNotebookColors.Crimson,
+                                    contentColor = com.auraplayer.ui.theme.CursedNotebookColors.Bone
+                                ),
+                                shape = com.auraplayer.ui.theme.CursedCutShape
+                            ) {
+                                Text(
+                                    text = "REINTENTAR",
+                                    fontFamily = com.auraplayer.ui.theme.CursedCondensedFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.9.sp
+                                )
+                            }
+                        }
                     }
                 }
             } else {
