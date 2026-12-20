@@ -4,7 +4,6 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
-    // TODO_FIREBASE: reemplaza app/google-services.json por el archivo real de Firebase Console.
     alias(libs.plugins.google.services)
 }
 

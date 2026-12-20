@@ -1,14 +1,13 @@
 {
-  "TODO_FIREBASE": "PLACEHOLDER: reemplaza este archivo con el google-services.json real desde Firebase Console (proyecto Firebase con app Android com.auraplayer).",
   "project_info": {
-    "project_number": "000000000000",
-    "project_id": "dave-player-placeholder",
-    "storage_bucket": "dave-player-placeholder.appspot.com"
+    "project_number": "508227142666",
+    "project_id": "daveplayer-51e85",
+    "storage_bucket": "daveplayer-51e85.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
+        "mobilesdk_app_id": "1:508227142666:android:b360815dabcede7a788bf3",
         "android_client_info": {
           "package_name": "com.auraplayer"
         }
@@ -16,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyPLACEHOLDER_REPLACE_WITH_REAL_FIREBASE_API_KEY"
+          "current_key": "AIzaSyD9VD2sU1njeDKfS1EeJnkDAUFmQxpQY2Y"
         }
       ],
       "services": {
