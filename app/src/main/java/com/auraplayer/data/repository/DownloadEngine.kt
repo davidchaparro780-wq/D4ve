@@ -77,11 +77,15 @@ class DownloadEngine(
     internal var lyricsFetcher: suspend (MediaModel) -> Unit = { lyricsManager.getLyrics(it) }
     internal var downloadDirectoryOverride: File? = null
 
-    private suspend fun resolveYouTubeStream(videoId: String): String? =
-        streamResolverOverride?.invoke(videoId) ?: youtubeRepo.resolveAudioStream(videoId)
+    private suspend fun resolveYouTubeStream(videoId: String): String? {
+        val override = streamResolverOverride
+        return if (override != null) override(videoId) else youtubeRepo.resolveAudioStream(videoId)
+    }
 
-    private suspend fun resolveFallbackAudioUrl(artist: String, title: String): String? =
-        fallbackUrlResolverOverride?.invoke(artist, title) ?: searchFallbackAudioUrl(artist, title)
+    private suspend fun resolveFallbackAudioUrl(artist: String, title: String): String? {
+        val override = fallbackUrlResolverOverride
+        return if (override != null) override(artist, title) else searchFallbackAudioUrl(artist, title)
+    }
 
     companion object {
         private const val TAG = "DownloadEngine"
