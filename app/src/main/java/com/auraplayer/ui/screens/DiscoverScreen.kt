@@ -87,6 +87,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -115,10 +116,12 @@ import com.auraplayer.data.model.OnlineTrack
 import com.auraplayer.data.repository.DownloadEngine
 import com.auraplayer.data.repository.DownloadStatus
 import com.auraplayer.data.repository.GlobalSearchService
+import com.auraplayer.data.repository.SourceChainConfig
 import com.auraplayer.ui.components.ShimmerCardPlaceholder
 import com.auraplayer.ui.components.ShimmerSongRow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.net.SocketTimeoutException
@@ -151,6 +154,21 @@ fun DiscoverScreen(
     var trackList by remember { mutableStateOf<List<OnlineTrack>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
     var searchError by remember { mutableStateOf<String?>(null) }
+
+    // Estado real de pausa de YouTube: misma fuente de verdad que YouTubeMusicRepository.
+    val sourceRevision by SourceChainConfig.revision.collectAsState()
+    var cooldownNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val youtubeRemainingMs = SourceChainConfig.youtubeCooldownRemainingMs(cooldownNowMs)
+    LaunchedEffect(sourceRevision, youtubeRemainingMs > 0L) {
+        if (SourceChainConfig.youtubeCooldownRemainingMs() > 0L) {
+            while (true) {
+                cooldownNowMs = System.currentTimeMillis()
+                if (SourceChainConfig.youtubeCooldownRemainingMs(cooldownNowMs) <= 0L) break
+                delay(1000L)
+            }
+            cooldownNowMs = System.currentTimeMillis()
+        }
+    }
 
     // Batch download state
     var isDownloadingBatch by remember { mutableStateOf(false) }
@@ -196,6 +214,7 @@ fun DiscoverScreen(
         "Jamendo" to androidx.compose.ui.res.stringResource(com.auraplayer.R.string.discover_source_jamendo),
         "Archive" to "Archive",
         "Deezer" to "Deezer",
+        "ccMixter" to "ccMixter",
         "Soulseek" to "Soulseek P2P"
     )
 
@@ -441,6 +460,44 @@ fun DiscoverScreen(
                 }
             }
 
+            // Aviso real de pausa de YouTube (cooldown compartido con SourceChainConfig)
+            if (youtubeRemainingMs > 0L) {
+                val totalSec = (youtubeRemainingMs + 999L) / 1000L
+                val timeText = String.format(java.util.Locale.US, "%02d:%02d", totalSec / 60L, totalSec % 60L)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF1E293B))
+                        .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = null,
+                            tint = Color(0xFFF59E0B),
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(7.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "YouTube en pausa — fuentes abiertas",
+                                color = Color(0xFFFDE68A),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Buscando en Audius, Archive, Jamendo, ccMixter y Deezer · vuelve en $timeText",
+                                color = Color(0xFF94A3B8),
+                                fontSize = 9.sp
+                            )
+                        }
+                    }
+                }
+            }
+
             // Nebulosa de constelación arcano (Suite Misteriosa)
             if (isMysterious) {
                 com.auraplayer.ui.components.StellarConstellationBanner(
@@ -675,6 +732,7 @@ fun DiscoverScreen(
                         "Jamendo" -> Color(0xFF8B5CF6)
                         "Archive" -> Color(0xFFF59E0B)
                         "Deezer" -> Color(0xFF3B82F6)
+                        "ccMixter" -> Color(0xFF10B981)
                         else -> Color(0xFF38BDF8)
                     }
                     Box(
@@ -1577,6 +1635,7 @@ fun OnlineTrackCard(
         "Deezer" -> Color(0xFF3B82F6)
         "Archive" -> Color(0xFFF59E0B)
         "TikTok" -> Color(0xFFEC4899)
+        "ccMixter" -> Color(0xFF10B981)
         else -> Color(0xFF10B981)
     }
 

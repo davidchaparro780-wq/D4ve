@@ -1,0 +1,217 @@
+package com.auraplayer
+
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
+import com.auraplayer.data.model.OnlineTrack
+import com.auraplayer.data.repository.CoverArtManager
+import com.auraplayer.data.repository.DownloadEngine
+import com.auraplayer.data.repository.DownloadStatus
+import com.auraplayer.data.repository.LyricsManager
+import com.auraplayer.data.repository.SourceChainConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.io.File
+import java.net.InetAddress
+import java.net.ServerSocket
+import kotlin.concurrent.thread
+import java.nio.file.Files
+
+private class FakeSharedPreferences : SharedPreferences {
+    private val data = mutableMapOf<String, Any?>()
+
+    override fun getAll(): MutableMap<String, *> = data.toMutableMap()
+    override fun getString(key: String?, defValue: String?): String? = data[key] as? String ?: defValue
+    override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? = defValues
+    override fun getInt(key: String?, defValue: Int): Int = data[key] as? Int ?: defValue
+    override fun getLong(key: String?, defValue: Long): Long = data[key] as? Long ?: defValue
+    override fun getFloat(key: String?, defValue: Float): Float = data[key] as? Float ?: defValue
+    override fun getBoolean(key: String?, defValue: Boolean): Boolean = data[key] as? Boolean ?: defValue
+    override fun contains(key: String?): Boolean = data.containsKey(key)
+
+    override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor {
+        private val pending = mutableMapOf<String, Any?>()
+        private val removals = mutableSetOf<String>()
+        private var clearAll = false
+
+        override fun putString(key: String?, value: String?): SharedPreferences.Editor { pending[key.orEmpty()] = value; return this }
+        override fun putStringSet(key: String?, values: MutableSet<String>?): SharedPreferences.Editor { pending[key.orEmpty()] = values; return this }
+        override fun putInt(key: String?, value: Int): SharedPreferences.Editor { pending[key.orEmpty()] = value; return this }
+        override fun putLong(key: String?, value: Long): SharedPreferences.Editor { pending[key.orEmpty()] = value; return this }
+        override fun putFloat(key: String?, value: Float): SharedPreferences.Editor { pending[key.orEmpty()] = value; return this }
+        override fun putBoolean(key: String?, value: Boolean): SharedPreferences.Editor { pending[key.orEmpty()] = value; return this }
+        override fun remove(key: String?): SharedPreferences.Editor { removals += key.orEmpty(); return this }
+        override fun clear(): SharedPreferences.Editor { clearAll = true; return this }
+        override fun commit(): Boolean { apply(); return true }
+        override fun apply() {
+            if (clearAll) data.clear()
+            removals.forEach { data.remove(it) }
+            data.putAll(pending)
+        }
+    }
+
+    override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
+    override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
+}
+
+private class DownloadTestContext(private val root: File) : ContextWrapper(null) {
+    private val prefs = FakeSharedPreferences()
+
+    override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = prefs
+    override fun getApplicationContext(): Context = this
+    override fun getFilesDir(): File = root
+    override fun getCacheDir(): File = root
+    override fun getPackageName(): String = "com.auraplayer"
+    override fun getExternalFilesDir(type: String?): File = root
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DownloadEngineFallbackTest {
+
+    private lateinit var tempDir: File
+    private var serverSocket: ServerSocket? = null
+    private var serverThread: Thread? = null
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        tempDir = Files.createTempDirectory("dave-download-test").toFile()
+        SourceChainConfig.clearAllCooldowns()
+        SourceChainConfig.ORDERED_SOURCES.forEach { SourceChainConfig.setEnabled(it, true) }
+    }
+
+    @After
+    fun tearDown() {
+        try {
+            serverSocket?.close()
+        } catch (_: Exception) {
+        }
+        Dispatchers.resetMain()
+        tempDir.deleteRecursively()
+        SourceChainConfig.clearAllCooldowns()
+        SourceChainConfig.ORDERED_SOURCES.forEach { SourceChainConfig.setEnabled(it, true) }
+    }
+
+    @Test
+    fun youtubeBlockedDownloadFallsBackToOpenSourceAndWritesFile() = runBlocking {
+        val payload = ByteArray(4096) { (it % 251).toByte() }
+        var observedReferer: String? = null
+        val socket = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        serverSocket = socket
+        serverThread = thread(start = true, isDaemon = true, name = "dave-test-http") {
+            try {
+                socket.accept().use { client ->
+                    val reader = client.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+                    var line = reader.readLine()
+                    while (!line.isNullOrEmpty()) {
+                        if (line.startsWith("Referer:", ignoreCase = true)) {
+                            observedReferer = line.substringAfter(":").trim()
+                        }
+                        line = reader.readLine()
+                    }
+                    val header = "HTTP/1.1 200 OK\r\n" +
+                        "Content-Type: audio/mpeg\r\n" +
+                        "Content-Length: ${payload.size}\r\n" +
+                        "Connection: close\r\n\r\n"
+                    val output = client.getOutputStream()
+                    output.write(header.toByteArray(Charsets.ISO_8859_1))
+                    output.write(payload)
+                    output.flush()
+                }
+            } catch (_: Exception) {
+            }
+        }
+        val port = socket.localPort
+
+        val context = DownloadTestContext(tempDir)
+        val engine = DownloadEngine(
+            context = context,
+            coverArtManager = CoverArtManager(context),
+            lyricsManager = LyricsManager(context)
+        )
+        engine.lyricsFetcher = { }
+        engine.downloadDirectoryOverride = tempDir
+
+        // YouTube "bloquea": no devuelve stream y activa el cooldown compartido.
+        engine.streamResolverOverride = { videoId ->
+            assertEquals("blockedVideo", videoId)
+            SourceChainConfig.setCooldown(
+                SourceChainConfig.YOUTUBE_PLAYER_KEY,
+                YouTubeMusicRepositoryCooldownMs,
+                "HTTP 429"
+            )
+            null
+        }
+        var fallbackCalls = 0
+        engine.fallbackUrlResolverOverride = { artist, title ->
+            fallbackCalls++
+            assertEquals("Blocked Artist", artist)
+            assertEquals("Blocked Song", title)
+            "http://127.0.0.1:$port/ccmixter.org/open-track.mp3"
+        }
+
+        val track = OnlineTrack(
+            id = "video_1",
+            title = "Blocked Song",
+            artist = "Blocked Artist",
+            album = "Test Album",
+            durationSec = 120,
+            audioUrl = "https://www.youtube.com/watch?v=blockedVideo",
+            coverUrl = "",
+            format = "MP3",
+            source = "YouTube",
+            isDownloadable = true
+        )
+
+        var completed = false
+        var errorMessage: String? = null
+        engine.downloadTrack(
+            track = track,
+            onComplete = { completed = true },
+            onError = { errorMessage = it }
+        )
+
+        assertNull("No debe fallar tras el fallback: $errorMessage", errorMessage)
+        assertTrue("Debe completar la descarga", completed)
+        assertEquals(1, fallbackCalls)
+        assertEquals(DownloadStatus.Completed, engine.getStatus(track.id))
+
+        val savedFile = File(tempDir, "Blocked Artist - Blocked Song.mp3")
+        assertTrue("El archivo descargado debe existir en ${tempDir.absolutePath}", savedFile.exists())
+        assertEquals(payload.size.toLong(), savedFile.length())
+        assertTrue(payload.contentEquals(savedFile.readBytes()))
+
+        // La URL de ccMixter exige y recibe el Referer correcto en la descarga.
+        assertEquals("https://ccmixter.org/", observedReferer)
+        assertTrue("El cooldown de YouTube debe ser visible para banner/panel", SourceChainConfig.isYouTubePaused())
+    }
+
+    @Test
+    fun ccMixterRequestHeadersUseOfficialRefererOnlyForCcMixter() {
+        assertEquals(
+            mapOf("Referer" to "https://ccmixter.org/"),
+            com.auraplayer.data.repository.CcMixterRepository.requestHeadersFor(
+                "https://ccmixter.org/content/artist/track.mp3"
+            )
+        )
+        assertTrue(
+            com.auraplayer.data.repository.CcMixterRepository.requestHeadersFor(
+                "https://api.audius.co/stream/track"
+            ).isEmpty()
+        )
+    }
+
+    private companion object {
+        const val YouTubeMusicRepositoryCooldownMs = 60_000L
+    }
+}

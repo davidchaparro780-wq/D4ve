@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.auraplayer.data.repository.FavoritesManager
 import com.auraplayer.data.repository.PlaylistManager
 import com.auraplayer.data.repository.UserManager
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -37,10 +38,14 @@ fun UserProfileDialog(
     favoritesManager: FavoritesManager,
     playlistManager: PlaylistManager,
     totalPlaysCount: Int = 0,
+    onOpenCreatorPanel: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val user = userManager.currentUser ?: return
+    var authActionMessage by remember { mutableStateOf<String?>(null) }
+    var authActionLoading by remember { mutableStateOf(false) }
 
     val favoriteIds = remember { favoritesManager.getFavoriteIds() }
     val playlists = remember { playlistManager.getPlaylists() }
@@ -78,16 +83,48 @@ fun UserProfileDialog(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                Text(
-                    text = user.name,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                    fontSize = 20.sp,
-                    textAlign = TextAlign.Center
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    if (user.isCreator) {
+                        Icon(
+                            imageVector = Icons.Default.WorkspacePremium,
+                            contentDescription = "Sello del Creador",
+                            tint = Color(0xFFFFD700),
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                    }
+                    Text(
+                        text = if (user.isCreator) "Creador Oficial" else user.name,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+
+                if (user.isCreator) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFFFD700).copy(alpha = 0.18f),
+                        border = ButtonDefaults.outlinedButtonBorder.copy(brush = Brush.horizontalGradient(listOf(Color(0xFFFFD700), Color(0xFFF59E0B))))
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Icon(Icons.Default.WorkspacePremium, contentDescription = null, tint = Color(0xFFFFD700), modifier = Modifier.size(13.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Creador Oficial", color = Color(0xFFFFD700), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
 
                 Text(
-                    text = user.email,
+                    text = if (user.isGuest) "Invitado anónimo" else user.email,
                     fontSize = 12.sp,
                     color = Color(0xFF94A3B8),
                     textAlign = TextAlign.Center
@@ -105,7 +142,7 @@ fun UserProfileDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
-                        Icon(Icons.Default.WorkspacePremium, contentDescription = null, tint = Color(0xFFFFD700), modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.Headphones, contentDescription = null, tint = Color(0xFFFFD700), modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = user.memberTier,
@@ -150,6 +187,110 @@ fun UserProfileDialog(
                         iconColor = Color(0xFF10B981),
                         modifier = Modifier.weight(1f)
                     )
+                }
+
+                // 1.5 Creator panel (only visible to the verified creator)
+                if (user.isCreator && onOpenCreatorPanel != null) {
+                    Button(
+                        onClick = {
+                            onOpenCreatorPanel()
+                            onDismiss()
+                        },
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB31217), contentColor = Color.White)
+                    ) {
+                        Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Panel del Creador", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+
+                // Email verification status (non-guest accounts)
+                if (!user.isGuest) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFF151C33))
+                            .border(
+                                1.dp,
+                                if (user.isEmailVerified) Color(0xFF10B981).copy(alpha = 0.4f) else Color(0xFFF59E0B).copy(alpha = 0.45f),
+                                RoundedCornerShape(14.dp)
+                            )
+                            .padding(12.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = if (user.isEmailVerified) Icons.Default.Verified else Icons.Default.Info,
+                                    contentDescription = null,
+                                    tint = if (user.isEmailVerified) Color(0xFF10B981) else Color(0xFFF59E0B),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (user.isEmailVerified) "Correo verificado" else "Correo pendiente de verificación",
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    fontSize = 12.sp
+                                )
+                            }
+                            if (!user.isEmailVerified) {
+                                Text(
+                                    text = "Verifica tu correo desde el enlace enviado para desbloquear funciones de cuenta.",
+                                    fontSize = 10.sp,
+                                    color = Color(0xFF94A3B8)
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            if (authActionLoading) return@OutlinedButton
+                                            authActionLoading = true
+                                            scope.launch {
+                                                val res = userManager.resendVerificationEmail()
+                                                authActionLoading = false
+                                                authActionMessage = res.fold(
+                                                    onSuccess = { "Correo de verificación reenviado." },
+                                                    onFailure = { it.localizedMessage ?: "No se pudo reenviar el correo" }
+                                                )
+                                            }
+                                        },
+                                        enabled = !authActionLoading,
+                                        modifier = Modifier.height(34.dp),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text("Reenviar correo", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Button(
+                                        onClick = {
+                                            if (authActionLoading) return@Button
+                                            authActionLoading = true
+                                            scope.launch {
+                                                val res = userManager.refreshUser()
+                                                authActionLoading = false
+                                                authActionMessage = res.fold(
+                                                    onSuccess = {
+                                                        if (it.isEmailVerified) "Correo verificado correctamente." else "Aún no detectamos la verificación. Revisa tu correo."
+                                                    },
+                                                    onFailure = { it.localizedMessage ?: "No se pudo actualizar el estado" }
+                                                )
+                                            }
+                                        },
+                                        enabled = !authActionLoading,
+                                        modifier = Modifier.height(34.dp),
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
+                                    ) {
+                                        Text("Ya verifiqué", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                            authActionMessage?.let { msg ->
+                                Text(msg, fontSize = 10.sp, color = Color(0xFF38BDF8), fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
                 }
 
                 // 2. Cloud Backup & Sync Card

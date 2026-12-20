@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.auraplayer.data.repository.UserManager
+import kotlinx.coroutines.launch
 
 @Composable
 fun AuthDialog(
@@ -41,6 +42,7 @@ fun AuthDialog(
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
 
     var isLoginTab by remember { mutableStateOf(true) } // true: Iniciar Sesión, false: Registro
     var name by remember { mutableStateOf("") }
@@ -53,8 +55,76 @@ fun AuthDialog(
 
     val emojis = listOf("👑", "🎧", "🔥", "⚡", "🚀", "💎", "🎵", "🌟")
 
+    fun submitEmailAuth() {
+        if (isLoading) return
+        focusManager.clearFocus()
+        errorMessage = null
+        isLoading = true
+        scope.launch {
+            if (isLoginTab) {
+                val res = userManager.login(email, password)
+                isLoading = false
+                res.onSuccess { profile ->
+                    val verificationHint = if (!profile.isGuest && !profile.isEmailVerified) {
+                        " Revisa tu correo para verificar tu cuenta."
+                    } else ""
+                    Toast.makeText(context, "¡Bienvenido de vuelta, ${profile.name}! 🚀$verificationHint", Toast.LENGTH_LONG).show()
+                    onSuccess()
+                }.onFailure {
+                    errorMessage = it.localizedMessage ?: "Error al iniciar sesión"
+                }
+            } else {
+                val res = userManager.register(name, email, password, selectedEmoji)
+                isLoading = false
+                res.onSuccess { profile ->
+                    Toast.makeText(
+                        context,
+                        "¡Cuenta creada con éxito, ${profile.name}! ✨ Te enviamos un correo de verificación.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    onSuccess()
+                }.onFailure {
+                    errorMessage = it.localizedMessage ?: "Error al registrarse"
+                }
+            }
+        }
+    }
+
+    fun submitPasswordReset() {
+        if (isLoading) return
+        focusManager.clearFocus()
+        errorMessage = null
+        isLoading = true
+        scope.launch {
+            val res = userManager.resetPassword(email)
+            isLoading = false
+            res.onSuccess {
+                Toast.makeText(context, "Te enviamos un enlace para restablecer tu contraseña.", Toast.LENGTH_LONG).show()
+            }.onFailure {
+                errorMessage = it.localizedMessage ?: "No se pudo enviar el correo de recuperación"
+            }
+        }
+    }
+
+    fun submitGuest() {
+        if (isLoading) return
+        focusManager.clearFocus()
+        errorMessage = null
+        isLoading = true
+        scope.launch {
+            val res = userManager.guestLogin()
+            isLoading = false
+            res.onSuccess {
+                Toast.makeText(context, "Modo invitado anónimo activado 🎵", Toast.LENGTH_SHORT).show()
+                onSuccess()
+            }.onFailure {
+                errorMessage = it.localizedMessage ?: "No se pudo iniciar como invitado"
+            }
+        }
+    }
+
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isLoading) onDismiss() },
         containerColor = Color(0xFF0C101D),
         shape = RoundedCornerShape(28.dp),
         title = {
@@ -116,7 +186,7 @@ fun AuthDialog(
                             .weight(1f)
                             .clip(RoundedCornerShape(10.dp))
                             .background(if (isLoginTab) Color(0xFF8B5CF6) else Color.Transparent)
-                            .clickable {
+                            .clickable(enabled = !isLoading) {
                                 isLoginTab = true
                                 errorMessage = null
                             }
@@ -136,7 +206,7 @@ fun AuthDialog(
                             .weight(1f)
                             .clip(RoundedCornerShape(10.dp))
                             .background(if (!isLoginTab) Color(0xFF8B5CF6) else Color.Transparent)
-                            .clickable {
+                            .clickable(enabled = !isLoading) {
                                 isLoginTab = false
                                 errorMessage = null
                             }
@@ -176,6 +246,7 @@ fun AuthDialog(
                         label = { Text("Nombre o Apodo", color = Color(0xFF94A3B8), fontSize = 12.sp) },
                         leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = Color(0xFF38BDF8)) },
                         singleLine = true,
+                        enabled = !isLoading,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = Color(0xFF8B5CF6),
                             unfocusedBorderColor = Color(0xFF334155),
@@ -206,7 +277,7 @@ fun AuthDialog(
                                             color = if (isSelected) Color(0xFFFFD700) else Color.Transparent,
                                             shape = CircleShape
                                         )
-                                        .clickable { selectedEmoji = emoji },
+                                        .clickable(enabled = !isLoading) { selectedEmoji = emoji },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(emoji, fontSize = 16.sp)
@@ -223,6 +294,7 @@ fun AuthDialog(
                     label = { Text("Correo Electrónico", color = Color(0xFF94A3B8), fontSize = 12.sp) },
                     leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = Color(0xFF38BDF8)) },
                     singleLine = true,
+                    enabled = !isLoading,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color(0xFF8B5CF6),
@@ -251,8 +323,9 @@ fun AuthDialog(
                     },
                     visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     singleLine = true,
+                    enabled = !isLoading,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    keyboardActions = KeyboardActions(onDone = { submitEmailAuth() }),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color(0xFF8B5CF6),
                         unfocusedBorderColor = Color(0xFF334155),
@@ -263,33 +336,23 @@ fun AuthDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(modifier = Modifier.height(6.dp))
+                if (isLoginTab) {
+                    TextButton(
+                        onClick = { submitPasswordReset() },
+                        enabled = !isLoading,
+                        contentPadding = PaddingValues(0.dp),
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Text("¿Olvidaste tu contraseña?", color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(2.dp))
 
                 // Submit button
                 Button(
-                    onClick = {
-                        focusManager.clearFocus()
-                        isLoading = true
-                        if (isLoginTab) {
-                            val res = userManager.login(email, password)
-                            isLoading = false
-                            res.onSuccess {
-                                Toast.makeText(context, "¡Bienvenido de vuelta, ${it.name}! 🚀", Toast.LENGTH_SHORT).show()
-                                onSuccess()
-                            }.onFailure {
-                                errorMessage = it.localizedMessage ?: "Error al iniciar sesión"
-                            }
-                        } else {
-                            val res = userManager.register(name, email, password, selectedEmoji)
-                            isLoading = false
-                            res.onSuccess {
-                                Toast.makeText(context, "¡Cuenta creada con éxito, ${it.name}! ✨", Toast.LENGTH_SHORT).show()
-                                onSuccess()
-                            }.onFailure {
-                                errorMessage = it.localizedMessage ?: "Error al registrarse"
-                            }
-                        }
-                    },
+                    onClick = { submitEmailAuth() },
+                    enabled = !isLoading,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp),
@@ -308,13 +371,10 @@ fun AuthDialog(
                     }
                 }
 
-                // Guest login button
+                // Anonymous guest login (Firebase Anonymous Auth, no email/password)
                 OutlinedButton(
-                    onClick = {
-                        val guest = userManager.guestLogin()
-                        Toast.makeText(context, "Modo invitado activado 🎵", Toast.LENGTH_SHORT).show()
-                        onSuccess()
-                    },
+                    onClick = { submitGuest() },
+                    enabled = !isLoading,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(42.dp),
@@ -324,12 +384,12 @@ fun AuthDialog(
                 ) {
                     Icon(Icons.Default.PersonOutline, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Continuar como Invitado", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Continuar como Invitado (anónimo)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, enabled = !isLoading) {
                 Text("Omitir por ahora", color = Color(0xFF94A3B8), fontSize = 12.sp)
             }
         }

@@ -41,6 +41,8 @@ class PlaybackService : MediaLibraryService() {
     private var isOverlapActive = false
     private var isPerformingCrossfadeHandoff = false
     private var overlapSourceMediaId: String? = null
+    @Volatile
+    private var currentEffectiveFactor = 1f
 
     companion object {
         const val CHANNEL_ID = "aura_playback_channel"
@@ -71,18 +73,24 @@ class PlaybackService : MediaLibraryService() {
 
         val defaultDataSourceFactory = androidx.media3.datasource.DefaultDataSource.Factory(this, httpDataSourceFactory)
 
+        // ccMixter exige Referer https://ccmixter.org/ en sus URLs /content; el resto conserva sus cabeceras.
+        val headerAwareDataSourceFactory = androidx.media3.datasource.ResolvingDataSource.Factory(defaultDataSourceFactory) { dataSpec ->
+            val headers = com.auraplayer.data.repository.CcMixterRepository.requestHeadersFor(dataSpec.uri.toString())
+            if (headers.isEmpty()) dataSpec else dataSpec.withAdditionalHeaders(headers)
+        }
+
         val mediaSourceFactory = try {
             val cache = com.auraplayer.audio.AuraMediaCache.getInstance(this)
             val cacheDataSourceFactory = androidx.media3.datasource.cache.CacheDataSource.Factory()
                 .setCache(cache)
-                .setUpstreamDataSourceFactory(defaultDataSourceFactory)
+                .setUpstreamDataSourceFactory(headerAwareDataSourceFactory)
                 .setFlags(androidx.media3.datasource.cache.CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
             androidx.media3.exoplayer.source.DefaultMediaSourceFactory(this)
                 .setDataSourceFactory(cacheDataSourceFactory)
         } catch (e: Exception) {
             com.auraplayer.util.AppLog.w("PlaybackService", "Error al inicializar CacheDataSource, fallback a defaultDataSourceFactory", e)
             androidx.media3.exoplayer.source.DefaultMediaSourceFactory(this)
-                .setDataSourceFactory(defaultDataSourceFactory)
+                .setDataSourceFactory(headerAwareDataSourceFactory)
         }
 
         val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
@@ -143,6 +151,7 @@ class PlaybackService : MediaLibraryService() {
                     isOverlapActive = false
                     overlapSourceMediaId = null
                     try { crossfadeDeckPlayer?.stop() } catch (_: Exception) {}
+                    player.volume = currentEffectiveFactor
                 }
                 isPerformingCrossfadeHandoff = false
                 EqualizerManager.instance.setReplayGainEnabled(playlistManager.isReplayGainEnabled())
@@ -163,6 +172,9 @@ class PlaybackService : MediaLibraryService() {
                     isOverlapActive = false
                     overlapSourceMediaId = null
                     try { crossfadeDeckPlayer?.stop() } catch (_: Exception) {}
+                }
+                if (!isPlaying) {
+                    player.volume = currentEffectiveFactor
                 }
                 com.auraplayer.widget.DaVEAppWidgetProvider.updateWidgetFromPlayer(this@PlaybackService, player)
             }
@@ -208,6 +220,7 @@ class PlaybackService : MediaLibraryService() {
                 } else 1.0f
                 val sleepFade = SleepTimerManager.globalFadeFactor
                 val effectiveFactor = (spatialFactor * sleepFade).coerceIn(0.0f, 1.0f)
+                currentEffectiveFactor = effectiveFactor
 
                 if (crossfadeSec > 0 &&
                     player.duration > 15_000L &&
@@ -235,8 +248,9 @@ class PlaybackService : MediaLibraryService() {
                         }
                         if (isOverlapActive) {
                             val progress = (1f - (remainingMs.toFloat() / crossfadeMs.toFloat())).coerceIn(0f, 1f)
-                            player.volume = (1f - progress) * effectiveFactor
-                            deck.volume = progress * effectiveFactor
+                            val fadeAngle = progress * (Math.PI / 2.0)
+                            player.volume = (kotlin.math.cos(fadeAngle).toFloat() * effectiveFactor).coerceIn(0f, 1f)
+                            deck.volume = (kotlin.math.sin(fadeAngle).toFloat() * effectiveFactor).coerceIn(0f, 1f)
 
                             if (remainingMs <= 350L) {
                                 val nextIdx = player.nextMediaItemIndex

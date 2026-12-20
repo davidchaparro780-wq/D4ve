@@ -141,20 +141,18 @@ class YouTubeMusicRepository {
     )
 
     var onYouTubeApiChangedDetected: (() -> Unit)? = null
-    @Volatile
-    var lastBlockReason: String? = null
-        private set
-    private val endpointCooldownUntilMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /**
+     * Estado de cooldown compartido con SourceChainConfig (misma fuente de verdad
+     * que usa el banner de DiscoverScreen y el Panel del Creador).
+     */
+    val lastBlockReason: String?
+        get() = SourceChainConfig.youtubeCooldownReason()
+
     private var lastConfigFetchTime = 0L
 
-    internal fun isInCooldown(key: String, nowMs: Long = System.currentTimeMillis()): Boolean {
-        val until = endpointCooldownUntilMs[key] ?: return false
-        if (nowMs >= until) {
-            endpointCooldownUntilMs.remove(key)
-            return false
-        }
-        return true
-    }
+    internal fun isInCooldown(key: String, nowMs: Long = System.currentTimeMillis()): Boolean =
+        SourceChainConfig.isInCooldown(key, nowMs)
 
     internal fun recordCooldown(
         key: String,
@@ -162,14 +160,12 @@ class YouTubeMusicRepository {
         reason: String,
         nowMs: Long = System.currentTimeMillis()
     ) {
-        endpointCooldownUntilMs[key] = nowMs + durationMs.coerceAtLeast(1000L)
-        lastBlockReason = reason
+        SourceChainConfig.setCooldown(key, durationMs, reason, nowMs)
         runCatching { AppLog.w(TAG, "Cooldown activo para $key durante ${durationMs / 1000}s: $reason") }
     }
 
     internal fun clearCooldowns() {
-        endpointCooldownUntilMs.clear()
-        lastBlockReason = null
+        SourceChainConfig.clearYouTubeCooldowns()
     }
 
     private fun refreshRemoteConfigIfNeeded() {

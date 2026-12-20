@@ -42,8 +42,21 @@ class DownloadEngine(
     private val coverArtManager: CoverArtManager,
     private val lyricsManager: LyricsManager,
     val youtubeRepo: YouTubeMusicRepository = YouTubeMusicRepository(),
-    val altRepo: AlternativeMusicRepository = AlternativeMusicRepository()
+    val altRepo: AlternativeMusicRepository = AlternativeMusicRepository(),
+    private val ccMixterRepo: CcMixterRepository = CcMixterRepository(),
+    private val deezerRepo: DeezerFallbackRepository = DeezerFallbackRepository()
 ) {
+    // Costuras internas de testabilidad (sin efecto en producción).
+    internal var streamResolverOverride: (suspend (String) -> String?)? = null
+    internal var fallbackUrlResolverOverride: (suspend (String, String) -> String?)? = null
+    internal var lyricsFetcher: suspend (MediaModel) -> Unit = { lyricsManager.getLyrics(it) }
+    internal var downloadDirectoryOverride: File? = null
+
+    private suspend fun resolveYouTubeStream(videoId: String): String? =
+        streamResolverOverride?.invoke(videoId) ?: youtubeRepo.resolveAudioStream(videoId)
+
+    private suspend fun resolveFallbackAudioUrl(artist: String, title: String): String? =
+        fallbackUrlResolverOverride?.invoke(artist, title) ?: searchFallbackAudioUrl(artist, title)
 
     companion object {
         private const val TAG = "DownloadEngine"
@@ -274,7 +287,7 @@ class DownloadEngine(
                         val bestYt = ytMatches.firstOrNull()
                         if (bestYt != null) {
                             val videoId = bestYt.id.removePrefix("yt_")
-                            val fullStream = youtubeRepo.resolveAudioStream(videoId)
+                            val fullStream = resolveYouTubeStream(videoId)
                             if (!fullStream.isNullOrBlank()) {
                                 resolvedAudioUrl = fullStream
                                 AppLog.d(TAG, "Preview de Deezer actualizado a stream HQ de YouTube para ${track.title}")
@@ -290,7 +303,9 @@ class DownloadEngine(
                 resolvedAudioUrl.contains("api.audius.co", ignoreCase = true) ||
                 resolvedAudioUrl.contains("jamendo.com", ignoreCase = true) ||
                 resolvedAudioUrl.contains("tikwm.com", ignoreCase = true) ||
-                resolvedAudioUrl.contains("archive.org", ignoreCase = true)
+                resolvedAudioUrl.contains("archive.org", ignoreCase = true) ||
+                CcMixterRepository.isCcMixterUrl(resolvedAudioUrl) ||
+                track.id.startsWith("cc_")
 
             val needsYouTubeResolution = !isAlreadyDirectStream && (
                 resolvedAudioUrl.contains("youtube.com/watch", ignoreCase = true) ||
@@ -308,10 +323,10 @@ class DownloadEngine(
 
                 var directUrl: String? = null
                 if (videoId.isNotBlank()) {
-                    directUrl = youtubeRepo.resolveAudioStream(videoId)
+                    directUrl = resolveYouTubeStream(videoId)
                 }
                 if (directUrl.isNullOrBlank()) {
-                    directUrl = searchFallbackAudioUrl(track.artist, track.title)
+                    directUrl = resolveFallbackAudioUrl(track.artist, track.title)
                 }
                 if (directUrl.isNullOrBlank()) {
                     val msg = if (youtubeRepo.lastBlockReason != null) {
@@ -336,6 +351,11 @@ class DownloadEngine(
                         performDownload(resolvedAudioUrl, track, safeArtist, safeTitle)
                     }
 
+                    if (resolvedAudioUrl.startsWith("slsk://") || resolvedAudioUrl.startsWith("slskd://")) {
+                        SourceChainConfig.recordSourceUsed("Soulseek")
+                    } else {
+                        SourceChainConfig.recordSourceUsed(SourceChainConfig.detectSourceForUrl(resolvedAudioUrl, track.source))
+                    }
                     updateState(track.id, DownloadStatus.Completed)
                     cancelProgressNotification(track.id)
                     showDownloadCompletedNotification(track.title, track.artist)
@@ -354,7 +374,7 @@ class DownloadEngine(
                         val isBlockedOrRateLimited = YouTubeMusicRepository.isBotBlockOrRateLimit(e.message)
                         if (isBlockedOrRateLimited) {
                             youtubeRepo.recordCooldown("youtube_player", YouTubeMusicRepository.RATE_LIMIT_COOLDOWN_MS, e.message ?: "HTTP 403/429")
-                            val altUrl = searchFallbackAudioUrl(track.artist, track.title)
+                            val altUrl = resolveFallbackAudioUrl(track.artist, track.title)
                             if (!altUrl.isNullOrBlank() && altUrl != resolvedAudioUrl) {
                                 resolvedAudioUrl = altUrl
                                 AppLog.d(TAG, "YouTube limitado/bloqueado; usando fuente alternativa abierta para reintento ${attempt + 1}")
@@ -370,17 +390,17 @@ class DownloadEngine(
                             ""
                         }
                         if (videoId.isNotBlank() && !youtubeRepo.isInCooldown("youtube_player")) {
-                            val freshUrl = youtubeRepo.resolveAudioStream(videoId)
+                            val freshUrl = resolveYouTubeStream(videoId)
                             if (!freshUrl.isNullOrBlank() && freshUrl != resolvedAudioUrl) {
                                 resolvedAudioUrl = freshUrl
                                 AppLog.d(TAG, "Stream de audio re-resuelto exitosamente para intento ${attempt + 1}")
                                 continue
                             }
                         }
-                        val altUrl = searchFallbackAudioUrl(track.artist, track.title)
+                        val altUrl = resolveFallbackAudioUrl(track.artist, track.title)
                         if (!altUrl.isNullOrBlank() && altUrl != resolvedAudioUrl) {
                             resolvedAudioUrl = altUrl
-                            AppLog.d(TAG, "Usando alternativa abierta/Deezer para el reintento ${attempt + 1}")
+                            AppLog.d(TAG, "Usando alternativa abierta/ccMixter/Deezer para el reintento ${attempt + 1}")
                             continue
                         }
                     }
@@ -544,6 +564,9 @@ class DownloadEngine(
                 setRequestProperty("Accept-Language", "en-US,en;q=0.9")
                 setRequestProperty("Accept-Encoding", "identity;q=1, *;q=0")
                 setRequestProperty("Connection", "keep-alive")
+                CcMixterRepository.requestHeadersFor(currentUrl).forEach { (header, value) ->
+                    setRequestProperty(header, value)
+                }
                 if (useRangeHeader) {
                     // Range header helps resume and tells server we want the full body
                     setRequestProperty("Range", "bytes=0-")
@@ -672,11 +695,13 @@ class DownloadEngine(
 
         // Fallback for Android 9 or below
         if (savedFileUri == null) {
-            val publicMusicDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "DaVEPlayer")
-            val targetDir = if (publicMusicDir.exists() || publicMusicDir.mkdirs()) {
-                publicMusicDir
-            } else {
-                File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "DaVEPlayer").apply { mkdirs() }
+            val targetDir = downloadDirectoryOverride?.apply { if (!exists()) mkdirs() } ?: run {
+                val publicMusicDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "DaVEPlayer")
+                if (publicMusicDir.exists() || publicMusicDir.mkdirs()) {
+                    publicMusicDir
+                } else {
+                    File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "DaVEPlayer").apply { mkdirs() }
+                }
             }
             val targetFile = File(targetDir, safeFileName)
             savedFilePath = targetFile.absolutePath
@@ -716,52 +741,59 @@ class DownloadEngine(
         }
 
         // Pre-cache synced lyrics if available
-        val dummyMedia = MediaModel(
-            id = System.currentTimeMillis(),
-            title = track.title,
-            artist = track.artist,
-            album = track.album,
-            duration = track.durationSec * 1000L,
-            uri = savedFileUri ?: Uri.EMPTY,
-            artworkUri = if (track.coverUrl.isNotBlank()) Uri.parse(track.coverUrl) else null,
-            path = savedFilePath ?: "",
-            size = 0L
-        )
-        try {
-            lyricsManager.getLyrics(dummyMedia)
-        } catch (e: Exception) { AppLog.d(TAG, "No se pudo pre-cachear la letra de la canción", e) }
+        val mediaUri = savedFileUri
+        if (mediaUri != null) {
+            val dummyMedia = MediaModel(
+                id = System.currentTimeMillis(),
+                title = track.title,
+                artist = track.artist,
+                album = track.album,
+                duration = track.durationSec * 1000L,
+                uri = mediaUri,
+                artworkUri = if (track.coverUrl.isNotBlank()) Uri.parse(track.coverUrl) else null,
+                path = savedFilePath ?: "",
+                size = 0L
+            )
+            try {
+                lyricsFetcher(dummyMedia)
+            } catch (e: Exception) { AppLog.d(TAG, "No se pudo pre-cachear la letra de la canción", e) }
+        }
     }
 
     private suspend fun searchFallbackAudioUrl(artist: String, title: String): String? {
-        // 1. Open full-track downloadable sources (Audius downloadable / Internet Archive opensource_audio)
+        // 1. Fuentes abiertas completas: Audius (descargable) e Internet Archive
         try {
             val openTrack = altRepo.searchAndResolveFullTrack(artist, title, requireDownloadable = true)
             if (openTrack != null && openTrack.audioUrl.isNotBlank()) {
-                AppLog.d(TAG, "Alternativa abierta encontrada (${openTrack.source}) para $title")
+                AppLog.d(TAG, "Alternativa abierta encontrada (${openTrack.source})")
+                SourceChainConfig.recordSourceUsed(SourceChainConfig.detectSourceForUrl(openTrack.audioUrl, openTrack.source))
                 return openTrack.audioUrl
             }
         } catch (e: Exception) {
             AppLog.w(TAG, "No se pudo buscar alternativa abierta (Audius/Archive): ${e.message}")
         }
 
-        // 2. Last resort: official Deezer 30s preview
+        // 2. ccMixter (MP3 completo Creative Commons, requiere Referer manejado en performDownload)
         try {
-            val q = "$artist $title".trim()
-            val encoded = URLEncoder.encode(q, "UTF-8")
-            val urlStr = "https://api.deezer.com/search?q=$encoded&limit=1"
-            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 4000
-                readTimeout = 4000
-                requestMethod = "GET"
-                setRequestProperty("User-Agent", "Mozilla/5.0")
-            }
-            if (conn.responseCode == 200) {
-                val root = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-                val data = root.optJSONArray("data")
-                if (data != null && data.length() > 0) {
-                    val preview = data.getJSONObject(0).optString("preview", "")
-                    if (preview.isNotBlank()) return preview
+            if (SourceChainConfig.isEnabled("ccMixter") && !SourceChainConfig.isInCooldown("ccMixter")) {
+                val ccTrack = ccMixterRepo.searchTracks("$artist $title", limit = 3)
+                    .firstOrNull { it.isDownloadable && it.audioUrl.isNotBlank() }
+                if (ccTrack != null) {
+                    AppLog.d(TAG, "Alternativa ccMixter encontrada")
+                    SourceChainConfig.recordSourceUsed("ccMixter")
+                    return ccTrack.audioUrl
                 }
+            }
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo buscar alternativa en ccMixter: ${e.message}")
+        }
+
+        // 3. Último recurso: preview oficial de Deezer (30s) vía DeezerFallbackRepository
+        try {
+            val preview = deezerRepo.fetchFreshPreview(artist, title)
+            if (!preview.isNullOrBlank()) {
+                SourceChainConfig.recordSourceUsed("Deezer")
+                return preview
             }
         } catch (e: Exception) {
             AppLog.w(TAG, "No se pudo buscar una URL de audio alternativa en Deezer", e)
@@ -1211,6 +1243,9 @@ class DownloadEngine(
                 setRequestProperty("Accept-Language", "en-US,en;q=0.9")
                 setRequestProperty("Accept-Encoding", "identity;q=1, *;q=0")
                 setRequestProperty("Connection", "keep-alive")
+                CcMixterRepository.requestHeadersFor(currentUrl).forEach { (header, value) ->
+                    setRequestProperty(header, value)
+                }
                 if (useRangeHeader) {
                     setRequestProperty("Range", "bytes=0-")
                 }

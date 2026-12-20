@@ -1,0 +1,256 @@
+package com.auraplayer
+
+import com.auraplayer.data.repository.AuthGateway
+import com.auraplayer.data.repository.AuthUser
+import com.auraplayer.data.repository.UserManager
+import com.auraplayer.data.repository.UserStore
+import com.auraplayer.util.CreatorConfig
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private class InMemoryUserStore : UserStore {
+    private val strings = mutableMapOf<String, String>()
+    private val longs = mutableMapOf<String, Long>()
+    var legacyCleared = false
+
+    override fun getString(key: String): String? = strings[key]
+    override fun putString(key: String, value: String) { strings[key] = value }
+    override fun getLong(key: String, defaultValue: Long): Long = longs[key] ?: defaultValue
+    override fun putLong(key: String, value: Long) { longs[key] = value }
+    override fun remove(key: String) { strings.remove(key); longs.remove(key) }
+    override fun clearLegacyAuthData() { legacyCleared = true }
+}
+
+private class FakeAuthGateway : AuthGateway {
+    private data class Account(val password: String, var user: AuthUser)
+
+    private val listeners = mutableListOf<(AuthUser?) -> Unit>()
+    private val accounts = mutableMapOf<String, Account>()
+    private var active: AuthUser? = null
+    private var anonymousCounter = 0
+
+    var verificationsSent = 0
+    var resetEmails = mutableListOf<String>()
+    var updateDisplayNameCalls = 0
+
+    override val currentUser: AuthUser?
+        get() = active
+
+    override fun addAuthStateListener(listener: (AuthUser?) -> Unit) {
+        listeners += listener
+    }
+
+    private fun publish(user: AuthUser?) {
+        active = user
+        listeners.forEach { it(user) }
+    }
+
+    private fun normalize(email: String) = email.trim().lowercase()
+
+    override suspend fun signInWithEmail(email: String, password: String): AuthUser {
+        val account = accounts[normalize(email)] ?: throw IllegalStateException("No existe una cuenta con este correo")
+        if (account.password != password) throw IllegalStateException("Correo o contraseña incorrectos")
+        publish(account.user)
+        return account.user
+    }
+
+    override suspend fun createUserWithEmail(email: String, password: String): AuthUser {
+        val key = normalize(email)
+        if (accounts.containsKey(key)) throw IllegalStateException("Este correo ya está registrado")
+        val user = AuthUser(
+            uid = "uid_$key",
+            email = email.trim(),
+            displayName = null,
+            isEmailVerified = false,
+            isAnonymous = false
+        )
+        accounts[key] = Account(password, user)
+        publish(user)
+        return user
+    }
+
+    override suspend fun signInAnonymously(): AuthUser {
+        anonymousCounter++
+        val guest = AuthUser(
+            uid = "anon_$anonymousCounter",
+            email = null,
+            displayName = null,
+            isEmailVerified = false,
+            isAnonymous = true
+        )
+        publish(guest)
+        return guest
+    }
+
+    override fun signOut() {
+        publish(null)
+    }
+
+    override suspend fun sendEmailVerification() {
+        verificationsSent++
+    }
+
+    override suspend fun sendPasswordResetEmail(email: String) {
+        resetEmails += email
+    }
+
+    override suspend fun updateDisplayName(name: String) {
+        updateDisplayNameCalls++
+        val current = active ?: return
+        val updated = current.copy(displayName = name)
+        active = updated
+        accounts[normalize(current.email ?: "")]?.user = updated
+    }
+
+    override suspend fun reloadCurrentUser(): AuthUser? = active
+
+    /** Simula que el usuario pulsó el enlace del correo (sin notificar al listener). */
+    fun markActiveEmailVerified() {
+        val current = active ?: return
+        val updated = current.copy(isEmailVerified = true)
+        active = updated
+        accounts[normalize(current.email ?: "")]?.user = updated
+    }
+}
+
+class UserManagerAuthTest {
+
+    @Test
+    fun creatorOnlyAfterVerifiedEmailAndAntiSpoofName() = runBlocking {
+        val auth = FakeAuthGateway()
+        val store = InMemoryUserStore()
+        val manager = UserManager(store = store, auth = auth)
+
+        assertTrue(store.legacyCleared)
+        assertNull(manager.currentUser)
+
+        val register = manager.register("David", CreatorConfig.CREATOR_EMAIL, "Password123")
+        val registered = register.getOrThrow()
+        assertFalse(registered.isEmailVerified)
+        assertFalse(registered.isCreator)
+        assertNotEquals("Creador Oficial", registered.name)
+        assertEquals("David", registered.name)
+        assertEquals(1, auth.verificationsSent)
+
+        // Aún sin verificar no obtiene el rango de creador.
+        manager.refreshUser().getOrThrow()
+        assertFalse(manager.currentUser!!.isCreator)
+
+        // Tras verificar el correo y refrescar, obtiene apodo e insignia de creador.
+        auth.markActiveEmailVerified()
+        val refreshed = manager.refreshUser().getOrThrow()
+        assertTrue(refreshed.isEmailVerified)
+        assertTrue(refreshed.isCreator)
+        assertEquals("Creador Oficial", refreshed.name)
+
+        // Cerrar sesión y volver a entrar conserva el estado verificado del proveedor.
+        manager.logout()
+        assertNull(manager.currentUser)
+
+        val login = manager.login(CreatorConfig.CREATOR_EMAIL, "Password123").getOrThrow()
+        assertTrue(login.isCreator)
+        assertEquals("Creador Oficial", login.name)
+    }
+
+    @Test
+    fun registerLoginAndSignOutRoundTrip() = runBlocking {
+        val auth = FakeAuthGateway()
+        val store = InMemoryUserStore()
+        val manager = UserManager(store = store, auth = auth)
+
+        val email = "melomano@example.com"
+        val created = manager.register("Melómano", email, "secret123", "🎧").getOrThrow()
+        assertNotNull(created)
+        assertEquals("Melómano", created.name)
+        assertEquals(email, created.email)
+        assertFalse(created.isCreator)
+        assertFalse(created.isGuest)
+
+        manager.logout()
+        assertNull(manager.currentUser)
+        assertFalse(manager.isLoggedIn)
+
+        val loggedIn = manager.login("  $email ", "secret123").getOrThrow()
+        assertEquals("Melómano", loggedIn.name)
+        assertTrue(manager.isLoggedIn)
+        assertTrue(auth.resetEmails.isEmpty())
+
+        val badLogin = manager.login(email, "wrong-password")
+        assertTrue(badLogin.isFailure)
+
+        manager.logout()
+        assertNull(manager.currentUser)
+    }
+
+    @Test
+    fun nonCreatorCannotSpoofCreatorNameOrRank() = runBlocking {
+        val auth = FakeAuthGateway()
+        val manager = UserManager(store = InMemoryUserStore(), auth = auth)
+
+        val created = manager.register("Creador Oficial", "fan@example.com", "secret123").getOrThrow()
+        assertFalse(created.isCreator)
+        assertNotEquals("Creador Oficial", created.name)
+        assertEquals("fan", created.name)
+
+        // Aunque el proveedor permita cambiar el displayName, nunca concede creador.
+        val updated = manager.updateProfile("Creador Oficial", "🎧").getOrThrow()
+        assertFalse(updated.isCreator)
+        assertNotEquals("Creador Oficial", updated.name)
+
+        // Correo parecido al del creador tampoco concede el rango.
+        manager.logout()
+        val nearMiss = manager.register("Casi", "davidchaparro7801@gmail.com", "secret123").getOrThrow()
+        auth.markActiveEmailVerified()
+        val verifiedNear = manager.refreshUser().getOrThrow()
+        assertTrue(verifiedNear.isEmailVerified)
+        assertFalse(verifiedNear.isCreator)
+        assertNotEquals("Creador Oficial", verifiedNear.name)
+    }
+
+    @Test
+    fun unverifiedCreatorEmailKeepsCreatorBadgeOff() = runBlocking {
+        val auth = FakeAuthGateway()
+        val manager = UserManager(store = InMemoryUserStore(), auth = auth)
+
+        val created = manager.register("Creador Oficial", CreatorConfig.CREATOR_EMAIL, "secret123").getOrThrow()
+        assertFalse(created.isEmailVerified)
+        assertFalse(created.isCreator)
+        assertNotEquals("Creador Oficial", created.name)
+    }
+
+    @Test
+    fun anonymousGuestLoginNeedsNoPasswordAndGetsNoCreatorStatus() = runBlocking {
+        val auth = FakeAuthGateway()
+        val manager = UserManager(store = InMemoryUserStore(), auth = auth)
+
+        val guest = manager.guestLogin().getOrThrow()
+        assertTrue(guest.isGuest)
+        assertTrue(guest.isCreator.not())
+        assertEquals("Melómano Invitado", guest.name)
+        assertEquals("", guest.email)
+        assertFalse(guest.isEmailVerified)
+
+        manager.logout()
+        assertNull(manager.currentUser)
+    }
+
+    @Test
+    fun passwordResetAndVerificationResendDelegateToGateway() = runBlocking {
+        val auth = FakeAuthGateway()
+        val manager = UserManager(store = InMemoryUserStore(), auth = auth)
+
+        assertTrue(manager.resetPassword("fan@example.com").isSuccess)
+        assertEquals(listOf("fan@example.com"), auth.resetEmails)
+        assertTrue(manager.resetPassword("no-es-correo").isFailure)
+
+        manager.register("Fan", "fan@example.com", "secret123").getOrThrow()
+        assertTrue(manager.resendVerificationEmail().isSuccess)
+        assertTrue(auth.verificationsSent >= 2)
+    }
+}

@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    // TODO_FIREBASE: reemplaza app/google-services.json por el archivo real de Firebase Console.
+    alias(libs.plugins.google.services)
 }
 
 android {
@@ -72,6 +74,9 @@ android {
         compose = true
         buildConfig = true
     }
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {
@@ -116,7 +121,12 @@ dependencies {
     // Storage Access Framework (SAF) DocumentFile for Android 11+ WhatsApp Statuses
     implementation("androidx.documentfile:documentfile:1.0.1")
 
+    // Firebase Authentication (email/password, anonymous guest, verification, reset)
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    implementation("com.google.firebase:firebase-auth")
+
     // Unit Testing
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
 }

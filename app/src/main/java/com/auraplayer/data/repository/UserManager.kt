@@ -2,16 +2,26 @@ package com.auraplayer.data.repository
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.util.Patterns
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.auraplayer.util.AppLog
+import com.auraplayer.util.CreatorConfig
+import com.google.firebase.FirebaseException
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthException
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.UserProfileChangeRequest
+import com.google.android.gms.tasks.Task
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 data class UserProfile(
     val email: String,
@@ -20,17 +30,188 @@ data class UserProfile(
     val memberTier: String = "DaVE VIP Melómano",
     val memberSince: String = "Septiembre 2026",
     val isGuest: Boolean = false,
-    val lastSyncTime: Long = 0L
+    val lastSyncTime: Long = 0L,
+    val uid: String = "",
+    val isEmailVerified: Boolean = false,
+    val isCreator: Boolean = false
 )
 
-class UserManager(private val context: Context) {
+/** Representación mínima e independiente de Android/Firebase del usuario autenticado. */
+data class AuthUser(
+    val uid: String,
+    val email: String?,
+    val displayName: String?,
+    val isEmailVerified: Boolean,
+    val isAnonymous: Boolean
+)
 
-    companion object {
-        private const val TAG = "UserManager"
+/** Contrato de autenticación para permitir pruebas unitarias sin Firebase real. */
+interface AuthGateway {
+    val currentUser: AuthUser?
+    fun addAuthStateListener(listener: (AuthUser?) -> Unit)
+    suspend fun signInWithEmail(email: String, password: String): AuthUser
+    suspend fun createUserWithEmail(email: String, password: String): AuthUser
+    suspend fun signInAnonymously(): AuthUser
+    fun signOut()
+    suspend fun sendEmailVerification()
+    suspend fun sendPasswordResetEmail(email: String)
+    suspend fun updateDisplayName(name: String)
+    suspend fun reloadCurrentUser(): AuthUser?
+}
+
+/** Implementación real de autenticación con Firebase Auth. */
+class FirebaseAuthGateway(
+    private val auth: FirebaseAuth = FirebaseAuth.getInstance()
+) : AuthGateway {
+
+    override val currentUser: AuthUser?
+        get() = auth.currentUser?.toAuthUser()
+
+    override fun addAuthStateListener(listener: (AuthUser?) -> Unit) {
+        auth.addAuthStateListener { firebaseAuth -> listener(firebaseAuth.currentUser?.toAuthUser()) }
     }
 
-    private val authPrefs: SharedPreferences = context.getSharedPreferences("dave_user_auth", Context.MODE_PRIVATE)
-    private val cloudBackupPrefs: SharedPreferences = context.getSharedPreferences("dave_cloud_sync", Context.MODE_PRIVATE)
+    override suspend fun signInWithEmail(email: String, password: String): AuthUser {
+        val result = auth.signInWithEmailAndPassword(email, password).awaitTask()
+        return result.user?.toAuthUser() ?: throw IllegalStateException("No se pudo iniciar sesión")
+    }
+
+    override suspend fun createUserWithEmail(email: String, password: String): AuthUser {
+        val result = auth.createUserWithEmailAndPassword(email, password).awaitTask()
+        return result.user?.toAuthUser() ?: throw IllegalStateException("No se pudo crear la cuenta")
+    }
+
+    override suspend fun signInAnonymously(): AuthUser {
+        val result = auth.signInAnonymously().awaitTask()
+        return result.user?.toAuthUser() ?: throw IllegalStateException("No se pudo iniciar como invitado")
+    }
+
+    override fun signOut() {
+        auth.signOut()
+    }
+
+    override suspend fun sendEmailVerification() {
+        val user = auth.currentUser ?: throw IllegalStateException("No hay sesión activa")
+        user.sendEmailVerification().awaitTask()
+    }
+
+    override suspend fun sendPasswordResetEmail(email: String) {
+        auth.sendPasswordResetEmail(email).awaitTask()
+    }
+
+    override suspend fun updateDisplayName(name: String) {
+        val user = auth.currentUser ?: return
+        val request = UserProfileChangeRequest.Builder().setDisplayName(name).build()
+        user.updateProfile(request).awaitTask()
+    }
+
+    override suspend fun reloadCurrentUser(): AuthUser? {
+        val user = auth.currentUser ?: return null
+        user.reload().awaitTask()
+        return auth.currentUser?.toAuthUser()
+    }
+
+    private fun FirebaseUser.toAuthUser(): AuthUser = AuthUser(
+        uid = uid,
+        email = email,
+        displayName = displayName,
+        isEmailVerified = isEmailVerified,
+        isAnonymous = isAnonymous
+    )
+}
+
+private suspend fun <T> Task<T>.awaitTask(): T = suspendCancellableCoroutine { cont ->
+    addOnCompleteListener { task ->
+        if (task.isSuccessful) {
+            cont.resume(task.result)
+        } else {
+            cont.resumeWithException(task.exception ?: IllegalStateException("Error de autenticación"))
+        }
+    }
+}
+
+/** Persistencia local de metadatos no sensibles (avatar, antigüedad, respaldo simulado). */
+interface UserStore {
+    fun getString(key: String): String?
+    fun putString(key: String, value: String)
+    fun getLong(key: String, defaultValue: Long): Long
+    fun putLong(key: String, value: Long)
+    fun remove(key: String)
+    fun clearLegacyAuthData()
+}
+
+class SharedPrefsUserStore(context: Context) : UserStore {
+    private val appContext = context.applicationContext
+    private val prefs: SharedPreferences =
+        appContext.getSharedPreferences("dave_user_profile_v2", Context.MODE_PRIVATE)
+
+    init {
+        clearLegacyAuthData()
+    }
+
+    override fun getString(key: String): String? = prefs.getString(key, null)
+
+    override fun putString(key: String, value: String) {
+        prefs.edit().putString(key, value).apply()
+    }
+
+    override fun getLong(key: String, defaultValue: Long): Long = prefs.getLong(key, defaultValue)
+
+    override fun putLong(key: String, value: Long) {
+        prefs.edit().putLong(key, value).apply()
+    }
+
+    override fun remove(key: String) {
+        prefs.edit().remove(key).apply()
+    }
+
+    override fun clearLegacyAuthData() {
+        // Elimina contraseñas en texto plano y sesiones del esquema SharedPreferences anterior.
+        val legacy = appContext.getSharedPreferences("dave_user_auth", Context.MODE_PRIVATE)
+        if (legacy.all.isNotEmpty()) {
+            legacy.edit().clear().apply()
+        }
+    }
+}
+
+class UserManager(
+    private val store: UserStore,
+    private val auth: AuthGateway
+) {
+    companion object {
+        private const val TAG = "UserManager"
+        private const val CREATOR_DISPLAY_NAME = "Creador Oficial"
+        private const val GUEST_DISPLAY_NAME = "Melómano Invitado"
+        private val EMAIL_REGEX = Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
+
+        fun friendlyAuthError(error: Throwable): String {
+            val code = (error as? FirebaseAuthException)?.errorCode
+            val rawMessage = error.message.orEmpty()
+            return when {
+                code == "ERROR_INVALID_EMAIL" -> "Ingresa un correo electrónico válido"
+                code == "ERROR_WRONG_PASSWORD" || code == "ERROR_INVALID_CREDENTIAL" -> "Correo o contraseña incorrectos"
+                code == "ERROR_USER_NOT_FOUND" -> "No existe una cuenta con este correo"
+                code == "ERROR_EMAIL_ALREADY_IN_USE" -> "Este correo ya está registrado"
+                code == "ERROR_WEAK_PASSWORD" -> "La contraseña es demasiado débil (mínimo 6 caracteres)"
+                code == "ERROR_TOO_MANY_REQUESTS" -> "Demasiados intentos. Espera un momento e inténtalo de nuevo"
+                code == "ERROR_NETWORK_REQUEST_FAILED" -> "Sin conexión. Verifica tu internet e inténtalo de nuevo"
+                code == "ERROR_USER_DISABLED" -> "Esta cuenta está deshabilitada"
+                code == "ERROR_OPERATION_NOT_ALLOWED" -> "El método de acceso no está habilitado en Firebase Console"
+                rawMessage.contains("API key not valid", ignoreCase = true) ||
+                    rawMessage.contains("api-key-not-valid", ignoreCase = true) ||
+                    code == "ERROR_INVALID_API_KEY" ->
+                    "Firebase no está configurado correctamente. Reemplaza google-services.json con el real."
+                error is FirebaseException && rawMessage.isNotBlank() -> rawMessage
+                error.localizedMessage?.isNotBlank() == true -> error.localizedMessage!!
+                else -> "Error de autenticación"
+            }
+        }
+    }
+
+    constructor(context: Context) : this(
+        store = SharedPrefsUserStore(context.applicationContext),
+        auth = FirebaseAuthGateway()
+    )
 
     var currentUser by mutableStateOf<UserProfile?>(null)
         private set
@@ -39,170 +220,211 @@ class UserManager(private val context: Context) {
         get() = currentUser != null
 
     init {
-        loadSavedUser()
+        // Limpia cualquier rastro del esquema anterior (contraseñas en texto plano).
+        store.clearLegacyAuthData()
+        auth.addAuthStateListener { authUser -> applyAuthUser(authUser) }
+        applyAuthUser(auth.currentUser)
     }
 
-    private fun loadSavedUser() {
-        val email = authPrefs.getString("user_email", null)
-        if (email != null) {
-            val name = authPrefs.getString("user_name", "Melómano") ?: "Melómano"
-            val emoji = authPrefs.getString("user_emoji", "🎧") ?: "🎧"
-            val tier = authPrefs.getString("user_tier", "DaVE VIP Melómano") ?: "DaVE VIP Melómano"
-            val since = authPrefs.getString("user_since", "Septiembre 2026") ?: "Septiembre 2026"
-            val isGuest = authPrefs.getBoolean("user_is_guest", false)
-            val syncTime = cloudBackupPrefs.getLong("sync_time_${email.hashCode()}", 0L)
-
-            currentUser = UserProfile(
-                email = email,
-                name = name,
-                avatarEmoji = emoji,
-                memberTier = tier,
-                memberSince = since,
-                isGuest = isGuest,
-                lastSyncTime = syncTime
-            )
+    private fun applyAuthUser(authUser: AuthUser?) {
+        if (authUser == null) {
+            currentUser = null
+            return
         }
-    }
-
-    fun login(email: String, password: String):Result<UserProfile> {
-        val cleanEmail = email.trim()
-        if (cleanEmail.isEmpty() || !Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
-            return Result.failure(IllegalArgumentException("Ingresa un correo electrónico válido"))
-        }
-        if (password.length < 4) {
-            return Result.failure(IllegalArgumentException("La contraseña debe tener al menos 4 caracteres"))
-        }
-
-        // Check if user was previously registered or create account seamlessly
-        val registeredPassword = authPrefs.getString("pwd_${cleanEmail.lowercase()}", null)
-        val name = if (registeredPassword != null) {
-            if (registeredPassword != password) {
-                return Result.failure(IllegalArgumentException("Contraseña incorrecta"))
-            }
-            authPrefs.getString("name_${cleanEmail.lowercase()}", cleanEmail.substringBefore("@").replaceFirstChar { it.uppercase() }) ?: "Melómano"
+        val isGuest = authUser.isAnonymous
+        val verifiedEmail = if (!isGuest && authUser.isEmailVerified) {
+            authUser.email?.trim()?.takeIf { it.isNotBlank() }
         } else {
-            // First time login with this email -> create profile
-            val defaultName = cleanEmail.substringBefore("@").replaceFirstChar { it.uppercase() }
-            authPrefs.edit()
-                .putString("pwd_${cleanEmail.lowercase()}", password)
-                .putString("name_${cleanEmail.lowercase()}", defaultName)
-                .apply()
-            defaultName
+            null
         }
+        val isCreator = CreatorConfig.isCreator(verifiedEmail)
+        // Logging seguro: solo booleanos, nunca el correo ni el nombre.
+        runCatching { AppLog.d(TAG, "Sesión actualizada: invitado=$isGuest, verificado=${authUser.isEmailVerified}, isCreator=$isCreator") }
 
-        val emoji = authPrefs.getString("emoji_${cleanEmail.lowercase()}", "👑") ?: "👑"
-        val currentDate = SimpleDateFormat("MMMM yyyy", Locale("es", "ES")).format(Date()).replaceFirstChar { it.uppercase() }
+        val key = accountKey(authUser.uid, authUser.email)
+        val since = store.getString("since_$key") ?: formatCurrentMonth().also {
+            store.putString("since_$key", it)
+        }
+        val emoji = store.getString("emoji_$key") ?: if (isGuest) "🎵" else "🎧"
+        val rawDisplayName = authUser.displayName?.trim()?.takeIf { it.isNotBlank() }
+        val safeNonCreatorName = rawDisplayName?.takeUnless {
+            it.equals(CREATOR_DISPLAY_NAME, ignoreCase = true)
+        }
+        val displayName = when {
+            isCreator -> CREATOR_DISPLAY_NAME
+            isGuest -> GUEST_DISPLAY_NAME
+            else -> safeNonCreatorName
+                ?: authUser.email?.substringBefore("@")?.trim()?.takeIf { it.isNotBlank() }
+                ?: "Melómano"
+        }
+        val syncTime = store.getLong("sync_time_$key", 0L)
 
-        val profile = UserProfile(
-            email = cleanEmail,
-            name = name,
+        currentUser = UserProfile(
+            email = if (isGuest) "" else authUser.email.orEmpty(),
+            name = displayName,
             avatarEmoji = emoji,
-            memberTier = "DaVE VIP Melómano",
-            memberSince = currentDate,
-            isGuest = false,
-            lastSyncTime = cloudBackupPrefs.getLong("sync_time_${cleanEmail.hashCode()}", System.currentTimeMillis())
+            memberTier = if (isGuest) "Pase de Invitado" else "DaVE VIP Melómano",
+            memberSince = since,
+            isGuest = isGuest,
+            lastSyncTime = syncTime,
+            uid = authUser.uid,
+            isEmailVerified = authUser.isEmailVerified && !isGuest,
+            isCreator = isCreator
         )
-
-        saveSession(profile)
-        currentUser = profile
-        return Result.success(profile)
     }
 
-    fun register(name: String, email: String, password: String, emoji: String = "🎧"): Result<UserProfile> {
+    private fun accountKey(uid: String, email: String?): String =
+        uid.ifBlank { email.orEmpty().trim().lowercase().hashCode().toString() }
+
+    private fun formatCurrentMonth(): String {
+        val raw = SimpleDateFormat("MMMM yyyy", Locale("es", "ES")).format(Date())
+        return raw.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("es", "ES")) else it.toString() }
+    }
+
+    private fun validateEmail(email: String): String? {
+        if (email.isBlank() || !EMAIL_REGEX.matches(email)) {
+            return "Ingresa un correo electrónico válido"
+        }
+        return null
+    }
+
+    private fun validatePassword(password: String): String? {
+        if (password.length < 6) return "La contraseña debe tener al menos 6 caracteres"
+        return null
+    }
+
+    suspend fun login(email: String, password: String): Result<UserProfile> {
+        val cleanEmail = email.trim()
+        validateEmail(cleanEmail)?.let { return Result.failure(IllegalArgumentException(it)) }
+        validatePassword(password)?.let { return Result.failure(IllegalArgumentException(it)) }
+        return try {
+            val signedIn = auth.signInWithEmail(cleanEmail, password)
+            val refreshed = runCatching { auth.reloadCurrentUser() }.getOrNull() ?: signedIn
+            applyAuthUser(refreshed)
+            Result.success(currentUser ?: error("No se pudo cargar el perfil"))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val message = friendlyAuthError(e)
+            runCatching { AppLog.w(TAG, "Fallo al iniciar sesión (${e.javaClass.simpleName})") }
+            Result.failure(IllegalStateException(message))
+        }
+    }
+
+    suspend fun register(name: String, email: String, password: String, emoji: String = "🎧"): Result<UserProfile> {
         val cleanName = name.trim()
         val cleanEmail = email.trim()
-
-        if (cleanName.isEmpty()) {
-            return Result.failure(IllegalArgumentException("Ingresa tu nombre o apodo"))
+        if (cleanName.isEmpty()) return Result.failure(IllegalArgumentException("Ingresa tu nombre o apodo"))
+        validateEmail(cleanEmail)?.let { return Result.failure(IllegalArgumentException(it)) }
+        validatePassword(password)?.let { return Result.failure(IllegalArgumentException(it)) }
+        return try {
+            val created = auth.createUserWithEmail(cleanEmail, password)
+            auth.updateDisplayName(cleanName)
+            val key = accountKey(created.uid, created.email)
+            store.putString("emoji_$key", emoji)
+            store.putString("since_$key", formatCurrentMonth())
+            runCatching { auth.sendEmailVerification() }
+            val refreshed = runCatching { auth.reloadCurrentUser() }.getOrNull()
+                ?: auth.currentUser
+                ?: created.copy(displayName = cleanName)
+            applyAuthUser(refreshed)
+            Result.success(currentUser ?: error("No se pudo cargar el perfil"))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val message = friendlyAuthError(e)
+            runCatching { AppLog.w(TAG, "Fallo al registrar cuenta (${e.javaClass.simpleName})") }
+            Result.failure(IllegalStateException(message))
         }
-        if (cleanEmail.isEmpty() || !Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
-            return Result.failure(IllegalArgumentException("Ingresa un correo electrónico válido"))
-        }
-        if (password.length < 4) {
-            return Result.failure(IllegalArgumentException("La contraseña debe tener al menos 4 caracteres"))
-        }
-
-        authPrefs.edit()
-            .putString("pwd_${cleanEmail.lowercase()}", password)
-            .putString("name_${cleanEmail.lowercase()}", cleanName)
-            .putString("emoji_${cleanEmail.lowercase()}", emoji)
-            .apply()
-
-        val currentDate = SimpleDateFormat("MMMM yyyy", Locale("es", "ES")).format(Date()).replaceFirstChar { it.uppercase() }
-
-        val profile = UserProfile(
-            email = cleanEmail,
-            name = cleanName,
-            avatarEmoji = emoji,
-            memberTier = "DaVE VIP Melómano",
-            memberSince = currentDate,
-            isGuest = false,
-            lastSyncTime = System.currentTimeMillis()
-        )
-
-        saveSession(profile)
-        currentUser = profile
-        return Result.success(profile)
     }
 
-    fun guestLogin(): UserProfile {
-        val profile = UserProfile(
-            email = "invitado@daveplayer.app",
-            name = "Melómano Invitado",
-            avatarEmoji = "🎵",
-            memberTier = "Pase de Invitado",
-            memberSince = "Sesión Activa",
-            isGuest = true,
-            lastSyncTime = 0L
-        )
-        saveSession(profile)
-        currentUser = profile
-        return profile
+    /** Invitado anónimo real de Firebase Auth (sin correo ni contraseña). */
+    suspend fun guestLogin(): Result<UserProfile> {
+        return try {
+            val anonymous = auth.signInAnonymously()
+            applyAuthUser(anonymous)
+            Result.success(currentUser ?: error("No se pudo iniciar como invitado"))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val message = friendlyAuthError(e)
+            runCatching { AppLog.w(TAG, "Fallo al iniciar como invitado (${e.javaClass.simpleName})") }
+            Result.failure(IllegalStateException(message))
+        }
     }
 
-    fun updateProfile(name: String, avatarEmoji: String) {
-        val user = currentUser ?: return
-        val updated = user.copy(name = name, avatarEmoji = avatarEmoji)
-        authPrefs.edit()
-            .putString("name_${user.email.lowercase()}", name)
-            .putString("emoji_${user.email.lowercase()}", avatarEmoji)
-            .apply()
-        saveSession(updated)
-        currentUser = updated
+    suspend fun resetPassword(email: String): Result<Unit> {
+        val cleanEmail = email.trim()
+        validateEmail(cleanEmail)?.let { return Result.failure(IllegalArgumentException(it)) }
+        return try {
+            auth.sendPasswordResetEmail(cleanEmail)
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val message = friendlyAuthError(e)
+            runCatching { AppLog.w(TAG, "Fallo al enviar restablecimiento de contraseña (${e.javaClass.simpleName})") }
+            Result.failure(IllegalStateException(message))
+        }
+    }
+
+    suspend fun resendVerificationEmail(): Result<Unit> {
+        val user = currentUser ?: return Result.failure(IllegalStateException("No hay sesión activa"))
+        if (user.isGuest) return Result.failure(IllegalStateException("Los invitados no tienen correo que verificar"))
+        if (user.isEmailVerified) return Result.success(Unit)
+        return try {
+            auth.sendEmailVerification()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val message = friendlyAuthError(e)
+            runCatching { AppLog.w(TAG, "Fallo al reenviar verificación (${e.javaClass.simpleName})") }
+            Result.failure(IllegalStateException(message))
+        }
+    }
+
+    /** Recarga el usuario desde Firebase para reflejar la verificación de correo. */
+    suspend fun refreshUser(): Result<UserProfile> {
+        if (currentUser == null) return Result.failure(IllegalStateException("No hay sesión activa"))
+        return try {
+            val refreshed = auth.reloadCurrentUser()
+            applyAuthUser(refreshed)
+            val profile = currentUser
+            if (profile != null) Result.success(profile)
+            else Result.failure(IllegalStateException("La sesión expiró"))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val message = friendlyAuthError(e)
+            runCatching { AppLog.w(TAG, "Fallo al actualizar el usuario (${e.javaClass.simpleName})") }
+            Result.failure(IllegalStateException(message))
+        }
+    }
+
+    suspend fun updateProfile(name: String, avatarEmoji: String): Result<UserProfile> {
+        val user = currentUser ?: return Result.failure(IllegalStateException("No hay sesión activa"))
+        val key = accountKey(user.uid, user.email)
+        store.putString("emoji_$key", avatarEmoji)
+        if (!user.isGuest && name.isNotBlank()) {
+            runCatching { auth.updateDisplayName(name.trim()) }
+        }
+        return refreshUser()
     }
 
     fun logout() {
-        authPrefs.edit()
-            .remove("user_email")
-            .remove("user_name")
-            .remove("user_emoji")
-            .remove("user_tier")
-            .remove("user_since")
-            .remove("user_is_guest")
-            .apply()
+        auth.signOut()
         currentUser = null
     }
 
-    private fun saveSession(profile: UserProfile) {
-        authPrefs.edit()
-            .putString("user_email", profile.email)
-            .putString("user_name", profile.name)
-            .putString("user_emoji", profile.avatarEmoji)
-            .putString("user_tier", profile.memberTier)
-            .putString("user_since", profile.memberSince)
-            .putBoolean("user_is_guest", profile.isGuest)
-            .apply()
-    }
-
-    // --- Cloud Sync Simulation (Backup & Restore Favorites & Playlists) ---
+    // --- Respaldo local de favoritos y playlists (sincronización simulada) ---
 
     fun backupUserData(favoriteIds: Set<Long>, playlists: List<Playlist>): Boolean {
-        val email = currentUser?.email ?: return false
+        val user = currentUser ?: return false
+        val key = accountKey(user.uid, user.email)
         val now = System.currentTimeMillis()
-        val key = email.hashCode().toString()
 
         val favsArray = JSONArray(favoriteIds.toList())
-
         val playlistsArray = JSONArray()
         for (pl in playlists) {
             val plObj = JSONObject().apply {
@@ -213,23 +435,18 @@ class UserManager(private val context: Context) {
             playlistsArray.put(plObj)
         }
 
-        cloudBackupPrefs.edit()
-            .putString("favs_$key", favsArray.toString())
-            .putString("playlists_$key", playlistsArray.toString())
-            .putLong("sync_time_$key", now)
-            .apply()
-
-        currentUser = currentUser?.copy(lastSyncTime = now)
+        store.putString("favs_$key", favsArray.toString())
+        store.putString("playlists_$key", playlistsArray.toString())
+        store.putLong("sync_time_$key", now)
+        currentUser = user.copy(lastSyncTime = now)
         return true
     }
 
     fun restoreUserData(): Pair<Set<Long>, List<Playlist>>? {
-        val email = currentUser?.email ?: return null
-        val key = email.hashCode().toString()
-
-        val favsStr = cloudBackupPrefs.getString("favs_$key", null)
-        val playlistsStr = cloudBackupPrefs.getString("playlists_$key", null)
-
+        val user = currentUser ?: return null
+        val key = accountKey(user.uid, user.email)
+        val favsStr = store.getString("favs_$key")
+        val playlistsStr = store.getString("playlists_$key")
         if (favsStr == null && playlistsStr == null) return null
 
         val favSet = mutableSetOf<Long>()
@@ -239,7 +456,9 @@ class UserManager(private val context: Context) {
                 for (i in 0 until arr.length()) {
                     favSet.add(arr.getLong(i))
                 }
-            } catch (e: Exception) { AppLog.e(TAG, "No se pudo restaurar los favoritos del respaldo", e) }
+            } catch (e: Exception) {
+                runCatching { AppLog.e(TAG, "No se pudo restaurar los favoritos del respaldo", e) }
+            }
         }
 
         val plList = mutableListOf<Playlist>()
@@ -257,7 +476,9 @@ class UserManager(private val context: Context) {
                     }
                     plList.add(Playlist(id, name, songIds))
                 }
-            } catch (e: Exception) { AppLog.e(TAG, "No se pudo restaurar las listas del respaldo", e) }
+            } catch (e: Exception) {
+                runCatching { AppLog.e(TAG, "No se pudo restaurar las listas del respaldo", e) }
+            }
         }
 
         return Pair(favSet, plList)

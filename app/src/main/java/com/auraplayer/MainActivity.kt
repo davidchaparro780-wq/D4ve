@@ -562,6 +562,7 @@ fun AuraApp(
     val userManager = remember { com.auraplayer.data.repository.UserManager(context) }
     var showAuthDialog by remember { mutableStateOf(false) }
     var showProfileDialog by remember { mutableStateOf(false) }
+    var showCreatorPanel by remember { mutableStateOf(false) }
     var hasPromptedStartupAuth by remember { mutableStateOf(false) }
 
     var showStandByScreen by remember { mutableStateOf(false) }
@@ -1005,6 +1006,9 @@ fun AuraApp(
             }
             showSettingsScreen -> {
                 showSettingsScreen = false
+            }
+            showCreatorPanel -> {
+                showCreatorPanel = false
             }
             showCarModeScreen -> {
                 showCarModeScreen = false
@@ -1938,8 +1942,24 @@ fun AuraApp(
             favoritesManager = favoritesManager,
             playlistManager = playlistManager,
             totalPlaysCount = achievementManager.songsPlayed,
+            onOpenCreatorPanel = if (userManager.currentUser?.isCreator == true) {
+                { showCreatorPanel = true }
+            } else null,
             onDismiss = { showProfileDialog = false }
         )
+    }
+
+    // Panel del Creador: visible exclusivamente para la cuenta verificada del creador.
+    if (showCreatorPanel && userManager.currentUser?.isCreator == true) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showCreatorPanel = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            com.auraplayer.ui.screens.CreatorPanelScreen(
+                userManager = userManager,
+                onDismiss = { showCreatorPanel = false }
+            )
+        }
     }
 
     // Folder Shield & Filtro de Mensajería Dialog

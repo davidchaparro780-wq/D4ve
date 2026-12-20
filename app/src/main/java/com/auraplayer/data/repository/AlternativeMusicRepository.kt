@@ -169,6 +169,7 @@ class AlternativeMusicRepository {
     ): List<OnlineTrack> = withContext(Dispatchers.IO) {
         val trimmed = query.trim()
         if (trimmed.isBlank()) return@withContext emptyList()
+        if (!SourceChainConfig.isEnabled("Audius") || SourceChainConfig.isInCooldown("Audius")) return@withContext emptyList()
         var conn: HttpURLConnection? = null
         try {
             val encoded = URLEncoder.encode(trimmed, "UTF-8")
@@ -182,7 +183,9 @@ class AlternativeMusicRepository {
             }
             if (conn.responseCode == 200) {
                 val body = conn.inputStream.bufferedReader().use { it.readText() }
-                return@withContext parseAudiusTracks(body, requireDownloadable).take(limit)
+                val parsed = parseAudiusTracks(body, requireDownloadable).take(limit)
+                if (parsed.isNotEmpty()) SourceChainConfig.recordSourceUsed("Audius")
+                return@withContext parsed
             }
             AppLog.w(TAG, "Audius search respondió HTTP ${conn.responseCode} para query=$trimmed")
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -196,6 +199,7 @@ class AlternativeMusicRepository {
     }
 
     suspend fun getTrendingAudius(genre: String = "", limit: Int = 20): List<OnlineTrack> = withContext(Dispatchers.IO) {
+        if (!SourceChainConfig.isEnabled("Audius") || SourceChainConfig.isInCooldown("Audius")) return@withContext emptyList()
         var conn: HttpURLConnection? = null
         try {
             val genreParam = if (genre.isNotBlank() && !genre.equals("Trending", true) && !genre.equals("Todas", true)) {
@@ -211,7 +215,9 @@ class AlternativeMusicRepository {
             }
             if (conn.responseCode == 200) {
                 val body = conn.inputStream.bufferedReader().use { it.readText() }
-                return@withContext parseAudiusTracks(body).take(limit)
+                val parsed = parseAudiusTracks(body).take(limit)
+                if (parsed.isNotEmpty()) SourceChainConfig.recordSourceUsed("Audius")
+                return@withContext parsed
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -226,6 +232,7 @@ class AlternativeMusicRepository {
     suspend fun searchArchive(query: String, limit: Int = 6): List<OnlineTrack> = withContext(Dispatchers.IO) {
         val trimmed = query.trim()
         if (trimmed.isBlank()) return@withContext emptyList()
+        if (!SourceChainConfig.isEnabled("Archive") || SourceChainConfig.isInCooldown("Archive")) return@withContext emptyList()
         val results = mutableListOf<OnlineTrack>()
         var searchConn: HttpURLConnection? = null
         try {
@@ -291,6 +298,7 @@ class AlternativeMusicRepository {
         } finally {
             searchConn?.disconnect()
         }
+        if (results.isNotEmpty()) SourceChainConfig.recordSourceUsed("Archive")
         results
     }
 

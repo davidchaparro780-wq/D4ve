@@ -12,39 +12,131 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-class GlobalSearchService(
-    private val spotifyService: SpotifyMetadataService = SpotifyMetadataService(),
-    private val youtubeRepo: YouTubeMusicRepository = YouTubeMusicRepository(),
-    private val soulseekRepo: SoulseekRepository = SoulseekRepository.getInstance(),
-    private val altRepo: AlternativeMusicRepository = AlternativeMusicRepository()
+/** Proveedores de búsqueda inyectables para pruebas unitarias sin red. */
+internal data class SearchProviders(
+    val youtube: suspend (String) -> List<OnlineTrack> = { emptyList() },
+    val audius: suspend (String) -> List<OnlineTrack> = { emptyList() },
+    val archive: suspend (String) -> List<OnlineTrack> = { emptyList() },
+    val jamendo: suspend (String, Boolean) -> List<OnlineTrack> = { _, _ -> emptyList() },
+    val soulseek: suspend (String) -> List<OnlineTrack> = { emptyList() },
+    val ccMixter: suspend (String) -> List<OnlineTrack> = { emptyList() },
+    val ccMixterTrending: suspend (String) -> List<OnlineTrack> = { emptyList() },
+    val deezer: suspend (String) -> List<OnlineTrack> = { emptyList() },
+    val deezerCharts: suspend () -> List<OnlineTrack> = { emptyList() },
+    val deezerPreview: (String, String) -> String? = { _, _ -> null },
+    val sourceError: (String) -> String? = { null },
+    val youtubeBlockReason: () -> String? = { null }
+)
+
+class GlobalSearchService private constructor(
+    @Suppress("unused") private val spotifyService: SpotifyMetadataService?,
+    private val youtubeRepo: YouTubeMusicRepository?,
+    private val soulseekRepo: SoulseekRepository?,
+    private val altRepo: AlternativeMusicRepository?,
+    private val ccMixterRepo: CcMixterRepository?,
+    private val deezerRepo: DeezerFallbackRepository?,
+    private val overrideProviders: SearchProviders?
 ) {
+
+    constructor(
+        spotifyService: SpotifyMetadataService = SpotifyMetadataService(),
+        youtubeRepo: YouTubeMusicRepository = YouTubeMusicRepository(),
+        soulseekRepo: SoulseekRepository = SoulseekRepository.getInstance(),
+        altRepo: AlternativeMusicRepository = AlternativeMusicRepository(),
+        ccMixterRepo: CcMixterRepository = CcMixterRepository(),
+        deezerRepo: DeezerFallbackRepository = DeezerFallbackRepository()
+    ) : this(spotifyService, youtubeRepo, soulseekRepo, altRepo, ccMixterRepo, deezerRepo, null)
+
+    internal constructor(providers: SearchProviders) : this(null, null, null, null, null, null, providers)
 
     private val jamendoClientId = "3dce8b55"
     private val tag = "GlobalSearch"
     private val trendingCache = java.util.concurrent.ConcurrentHashMap<String, List<OnlineTrack>>()
 
+    private suspend fun searchYouTubeSource(query: String): List<OnlineTrack> =
+        overrideProviders?.youtube?.invoke(query) ?: youtubeRepo?.searchYouTube(query) ?: emptyList()
+
+    private suspend fun searchAudiusSource(query: String): List<OnlineTrack> =
+        overrideProviders?.audius?.invoke(query) ?: altRepo?.searchAudius(query, limit = 15) ?: emptyList()
+
+    private suspend fun searchArchiveSource(query: String): List<OnlineTrack> =
+        overrideProviders?.archive?.invoke(query) ?: altRepo?.searchArchive(query, limit = 5) ?: emptyList()
+
+    private suspend fun searchJamendoSource(query: String, isTrending: Boolean): List<OnlineTrack> =
+        overrideProviders?.jamendo?.invoke(query, isTrending) ?: queryJamendo(query, isTrending)
+
+    private suspend fun searchSoulseekSource(query: String): List<OnlineTrack> =
+        overrideProviders?.soulseek?.invoke(query) ?: soulseekRepo?.search(query) ?: emptyList()
+
+    private suspend fun searchCcMixterSource(query: String): List<OnlineTrack> =
+        overrideProviders?.ccMixter?.invoke(query) ?: ccMixterRepo?.searchTracks(query) ?: emptyList()
+
+    private suspend fun searchCcMixterTrending(genre: String): List<OnlineTrack> =
+        overrideProviders?.ccMixterTrending?.invoke(genre) ?: ccMixterRepo?.getTrending(genre) ?: emptyList()
+
+    private suspend fun searchDeezerSource(query: String): List<OnlineTrack> =
+        overrideProviders?.deezer?.invoke(query) ?: deezerRepo?.searchTracks(query) ?: emptyList()
+
+    private suspend fun searchDeezerChartsSource(): List<OnlineTrack> =
+        overrideProviders?.deezerCharts?.invoke() ?: deezerRepo?.getCharts(30) ?: emptyList()
+
+    private fun deezerPreviewSource(artist: String, title: String): String? =
+        overrideProviders?.deezerPreview?.invoke(artist, title) ?: deezerRepo?.fetchFreshPreview(artist, title)
+
+    private fun sourceErrorFor(source: String): String? =
+        overrideProviders?.sourceError?.invoke(source) ?: when (source) {
+            "ccMixter" -> ccMixterRepo?.lastError
+            "Deezer" -> deezerRepo?.lastError
+            else -> null
+        }
+
+    private fun youtubeBlockReason(): String? =
+        overrideProviders?.youtubeBlockReason?.invoke() ?: youtubeRepo?.lastBlockReason
+
+    private fun ensureSourceEnabled(selectedSource: String) {
+        if (selectedSource == "Todas") return
+        if (!SourceChainConfig.isEnabled(selectedSource)) {
+            throw java.io.IOException("La fuente $selectedSource está desactivada desde el Panel del Creador.")
+        }
+    }
+
     suspend fun searchOrExtract(input: String, selectedSource: String = "Todas"): List<OnlineTrack> = withContext(Dispatchers.IO) {
         val trimmed = input.trim()
         if (trimmed.isBlank()) return@withContext emptyList()
-        if (selectedSource == "Soulseek") return@withContext soulseekRepo.search(trimmed)
-        if (selectedSource == "Audius") return@withContext altRepo.searchAudius(trimmed)
-        if (selectedSource == "Archive") return@withContext altRepo.searchArchive(trimmed)
+        ensureSourceEnabled(selectedSource)
+        if (selectedSource == "Soulseek") {
+            if (!SourceChainConfig.isEnabled("Soulseek")) throw java.io.IOException("La fuente Soulseek está desactivada desde el Panel del Creador.")
+            return@withContext searchSoulseekSource(trimmed)
+        }
+        if (selectedSource == "Audius") {
+            return@withContext SourceChainConfig.dedupeAndRank(searchAudiusSource(trimmed), trimmed)
+        }
+        if (selectedSource == "Archive") {
+            return@withContext SourceChainConfig.dedupeAndRank(searchArchiveSource(trimmed), trimmed)
+        }
+        if (selectedSource == "ccMixter") return@withContext searchFederated(trimmed, selectedSource)
         if (isUrl(trimmed)) return@withContext extractFromUrl(trimmed)
         searchFederated(trimmed, selectedSource)
     }
 
     suspend fun getTrending(genre: String = "Trending", selectedSource: String = "Todas"): List<OnlineTrack> = withContext(Dispatchers.IO) {
         if (selectedSource == "Soulseek") return@withContext emptyList()
+        val trendingQuery = if (genre.isBlank() || genre.equals("Trending", true) || genre.equals("Todas", true)) "" else genre
         if (selectedSource == "Audius") {
-            val audiusTrending = altRepo.getTrendingAudius(genre)
-            return@withContext if (audiusTrending.isNotEmpty()) audiusTrending else getRealFallbackCatalog()
+            if (!SourceChainConfig.isEnabled("Audius")) return@withContext emptyList()
+            val audiusTrending = overrideProviders?.audius?.invoke(genre) ?: altRepo?.getTrendingAudius(genre) ?: emptyList()
+            return@withContext if (audiusTrending.isNotEmpty()) SourceChainConfig.dedupeAndRank(audiusTrending, "") else getRealFallbackCatalog()
         }
         if (selectedSource == "Archive") {
-            val archiveQuery = if (genre.isBlank() || genre.equals("Trending", true) || genre.equals("Todas", true)) {
-                "ambient OR electronic"
-            } else genre
-            val archiveTrending = altRepo.searchArchive(archiveQuery, limit = 6)
-            return@withContext if (archiveTrending.isNotEmpty()) archiveTrending else getRealFallbackCatalog()
+            if (!SourceChainConfig.isEnabled("Archive")) return@withContext emptyList()
+            val archiveQuery = if (trendingQuery.isBlank()) "ambient OR electronic" else trendingQuery
+            val archiveTrending = overrideProviders?.archive?.invoke(archiveQuery) ?: altRepo?.searchArchive(archiveQuery, limit = 6) ?: emptyList()
+            return@withContext if (archiveTrending.isNotEmpty()) SourceChainConfig.dedupeAndRank(archiveTrending, "") else getRealFallbackCatalog()
+        }
+        if (selectedSource == "ccMixter") {
+            if (!SourceChainConfig.isEnabled("ccMixter")) return@withContext emptyList()
+            val ccTrending = withTimeoutOrNull(3000) { searchCcMixterTrending(genre) } ?: emptyList()
+            return@withContext if (ccTrending.isNotEmpty()) SourceChainConfig.dedupeAndRank(ccTrending, trendingQuery) else getRealFallbackCatalog()
         }
         val cacheKey = "${genre.lowercase().trim()}_$selectedSource"
         trendingCache[cacheKey]?.let { cached ->
@@ -52,29 +144,31 @@ class GlobalSearchService(
         }
 
         val list = mutableListOf<OnlineTrack>()
-
         val isTikTok = genre.equals("TikTok", ignoreCase = true) || genre.contains("tiktok", ignoreCase = true)
+        val youtubeCooldown = SourceChainConfig.isYouTubeSearchCoolingDown()
 
-        // Concurrently query live charts with a quick timeout (3.5s max)
         try {
             coroutineScope {
                 val deezerDeferred = async {
+                    if (!SourceChainConfig.isEnabled("Deezer") || (selectedSource != "Todas" && selectedSource != "Deezer")) {
+                        return@async emptyList<OnlineTrack>()
+                    }
                     withTimeoutOrNull(3500) {
-                        if (isTikTok) {
-                            val viral = queryDeezer("tiktok viral 2025")
-                            if (viral.isNotEmpty()) viral else queryDeezer("tiktok hits")
-                        } else if (genre.isBlank() || genre.equals("Trending", ignoreCase = true) || genre.equals("Todas", ignoreCase = true)) {
-                            queryDeezerCharts()
-                        } else {
-                            queryDeezer(genre)
+                        when {
+                            isTikTok -> {
+                                val viral = searchDeezerSource("tiktok viral 2025")
+                                if (viral.isNotEmpty()) viral else searchDeezerSource("tiktok hits")
+                            }
+                            trendingQuery.isBlank() -> searchDeezerChartsSource()
+                            else -> searchDeezerSource(trendingQuery)
                         }
                     } ?: emptyList()
                 }
 
                 val jamendoDeferred = async {
-                    if (!isTikTok && (selectedSource == "Todas" || selectedSource == "Jamendo")) {
+                    if (!isTikTok && SourceChainConfig.isEnabled("Jamendo") && (selectedSource == "Todas" || selectedSource == "Jamendo")) {
                         withTimeoutOrNull(3000) {
-                            queryJamendo(if (genre == "Trending" || genre == "Todas") "" else genre, isTrending = true)
+                            searchJamendoSource(trendingQuery, isTrending = true)
                         } ?: emptyList()
                     } else {
                         emptyList()
@@ -82,32 +176,51 @@ class GlobalSearchService(
                 }
 
                 val audiusDeferred = async {
-                    if (!isTikTok && selectedSource == "Todas") {
+                    if (!isTikTok && SourceChainConfig.isEnabled("Audius") && (selectedSource == "Todas" || selectedSource == "Audius")) {
                         withTimeoutOrNull(3500) {
-                            altRepo.getTrendingAudius(if (genre == "Trending" || genre == "Todas") "" else genre, limit = 15)
+                            overrideProviders?.audius?.invoke(trendingQuery) ?: altRepo?.getTrendingAudius(trendingQuery, limit = 15) ?: emptyList()
                         } ?: emptyList()
                     } else {
                         emptyList()
                     }
                 }
 
+                val ccMixterDeferred = async {
+                    if (!isTikTok && SourceChainConfig.isEnabled("ccMixter") &&
+                        !SourceChainConfig.isInCooldown("ccMixter") &&
+                        (selectedSource == "Todas" || selectedSource == "ccMixter")
+                    ) {
+                        withTimeoutOrNull(3000) { searchCcMixterTrending(genre) } ?: emptyList()
+                    } else {
+                        emptyList()
+                    }
+                }
+
+                if (youtubeCooldown) {
+                    AppLog.d(tag, "YouTube en pausa por cooldown; tendencias usan fuentes abiertas")
+                }
+
                 val deezerTracks = deezerDeferred.await()
-                val jamendoTracks = jamendoDeferred.await()
                 val audiusTracks = audiusDeferred.await()
+                val jamendoTracks = jamendoDeferred.await()
+                val ccMixterTracks = ccMixterDeferred.await()
 
                 list.addAll(deezerTracks)
                 list.addAll(audiusTracks)
                 list.addAll(jamendoTracks)
+                list.addAll(ccMixterTracks)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
-            AppLog.w(tag, "Fallo en charts en vivo de Deezer/Jamendo, se usa catálogo local", e)
+            AppLog.w(tag, "Fallo en charts en vivo, se usa catálogo local", e)
         }
 
         if (list.isEmpty()) {
             list.addAll(getRealFallbackCatalog())
         }
 
-        val result = list.distinctBy { "${it.title.lowercase().trim()}_${it.artist.lowercase().trim()}" }
+        val result = SourceChainConfig.dedupeAndRank(list, trendingQuery)
         if (result.isNotEmpty()) {
             trendingCache[cacheKey] = result
         }
@@ -115,28 +228,12 @@ class GlobalSearchService(
     }
 
     fun fetchFreshDeezerPreview(artist: String, title: String): String? {
-        try {
-            val q = "$artist $title".trim()
-            val encoded = URLEncoder.encode(q, "UTF-8")
-            val urlStr = "https://api.deezer.com/search?q=$encoded&limit=1"
-            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 3000
-                readTimeout = 3000
-                requestMethod = "GET"
-                setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
-            }
-            if (conn.responseCode == 200) {
-                val root = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-                val data = root.optJSONArray("data")
-                if (data != null && data.length() > 0) {
-                    val preview = data.getJSONObject(0).optString("preview", "")
-                    if (preview.isNotBlank()) return preview
-                }
-            }
+        return try {
+            deezerPreviewSource(artist, title)
         } catch (e: Exception) {
-            AppLog.w(tag, "Fallo al obtener preview fresco de Deezer para $title", e)
+            AppLog.w(tag, "Fallo al obtener preview fresco de Deezer", e)
+            null
         }
-        return null
     }
 
     suspend fun resolveValidAudioUrl(track: OnlineTrack): String = withContext(Dispatchers.IO) {
@@ -148,6 +245,10 @@ class GlobalSearchService(
             return@withContext AlternativeMusicRepository.getAudiusStreamUrl(track.id)
         }
         if (track.id.startsWith("ia_") || track.audioUrl.contains("archive.org/download/", ignoreCase = true)) {
+            return@withContext track.audioUrl
+        }
+        if (CcMixterRepository.isCcMixterUrl(track.audioUrl) || track.id.startsWith("cc_")) {
+            SourceChainConfig.recordSourceUsed("ccMixter")
             return@withContext track.audioUrl
         }
         // If already a direct audio stream URL, return immediately
@@ -166,15 +267,17 @@ class GlobalSearchService(
             }
             if (videoId.isNotBlank()) {
                 AppLog.d(tag, "resolveValidAudioUrl: resolviendo stream de YouTube videoId=$videoId")
-                val streamUrl = youtubeRepo.resolveAudioStream(videoId)
+                val streamUrl = youtubeRepo?.resolveAudioStream(videoId)
                 if (!streamUrl.isNullOrBlank()) {
-                    AppLog.d(tag, "resolveValidAudioUrl: URL de stream directo obtenida (${streamUrl.take(60)}...)")
+                    SourceChainConfig.recordSourceUsed("YouTube")
+                    AppLog.d(tag, "resolveValidAudioUrl: URL de stream directo obtenida")
                     return@withContext streamUrl
                 }
                 AppLog.w(tag, "resolveValidAudioUrl: YouTube no disponible para videoId=$videoId, buscando alternativa abierta")
-                val openTrack = altRepo.searchAndResolveFullTrack(track.artist, track.title, requireDownloadable = false)
+                val openTrack = altRepo?.searchAndResolveFullTrack(track.artist, track.title, requireDownloadable = false)
                 if (openTrack != null && openTrack.audioUrl.isNotBlank()) {
-                    AppLog.d(tag, "resolveValidAudioUrl: usando alternativa abierta ${openTrack.source} (${openTrack.title})")
+                    AppLog.d(tag, "resolveValidAudioUrl: usando alternativa abierta ${openTrack.source}")
+                    SourceChainConfig.recordSourceUsed(SourceChainConfig.detectSourceForUrl(openTrack.audioUrl, openTrack.source))
                     return@withContext openTrack.audioUrl
                 }
             }
@@ -185,6 +288,7 @@ class GlobalSearchService(
         val fresh = fetchFreshDeezerPreview(track.artist, track.title)
         if (!fresh.isNullOrBlank()) {
             AppLog.d(tag, "resolveValidAudioUrl: usando preview de Deezer como alternativa")
+            SourceChainConfig.recordSourceUsed("Deezer")
             return@withContext fresh
         }
         track.audioUrl
@@ -202,6 +306,7 @@ class GlobalSearchService(
 
     private suspend fun extractFromUrl(urlStr: String): List<OnlineTrack> = withContext(Dispatchers.IO) {
         val list = mutableListOf<OnlineTrack>()
+        val ytRepo = youtubeRepo ?: return@withContext emptyList()
 
         // 1. YouTube (Playlists, Albums, Videos, Shorts)
         if (urlStr.contains("youtube.com", ignoreCase = true) || urlStr.contains("youtu.be", ignoreCase = true)) {
@@ -209,7 +314,7 @@ class GlobalSearchService(
             if (urlStr.contains("list=", ignoreCase = true)) {
                 val playlistId = urlStr.substringAfter("list=").substringBefore("&").substringBefore("#")
                 if (playlistId.isNotBlank()) {
-                    val plTracks = youtubeRepo.extractPlaylist(playlistId)
+                    val plTracks = ytRepo.extractPlaylist(playlistId)
                     if (plTracks.isNotEmpty()) {
                         return@withContext plTracks
                     }
@@ -225,7 +330,7 @@ class GlobalSearchService(
                 else -> ""
             }
             if (videoId.isNotBlank()) {
-                val track = youtubeRepo.extractSingleVideo(videoId)
+                val track = ytRepo.extractSingleVideo(videoId)
                 if (track != null) {
                     list.add(track)
                     return@withContext list
@@ -432,64 +537,60 @@ class GlobalSearchService(
     }
 
     private suspend fun searchFederated(query: String, selectedSource: String, isTrending: Boolean = false): List<OnlineTrack> = coroutineScope {
-        val list = mutableListOf<OnlineTrack>()
+        val wantsAll = selectedSource == "Todas"
+        val youtubeEnabled = SourceChainConfig.isEnabled("YouTube")
+        val youtubePaused = SourceChainConfig.isYouTubeSearchCoolingDown()
+        val audiusEnabled = SourceChainConfig.isEnabled("Audius")
+        val archiveEnabled = SourceChainConfig.isEnabled("Archive")
+        val jamendoEnabled = SourceChainConfig.isEnabled("Jamendo")
+        val soulseekEnabled = SourceChainConfig.isEnabled("Soulseek")
+        val ccMixterEnabled = SourceChainConfig.isEnabled("ccMixter") && !SourceChainConfig.isInCooldown("ccMixter")
+        val deezerEnabled = SourceChainConfig.isEnabled("Deezer") && !SourceChainConfig.isInCooldown("Deezer")
 
-        // Execute searches concurrently with quick timeouts
         val youtubeDeferred = async {
-            if (selectedSource == "Todas" || selectedSource == "YouTube") {
-                withTimeoutOrNull(10000) {
-                    youtubeRepo.searchYouTube(query)
-                } ?: emptyList()
+            if ((wantsAll || selectedSource == "YouTube") && youtubeEnabled && !youtubePaused) {
+                withTimeoutOrNull(10000) { searchYouTubeSource(query) } ?: emptyList()
             } else {
                 emptyList()
             }
         }
 
         val deezerDeferred = async {
-            if (selectedSource == "Todas" || selectedSource == "Deezer") {
-                withTimeoutOrNull(3500) {
-                    queryDeezer(query)
-                } ?: emptyList()
+            if ((wantsAll || selectedSource == "Deezer") && deezerEnabled) {
+                withTimeoutOrNull(3500) { searchDeezerSource(query) } ?: emptyList()
             } else {
                 emptyList()
             }
         }
 
         val jamendoDeferred = async {
-            if (selectedSource == "Todas" || selectedSource == "Jamendo") {
-                withTimeoutOrNull(3000) {
-                    queryJamendo(query, isTrending)
-                } ?: emptyList()
+            if ((wantsAll || selectedSource == "Jamendo") && jamendoEnabled) {
+                withTimeoutOrNull(3000) { searchJamendoSource(query, isTrending) } ?: emptyList()
             } else {
                 emptyList()
             }
         }
 
         val audiusDeferred = async {
-            if (selectedSource == "Todas" || selectedSource == "Audius") {
-                withTimeoutOrNull(4000) {
-                    altRepo.searchAudius(query, limit = 15)
-                } ?: emptyList()
+            if ((wantsAll || selectedSource == "Audius") && audiusEnabled) {
+                withTimeoutOrNull(4000) { searchAudiusSource(query) } ?: emptyList()
             } else {
                 emptyList()
             }
         }
 
         val archiveDeferred = async {
-            if (selectedSource == "Todas" || selectedSource == "Archive") {
-                withTimeoutOrNull(4500) {
-                    altRepo.searchArchive(query, limit = 5)
-                } ?: emptyList()
+            if ((wantsAll || selectedSource == "Archive") && archiveEnabled) {
+                withTimeoutOrNull(4500) { searchArchiveSource(query) } ?: emptyList()
             } else {
                 emptyList()
             }
         }
 
         val soulseekDeferred = async {
-            if (selectedSource != "Todas") return@async emptyList<OnlineTrack>()
+            if (!soulseekEnabled || (selectedSource != "Todas" && selectedSource != "Soulseek")) return@async emptyList<OnlineTrack>()
             try {
-                // Fast cap inside federated search so Soulseek never blocks YouTube/Deezer results for 18s
-                withTimeoutOrNull(4000) { soulseekRepo.search(query) } ?: emptyList()
+                withTimeoutOrNull(4000) { searchSoulseekSource(query) } ?: emptyList()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -497,158 +598,62 @@ class GlobalSearchService(
             }
         }
 
-        val ytResults = youtubeDeferred.await()
-        val deezerResults = deezerDeferred.await()
-        val audiusResults = audiusDeferred.await()
-        val archiveResults = archiveDeferred.await()
-        val jamendoResults = jamendoDeferred.await()
-        val soulseekResults = soulseekDeferred.await()
-
-        // Intercalar resultados de todas las fuentes para no priorizar solo una ni ocultar las demás
-        val buckets = listOf(ytResults, audiusResults, deezerResults, soulseekResults, jamendoResults, archiveResults)
-        val maxLen = buckets.maxOfOrNull { it.size } ?: 0
-        for (i in 0 until maxLen) {
-            for (bucket in buckets) {
-                if (i < bucket.size) {
-                    list.add(bucket[i])
-                }
+        val ccMixterDeferred = async {
+            if ((wantsAll || selectedSource == "ccMixter") && ccMixterEnabled) {
+                withTimeoutOrNull(3000) { searchCcMixterSource(query) } ?: emptyList()
+            } else {
+                emptyList()
             }
         }
 
-        if (list.isEmpty()) {
+        val buckets = listOf(
+            "YouTube" to youtubeDeferred.await(),
+            "Audius" to audiusDeferred.await(),
+            "Archive" to archiveDeferred.await(),
+            "Jamendo" to jamendoDeferred.await(),
+            "Soulseek" to soulseekDeferred.await(),
+            "ccMixter" to ccMixterDeferred.await(),
+            "Deezer" to deezerDeferred.await()
+        )
+
+        var merged = buckets.flatMap { it.second }
+        if (merged.isEmpty() && wantsAll) {
             val q = query.lowercase().trim()
-            val matchedFallback = getRealFallbackCatalog().filter {
+            merged = getRealFallbackCatalog().filter {
                 it.title.lowercase().contains(q) || it.artist.lowercase().contains(q)
             }
-            list.addAll(matchedFallback)
         }
 
-        if (list.isEmpty()) {
-            val reason = if (selectedSource == "YouTube" && youtubeRepo.lastBlockReason != null) {
-                YouTubeMusicRepository.formatUserFriendlyBlockMessage(youtubeRepo.lastBlockReason)
-            } else {
-                "No se pudieron cargar resultados de $selectedSource. Verifica tu conexión o prueba Audius, Jamendo o Archive."
+        if (merged.isEmpty()) {
+            val reason = when {
+                selectedSource == "YouTube" && (youtubePaused || youtubeBlockReason() != null) -> {
+                    val raw = youtubeBlockReason() ?: "YouTube en pausa temporal"
+                    YouTubeMusicRepository.formatUserFriendlyBlockMessage(raw)
+                }
+                selectedSource != "Todas" -> sourceErrorFor(selectedSource)
+                    ?: "No se pudieron cargar resultados de $selectedSource. Verifica tu conexión o prueba Audius, Jamendo, Archive o ccMixter."
+                else -> "No se pudieron cargar resultados. Verifica tu conexión o prueba Audius, Jamendo, Archive o ccMixter."
             }
             throw java.io.IOException(reason)
         }
 
-        list.distinctBy { "${it.title.lowercase().trim()}_${it.artist.lowercase().trim()}_${it.source}" }
-    }
-
-    private fun queryDeezer(query: String): List<OnlineTrack> {
-        val list = mutableListOf<OnlineTrack>()
-        try {
-            val encoded = URLEncoder.encode(query.trim(), "UTF-8")
-            val urlStr = "https://api.deezer.com/search?q=$encoded&limit=25"
-            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 3500
-                readTimeout = 3500
-                requestMethod = "GET"
-                setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+        val usedSource = buckets.firstOrNull { it.second.isNotEmpty() }?.first
+            ?: merged.firstOrNull()?.source
+        if (!usedSource.isNullOrBlank()) {
+            val normalizedSource = when {
+                usedSource.contains("Deezer", true) || usedSource.contains("TikTok", true) || usedSource.contains("Tendencias", true) -> "Deezer"
+                usedSource.contains("Archive", true) -> "Archive"
+                else -> usedSource
             }
-
-            if (conn.responseCode != 200) return list
-            val root = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-            val data = root.optJSONArray("data") ?: return list
-
-            for (i in 0 until data.length()) {
-                val item = data.getJSONObject(i)
-                val id = item.optLong("id")
-                val title = item.optString("title", "Canción").trim()
-                val artistObj = item.optJSONObject("artist")
-                val artist = artistObj?.optString("name", "Artista")?.trim() ?: "Artista"
-                val albumObj = item.optJSONObject("album")
-                val album = albumObj?.optString("title", "Álbum")?.trim() ?: "Álbum"
-                val duration = item.optInt("duration", 0)
-                val preview = item.optString("preview", "")
-
-                // High-resolution CDN cover art (500x500)
-                val cover = albumObj?.optString("cover_big", "")
-                    ?.ifBlank { albumObj.optString("cover_medium", "") }
-                    ?: ""
-
-                if (title.isNotBlank() && preview.isNotBlank()) {
-                    list.add(
-                        OnlineTrack(
-                            id = "dz_$id",
-                            title = title,
-                            artist = artist,
-                            album = album,
-                            durationSec = duration,
-                            audioUrl = preview,
-                            coverUrl = cover,
-                            format = "MP3 HD",
-                            bitrateKbps = 320,
-                            license = "Pista Oficial",
-                            source = "TikTok / Deezer",
-                            isDownloadable = true
-                        )
-                    )
-                }
-            }
-        } catch (e: Exception) {
-            AppLog.w(tag, "Fallo al buscar en Deezer la query=$query", e)
+            SourceChainConfig.recordSourceUsed(normalizedSource)
         }
-        return list
-    }
 
-    private fun queryDeezerCharts(): List<OnlineTrack> {
-        val list = mutableListOf<OnlineTrack>()
-        try {
-            val urlStr = "https://api.deezer.com/chart/0/tracks?limit=30"
-            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 3500
-                readTimeout = 3500
-                requestMethod = "GET"
-                setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
-            }
-
-            if (conn.responseCode != 200) return list
-            val root = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-            val data = root.optJSONArray("data") ?: return list
-
-            for (i in 0 until data.length()) {
-                val item = data.getJSONObject(i)
-                val id = item.optLong("id")
-                val title = item.optString("title", "Canción").trim()
-                val artistObj = item.optJSONObject("artist")
-                val artist = artistObj?.optString("name", "Artista")?.trim() ?: "Artista"
-                val albumObj = item.optJSONObject("album")
-                val album = albumObj?.optString("title", "Álbum")?.trim() ?: "Álbum"
-                val duration = item.optInt("duration", 0)
-                val preview = item.optString("preview", "")
-
-                val cover = albumObj?.optString("cover_big", "")
-                    ?.ifBlank { albumObj.optString("cover_medium", "") }
-                    ?: ""
-
-                if (title.isNotBlank() && preview.isNotBlank()) {
-                    list.add(
-                        OnlineTrack(
-                            id = "dz_chart_$id",
-                            title = title,
-                            artist = artist,
-                            album = album,
-                            durationSec = duration,
-                            audioUrl = preview,
-                            coverUrl = cover,
-                            format = "MP3 HD",
-                            bitrateKbps = 320,
-                            license = "Top Chart",
-                            source = "Tendencias",
-                            isDownloadable = true
-                        )
-                    )
-                }
-            }
-        } catch (e: Exception) {
-            AppLog.w(tag, "Fallo al consultar charts globales de Deezer", e)
-        }
-        return list
+        SourceChainConfig.dedupeAndRank(merged, query)
     }
 
     private fun queryJamendo(query: String, isTrending: Boolean): List<OnlineTrack> {
         val list = mutableListOf<OnlineTrack>()
+        if (!SourceChainConfig.isEnabled("Jamendo") || SourceChainConfig.isInCooldown("Jamendo")) return list
         try {
             val urlStr = if (isTrending || query.isBlank()) {
                 "https://api.jamendo.com/v3.0/tracks/?client_id=$jamendoClientId&format=json&limit=25&order=popularity_week&audioformat=mp32&include=musicinfo"
@@ -702,6 +707,7 @@ class GlobalSearchService(
                     )
                 }
             }
+            if (list.isNotEmpty()) SourceChainConfig.recordSourceUsed("Jamendo")
         } catch (e: Exception) {
             AppLog.w(tag, "Fallo al buscar en Jamendo la query=$query", e)
         }

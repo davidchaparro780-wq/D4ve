@@ -28,6 +28,7 @@ local.properties
 !app/dave.keystore
 # Google Services keys
 google-services.json
+!app/google-services.json
 # OS files
 .DS_Store
 Thumbs.db

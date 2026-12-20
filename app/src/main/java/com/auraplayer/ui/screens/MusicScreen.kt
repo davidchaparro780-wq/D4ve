@@ -182,6 +182,7 @@ import coil.compose.AsyncImage
 import com.auraplayer.util.DynamicArtworkTheme
 import coil.request.ImageRequest
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.WorkspacePremium
 import com.auraplayer.data.model.MediaModel
 import com.auraplayer.data.repository.FavoritesManager
 import com.auraplayer.data.repository.Playlist
@@ -724,6 +725,23 @@ fun MusicScreen(
                 ) {
                     if (activeUser != null) {
                         Text(activeUser.avatarEmoji, fontSize = 18.sp)
+                        if (activeUser.isCreator) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(13.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFFFD700)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.WorkspacePremium,
+                                    contentDescription = "Creador Oficial",
+                                    tint = Color(0xFF3B2F00),
+                                    modifier = Modifier.size(9.dp)
+                                )
+                            }
+                        }
                     } else {
                         Icon(
                             imageVector = Icons.Default.AccountCircle,
