@@ -65,6 +65,8 @@ import com.auraplayer.ui.theme.inkBleedPressGlow
 import com.auraplayer.ui.theme.notebookHardShadow
 import com.auraplayer.ui.theme.rememberIsAppInForeground
 import com.auraplayer.ui.theme.rememberReducedMotion
+import com.auraplayer.ui.deathnote.DeathNoteColors
+import com.auraplayer.ui.deathnote.LModeGrayscaleFilter
 import kotlinx.coroutines.launch
 
 /**
@@ -89,6 +91,10 @@ fun SquareAlbumArtSkin(
     currentPositionMs: Long = 0L,
     playbackSpeed: Float = 1.0f,
     onVideoError: () -> Unit = {},
+    /** Fracción 0..1 de revelado diagonal de la carátula (máscara L); 1 = completa. */
+    revealFraction: Float = 1f,
+    /** Modo L: monocromo alto contraste 1.3, acentos teal frío, sin rojo. */
+    lMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val view = LocalView.current
@@ -96,6 +102,8 @@ fun SquareAlbumArtSkin(
     val inForeground = rememberIsAppInForeground()
     val coroutineScope = rememberCoroutineScope()
     val dragOffset = remember { Animatable(0f) }
+    val effectiveAccent = if (lMode) DeathNoteColors.ColdTeal else accentColor
+    val effectiveImageFilter = if (lMode) LModeGrayscaleFilter else GrayscaleHighContrastFilter
 
     // #6 On play scale 1 -> 1.02 (400ms ease-out) and hold; return to 1 on pause
     val playingScale by animateFloatAsState(
@@ -153,7 +161,7 @@ fun SquareAlbumArtSkin(
             .notebookHardShadow(offsetX = 6.dp, offsetY = 6.dp, cornerRadius = 2.dp)
             .clip(CursedCutShape)
             .background(CursedNotebookColors.Panel)
-            .border(1.dp, CursedNotebookColors.Crimson, CursedCutShape)
+            .border(1.dp, effectiveAccent, CursedCutShape)
             .inkBleedPressGlow()
             .pointerInput(onSwipeNext, onSwipePrevious) {
                 if (onSwipeNext != null || onSwipePrevious != null) {
@@ -249,7 +257,7 @@ fun SquareAlbumArtSkin(
                         .size(58.dp)
                         .clip(CursedCutShape)
                         .background(CursedNotebookColors.Void)
-                        .border(1.dp, CursedNotebookColors.Crimson, CursedCutShape),
+                        .border(1.dp, effectiveAccent, CursedCutShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -285,30 +293,63 @@ fun SquareAlbumArtSkin(
             }
         }
 
-        if (song.artworkUri != null) {
-            AsyncImage(
-                model = song.artworkUri,
-                contentDescription = "Carátula Cuadrada Completa",
-                contentScale = ContentScale.Crop,
-                colorFilter = GrayscaleHighContrastFilter,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(CursedCutShape)
-            )
-        }
+        // Máscara L: revelado diagonal (clip-path) controlado por trackArtRevealFraction
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithContent {
+                    val fraction = revealFraction.coerceIn(0f, 1f)
+                    if (fraction >= 0.999f) {
+                        drawContent()
+                    } else if (fraction > 0.001f) {
+                        val t = fraction * 2f
+                        val w = size.width
+                        val h = size.height
+                        val path = Path().apply {
+                            moveTo(0f, 0f)
+                            if (t <= 1f) {
+                                lineTo(w * t, 0f)
+                                lineTo(0f, h * t)
+                            } else {
+                                lineTo(w, 0f)
+                                lineTo(w, h * (t - 1f))
+                                lineTo(w * (t - 1f), h)
+                                lineTo(0f, h)
+                            }
+                            close()
+                        }
+                        clipPath(path) {
+                            this@drawWithContent.drawContent()
+                        }
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            if (song.artworkUri != null) {
+                AsyncImage(
+                    model = song.artworkUri,
+                    contentDescription = "Carátula Cuadrada Completa",
+                    contentScale = ContentScale.Crop,
+                    colorFilter = effectiveImageFilter,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CursedCutShape)
+                )
+            }
 
-        if (videoCoverUri != null) {
-            VideoCoverSurface(
-                videoUri = videoCoverUri,
-                isPlaying = isPlaying,
-                currentPositionMs = currentPositionMs,
-                playbackSpeed = playbackSpeed,
-                userAgent = videoCoverUserAgent,
-                onVideoError = onVideoError,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(CursedCutShape)
-            )
+            if (videoCoverUri != null) {
+                VideoCoverSurface(
+                    videoUri = videoCoverUri,
+                    isPlaying = isPlaying,
+                    currentPositionMs = currentPositionMs,
+                    playbackSpeed = playbackSpeed,
+                    userAgent = videoCoverUserAgent,
+                    onVideoError = onVideoError,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CursedCutShape)
+                )
+            }
         }
 
         Box(
@@ -316,7 +357,7 @@ fun SquareAlbumArtSkin(
                 .fillMaxSize()
                 .border(
                     1.dp,
-                    if (isPlaying) CursedNotebookColors.Crimson else CursedNotebookColors.InkStroke,
+                    if (isPlaying) effectiveAccent else if (lMode) DeathNoteColors.ColdTeal.copy(alpha = 0.45f) else CursedNotebookColors.InkStroke,
                     CursedCutShape
                 )
         )

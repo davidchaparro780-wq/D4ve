@@ -91,14 +91,14 @@ fun PlayPauseMorphButton(
         1f
     }
 
-    val ringColor = CursedNotebookColors.Crimson
+    val ringColor = primaryColor
     val bgColor by animateColorAsState(
         targetValue = if (isPressed) ringColor else CursedNotebookColors.Void,
         animationSpec = tween(durationMillis = 130, easing = FastOutSlowInEasing),
         label = "playBg"
     )
     val iconTint by animateColorAsState(
-        targetValue = if (isPressed) CursedNotebookColors.Void else CursedNotebookColors.Bone,
+        targetValue = if (isPressed) CursedNotebookColors.Void else secondaryColor,
         animationSpec = tween(durationMillis = 130, easing = FastOutSlowInEasing),
         label = "playTint"
     )

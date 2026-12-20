@@ -185,6 +185,12 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.WorkspacePremium
 import com.auraplayer.data.model.MediaModel
 import com.auraplayer.data.repository.FavoritesManager
+import com.auraplayer.data.model.toTrackMetadata
+import com.auraplayer.ui.deathnote.ChamferShape
+import com.auraplayer.ui.deathnote.DeathNoteColors
+import com.auraplayer.ui.deathnote.DeathNoteHudFamily
+import com.auraplayer.ui.deathnote.DeathNoteLogic
+import com.auraplayer.ui.deathnote.DeathNoteSeal
 import com.auraplayer.data.repository.Playlist
 import com.auraplayer.data.repository.PlaylistManager
 import com.auraplayer.ui.components.TagEditorDialog
@@ -384,6 +390,11 @@ fun MusicScreen(
     }
 
     val settings = remember { com.auraplayer.data.repository.SettingsManager.getInstance(context) }
+    var dnFavoritesRevision by remember { mutableIntStateOf(0) }
+    val dnUserManager = remember { com.auraplayer.data.repository.UserManager(context) }
+    val dnLMode = settings.lModeEnabled
+    val dnShinigamiEyes = settings.isShinigamiEyesEnabled(dnUserManager.currentUser?.isCreator == true)
+    val dnAccent = if (dnLMode) DeathNoteColors.ColdTeal else com.auraplayer.ui.theme.CursedNotebookColors.Crimson
     val folderShield = remember { com.auraplayer.data.repository.FolderShieldManager.getInstance(context) }
 
     // Process Filter and Sort
@@ -1596,7 +1607,11 @@ fun MusicScreen(
                                             SongListItem(
                                                 song = song,
                                                 isSelected = isSelected,
-                                                isFavorite = favoritesManager.isFavorite(song.id),
+                                                isFavorite = dnFavoritesRevision.let { favoritesManager.isFavorite(song.id) },
+                                                isJudged = dnFavoritesRevision.let { favoritesManager.isJudged(song.id) },
+                                                rowIndex = filteredSongs.indexOf(song),
+                                                lMode = dnLMode,
+                                                shinigamiEyes = dnShinigamiEyes,
                                                 isSelectionMode = isSelectionMode,
                                                 isChecked = isChecked,
                                                 isMysterious = isMysterious,
@@ -2258,24 +2273,86 @@ fun MusicScreen(
                         }
                     }
                 }
-                3 -> { // Favoritos
-                    if (favoriteSongs.isEmpty()) {
+                3 -> { // Favoritos / Escritos (Juzgados)
+                    val judgedExtraSongs = remember(songs, favoriteSongs) {
+                        songs.filter { song ->
+                            favoritesManager.isJudged(song.id) && favoriteSongs.none { it.id == song.id }
+                        }
+                    }
+                    if (favoriteSongs.isEmpty() && judgedExtraSongs.isEmpty()) {
                         EmptyListMessage(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.empty_favorites))
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(bottom = 140.dp)
                         ) {
+                            item(key = "dn_escritos_header") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "ESCRITOS // JUZGADOS",
+                                        fontFamily = DeathNoteHudFamily,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.2.sp,
+                                        color = dnAccent
+                                    )
+                                    Text(
+                                        text = "✕ ${favoriteSongs.size + judgedExtraSongs.size}",
+                                        fontFamily = DeathNoteHudFamily,
+                                        fontSize = 9.5.sp,
+                                        letterSpacing = 0.8.sp,
+                                        color = DeathNoteColors.Muted
+                                    )
+                                }
+                            }
                             items(favoriteSongs, key = { it.id }, contentType = { "song" }) { song ->
                                 SongListItem(
                                     song = song,
                                     isSelected = currentMedia?.id == song.id,
                                     isFavorite = true,
+                                    isJudged = true,
+                                    rowIndex = favoriteSongs.indexOf(song),
+                                    lMode = dnLMode,
+                                    shinigamiEyes = dnShinigamiEyes,
                                     isMysterious = isMysterious,
                                     onClick = { onSongClick(song) },
                                     onLongClick = { selectedSongForMenu = song },
                                     onOptionsClick = { selectedSongForMenu = song }
                                 )
+                            }
+                            if (judgedExtraSongs.isNotEmpty()) {
+                                item(key = "dn_judged_header") {
+                                    Text(
+                                        text = "JUZGADOS SIN FAVORITO",
+                                        fontFamily = DeathNoteHudFamily,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.1.sp,
+                                        color = DeathNoteColors.Muted,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                    )
+                                }
+                                items(judgedExtraSongs, key = { "j_${it.id}" }, contentType = { "song" }) { song ->
+                                    SongListItem(
+                                        song = song,
+                                        isSelected = currentMedia?.id == song.id,
+                                        isFavorite = favoritesManager.isFavorite(song.id),
+                                        isJudged = true,
+                                        rowIndex = favoriteSongs.size + judgedExtraSongs.indexOf(song),
+                                        lMode = dnLMode,
+                                        shinigamiEyes = dnShinigamiEyes,
+                                        isMysterious = isMysterious,
+                                        onClick = { onSongClick(song) },
+                                        onLongClick = { selectedSongForMenu = song },
+                                        onOptionsClick = { selectedSongForMenu = song }
+                                    )
+                                }
                             }
                         }
                     }
@@ -2811,7 +2888,15 @@ fun MusicScreen(
             onPlayNext = { onPlayNext(song) },
             onAddToQueue = { onAddToQueue(song) },
             onAddToPlaylist = { songToAddToPlaylist = song },
-            onToggleFavorite = { favoritesManager.toggleFavorite(song.id) },
+            onToggleFavorite = {
+                favoritesManager.toggleFavorite(song.id)
+                dnFavoritesRevision++
+            },
+            isJudged = dnFavoritesRevision.let { favoritesManager.isJudged(song.id) },
+            onToggleJudged = {
+                favoritesManager.toggleJudged(song.id)
+                dnFavoritesRevision++
+            },
             onEditTags = { selectedSongForTagEdit = song },
             onFetchCover = { onFetchCover(song) },
             onCutAudio = { songToCut = song },
@@ -3245,8 +3330,14 @@ fun SongListItem(
     onLongClick: () -> Unit,
     onOptionsClick: () -> Unit,
     onSwipePlayNext: (() -> Unit)? = null,
-    onSwipeToggleFavorite: (() -> Unit)? = null
+    onSwipeToggleFavorite: (() -> Unit)? = null,
+    isJudged: Boolean = false,
+    rowIndex: Int = -1,
+    lMode: Boolean = false,
+    shinigamiEyes: Boolean = false
 ) {
+    val dnRowAccent = if (lMode) DeathNoteColors.ColdTeal else com.auraplayer.ui.theme.CursedNotebookColors.Crimson
+    val dnRowDim = if (lMode) DeathNoteColors.ColdTeal else com.auraplayer.ui.theme.CursedNotebookColors.Ash
     val mystPrimary = MaterialTheme.colorScheme.primary
     val mystSecondary = MaterialTheme.colorScheme.secondary
     val mystSurface = MaterialTheme.colorScheme.surface
@@ -3299,9 +3390,15 @@ fun SongListItem(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer { translationX = clickShake.value }
+            .clip(ChamferShape(6.dp))
             .background(
                 if (isSelected) com.auraplayer.ui.theme.CursedNotebookColors.Hover
                 else com.auraplayer.ui.theme.CursedNotebookColors.Void.copy(alpha = 0.88f)
+            )
+            .border(
+                width = if (isSelected) 1.dp else 0.dp,
+                color = if (isSelected) dnRowAccent.copy(alpha = activePulseAlpha * 0.7f) else Color.Transparent,
+                shape = ChamferShape(6.dp)
             )
             .combinedClickable(
                 onClick = {
@@ -3324,7 +3421,7 @@ fun SongListItem(
                 .drawBehind {
                     if (isSelected) {
                         drawRect(
-                            color = com.auraplayer.ui.theme.CursedNotebookColors.Crimson.copy(alpha = activePulseAlpha),
+                            color = dnRowAccent.copy(alpha = activePulseAlpha),
                             topLeft = Offset.Zero,
                             size = Size(2.dp.toPx(), size.height)
                         )
@@ -3333,6 +3430,18 @@ fun SongListItem(
                 .padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Columna de código monospace (01, 02...) estilo Death Note
+            if (rowIndex >= 0 && !isSelectionMode) {
+                Text(
+                    text = (rowIndex + 1).toString().padStart(2, '0'),
+                    fontFamily = DeathNoteHudFamily,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.5.sp,
+                    color = if (isSelected) dnRowAccent else DeathNoteColors.Muted.copy(alpha = 0.85f),
+                    modifier = Modifier.width(22.dp)
+                )
+            }
             if (isSelectionMode) {
                 Icon(
                     imageVector = if (isChecked) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
@@ -3348,7 +3457,7 @@ fun SongListItem(
                     .clip(com.auraplayer.ui.theme.CursedCutShape)
                     .border(
                         width = 1.dp,
-                        color = if (isSelected) com.auraplayer.ui.theme.CursedNotebookColors.Crimson else com.auraplayer.ui.theme.CursedNotebookColors.InkStroke,
+                        color = if (isSelected) dnRowAccent else com.auraplayer.ui.theme.CursedNotebookColors.InkStroke,
                         shape = com.auraplayer.ui.theme.CursedCutShape
                     )
                     .background(com.auraplayer.ui.theme.CursedNotebookColors.Panel),
@@ -3357,7 +3466,7 @@ fun SongListItem(
                 Icon(
                     imageVector = Icons.Default.MusicNote,
                     contentDescription = null,
-                    tint = if (isSelected) com.auraplayer.ui.theme.CursedNotebookColors.Crimson else com.auraplayer.ui.theme.CursedNotebookColors.Ash,
+                    tint = if (isSelected) dnRowAccent else com.auraplayer.ui.theme.CursedNotebookColors.Ash,
                     modifier = Modifier.size(20.dp)
                 )
                 if (song.artworkUri != null) {
@@ -3377,7 +3486,7 @@ fun SongListItem(
                         model = imageRequest,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        colorFilter = com.auraplayer.ui.theme.GrayscaleHighContrastFilter,
+                        colorFilter = if (lMode) com.auraplayer.ui.deathnote.LModeGrayscaleFilter else com.auraplayer.ui.theme.GrayscaleHighContrastFilter,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -3388,7 +3497,7 @@ fun SongListItem(
                             .background(Color.Black.copy(alpha = 0.56f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        LiveEqualizerIndicator(barColor = com.auraplayer.ui.theme.CursedNotebookColors.Crimson)
+                        LiveEqualizerIndicator(barColor = dnRowAccent)
                     }
                 }
             }
@@ -3407,7 +3516,7 @@ fun SongListItem(
                             letterSpacing = 0.25.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                         ),
-                        color = if (isSelected) com.auraplayer.ui.theme.CursedNotebookColors.Crimson else com.auraplayer.ui.theme.CursedNotebookColors.Bone,
+                        color = if (isSelected) dnRowAccent else com.auraplayer.ui.theme.CursedNotebookColors.Bone,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -3417,8 +3526,16 @@ fun SongListItem(
                         Icon(
                             imageVector = Icons.Default.Favorite,
                             contentDescription = "Favorito",
-                            tint = com.auraplayer.ui.theme.CursedNotebookColors.Crimson,
+                            tint = dnRowAccent,
                             modifier = Modifier.size(13.dp)
+                        )
+                    }
+                    if (isFavorite || isJudged) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        DeathNoteSeal(
+                            visible = isFavorite || isJudged,
+                            lMode = lMode,
+                            compact = true
                         )
                     }
                 }
@@ -3431,7 +3548,7 @@ fun SongListItem(
                             .padding(vertical = 0.dp)
                     ) {
                         drawLine(
-                            color = com.auraplayer.ui.theme.CursedNotebookColors.Crimson.copy(alpha = 0.72f),
+                            color = dnRowAccent.copy(alpha = 0.72f),
                             start = Offset.Zero,
                             end = Offset(size.width * inkStrokeProgress.value, 0f),
                             strokeWidth = 1.dp.toPx()
@@ -3482,6 +3599,22 @@ fun SongListItem(
                         fontSize = 12.sp,
                         color = com.auraplayer.ui.theme.CursedNotebookColors.Ash,
                         maxLines = 1
+                    )
+                }
+                if (shinigamiEyes) {
+                    val metadata = remember(song) { song.toTrackMetadata() }
+                    val lines = remember(metadata) {
+                        DeathNoteLogic.shinigamiMetadataLines(metadata, true)
+                    }
+                    Text(
+                        text = lines.joinToString(" │ ") { "${it.first}=${it.second}" },
+                        fontFamily = DeathNoteHudFamily,
+                        fontSize = 8.sp,
+                        letterSpacing = 0.3.sp,
+                        color = if (lMode) DeathNoteColors.ColdTeal.copy(alpha = 0.9f) else DeathNoteColors.BloodRed.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp)
                     )
                 }
             }

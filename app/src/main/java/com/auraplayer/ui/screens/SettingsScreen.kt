@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ColorLens
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import android.os.Build
@@ -463,6 +464,17 @@ fun SettingsScreen(
                     SettingsSectionHeader(title = "INTERFAZ & VISUALIZADOR", icon = Icons.Default.ColorLens)
                     Spacer(modifier = Modifier.height(6.dp))
                     SettingsGroupCard {
+                        SettingsToggleRow(
+                            title = "Modo L (Death Note monocromo)",
+                            subtitle = "Arte en blanco y negro de alto contraste, acentos teal frío, hex visible y sin sello rojo",
+                            icon = Icons.Default.Visibility,
+                            checked = settings.lModeEnabled,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.setLMode(it)
+                            }
+                        )
+                        SettingsDivider()
                         SettingsToggleRow(
                             title = "Fondo dinámico adaptativo",
                             subtitle = "Extrae los colores de la carátula para ambientar el reproductor",

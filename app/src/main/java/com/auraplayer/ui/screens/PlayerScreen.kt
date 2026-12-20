@@ -166,6 +166,29 @@ import com.auraplayer.ui.theme.inkBleedPressGlow
 import com.auraplayer.ui.theme.notebookHardShadow
 import com.auraplayer.ui.theme.notebookReveal
 import com.auraplayer.ui.theme.rememberReducedMotion
+import com.auraplayer.data.repository.SettingsManager
+import com.auraplayer.ui.deathnote.DeathNoteAtmosphereLayer
+import com.auraplayer.ui.deathnote.ClockTowerWatermark
+import com.auraplayer.ui.deathnote.DeathNoteColors
+import com.auraplayer.ui.deathnote.DeathNoteCreatorBadge
+import com.auraplayer.ui.deathnote.DeathNoteChamferButton
+import com.auraplayer.ui.deathnote.DeathNoteDeathTimer
+import com.auraplayer.ui.deathnote.DeathNoteHudRow
+import com.auraplayer.ui.deathnote.DeathNoteLogic
+import com.auraplayer.ui.deathnote.DeathNoteMetadataPanel
+import com.auraplayer.ui.deathnote.DeathNoteProgressOverlay
+import com.auraplayer.ui.deathnote.DeathNoteSeal
+import com.auraplayer.ui.deathnote.HoloWaveform
+import com.auraplayer.ui.deathnote.ShinigamiEyeCorner
+import com.auraplayer.ui.deathnote.ShinigamiEyesToggle
+import com.auraplayer.ui.deathnote.ChamferShape
+import com.auraplayer.ui.deathnote.DeathNoteHudFamily
+import com.auraplayer.ui.deathnote.DeathNoteBodyFamily
+import com.auraplayer.ui.deathnote.deathNoteAccentColor
+import com.auraplayer.ui.deathnote.deathNoteChamferPanel
+import com.auraplayer.ui.deathnote.deathNoteGlitchPress
+import com.auraplayer.ui.deathnote.deathNotePanelEntrance
+import com.auraplayer.ui.viewmodel.PlayerEvent
 import com.auraplayer.ui.components.MysteriousThemeDialog
 import com.auraplayer.ui.components.ArcaneRunicOrbit
 import com.auraplayer.ui.components.ArcaneMonolithSkin
@@ -336,7 +359,9 @@ fun PlayerScreen(
     onOpenFullScreenVideo: (MediaModel) -> Unit = {},
     onDownloadVideoForSong: (MediaModel) -> Unit = {},
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isJudged: Boolean = false,
+    lastSkipEvent: com.auraplayer.ui.viewmodel.PlayerEvent.SkipBeforeFortySeconds? = null
 ) {
     val currentMedia = uiState.currentMedia
     val isPlaying = uiState.isPlaying
@@ -355,6 +380,13 @@ fun PlayerScreen(
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+
+    // Phase 3 Death Note: preferencias reactivas (modo L y Shinigami Eyes)
+    val deathNoteSettings = remember { SettingsManager.getInstance(context) }
+    val lMode = deathNoteSettings.lModeEnabled
+    val shinigamiEyesEnabled = deathNoteSettings.isShinigamiEyesEnabled(uiState.isCreator)
+    val visualFlags = remember(lMode) { DeathNoteLogic.visualFlags(lMode) }
+    val dnAccent = deathNoteAccentColor(lMode)
 
     val artworkPalette = DynamicArtworkTheme.current
     LaunchedEffect(currentMedia?.artworkUri) {
@@ -703,7 +735,11 @@ fun PlayerScreen(
         }
     }
 
-    val activeAccent = dynamicArtworkColor ?: MaterialTheme.colorScheme.primary
+    val activeAccent = when {
+        lMode -> DeathNoteColors.ColdTeal
+        isMysteriousTheme -> DeathNoteColors.BloodRed
+        else -> dynamicArtworkColor ?: MaterialTheme.colorScheme.primary
+    }
 
     val themePrimary = MaterialTheme.colorScheme.primary
     val themeSecondary = MaterialTheme.colorScheme.secondary
@@ -916,12 +952,23 @@ fun PlayerScreen(
             1 -> Brush.verticalGradient(listOf(Color(0xFF191108), Color(0xFF0D0804)))
             2 -> Brush.verticalGradient(listOf(Color(0xFF000000), Color(0xFF000000)))
             else -> if (isMysteriousTheme || centerVisualizerMode == 7) {
-                Brush.verticalGradient(
-                    colors = listOf(
-                        CursedNotebookColors.Void,
-                        CursedNotebookColors.Void
+                if (lMode) {
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            DeathNoteColors.Void,
+                            Color(0xFF07090A),
+                            DeathNoteColors.Void
+                        )
                     )
-                )
+                } else {
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            DeathNoteColors.Void,
+                            DeathNoteColors.Void,
+                            Color(0xFF09090B)
+                        )
+                    )
+                }
             } else {
                 rootBackgroundBrush
             }
@@ -936,6 +983,20 @@ fun PlayerScreen(
                 com.auraplayer.ui.components.MysteriousAtmosphereLayer(
                     intensity = 1.0f,
                     isPlaying = isPlaying
+                )
+                // Marca de agua de torre del reloj + capa Death Note (scanlines/grid/hex)
+                ClockTowerWatermark(
+                    positionMs = currentPositionMs,
+                    durationMs = effectiveDurationMs,
+                    isPlaying = isPlaying,
+                    trackKey = currentMedia.id,
+                    lMode = lMode,
+                    modifier = Modifier.fillMaxSize()
+                )
+                DeathNoteAtmosphereLayer(
+                    modifier = Modifier.fillMaxSize(),
+                    isPlaying = isPlaying,
+                    lMode = lMode
                 )
             }
             if (eyeComfortMode == 0) {
@@ -1292,11 +1353,11 @@ fun PlayerScreen(
                                     AuraHaptic.heavy(view)
                                     onToggleFavorite()
                                     showHeartBurst = true
-                                }, modifier = Modifier.size(34.dp).bounceClick()) {
+                                }, modifier = Modifier.size(34.dp).deathNoteGlitchPress().bounceClick()) {
                                     Icon(
                                         imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                         contentDescription = "Favorito",
-                                        tint = if (isFavorite) Color(0xFFEC4899) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        tint = if (isFavorite) (if (lMode) DeathNoteColors.ColdTeal else DeathNoteColors.BloodRed) else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -1511,6 +1572,27 @@ fun PlayerScreen(
                     // Ancho real de la carátula en píxeles: las zonas de doble toque (retroceso/favorito/avance)
                     // deben calcularse sobre el tamaño medido, no sobre valores fijos ni sobre Dp crudos.
                     val artWidthPx = with(LocalDensity.current) { maxArtSize.toPx() }
+                    // Aura roja sutil en pista activa (oculta en modo L)
+                    if (isPlaying && visualFlags.showRedAura && !isVideoMode) {
+                        Box(
+                            modifier = Modifier
+                                .size(maxArtSize * 1.08f)
+                                .graphicsLayer {
+                                    val bass = com.auraplayer.audio.RealtimeVisualizerManager.instance.getBassEnergy(true)
+                                    alpha = (0.55f + bass * 0.25f).coerceIn(0.35f, 0.9f)
+                                }
+                                .background(
+                                    Brush.radialGradient(
+                                        colors = listOf(
+                                            DeathNoteColors.BloodRed.copy(alpha = 0.20f),
+                                            DeathNoteColors.BloodRed.copy(alpha = 0.06f),
+                                            Color.Transparent
+                                        )
+                                    ),
+                                    shape = RoundedCornerShape(30.dp)
+                                )
+                        )
+                    }
                     if (isVideoMode) {
                         // Video Player Screen
                         val activeExo = PlaybackService.activePlayer
@@ -1767,6 +1849,8 @@ fun PlayerScreen(
                                             song = currentMedia,
                                             isPlaying = isPlaying,
                                             accentColor = activeAccent,
+                                            revealFraction = uiState.effectiveTrackArtRevealFraction,
+                                            lMode = lMode,
                                             videoCoverUri = if (isVideoCoverEnabled) resolvedVideoCover?.uri else null,
                                             videoCoverUserAgent = if (isVideoCoverEnabled) resolvedVideoCover?.userAgent else null,
                                             currentPositionMs = currentPositionMs,
@@ -2775,6 +2859,7 @@ fun PlayerScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .notebookReveal(delayMillis = 120)
+                        .deathNotePanelEntrance()
                         .graphicsLayer {
                             rotationY = pageTurnRotY.value
                             cameraDistance = 12f * density
@@ -2824,6 +2909,69 @@ fun PlayerScreen(
                             overflow = TextOverflow.Ellipsis,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
+                    }
+                    // HUD técnico Death Note (SYS://TRACK · SRC// · RATE// + ticks animados)
+                    Spacer(modifier = Modifier.height(5.dp))
+                    DeathNoteHudRow(
+                        metadata = uiState.currentTrack,
+                        fallbackSource = currentMedia.source.ifBlank { currentMedia.realSourceName },
+                        fallbackBitrate = qualityInfo?.bitrateKbps ?: currentMedia.bitrateKbps,
+                        isPlaying = isPlaying,
+                        lMode = lMode,
+                        modifier = Modifier.deathNotePanelEntrance()
+                    )
+                    Spacer(modifier = Modifier.height(5.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ShinigamiEyesToggle(
+                            enabled = shinigamiEyesEnabled,
+                            lMode = lMode,
+                            onToggle = {
+                                AuraHaptic.click(view)
+                                deathNoteSettings.setShinigamiEyes(!shinigamiEyesEnabled)
+                            }
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        DeathNoteChamferButton(
+                            onClick = {
+                                AuraHaptic.click(view)
+                                deathNoteSettings.setLMode(!lMode)
+                            },
+                            lMode = lMode,
+                            active = lMode,
+                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = "L MODE",
+                                fontFamily = DeathNoteHudFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp,
+                                letterSpacing = 0.9.sp,
+                                color = if (lMode) DeathNoteColors.ColdTeal else DeathNoteColors.Bone
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = if (lMode) "ON" else "OFF",
+                                fontFamily = DeathNoteHudFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 9.5.sp,
+                                color = if (lMode) DeathNoteColors.ColdTeal else DeathNoteColors.Muted
+                            )
+                        }
+                    }
+                    if (shinigamiEyesEnabled) {
+                        Spacer(modifier = Modifier.height(5.dp))
+                        DeathNoteMetadataPanel(
+                            metadata = uiState.currentTrack,
+                            enabled = true,
+                            lMode = lMode
+                        )
+                    }
+                    if (uiState.isCreator) {
+                        Spacer(modifier = Modifier.height(5.dp))
+                        DeathNoteCreatorBadge(isCreator = true, lMode = lMode)
                     }
                     // Audiophile Hi-Fi Quality & Quick DSP Calibrated Acoustic Pills
                     val audioBadge = qualityInfo?.let { "${it.codec} • ${it.bitrateKbps} kbps • ${it.qualityLabel}" }
@@ -3016,12 +3164,10 @@ fun PlayerScreen(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // #7 Organic thin bone & blood-red vertical bar visualizer (spring physics)
-                WaveformVisualizer(
+                // #7 Visualizador Death Note: barras hueso/rojo + reflejo holográfico (alpha < 0.15, blur, gated)
+                HoloWaveform(
                     isPlaying = isPlaying,
-                    barCount = 28,
-                    maxHeight = 24.dp,
-                    barWidth = 2.dp,
+                    lMode = lMode,
                     modifier = Modifier
                         .notebookReveal(delayMillis = 190)
                         .padding(horizontal = 12.dp, vertical = 2.dp)
@@ -3046,11 +3192,18 @@ fun PlayerScreen(
                             val targetMs = (percent * effectiveDurationMs).toLong()
                             onSeek(targetMs)
                         },
-                        activeColor = CursedNotebookColors.Crimson,
+                        activeColor = if (lMode) DeathNoteColors.ColdTeal else CursedNotebookColors.Crimson,
                         secondaryColor = CursedNotebookColors.Bone,
                         durationMs = effectiveDurationMs,
                         waveform = realWaveform,
                         trackKey = currentMedia.id
+                    )
+                    // Barra fina hueso/rojo con tick de escaneo en movimiento
+                    DeathNoteProgressOverlay(
+                        progress = sliderValue,
+                        isPlaying = isPlaying,
+                        lMode = lMode,
+                        modifier = Modifier.padding(top = 2.dp)
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -3086,6 +3239,15 @@ fun PlayerScreen(
                             color = CursedNotebookColors.Ash
                         )
                     }
+                    // Regla de 40s: línea de muerte / pulso SkipBeforeFortySeconds / SELLADO
+                    DeathNoteDeathTimer(
+                        positionMs = currentPositionMs,
+                        durationMs = effectiveDurationMs,
+                        fortySecondMarkReached = uiState.fortySecondMarkReached,
+                        skipEvent = lastSkipEvent,
+                        lMode = lMode,
+                        modifier = Modifier.padding(top = 3.dp)
+                    )
                 }
 
                 AnimatedVisibility(
@@ -4162,11 +4324,16 @@ fun PlayerScreen(
                         },
                         modifier = Modifier
                             .size(48.dp)
+                            .deathNoteGlitchPress()
                             .graphicsLayer { translationX = prevNudge.value }
                             .notebookHardShadow(offsetX = 4.dp, offsetY = 4.dp, cornerRadius = 2.dp)
-                            .clip(CursedCutShape)
-                            .background(CursedNotebookColors.Panel)
-                            .border(1.dp, CursedNotebookColors.InkStroke, CursedCutShape)
+                            .clip(ChamferShape(6.dp))
+                            .background(DeathNoteColors.Panel)
+                            .border(
+                                1.dp,
+                                if (isPlaying) dnAccent.copy(alpha = 0.65f) else CursedNotebookColors.InkStroke,
+                                ChamferShape(6.dp)
+                            )
                     ) {
                         Icon(
                             imageVector = Icons.Default.SkipPrevious,
@@ -4183,9 +4350,10 @@ fun PlayerScreen(
                             AuraHaptic.heavy(view)
                             onPlayPauseClick()
                         },
+                        modifier = Modifier.deathNoteGlitchPress(),
                         size = 74.dp,
                         iconSize = 38.dp,
-                        primaryColor = CursedNotebookColors.Crimson,
+                        primaryColor = if (lMode) DeathNoteColors.ColdTeal else DeathNoteColors.BloodRed,
                         secondaryColor = CursedNotebookColors.Bone
                     )
 
@@ -4202,11 +4370,16 @@ fun PlayerScreen(
                         },
                         modifier = Modifier
                             .size(48.dp)
+                            .deathNoteGlitchPress()
                             .graphicsLayer { translationX = nextNudge.value }
                             .notebookHardShadow(offsetX = 4.dp, offsetY = 4.dp, cornerRadius = 2.dp)
-                            .clip(CursedCutShape)
-                            .background(CursedNotebookColors.Panel)
-                            .border(1.dp, CursedNotebookColors.InkStroke, CursedCutShape)
+                            .clip(ChamferShape(6.dp))
+                            .background(DeathNoteColors.Panel)
+                            .border(
+                                1.dp,
+                                if (isPlaying) dnAccent.copy(alpha = 0.65f) else CursedNotebookColors.InkStroke,
+                                ChamferShape(6.dp)
+                            )
                     ) {
                         Icon(
                             imageVector = Icons.Default.SkipNext,
@@ -4293,8 +4466,10 @@ fun PlayerScreen(
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
                         .padding(bottom = 6.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = 0.05f))
+                        .deathNoteGlitchPress()
+                        .clip(ChamferShape(6.dp))
+                        .background(DeathNoteColors.Panel.copy(alpha = 0.80f))
+                        .border(1.dp, DeathNoteColors.PanelBorder, ChamferShape(6.dp))
                         .clickable {
                             AuraHaptic.click(view)
                             showQueueSheet = true
@@ -4456,6 +4631,23 @@ fun PlayerScreen(
                     }
                 }
             }
+
+            // Shinigami Eyes: ojo rojo/teal parpadeante en esquina (gated)
+            ShinigamiEyeCorner(
+                active = shinigamiEyesEnabled,
+                lMode = lMode,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 74.dp, end = 12.dp)
+            )
+            // Sello JUDGED persistente en Now Playing (oculto en modo L)
+            DeathNoteSeal(
+                visible = isFavorite || isJudged,
+                lMode = lMode,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 10.dp)
+            )
         }
     }
 

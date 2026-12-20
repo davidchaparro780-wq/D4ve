@@ -47,6 +47,29 @@ class SettingsManager private constructor(context: Context) {
     var flipToPause by mutableStateOf(prefs.getBoolean(KEY_FLIP_TO_PAUSE, false))
         private set
 
+    // Phase 3 Death Note: modo L (paleta fría, arte monocromo, sin sello rojo)
+    var lModeEnabled by mutableStateOf(prefs.getBoolean(KEY_L_MODE, false))
+        private set
+
+    fun setLMode(enabled: Boolean) {
+        lModeEnabled = enabled
+        prefs.edit().putBoolean(KEY_L_MODE, enabled).apply()
+    }
+
+    // Phase 3: Shinigami Eyes (null = preferencia no fijada; creador ON por defecto)
+    var shinigamiEyesPreference: Boolean? by mutableStateOf(
+        if (prefs.contains(KEY_SHINIGAMI_EYES)) prefs.getBoolean(KEY_SHINIGAMI_EYES, false) else null
+    )
+        private set
+
+    fun isShinigamiEyesEnabled(isCreator: Boolean): Boolean =
+        shinigamiEyesPreference ?: isCreator
+
+    fun setShinigamiEyes(enabled: Boolean) {
+        shinigamiEyesPreference = enabled
+        prefs.edit().putBoolean(KEY_SHINIGAMI_EYES, enabled).apply()
+    }
+
     fun setFlipToPauseEnabled(enabled: Boolean) {
         flipToPause = enabled
         prefs.edit().putBoolean(KEY_FLIP_TO_PAUSE, enabled).apply()
@@ -184,6 +207,8 @@ class SettingsManager private constructor(context: Context) {
         private const val KEY_VISUALIZER_SENSITIVITY = "visualizer_sensitivity"
         private const val KEY_NOTIFY_UPDATES = "notify_updates"
         private const val KEY_FLIP_TO_PAUSE = "flip_to_pause_enabled"
+        private const val KEY_L_MODE = "l_mode_enabled"
+        private const val KEY_SHINIGAMI_EYES = "shinigami_eyes_enabled"
         private const val KEY_VOLUME_LONG_PRESS_SKIP = "volume_long_press_skip"
         private const val KEY_AUTO_EQ_BLUETOOTH = "auto_eq_bluetooth"
         private const val KEY_NIGHT_SANCTUARY_AUTO = "night_sanctuary_auto"

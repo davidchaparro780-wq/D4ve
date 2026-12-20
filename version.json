@@ -1,7 +1,12 @@
 {
-    "versionCode": 251,
-    "versionName": "6.5.0",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v6.5.0/app-release.apk",
-    "changelog": "v6.5.0 Fuentes Abiertas Alternativas y Manejo de Límites:\n- Nueva integración con APIs públicas y documentadas: Audius v1 (respetando is_stream_gated e is_downloadable) e Internet Archive (collection:opensource_audio, excluyendo ítems restringidos o privados).\n- Nuevos filtros Audius y Archive en Descubrir y respaldo automático en búsqueda/descarga cuando YouTube devuelve HTTP 429/403 o requiere verificación.\n- Cooldown inteligente con soporte Retry-After y mensajes claros al usuario (sin omitir protecciones anti-bot).\n- Conserva intacta la estética Cursed Notebook, animaciones e intro cinemática.",
+    "versionCode": 252,
+    "versionName": "6.6.0",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v6.6.0/app-release.apk",
+    "changelog": "v6.6.0 Death Note UI & Shinigami Eyes:
+- Nueva estética futurista Death Note: fondo #050505, paneles chamferados, HUD técnico, scanlines y barrido de datos con MotionGate.
+- Shinigami Eyes (creador activado por defecto) revela fuente real, bitrate, formato, preview, descarga y raw track ID en Descubrir y Now Playing.
+- Regla de 40 segundos: línea de muerte, evento SkipBeforeFortySeconds con pulso y sello SELLADO.
+- Carátula oculta con revelado diagonal tras 40s, modo L monocromo con hex y sello JUDGED persistente.
+- Torre del reloj, bienvenida de creador diaria y lluvia de glifos en la intro.",
     "fileSizeMb": 6.30
 }

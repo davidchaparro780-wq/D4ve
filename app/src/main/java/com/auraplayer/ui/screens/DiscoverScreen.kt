@@ -117,6 +117,14 @@ import com.auraplayer.data.repository.DownloadEngine
 import com.auraplayer.data.repository.DownloadStatus
 import com.auraplayer.data.repository.GlobalSearchService
 import com.auraplayer.data.repository.SourceChainConfig
+import com.auraplayer.data.repository.SettingsManager
+import com.auraplayer.data.repository.UserManager
+import com.auraplayer.data.model.toTrackMetadata
+import com.auraplayer.ui.deathnote.DeathNoteColors
+import com.auraplayer.ui.deathnote.DeathNoteHudFamily
+import com.auraplayer.ui.deathnote.DeathNoteLogic
+import com.auraplayer.ui.deathnote.ShinigamiEyesToggle
+import com.auraplayer.ui.deathnote.deathNoteAccentColor
 import com.auraplayer.ui.components.ShimmerCardPlaceholder
 import com.auraplayer.ui.components.ShimmerSongRow
 import kotlinx.coroutines.CancellationException
@@ -147,6 +155,13 @@ fun DiscoverScreen(
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+
+    // Phase 3: Shinigami Eyes (creador ON por defecto; no creador toggle manual) y modo L
+    val dnSettings = remember { SettingsManager.getInstance(context) }
+    val userManager = remember { UserManager(context) }
+    val isCreatorUser = userManager.currentUser?.isCreator == true
+    val shinigamiEyesEnabled = dnSettings.isShinigamiEyesEnabled(isCreatorUser)
+    val lMode = dnSettings.lModeEnabled
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedSource by rememberSaveable { mutableStateOf("Todas") } // "Todas", "Jamendo", "Deezer", "Archive"
@@ -793,6 +808,24 @@ fun DiscoverScreen(
 
             Spacer(modifier = Modifier.height(6.dp))
 
+            // 3.6 Shinigami Eyes: revela fuente real, bitrate, formato, preview, descarga y raw ID
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Start,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ShinigamiEyesToggle(
+                    enabled = shinigamiEyesEnabled,
+                    lMode = lMode,
+                    onToggle = {
+                        AuraHaptic.click(view)
+                        dnSettings.setShinigamiEyes(!shinigamiEyesEnabled)
+                    }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
             if (searchQuery.isBlank() && searchHistory.historyList.isNotEmpty()) {
                 LazyRow(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
@@ -1104,31 +1137,33 @@ fun DiscoverScreen(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Sin resultados",
-                            style = MaterialTheme.typography.titleMedium,
+                            text = DeathNoteLogic.EMPTY_STATE_TEXT,
+                            fontFamily = DeathNoteHudFamily,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            fontSize = 12.sp,
+                            letterSpacing = 0.8.sp,
+                            color = DeathNoteColors.BloodRed,
+                            textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = errorMessage,
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF94A3B8),
+                            color = DeathNoteColors.Bone.copy(alpha = 0.65f),
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(18.dp))
-                        Button(
+                        com.auraplayer.ui.deathnote.DeathNoteChamferButton(
                             onClick = { runSearch() },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF8B5CF6),
-                                contentColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(12.dp)
+                            lMode = lMode
                         ) {
                             Text(
-                                text = "Reintentar",
+                                text = "REINTENTAR",
+                                fontFamily = DeathNoteHudFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
+                                fontSize = 11.sp,
+                                letterSpacing = 1.sp,
+                                color = if (lMode) DeathNoteColors.ColdTeal else DeathNoteColors.BloodRed
                             )
                         }
                     }
@@ -1144,41 +1179,48 @@ fun DiscoverScreen(
                         Icon(
                             Icons.Default.Headphones,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                            modifier = Modifier.size(56.dp)
+                            tint = deathNoteAccentColor(lMode).copy(alpha = 0.55f),
+                            modifier = Modifier.size(48.dp)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = DeathNoteLogic.EMPTY_STATE_TEXT,
+                            fontFamily = DeathNoteHudFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            letterSpacing = 0.8.sp,
+                            color = if (lMode) DeathNoteColors.ColdTeal else DeathNoteColors.BloodRed,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             if (selectedSource == "Soulseek" && searchQuery.isBlank())
                                 "Escribe un artista, álbum o canción para buscar en Soulseek."
                             else "No se encontraron canciones.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = DeathNoteColors.Bone.copy(alpha = 0.72f),
+                            textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             "Prueba con otro nombre, artista o pega un enlace de YouTube/Spotify arriba.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            color = DeathNoteColors.Muted,
                             textAlign = TextAlign.Center
                         )
-                        if (searchQuery.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Button(
-                                onClick = { runSearch() },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = com.auraplayer.ui.theme.CursedNotebookColors.Crimson,
-                                    contentColor = com.auraplayer.ui.theme.CursedNotebookColors.Bone
-                                ),
-                                shape = com.auraplayer.ui.theme.CursedCutShape
-                            ) {
-                                Text(
-                                    text = "REINTENTAR",
-                                    fontFamily = com.auraplayer.ui.theme.CursedCondensedFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.9.sp
-                                )
-                            }
+                        Spacer(modifier = Modifier.height(14.dp))
+                        com.auraplayer.ui.deathnote.DeathNoteChamferButton(
+                            onClick = { runSearch() },
+                            lMode = lMode
+                        ) {
+                            Text(
+                                text = "REINTENTAR",
+                                fontFamily = DeathNoteHudFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                                letterSpacing = 1.sp,
+                                color = if (lMode) DeathNoteColors.ColdTeal else DeathNoteColors.BloodRed
+                            )
                         }
                     }
                 }
@@ -1284,6 +1326,8 @@ fun DiscoverScreen(
                             track = track,
                             status = status,
                             isPlayingThis = isPlayingThis,
+                            shinigamiEyes = shinigamiEyesEnabled,
+                            lMode = lMode,
                             onPreview = {
                                 if (track.source == "Soulseek") {
                                     Toast.makeText(
@@ -1621,7 +1665,9 @@ fun OnlineTrackCard(
     onPreview: () -> Unit,
     onDownload: () -> Unit,
     onAddToQueue: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    shinigamiEyes: Boolean = false,
+    lMode: Boolean = false
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -1703,6 +1749,7 @@ fun OnlineTrackCard(
                         .build(),
                     contentDescription = track.title,
                     contentScale = ContentScale.Crop,
+                    colorFilter = if (lMode) com.auraplayer.ui.deathnote.LModeGrayscaleFilter else null,
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -1804,6 +1851,46 @@ fun OnlineTrackCard(
                             fontWeight = FontWeight.ExtraBold,
                             color = Color(0xFF38BDF8)
                         )
+                    }
+                }
+            }
+
+            // Shinigami Eyes: datos reales de la fuente (monospace, blur->sharp 120ms gated)
+            if (shinigamiEyes) {
+                val metadata = remember(track) { track.toTrackMetadata() }
+                val lines = remember(metadata) {
+                    DeathNoteLogic.shinigamiMetadataLines(metadata, true)
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(1.dp))
+                        .background(DeathNoteColors.Panel.copy(alpha = 0.78f))
+                        .padding(horizontal = 5.dp, vertical = 3.dp),
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                ) {
+                    lines.forEach { (key, value) ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "$key:",
+                                fontFamily = DeathNoteHudFamily,
+                                fontSize = 8.sp,
+                                letterSpacing = 0.4.sp,
+                                color = DeathNoteColors.Muted,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = value,
+                                fontFamily = DeathNoteHudFamily,
+                                fontSize = 8.5.sp,
+                                color = if (key == "RAW_TRACK_ID") {
+                                    deathNoteAccentColor(lMode)
+                                } else DeathNoteColors.HoloWhite.copy(alpha = 0.88f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -77,7 +78,9 @@ fun SongOptionsBottomSheet(
     onShareQr: () -> Unit,
     onSetAsRingtone: () -> Unit,
     onDeleteSong: () -> Unit,
-    onCleanTitle: (() -> Unit)? = null
+    onCleanTitle: (() -> Unit)? = null,
+    isJudged: Boolean = false,
+    onToggleJudged: (() -> Unit)? = null
 ) {
     val view = LocalView.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -251,6 +254,34 @@ fun SongOptionsBottomSheet(
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))
+            }
+
+            // Sección Death Note: sello JUDGED persistente
+            if (onToggleJudged != null) {
+                item {
+                    SectionLabel(title = "DEATH NOTE")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFF131B2E).copy(alpha = 0.7f))
+                            .border(BorderStroke(1.dp, Color(0xFF1E293B)), RoundedCornerShape(16.dp))
+                    ) {
+                        GroupedOptionItem(
+                            icon = Icons.Default.Done,
+                            iconTint = Color(0xFFB31217),
+                            title = if (isJudged) "Quitar sello JUDGED" else "Sellar como juzgado",
+                            subtitle = "Sello JUDGED persistente en filas y Now Playing (oculto en modo L)",
+                            onClick = {
+                                AuraHaptic.heavy(view)
+                                onDismiss()
+                                onToggleJudged()
+                            }
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(20.dp))
+                }
             }
 
             // Sección 1: Edición & Multimedia

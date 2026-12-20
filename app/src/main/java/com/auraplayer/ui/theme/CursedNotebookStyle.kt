@@ -15,8 +15,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import com.auraplayer.R
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -26,12 +28,14 @@ import androidx.compose.ui.unit.sp
  * El rojo (#B31217) se reserva únicamente para acciones, estados activos y detalles de tensión.
  */
 object CursedNotebookColors {
-    val Void = Color(0xFF070707)          // Fondo principal
-    val Panel = Color(0xFF101010)         // Paneles y superficies
-    val Hover = Color(0xFF151515)         // Estado activo / hover de filas
+    val Void = Color(0xFF050505)          // Fondo principal Death Note
+    val Panel = Color(0xFF0E0E10)         // Paneles y superficies
+    val Hover = Color(0xFF131316)         // Estado activo / hover de filas
     val Bone = Color(0xFFE6DFD3)          // Texto primario y líneas de hueso
-    val Ash = Color(0xFF777777)           // Texto secundario
-    val Crimson = Color(0xFFB31217)       // Acento rojo sangre
+    val Ash = Color(0xFF6E6A66)           // Texto secundario / muted
+    val Crimson = Color(0xFFB31217)       // Acento rojo sangre (acciones/activo/tensión)
+    val ColdTeal = Color(0xFF2A9D8F)      // Acento frío HUD / modo L
+    val HoloWhite = Color(0xFFF5F5F0)     // Blanco holográfico (uso escaso)
     val InkBlack = Color(0xFF000000)      // Sombras sólidas desplazadas
     val InkStroke = Color(0x28E6DFD3)     // Borde fino de tinta hueso
     val RuledLine = Color(0x16E6DFD3)     // Renglones finos de cuaderno
@@ -40,16 +44,26 @@ object CursedNotebookColors {
 /**
  * Familia serif editorial/gótica para títulos y nombres de pistas.
  */
-val CursedSerifFamily: FontFamily = FontFamily.Serif
+val CursedSerifFamily: FontFamily = FontFamily(
+    Font(R.font.cinzel, FontWeight.Normal),
+    Font(R.font.cinzel, FontWeight.Bold)
+)
 
 /**
  * Familia sans-serif condensada (Roboto Condensed del sistema) para controles y UI.
  */
-val CursedCondensedFamily: FontFamily = try {
-    FontFamily(Typeface.create("sans-serif-condensed", Typeface.NORMAL))
-} catch (_: Throwable) {
-    FontFamily.SansSerif
-}
+val CursedCondensedFamily: FontFamily = FontFamily(
+    Font(R.font.barlow_condensed_regular, FontWeight.Normal),
+    Font(R.font.barlow_condensed_medium, FontWeight.Medium),
+    Font(R.font.barlow_condensed_bold, FontWeight.Bold)
+)
+
+/** HUD / datos técnicos: Chakra Petch (estética Orbitron/monospace). */
+val CursedHudFamily: FontFamily = FontFamily(
+    Font(R.font.chakra_petch_regular, FontWeight.Normal),
+    Font(R.font.chakra_petch_medium, FontWeight.Medium),
+    Font(R.font.chakra_petch_bold, FontWeight.Bold)
+)
 
 /**
  * Tipografía del sistema Cursed Notebook:
@@ -139,8 +153,8 @@ val CursedTypography = Typography(
  * Formas casi rectas (0–4dp) para cortes secos de tinta y papel.
  */
 val CursedCutShapeSmall = RoundedCornerShape(0.dp)
-val CursedCutShape = RoundedCornerShape(2.dp)
-val CursedCutShapeSoft = RoundedCornerShape(4.dp)
+val CursedCutShape = RoundedCornerShape(1.dp)
+val CursedCutShapeSoft = RoundedCornerShape(2.dp)
 
 /**
  * Matriz grayscale + contraste 1.2 equivalente a CSS `filter: grayscale(1) contrast(1.2)`.

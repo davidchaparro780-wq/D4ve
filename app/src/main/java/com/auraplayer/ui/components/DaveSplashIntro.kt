@@ -45,9 +45,14 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.graphics.Paint
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.unit.TextUnit
 import com.auraplayer.ui.theme.CursedNotebookColors
 import com.auraplayer.ui.theme.CursedSerifFamily
 import com.auraplayer.ui.theme.rememberReducedMotion
+import com.auraplayer.ui.deathnote.DeathNoteLogic
+import com.auraplayer.ui.deathnote.DeathNoteTitleFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.max
@@ -79,7 +84,8 @@ private val InkBleedEase = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
 @Composable
 fun DaveSplashIntro(
     onFinish: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isCreator: Boolean = false
 ) {
     val reducedMotion = rememberReducedMotion()
     val scope = rememberCoroutineScope()
@@ -96,6 +102,15 @@ fun DaveSplashIntro(
     val dropProgress = remember { Animatable(0f) }
     val rippleProgress = remember { Animatable(0f) }
     val overlayAlpha = remember { Animatable(1f) }
+    val glyphRainProgress = remember { Animatable(0f) }
+    val creatorFlashAlpha = remember { Animatable(0f) }
+    val glyphPaint = remember {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 11.dp.value * android.content.res.Resources.getSystem().displayMetrics.scaledDensity
+            typeface = android.graphics.Typeface.MONOSPACE
+            textAlign = Paint.Align.CENTER
+        }
+    }
 
     fun finishGracefully() {
         if (isSkipping) return
@@ -160,12 +175,33 @@ fun DaveSplashIntro(
             rippleProgress.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
         }
 
+        // 5b) 1.5s — Faint edge glyph rain (alpha 0.08, 1.2s) during ink ripple; never covers center
+        launch {
+            delay(1500L)
+            glyphRainProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(DeathNoteLogic.GLYPH_RAIN_MS.toInt(), easing = LinearEasing)
+            )
+        }
+
+        // 5c) Creator: "Creador Oficial" flash under app name (800ms) once UI reveal begins
+        if (isCreator) {
+            launch {
+                delay(1950L)
+                creatorFlashAlpha.animateTo(1f, tween(160, easing = FastOutSlowInEasing))
+                delay(320L)
+                creatorFlashAlpha.animateTo(0f, tween(320, easing = IntroEase))
+            }
+        }
+
         // 6) 2.0s — Reveal main UI beneath the ripple (fade out over 400ms, overlapped)
         delay(2000L)
         if (!isSkipping) {
             isSkipping = true
             CursedIntroSession.hasPlayed = true
             overlayAlpha.animateTo(0f, tween(400, easing = IntroEase))
+            // El flash de creador (800ms) termina de desvanecerse sobre la UI ya revelada
+            if (isCreator) delay(480L)
             onFinish()
         }
     }
@@ -173,8 +209,6 @@ fun DaveSplashIntro(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = overlayAlpha.value }
-            .background(Color(0xFF000000))
             .onKeyEvent {
                 finishGracefully()
                 true
@@ -187,6 +221,13 @@ fun DaveSplashIntro(
             },
         contentAlignment = Alignment.Center
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = overlayAlpha.value }
+                .background(Color(0xFF000000)),
+            contentAlignment = Alignment.Center
+        ) {
         // Background effects: pulse, feathers, center line, drop, screen-wide ring
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
@@ -297,6 +338,37 @@ fun DaveSplashIntro(
                     style = Stroke(width = 1.dp.toPx())
                 )
             }
+
+            // Step 5b: Faint edge glyph rain (alpha 0.08, 1.2s) strictly on left/right edges
+            val gp = glyphRainProgress.value
+            val rainAlpha = DeathNoteLogic.glyphRainAlpha(gp, reducedMotion)
+            if (rainAlpha > 0.001f) {
+                val glyphs = "0123456789ABCDEFΣΔΛΞΨΩ<>/\\|".toCharArray()
+                val columns = 10
+                val step = 22.dp.toPx()
+                val baseScroll = gp * h * 3.2f
+                glyphPaint.color = android.graphics.Color.argb(
+                    (rainAlpha * 255f).toInt().coerceIn(0, 255),
+                    230, 223, 211
+                )
+                glyphPaint.textSize = 11.dp.toPx()
+                for (col in 0 until columns) {
+                    val x = if (col < columns / 2) {
+                        w * (0.04f + col * 0.028f)
+                    } else {
+                        w * (0.84f + (col - columns / 2) * 0.028f)
+                    }
+                    val offset = (baseScroll + col * 37.dp.toPx()) % step
+                    var y = offset
+                    var row = 0
+                    while (y < h) {
+                        val idx = ((col * 13 + row * 7 + (gp * 31).toInt()) % glyphs.size)
+                        drawContext.canvas.nativeCanvas.drawText(glyphs[idx].toString(), x, y, glyphPaint)
+                        y += step
+                        row++
+                    }
+                }
+            }
         }
 
         // Step 4: Gothic serif title letter-by-letter fade + translateY 8dp -> 0
@@ -322,6 +394,24 @@ fun DaveSplashIntro(
                 }
             }
             Spacer(modifier = Modifier.height(34.dp))
+        }
+        }
+
+        // Post-reveal: "Creador Oficial" under app name (800ms) then fade (fuera del alpha del overlay)
+        if (isCreator && creatorFlashAlpha.value > 0.01f) {
+            Text(
+                text = DeathNoteLogic.CREATOR_SPLASH_TEXT,
+                fontFamily = DeathNoteTitleFamily,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.4.sp,
+                color = CursedNotebookColors.Bone.copy(alpha = creatorFlashAlpha.value),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .graphicsLayer {
+                        translationY = 44.dp.toPx() + (1f - creatorFlashAlpha.value) * 6.dp.toPx()
+                    }
+            )
         }
     }
 }

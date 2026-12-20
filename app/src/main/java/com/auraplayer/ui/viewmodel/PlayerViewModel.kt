@@ -6,6 +6,7 @@ import com.auraplayer.data.model.RepeatMode
 import com.auraplayer.data.model.TrackMetadata
 import com.auraplayer.data.model.toTrackMetadata
 import com.auraplayer.data.repository.SourceChainConfig
+import com.auraplayer.ui.deathnote.DeathNoteLogic
 import com.auraplayer.ui.motion.MotionGate
 import com.auraplayer.ui.motion.MotionPreferences
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -130,9 +131,16 @@ data class PlayerUiState(
     val displayName: String? get() = creator.displayName.takeIf { it.isNotBlank() }
     /** True si el usuario actual es el creador verificado (acceso directo). */
     val isCreator: Boolean get() = creator.isCreator
-    /** Fracción de reveal ya gated por reduced motion para consumo de UI. */
+    /**
+     * Fracción de reveal para consumo de UI. Con reduced motion se muestra la
+     * carátula completa de inmediato (fallback accesible); sin reduced motion usa
+     * el valor ya gated por [MotionGate.revealFraction].
+     */
     val effectiveTrackArtRevealFraction: Float
-        get() = MotionGate.revealFraction(MotionPreferences.isReducedMotion, trackArtRevealFraction)
+        get() = DeathNoteLogic.resolveArtRevealFraction(
+            trackArtRevealFraction = MotionGate.revealFraction(MotionPreferences.isReducedMotion, trackArtRevealFraction),
+            reducedMotion = MotionPreferences.isReducedMotion
+        )
 }
 
 /**

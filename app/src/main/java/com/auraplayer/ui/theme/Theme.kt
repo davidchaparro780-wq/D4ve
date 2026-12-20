@@ -17,13 +17,23 @@ fun getAuraDarkPalette(accent: String): androidx.compose.material3.ColorScheme {
     val (primary, secondary, tertiary, bg, surf, surfVar, onSurf) = when (upper) {
         // --- 🔮 COLORES MISTERIOSOS & ENIGMÁTICOS (Default: Cursed Notebook) ---
         "MYSTIC_OBSIDIAN", "MYSTIC", "OBSIDIAN", "CURSED_NOTEBOOK", "DEATH_NOTE" -> PaletteDefinition(
-            primary = CursedNotebookColors.Crimson,      // Blood Red #B31217 (actions/active only)
+            primary = CursedNotebookColors.Crimson,      // Blood Red #B31217 (actions/active/tension only)
             secondary = CursedNotebookColors.Bone,       // Aged Bone #E6DFD3
-            tertiary = CursedNotebookColors.Ash,         // Muted Ash #777777
-            background = CursedNotebookColors.Void,      // Black Ink #070707
-            surface = CursedNotebookColors.Panel,        // Aged Dark Panel #101010
-            surfaceVariant = CursedNotebookColors.Hover, // Ink Hover #151515
+            tertiary = CursedNotebookColors.ColdTeal,    // Cold Teal #2A9D8F (HUD sparingly)
+            background = CursedNotebookColors.Void,      // Base #050505
+            surface = CursedNotebookColors.Panel,        // Panel #0E0E10
+            surfaceVariant = CursedNotebookColors.Hover, // Hover #131316
             onSurface = CursedNotebookColors.Bone        // Bone #E6DFD3
+        )
+        // Modo L: acentos rojo -> teal frío / cian, arte monocromo, hex visible
+        "L_MODE" -> PaletteDefinition(
+            primary = CursedNotebookColors.ColdTeal,
+            secondary = Color(0xFF7FE3DC),
+            tertiary = CursedNotebookColors.HoloWhite,
+            background = CursedNotebookColors.Void,
+            surface = CursedNotebookColors.Panel,
+            surfaceVariant = CursedNotebookColors.Hover,
+            onSurface = CursedNotebookColors.Bone
         )
         "MIDNIGHT_ECLIPSE", "ECLIPSE" -> PaletteDefinition(
             primary = Color(0xFFFF2A55),      // Blood Moon Rose
@@ -182,7 +192,7 @@ fun getAuraDarkPalette(accent: String): androidx.compose.material3.ColorScheme {
         surfaceVariant = surfVar,
         onPrimary = CursedNotebookColors.Bone,
         onSecondary = CursedNotebookColors.Void,
-        onTertiary = CursedNotebookColors.Bone,
+        onTertiary = CursedNotebookColors.Void,
         onBackground = onSurf,
         onSurface = onSurf,
         onSurfaceVariant = CursedNotebookColors.Ash,
@@ -208,7 +218,11 @@ val MysteriousAccents = setOf(
     "VOID_ECLIPSE", "EMERALD_ALCHEMY", "CRIMSON_ORACLE"
 )
 
-fun isMysteriousAccent(accent: String): Boolean = accent.uppercase() in MysteriousAccents
+fun isMysteriousAccent(accent: String): Boolean {
+    val key = accent.uppercase()
+    // Modo L (Phase 3) comparte la ambientación Death Note sin alterar el set canónico (10 acentos)
+    return key in MysteriousAccents || key == "L_MODE"
+}
 
 @Composable
 fun AuraTheme(

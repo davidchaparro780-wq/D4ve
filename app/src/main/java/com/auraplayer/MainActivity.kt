@@ -281,7 +281,10 @@ class MainActivity : ComponentActivity() {
             var currentAccent by remember { mutableStateOf(playlistManager.getThemeAccent()) }
             val currentHour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
             val isNightHour = currentHour >= 20 || currentHour < 6
-            val effectiveAccent = if (
+            val effectiveAccent = if (settingsManager.lModeEnabled) {
+                // Modo L (Phase 3): paleta fría teal/cian con arte monocromo
+                "L_MODE"
+            } else if (
                 settingsManager.nightSanctuaryAutoTheme &&
                 isNightHour &&
                 !com.auraplayer.ui.theme.isMysteriousAccent(currentAccent)
@@ -531,6 +534,12 @@ fun AuraApp(
     }
     val playerState by (playerViewModel?.uiState ?: fallbackPlayerState)
         .collectAsStateWithLifecycle()
+    var lastSkipEvent by remember { mutableStateOf<com.auraplayer.ui.viewmodel.PlayerEvent.SkipBeforeFortySeconds?>(null) }
+    LaunchedEffect(playerViewModel) {
+        playerViewModel?.skipBeforeFortySeconds?.collect { event ->
+            lastSkipEvent = event
+        }
+    }
     LaunchedEffect(songs) {
         libraryViewModel?.setSongs(songs)
     }
@@ -1056,6 +1065,24 @@ fun AuraApp(
 
     var showAppIntro by remember { mutableStateOf(!com.auraplayer.ui.components.CursedIntroSession.hasPlayed) }
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
+    // Phase 3: bienvenida de creador (primera sesión del día, solo isCreator == true)
+    var showCreatorWelcome by remember { mutableStateOf(false) }
+    LaunchedEffect(showAppIntro, userManager.currentUser?.isCreator, userManager.currentUser?.email) {
+        val isCreator = userManager.currentUser?.isCreator == true
+        if (isCreator && !showAppIntro) {
+            val dnPrefs = context.getSharedPreferences("dave_deathnote_session", Context.MODE_PRIVATE)
+            val todayKey = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+            if (com.auraplayer.ui.deathnote.DeathNoteLogic.shouldShowCreatorWelcome(
+                    isCreator = true,
+                    lastWelcomeDay = dnPrefs.getString("creator_welcome_day", null),
+                    todayKey = todayKey
+                )
+            ) {
+                dnPrefs.edit().putString("creator_welcome_day", todayKey).apply()
+                showCreatorWelcome = true
+            }
+        }
+    }
 
     LaunchedEffect(showAppIntro) {
         if (!showAppIntro && !userManager.isLoggedIn && !hasPromptedStartupAuth) {
@@ -3319,6 +3346,8 @@ fun AuraApp(
                     durationMs = displayDurationMs
                 ),
                 isFavorite = isFav,
+                isJudged = favoritesTrigger.let { favoritesManager.isJudged(media.id) },
+                lastSkipEvent = lastSkipEvent,
                 isShakeEnabled = isShakeEnabled,
                 lyrics = lyrics,
                 isLoadingLyrics = isLoadingLyrics,
@@ -3969,6 +3998,7 @@ fun AuraApp(
     // Opening cinematic splash and animated aura
     if (showAppIntro) {
         DaveSplashIntro(
+            isCreator = userManager.currentUser?.isCreator == true,
             onFinish = {
                 showAppIntro = false
                 if (!userManager.isLoggedIn && !hasPromptedStartupAuth) {
@@ -3976,6 +4006,13 @@ fun AuraApp(
                     showAuthDialog = true
                 }
             }
+        )
+    }
+
+    // Phase 3: overlay de bienvenida de creador (primera sesión del día)
+    if (showCreatorWelcome) {
+        com.auraplayer.ui.deathnote.CreatorWelcomeOverlay(
+            onFinished = { showCreatorWelcome = false }
         )
     }
 }
