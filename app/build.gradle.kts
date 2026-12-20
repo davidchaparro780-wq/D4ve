@@ -16,8 +16,8 @@ android {
         applicationId = "com.auraplayer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 254
-        versionName = "7.0.0"
+        versionCode = 255
+        versionName = "7.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -143,11 +143,7 @@ dependencies {
     // Firebase Authentication, Firestore, Analytics & Crashlytics (BoM 33.7.0)
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-auth")
-    implementation("com.google.firebase:firebase-firestore") {
-        // protobuf-javalite 4.x (requerido por NewPipeExtractor) ya incluye los well-known types;
-        // protolite-well-known-types duplica clases (DescriptorProtos, Any, Timestamp...).
-        exclude(group = "com.google.firebase", module = "protolite-well-known-types")
-    }
+    implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-analytics")
     implementation("com.google.firebase:firebase-crashlytics")
 
@@ -155,4 +151,14 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+}
+
+// Firestore 25.1.1 (BoM 33.7.0) espera protobuf-javalite 3.25.x y protolite-well-known-types 18.x.
+// NewPipeExtractor v0.27.1 arrastra protobuf-javalite 4.36.2, que rompe los campos generados de
+// Firestore en runtime (NoSuchFieldException seconds_). Forzamos el stack compatible de Firebase.
+configurations.all {
+    resolutionStrategy {
+        force("com.google.protobuf:protobuf-javalite:3.25.1")
+        force("com.google.firebase:protolite-well-known-types:18.0.0")
+    }
 }

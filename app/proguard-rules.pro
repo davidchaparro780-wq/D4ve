@@ -52,6 +52,10 @@
 -dontwarn com.google.android.gms.**
 -keepattributes Signature, InnerClasses, EnclosingMethod, *Annotation*
 
-# Well-known types opcionales de Firestore no usados por la app (excluidos junto a protolite-well-known-types)
+# Well-known types opcionales de Firestore no usados por la app
 -dontwarn com.google.rpc.**
 -dontwarn com.google.type.**
+
+# ---- Protobuf (Firestore / gRPC): preservar campos generados (seconds_, nanos_, etc.) ----
+-keep class com.google.protobuf.** { *; }
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
