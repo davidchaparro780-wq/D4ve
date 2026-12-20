@@ -20,7 +20,7 @@ class CcMixterRepository {
         private const val TAG = "CcMixterRepository"
         const val API_BASE = "https://ccmixter.org/api/query"
         const val REFERER_HEADER = "https://ccmixter.org/"
-        const val USER_AGENT = "DaVEPlayer/6.6.0"
+        const val USER_AGENT = "DaVEPlayer/6.6.1"
 
         fun isCcMixterUrl(url: String): Boolean =
             url.contains("ccmixter.org", ignoreCase = true)

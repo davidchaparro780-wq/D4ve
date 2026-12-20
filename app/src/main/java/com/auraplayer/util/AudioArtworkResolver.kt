@@ -92,7 +92,7 @@ object AudioArtworkResolver {
                             MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI,
                             albumId
                         )
-                        val thumb = context.contentResolver.loadThumbnail(
+                        val thumb: Bitmap? = context.contentResolver.loadThumbnail(
                             albumCollectionUri,
                             Size(targetSize, targetSize),
                             null
@@ -125,7 +125,7 @@ object AudioArtworkResolver {
                 // B) En Android 10+ (API 29+), usar el thumbnail oficial generado por MediaStore
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     try {
-                        val thumb = context.contentResolver.loadThumbnail(
+                        val thumb: Bitmap? = context.contentResolver.loadThumbnail(
                             uri,
                             Size(targetSize, targetSize),
                             null
@@ -158,7 +158,7 @@ object AudioArtworkResolver {
                                 MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI,
                                 songMeta.albumId
                             )
-                            val thumb = context.contentResolver.loadThumbnail(
+                            val thumb: Bitmap? = context.contentResolver.loadThumbnail(
                                 albumUri,
                                 Size(targetSize, targetSize),
                                 null

@@ -1,3 +1,6 @@
+@file:Suppress("DEPRECATION")
+// Virtualizer de Android está deprecado en la plataforma y no tiene reemplazo directo equivalente.
+
 package com.auraplayer.audio
 
 import android.content.Context

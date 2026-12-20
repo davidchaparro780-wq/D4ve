@@ -110,7 +110,7 @@ fun UserProfileDialog(
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = Color(0xFFFFD700).copy(alpha = 0.18f),
-                        border = ButtonDefaults.outlinedButtonBorder.copy(brush = Brush.horizontalGradient(listOf(Color(0xFFFFD700), Color(0xFFF59E0B))))
+                        border = ButtonDefaults.outlinedButtonBorder(enabled = true).copy(brush = Brush.horizontalGradient(listOf(Color(0xFFFFD700), Color(0xFFF59E0B))))
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -136,7 +136,7 @@ fun UserProfileDialog(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = Color(0xFFFFD700).copy(alpha = 0.15f),
-                    border = ButtonDefaults.outlinedButtonBorder.copy(brush = Brush.horizontalGradient(listOf(Color(0xFFFFD700), Color(0xFFF59E0B))))
+                    border = ButtonDefaults.outlinedButtonBorder(enabled = true).copy(brush = Brush.horizontalGradient(listOf(Color(0xFFFFD700), Color(0xFFF59E0B))))
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -357,7 +357,7 @@ fun UserProfileDialog(
                                 modifier = Modifier.weight(1f).height(38.dp),
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF38BDF8)),
-                                border = ButtonDefaults.outlinedButtonBorder.copy(brush = Brush.horizontalGradient(listOf(Color(0xFF38BDF8), Color(0xFF38BDF8))))
+                                border = ButtonDefaults.outlinedButtonBorder(enabled = true).copy(brush = Brush.horizontalGradient(listOf(Color(0xFF38BDF8), Color(0xFF38BDF8))))
                             ) {
                                 Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(modifier = Modifier.width(4.dp))

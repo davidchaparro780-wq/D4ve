@@ -17,6 +17,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -209,6 +211,171 @@ class DownloadEngineFallbackTest {
                 "https://api.audius.co/stream/track"
             ).isEmpty()
         )
+    }
+
+    @Test
+    fun youtubeBlockedDownloadFallsBackToDeezerPreviewWhenOpenSourcesFail() = runBlocking {
+        val payload = ByteArray(2048) { (it % 239).toByte() }
+        val socket = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        serverSocket = socket
+        serverThread = thread(start = true, isDaemon = true, name = "dave-test-http-deezer") {
+            try {
+                socket.accept().use { client ->
+                    val reader = client.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+                    var line = reader.readLine()
+                    while (!line.isNullOrEmpty()) line = reader.readLine()
+                    val header = "HTTP/1.1 200 OK\r\n" +
+                        "Content-Type: audio/mpeg\r\n" +
+                        "Content-Length: ${payload.size}\r\n" +
+                        "Connection: close\r\n\r\n"
+                    val output = client.getOutputStream()
+                    output.write(header.toByteArray(Charsets.ISO_8859_1))
+                    output.write(payload)
+                    output.flush()
+                }
+            } catch (_: Exception) {
+            }
+        }
+        val port = socket.localPort
+
+        val context = DownloadTestContext(tempDir)
+        val engine = DownloadEngine(
+            context = context,
+            coverArtManager = CoverArtManager(context),
+            lyricsManager = LyricsManager(context)
+        )
+        engine.lyricsFetcher = { }
+        engine.downloadDirectoryOverride = tempDir
+        engine.streamResolverOverride = { videoId ->
+            assertEquals("blockedVideo2", videoId)
+            SourceChainConfig.setCooldown(
+                SourceChainConfig.YOUTUBE_PLAYER_KEY,
+                YouTubeMusicRepositoryCooldownMs,
+                "HTTP 429"
+            )
+            null
+        }
+        engine.openFallbackResolverOverride = { _, _ -> null }
+        engine.jamendoFallbackResolverOverride = { _, _ -> null }
+        engine.ccMixterFallbackResolverOverride = { _, _ -> null }
+        engine.deezerPreviewResolverOverride = { _, _ -> "http://127.0.0.1:$port/dzcdn.net/preview-deezer.mp3" }
+
+        val track = OnlineTrack(
+            id = "video_2",
+            title = "Blocked Song",
+            artist = "Blocked Artist",
+            album = "Test Album",
+            durationSec = 120,
+            audioUrl = "https://www.youtube.com/watch?v=blockedVideo2",
+            coverUrl = "",
+            format = "MP3",
+            source = "YouTube",
+            isDownloadable = true
+        )
+
+        var completed = false
+        var errorMessage: String? = null
+        engine.downloadTrack(
+            track = track,
+            onComplete = { completed = true },
+            onError = { errorMessage = it }
+        )
+
+        assertNull("No debe fallar tras el fallback a Deezer preview: $errorMessage", errorMessage)
+        assertTrue("Debe completar la descarga", completed)
+        assertEquals(DownloadStatus.Completed, engine.getStatus(track.id))
+        assertEquals("Deezer", SourceChainConfig.lastSourceUsed)
+        val savedFile = File(tempDir, "Blocked Artist - Blocked Song.mp3")
+        assertTrue(savedFile.exists())
+        assertEquals(payload.size.toLong(), savedFile.length())
+    }
+
+    @Test
+    fun downloadFailsWithSpanishMessageWhenAllSourcesFail() = runBlocking {
+        val context = DownloadTestContext(tempDir)
+        val engine = DownloadEngine(
+            context = context,
+            coverArtManager = CoverArtManager(context),
+            lyricsManager = LyricsManager(context)
+        )
+        engine.lyricsFetcher = { }
+        engine.downloadDirectoryOverride = tempDir
+        engine.streamResolverOverride = { null }
+        engine.openFallbackResolverOverride = { _, _ -> null }
+        engine.jamendoFallbackResolverOverride = { _, _ -> null }
+        engine.ccMixterFallbackResolverOverride = { _, _ -> null }
+        engine.deezerPreviewResolverOverride = { _, _ -> null }
+
+        val track = OnlineTrack(
+            id = "video_3",
+            title = "No Source Song",
+            artist = "No Source Artist",
+            album = "Test Album",
+            durationSec = 120,
+            audioUrl = "https://www.youtube.com/watch?v=noSource",
+            coverUrl = "",
+            format = "MP3",
+            source = "YouTube",
+            isDownloadable = true
+        )
+
+        var completed = false
+        var errorMessage: String? = null
+        engine.downloadTrack(
+            track = track,
+            onComplete = { completed = true },
+            onError = { errorMessage = it }
+        )
+
+        assertFalse(completed)
+        assertNotNull(errorMessage)
+        assertTrue("Mensaje en español esperado: $errorMessage", errorMessage!!.contains("No se pudo obtener el audio"))
+        assertTrue(errorMessage!!.contains("Audius"))
+        assertTrue(errorMessage!!.contains("Jamendo"))
+        assertTrue(engine.getStatus(track.id) is DownloadStatus.Error)
+    }
+
+    @Test
+    fun downloadDuringYouTubeCooldownShowsSpanishRateLimitMessage() = runBlocking {
+        val context = DownloadTestContext(tempDir)
+        val engine = DownloadEngine(
+            context = context,
+            coverArtManager = CoverArtManager(context),
+            lyricsManager = LyricsManager(context)
+        )
+        engine.lyricsFetcher = { }
+        engine.downloadDirectoryOverride = tempDir
+        engine.streamResolverOverride = {
+            SourceChainConfig.setCooldown(
+                SourceChainConfig.YOUTUBE_PLAYER_KEY,
+                YouTubeMusicRepositoryCooldownMs,
+                "HTTP 429"
+            )
+            null
+        }
+        engine.openFallbackResolverOverride = { _, _ -> null }
+        engine.jamendoFallbackResolverOverride = { _, _ -> null }
+        engine.ccMixterFallbackResolverOverride = { _, _ -> null }
+        engine.deezerPreviewResolverOverride = { _, _ -> null }
+
+        val track = OnlineTrack(
+            id = "video_4",
+            title = "Cooldown Song",
+            artist = "Cooldown Artist",
+            album = "Test Album",
+            durationSec = 120,
+            audioUrl = "https://www.youtube.com/watch?v=cooldownVideo",
+            coverUrl = "",
+            format = "MP3",
+            source = "YouTube",
+            isDownloadable = true
+        )
+
+        var errorMessage: String? = null
+        engine.downloadTrack(track = track, onError = { errorMessage = it })
+        assertNotNull(errorMessage)
+        assertTrue("Mensaje 429 en español esperado: $errorMessage", errorMessage!!.contains("HTTP 429"))
+        assertTrue(errorMessage!!.contains("Audius"))
     }
 
     private companion object {

@@ -3,6 +3,7 @@ package com.auraplayer.data.repository
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import coil.annotation.ExperimentalCoilApi
 import com.auraplayer.data.model.MediaModel
 import com.auraplayer.util.AppLog
 import kotlinx.coroutines.Dispatchers
@@ -382,6 +383,7 @@ class CoverArtManager(private val context: Context) {
     /**
      * Saves a custom user-selected image from gallery persistently for this song ID.
      */
+    @OptIn(ExperimentalCoilApi::class)
     fun saveCustomCoverFromUri(
         id: Long,
         sourceUri: Uri,
@@ -471,6 +473,7 @@ class CoverArtManager(private val context: Context) {
         return null
     }
 
+    @OptIn(ExperimentalCoilApi::class)
     fun removeCover(id: Long, artist: String? = null, title: String? = null, path: String? = null) {
         try {
             val targetFile = File(coversDir, "$id.jpg")

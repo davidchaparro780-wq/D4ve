@@ -380,7 +380,7 @@ fun AuthDialog(
                         .height(42.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF94A3B8)),
-                    border = ButtonDefaults.outlinedButtonBorder.copy(brush = Brush.horizontalGradient(listOf(Color(0xFF334155), Color(0xFF334155))))
+                    border = ButtonDefaults.outlinedButtonBorder(enabled = !isLoading).copy(brush = Brush.horizontalGradient(listOf(Color(0xFF334155), Color(0xFF334155))))
                 ) {
                     Icon(Icons.Default.PersonOutline, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))

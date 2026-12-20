@@ -1,6 +1,7 @@
 package com.auraplayer.audio
 
 import android.content.Context
+import android.net.ConnectivityManager
 import android.net.wifi.WifiManager
 import com.auraplayer.util.AppLog
 import kotlinx.coroutines.CoroutineScope
@@ -11,8 +12,11 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.net.DatagramPacket
 import java.net.DatagramSocket
+import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.NetworkInterface
+import java.util.Collections
 
 /**
  * Gestor de Silent Disco & Sincronización Multi-Teléfono por Wi-Fi Local (Party Link).
@@ -39,20 +43,37 @@ class PartyLinkManager private constructor(private val context: Context) {
     private val PORT = 8844
 
     fun getLocalIpAddress(): String {
+        // API moderna: LinkProperties de la red activa (sin WifiInfo.connectionInfo obsoleto)
         try {
-            val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-            val ipInt = wifiManager.connectionInfo.ipAddress
-            if (ipInt != 0) {
-                return String.format(
-                    "%d.%d.%d.%d",
-                    ipInt and 0xff,
-                    ipInt shr 8 and 0xff,
-                    ipInt shr 16 and 0xff,
-                    ipInt shr 24 and 0xff
-                )
+            val cm = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            val linkProps = cm?.activeNetwork?.let { cm.getLinkProperties(it) }
+            linkProps?.linkAddresses?.forEach { linkAddr ->
+                val addr = linkAddr.address
+                if (addr is Inet4Address && !addr.isLoopbackAddress) {
+                    val host = addr.hostAddress
+                    if (!host.isNullOrBlank() && host != "127.0.0.1") return host
+                }
             }
         } catch (e: Exception) {
-            AppLog.d(TAG, "No se pudo obtener la IP local por Wi-Fi", e)
+            AppLog.d(TAG, "No se pudo obtener la IP local por ConnectivityManager", e)
+        }
+        // Respaldo: interfaces de red locales
+        try {
+            val interfaces = Collections.list(NetworkInterface.getNetworkInterfaces())
+            val prioritized = interfaces.sortedByDescending { iface ->
+                val n = iface.name.lowercase()
+                if (n.startsWith("wlan") || n.startsWith("ap") || n.startsWith("eth")) 1 else 0
+            }
+            for (iface in prioritized) {
+                for (addr in Collections.list(iface.inetAddresses)) {
+                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
+                        val host = addr.hostAddress
+                        if (!host.isNullOrBlank() && host != "127.0.0.1") return host
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            AppLog.d(TAG, "No se pudo obtener la IP local por NetworkInterface", e)
         }
         return "192.168.1.100"
     }

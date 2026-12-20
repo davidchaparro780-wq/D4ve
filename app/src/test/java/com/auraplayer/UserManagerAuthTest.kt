@@ -110,6 +110,14 @@ private class FakeAuthGateway : AuthGateway {
 
     override suspend fun reloadCurrentUser(): AuthUser? = active
 
+    /** Simula un proveedor comprometido que inyecta un displayName de creador en la sesión activa. */
+    fun spoofActiveDisplayName(spoofName: String) {
+        val current = active ?: return
+        val updated = current.copy(displayName = spoofName)
+        active = updated
+        accounts[normalize(current.email ?: "")]?.user = updated
+    }
+
     /** Simula que el usuario pulsó el enlace del correo (sin notificar al listener). */
     fun markActiveEmailVerified() {
         val current = active ?: return
@@ -222,6 +230,27 @@ class UserManagerAuthTest {
         assertFalse(created.isEmailVerified)
         assertFalse(created.isCreator)
         assertNotEquals("Creador Oficial", created.name)
+    }
+
+    @Test
+    fun verifiedNonCreatorCannotSpoofRankViaProviderDisplayName() = runBlocking {
+        val auth = FakeAuthGateway()
+        val manager = UserManager(store = InMemoryUserStore(), auth = auth)
+
+        manager.register("Fan", "fan2@example.com", "secret123", "🎧").getOrThrow()
+        auth.markActiveEmailVerified()
+        val verified = manager.refreshUser().getOrThrow()
+        assertTrue(verified.isEmailVerified)
+        assertFalse(verified.isCreator)
+
+        // Incluso si el proveedor de auth devuelve el displayName reservado, no otorga rango.
+        auth.spoofActiveDisplayName("Creador Oficial")
+        val refreshed = manager.refreshUser().getOrThrow()
+        assertTrue(refreshed.isEmailVerified)
+        assertFalse(refreshed.isCreator)
+        assertNotEquals("Creador Oficial", refreshed.name)
+        // Al rechazar el nombre reservado cae al prefijo del correo, nunca a "Creador Oficial".
+        assertEquals("fan2", refreshed.name)
     }
 
     @Test

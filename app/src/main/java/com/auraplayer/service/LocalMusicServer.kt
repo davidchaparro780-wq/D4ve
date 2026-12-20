@@ -2,7 +2,6 @@ package com.auraplayer.service
 
 import android.content.Context
 import android.net.ConnectivityManager
-import android.net.wifi.WifiManager
 import com.auraplayer.data.model.MediaModel
 import com.auraplayer.util.AppLog
 import kotlinx.coroutines.CoroutineScope
@@ -129,26 +128,7 @@ class LocalMusicServer {
             }
         } catch (e: Exception) { AppLog.d(TAG, "No se pudo obtener la IP por ConnectivityManager", e) }
 
-        // 2. Try WifiManager
-        try {
-            val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-            val ipInt = wm?.connectionInfo?.ipAddress ?: 0
-            if (ipInt != 0) {
-                val ip = String.format(
-                    Locale.US,
-                    "%d.%d.%d.%d",
-                    ipInt and 0xff,
-                    ipInt shr 8 and 0xff,
-                    ipInt shr 16 and 0xff,
-                    ipInt shr 24 and 0xff
-                )
-                if (ip != "0.0.0.0" && ip != "127.0.0.1" && !result.contains(ip)) {
-                    result.add(ip)
-                }
-            }
-        } catch (e: Exception) { AppLog.d(TAG, "No se pudo obtener la IP por WifiManager", e) }
-
-        // 3. Network Interfaces iteration
+        // 2. Network Interfaces iteration
         try {
             val interfaces = Collections.list(NetworkInterface.getNetworkInterfaces())
 

@@ -1,12 +1,7 @@
 {
-    "versionCode": 252,
-    "versionName": "6.6.0",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v6.6.0/app-release.apk",
-    "changelog": "v6.6.0 Death Note UI & Shinigami Eyes:
-- Nueva estética futurista Death Note: fondo #050505, paneles chamferados, HUD técnico, scanlines y barrido de datos con MotionGate.
-- Shinigami Eyes (creador activado por defecto) revela fuente real, bitrate, formato, preview, descarga y raw track ID en Descubrir y Now Playing.
-- Regla de 40 segundos: línea de muerte, evento SkipBeforeFortySeconds con pulso y sello SELLADO.
-- Carátula oculta con revelado diagonal tras 40s, modo L monocromo con hex y sello JUDGED persistente.
-- Torre del reloj, bienvenida de creador diaria y lluvia de glifos en la intro.",
+    "versionCode": 253,
+    "versionName": "6.6.1",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v6.6.1/app-release.apk",
+    "changelog": "v6.6.1 Salud de código y pruebas de fallback:\n- Refactor seguro de componentes Death Note, catálogo/fallback de fuentes y política de cooldown de YouTube.\n- Corregidos warnings de Kotlin (LocalLifecycleOwner, quadraticTo, scaledDensity).\n- Nuevas pruebas de fallback de búsqueda/descarga, parseo de Retry-After (segundos y fecha HTTP), reduced motion y edge cases de Phase 3.\n- Higiene de autenticación/logs y versión 6.6.1 (Build 253).",
     "fileSizeMb": 6.30
 }

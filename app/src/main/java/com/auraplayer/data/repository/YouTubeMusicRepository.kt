@@ -37,39 +37,18 @@ class YouTubeMusicRepository {
         const val IOS_USER_AGENT = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
         const val WEB_CLIENT_VERSION = "2.20261201.00.00"
         const val WEB_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-        const val RATE_LIMIT_COOLDOWN_MS = 300_000L
+        const val RATE_LIMIT_COOLDOWN_MS = YouTubeBlockPolicy.DEFAULT_COOLDOWN_MS
 
-        fun isBotBlockOrRateLimit(message: String?, httpCode: Int = 0): Boolean {
-            if (httpCode == 429 || httpCode == 403) return true
-            val m = message?.lowercase() ?: return false
-            return m.contains("429") ||
-                m.contains("403") ||
-                m.contains("login_required") ||
-                m.contains("not a bot") ||
-                m.contains("no eres un bot") ||
-                m.contains("sign in to confirm") ||
-                m.contains("inicia sesión") ||
-                m.contains("too many requests")
-        }
+        fun isBotBlockOrRateLimit(message: String?, httpCode: Int = 0): Boolean =
+            YouTubeBlockPolicy.isBotBlockOrRateLimit(message, httpCode)
 
-        fun parseRetryAfterMs(headerValue: String?): Long {
-            val seconds = headerValue?.trim()?.toLongOrNull() ?: return RATE_LIMIT_COOLDOWN_MS
-            return (seconds * 1000L).coerceIn(30_000L, 1_800_000L)
-        }
+        fun parseRetryAfterMs(
+            headerValue: String?,
+            nowMs: Long = System.currentTimeMillis()
+        ): Long = YouTubeBlockPolicy.parseRetryAfterMs(headerValue, nowMs)
 
-        fun formatUserFriendlyBlockMessage(reason: String?): String {
-            val r = reason?.lowercase() ?: ""
-            return when {
-                r.contains("429") || r.contains("too many") ->
-                    "YouTube limitó temporalmente las solicitudes (HTTP 429). Prueba Audius, Jamendo o Internet Archive."
-                r.contains("login_required") || r.contains("bot") || r.contains("sign in") || r.contains("inicia sesión") ->
-                    "YouTube solicitó verificación o inicio de sesión. No se omite esta protección; usa Audius, Jamendo o Internet Archive."
-                r.contains("403") ->
-                    "YouTube denegó el acceso (HTTP 403). Prueba Audius, Jamendo o Internet Archive."
-                else ->
-                    "YouTube no está disponible en este momento. Prueba Audius, Jamendo o Internet Archive."
-            }
-        }
+        fun formatUserFriendlyBlockMessage(reason: String?): String =
+            YouTubeBlockPolicy.formatUserFriendlyBlockMessage(reason)
 
         private val isInitialized = AtomicBoolean(false)
         @Volatile
@@ -628,9 +607,9 @@ class YouTubeMusicRepository {
             val videoOnly = extractor.videoOnlyStreams?.filter {
                 it.format?.name?.contains("MP4", ignoreCase = true) == true
             }.orEmpty()
-            val chosenVideo = videoOnly.firstOrNull { it.resolution?.contains("720") == true }
-                ?: videoOnly.firstOrNull { it.resolution?.contains("480") == true }
-                ?: videoOnly.firstOrNull { it.resolution?.contains("360") == true }
+            val chosenVideo = videoOnly.firstOrNull { it.getResolution()?.contains("720") == true }
+                ?: videoOnly.firstOrNull { it.getResolution()?.contains("480") == true }
+                ?: videoOnly.firstOrNull { it.getResolution()?.contains("360") == true }
                 ?: videoOnly.firstOrNull()
             val audioList = extractor.audioStreams?.filter {
                 it.format?.name?.contains("M4A", ignoreCase = true) == true
@@ -644,7 +623,7 @@ class YouTubeMusicRepository {
                     videoUrl = vUrl,
                     audioUrl = aUrl,
                     userAgent = ANDROID_USER_AGENT,
-                    qualityLabel = chosenVideo.resolution ?: ""
+                    qualityLabel = chosenVideo.getResolution() ?: ""
                 )
             }
         } catch (e: Exception) {
@@ -754,9 +733,9 @@ class YouTubeMusicRepository {
             val videoStreams: List<VideoStream>? = extractor.videoStreams
             if (!videoStreams.isNullOrEmpty()) {
                 val mp4Streams = videoStreams.filter { it.format?.name?.contains("MP4", ignoreCase = true) == true }
-                val chosen = mp4Streams.firstOrNull { it.resolution?.contains("720") == true }
-                    ?: mp4Streams.firstOrNull { it.resolution?.contains("480") == true }
-                    ?: mp4Streams.firstOrNull { it.resolution?.contains("360") == true }
+                val chosen = mp4Streams.firstOrNull { it.getResolution()?.contains("720") == true }
+                    ?: mp4Streams.firstOrNull { it.getResolution()?.contains("480") == true }
+                    ?: mp4Streams.firstOrNull { it.getResolution()?.contains("360") == true }
                     ?: mp4Streams.firstOrNull()
                 val directUrl = chosen?.content
                 if (!directUrl.isNullOrBlank()) {

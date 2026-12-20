@@ -2910,69 +2910,25 @@ fun PlayerScreen(
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                     }
-                    // HUD técnico Death Note (SYS://TRACK · SRC// · RATE// + ticks animados)
+                    // HUD técnico Death Note + controles Shinigami Eyes / Modo L
                     Spacer(modifier = Modifier.height(5.dp))
-                    DeathNoteHudRow(
+                    DeathNotePlayerControlCluster(
                         metadata = uiState.currentTrack,
                         fallbackSource = currentMedia.source.ifBlank { currentMedia.realSourceName },
                         fallbackBitrate = qualityInfo?.bitrateKbps ?: currentMedia.bitrateKbps,
                         isPlaying = isPlaying,
                         lMode = lMode,
-                        modifier = Modifier.deathNotePanelEntrance()
-                    )
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Row(
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        ShinigamiEyesToggle(
-                            enabled = shinigamiEyesEnabled,
-                            lMode = lMode,
-                            onToggle = {
-                                AuraHaptic.click(view)
-                                deathNoteSettings.setShinigamiEyes(!shinigamiEyesEnabled)
-                            }
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        DeathNoteChamferButton(
-                            onClick = {
-                                AuraHaptic.click(view)
-                                deathNoteSettings.setLMode(!lMode)
-                            },
-                            lMode = lMode,
-                            active = lMode,
-                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp)
-                        ) {
-                            Text(
-                                text = "L MODE",
-                                fontFamily = DeathNoteHudFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp,
-                                letterSpacing = 0.9.sp,
-                                color = if (lMode) DeathNoteColors.ColdTeal else DeathNoteColors.Bone
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = if (lMode) "ON" else "OFF",
-                                fontFamily = DeathNoteHudFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 9.5.sp,
-                                color = if (lMode) DeathNoteColors.ColdTeal else DeathNoteColors.Muted
-                            )
+                        shinigamiEyesEnabled = shinigamiEyesEnabled,
+                        isCreator = uiState.isCreator,
+                        onToggleShinigamiEyes = {
+                            AuraHaptic.click(view)
+                            deathNoteSettings.setShinigamiEyes(!shinigamiEyesEnabled)
+                        },
+                        onToggleLMode = {
+                            AuraHaptic.click(view)
+                            deathNoteSettings.setLMode(!lMode)
                         }
-                    }
-                    if (shinigamiEyesEnabled) {
-                        Spacer(modifier = Modifier.height(5.dp))
-                        DeathNoteMetadataPanel(
-                            metadata = uiState.currentTrack,
-                            enabled = true,
-                            lMode = lMode
-                        )
-                    }
-                    if (uiState.isCreator) {
-                        Spacer(modifier = Modifier.height(5.dp))
-                        DeathNoteCreatorBadge(isCreator = true, lMode = lMode)
-                    }
+                    )
                     // Audiophile Hi-Fi Quality & Quick DSP Calibrated Acoustic Pills
                     val audioBadge = qualityInfo?.let { "${it.codec} • ${it.bitrateKbps} kbps • ${it.qualityLabel}" }
                         ?: computeAudioFormatBadge(currentMedia.path, currentMedia.size, currentMedia.duration).let { b ->
@@ -3184,7 +3140,7 @@ fun PlayerScreen(
                     DynamicWaveformSeekbar(
                         modifier = Modifier.semantics {
                             contentDescription = "Barra de progreso de reproducción"
-                            stateDescription = "${formatTime(currentPositionMs)} de ${formatTime(effectiveDurationMs)}"
+                            stateDescription = "${PlayerFormatTime(currentPositionMs)} de ${PlayerFormatTime(effectiveDurationMs)}"
                         },
                         progress = sliderValue,
                         isPlaying = isPlaying,
@@ -3211,7 +3167,7 @@ fun PlayerScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         InkTimeLabel(
-                            text = formatTime(currentPositionMs),
+                            text = PlayerFormatTime(currentPositionMs),
                             color = CursedNotebookColors.Bone
                         )
                         val dispA = abPointA ?: abLoopA
@@ -3219,7 +3175,7 @@ fun PlayerScreen(
                         val isLoopOn = isAbActive || (isAbLoopActive && dispA != null && dispB != null)
                         if (isLoopOn && dispA != null && dispB != null) {
                             Text(
-                                text = "A-B ${formatTime(dispA)} → ${formatTime(dispB)}",
+                                text = "A-B ${PlayerFormatTime(dispA)} → ${PlayerFormatTime(dispB)}",
                                 fontFamily = CursedCondensedFamily,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
@@ -3227,7 +3183,7 @@ fun PlayerScreen(
                             )
                         } else if (dispA != null) {
                             Text(
-                                text = "A ${formatTime(dispA)} → [B?]",
+                                text = "A ${PlayerFormatTime(dispA)} → [B?]",
                                 fontFamily = CursedCondensedFamily,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
@@ -3235,7 +3191,7 @@ fun PlayerScreen(
                             )
                         }
                         InkTimeLabel(
-                            text = if (effectiveDurationMs > 0L) formatTime(effectiveDurationMs) else "--:--",
+                            text = if (effectiveDurationMs > 0L) PlayerFormatTime(effectiveDurationMs) else "--:--",
                             color = CursedNotebookColors.Ash
                         )
                     }
@@ -3325,7 +3281,7 @@ fun PlayerScreen(
                                     abLoopA = currentPositionMs
                                     abLoopB = null
                                     isAbLoopActive = false
-                                    Toast.makeText(context, "Punto [A] marcado en ${formatTime(abLoopA!!)}. Toca de nuevo para marcar [B]", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Punto [A] marcado en ${PlayerFormatTime(abLoopA!!)}. Toca de nuevo para marcar [B]", Toast.LENGTH_SHORT).show()
                                 } else if (abLoopB == null) {
                                     var targetB = currentPositionMs
                                     if (targetB <= abLoopA!! + 1500L) {
@@ -3337,7 +3293,7 @@ fun PlayerScreen(
                                     }
                                     abLoopB = targetB
                                     isAbLoopActive = true
-                                    Toast.makeText(context, "🔁 Bucle A-B activado: ${formatTime(abLoopA!!)} ➔ ${formatTime(abLoopB!!)}", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "🔁 Bucle A-B activado: ${PlayerFormatTime(abLoopA!!)} ➔ ${PlayerFormatTime(abLoopB!!)}", Toast.LENGTH_SHORT).show()
                                 } else {
                                     abLoopA = null
                                     abLoopB = null
@@ -3349,8 +3305,8 @@ fun PlayerScreen(
                     ) {
                         Text(
                             text = when {
-                                isAbLoopSet -> "🔂 A-B [${formatTime(abLoopA!!)}-${formatTime(abLoopB!!)}]"
-                                isASetOnly -> "🅰️ [${formatTime(abLoopA!!)}] ➔ [B?]"
+                                isAbLoopSet -> "🔂 A-B [${PlayerFormatTime(abLoopA!!)}-${PlayerFormatTime(abLoopB!!)}]"
+                                isASetOnly -> "🅰️ [${PlayerFormatTime(abLoopA!!)}] ➔ [B?]"
                                 else -> "🔁 BUCLE A-B"
                             },
                             style = MaterialTheme.typography.labelMedium,
@@ -3821,10 +3777,10 @@ fun PlayerScreen(
                             val rep = com.auraplayer.audio.ABRepeatManager.instance
                             if (abPointA == null) {
                                 rep.setPointA(currentPositionMs)
-                                Toast.makeText(context, "🅰️ Punto A marcado en ${formatTime(currentPositionMs)}", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "🅰️ Punto A marcado en ${PlayerFormatTime(currentPositionMs)}", Toast.LENGTH_SHORT).show()
                             } else if (abPointB == null) {
                                 rep.setPointB(currentPositionMs)
-                                Toast.makeText(context, "🅱️ Punto B marcado en ${formatTime(currentPositionMs)} (Bucle Activo)", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "🅱️ Punto B marcado en ${PlayerFormatTime(currentPositionMs)} (Bucle Activo)", Toast.LENGTH_SHORT).show()
                             } else {
                                 rep.clear()
                                 Toast.makeText(context, "Bucle A-B reiniciado", Toast.LENGTH_SHORT).show()
@@ -3834,7 +3790,7 @@ fun PlayerScreen(
                             Text(
                                 text = when {
                                     abPointA == null -> "🔁 Bucle A-B"
-                                    abPointB == null -> "🔁 Marcar B (${formatTime(abPointA!!)})"
+                                    abPointB == null -> "🔁 Marcar B (${PlayerFormatTime(abPointA!!)})"
                                     isAbActive -> "🔁 [${com.auraplayer.audio.ABRepeatManager.instance.formatTime(abPointA)} - ${com.auraplayer.audio.ABRepeatManager.instance.formatTime(abPointB)}]"
                                     else -> "🔁 A-B Pausado"
                                 },
@@ -4210,10 +4166,10 @@ fun PlayerScreen(
                         onClick = {
                             if (looper.pointAMs == null) {
                                 looper.setPointA(currentPositionMs)
-                                Toast.makeText(context, "Punto A marcado en ${formatTime(currentPositionMs)}", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Punto A marcado en ${PlayerFormatTime(currentPositionMs)}", Toast.LENGTH_SHORT).show()
                             } else if (looper.pointBMs == null) {
                                 looper.setPointB(currentPositionMs)
-                                Toast.makeText(context, "Punto B marcado en ${formatTime(currentPositionMs)} (Bucle activo)", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Punto B marcado en ${PlayerFormatTime(currentPositionMs)} (Bucle activo)", Toast.LENGTH_SHORT).show()
                             } else {
                                 looper.clear()
                                 Toast.makeText(context, "Bucle A-B reiniciado", Toast.LENGTH_SHORT).show()
@@ -4697,12 +4653,12 @@ fun PlayerScreen(
 
                     // Preset Buttons Grid
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FxPresetButton("Original", "1.0x", tempSpeed == 1.0f && tempPitch == 1.0f, Modifier.weight(1f)) {
+                        PlayerFxPresetButton("Original", "1.0x", tempSpeed == 1.0f && tempPitch == 1.0f, Modifier.weight(1f)) {
                             tempSpeed = 1.0f
                             tempPitch = 1.0f
                             onAudioFxChange(1.0f, 1.0f)
                         }
-                        FxPresetButton("Slowed", "0.85x", tempSpeed == 0.85f && tempPitch == 0.85f, Modifier.weight(1f)) {
+                        PlayerFxPresetButton("Slowed", "0.85x", tempSpeed == 0.85f && tempPitch == 0.85f, Modifier.weight(1f)) {
                             tempSpeed = 0.85f
                             tempPitch = 0.85f
                             onAudioFxChange(0.85f, 0.85f)
@@ -4710,12 +4666,12 @@ fun PlayerScreen(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FxPresetButton("Nightcore", "1.25x", tempSpeed == 1.25f && tempPitch == 1.25f, Modifier.weight(1f)) {
+                        PlayerFxPresetButton("Nightcore", "1.25x", tempSpeed == 1.25f && tempPitch == 1.25f, Modifier.weight(1f)) {
                             tempSpeed = 1.25f
                             tempPitch = 1.25f
                             onAudioFxChange(1.25f, 1.25f)
                         }
-                        FxPresetButton("Vaporwave", "0.75x", tempSpeed == 0.75f && tempPitch == 0.75f, Modifier.weight(1f)) {
+                        PlayerFxPresetButton("Vaporwave", "0.75x", tempSpeed == 0.75f && tempPitch == 0.75f, Modifier.weight(1f)) {
                             tempSpeed = 0.75f
                             tempPitch = 0.75f
                             onAudioFxChange(0.75f, 0.75f)
@@ -5125,7 +5081,7 @@ fun PlayerScreen(
     }
 
     // Audio Cutter & Ringtone Maker Dialog
-    if (showCutterDialog && currentMedia != null) {
+    if (showCutterDialog) {
         AudioCutterDialog(
             song = currentMedia,
             onDismiss = { showCutterDialog = false }
@@ -5639,63 +5595,4 @@ fun PlayerScreen(
             }
         }
     }
-}
-
-@Composable
-private fun DetailRow(label: String, value: String) {
-    Column {
-        Text(text = label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-        Text(text = value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun FxPresetButton(
-    title: String,
-    subtitle: String,
-    isSelected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = modifier
-            .shadow(
-                elevation = if (isSelected) 5.dp else 2.5.dp,
-                shape = RoundedCornerShape(12.dp),
-                spotColor = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f) else Color.Black
-            )
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                Brush.verticalGradient(
-                    if (isSelected) listOf(Color(0xFF263350), Color(0xFF131A2A))
-                    else listOf(Color(0xFF1B2236), Color(0xFF0F1524))
-                )
-            )
-            .clickable { onClick() }
-            .padding(vertical = 10.dp, horizontal = 12.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                title,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = if (isSelected) MaterialTheme.colorScheme.primary else Color.White
-            )
-            if (subtitle.isNotBlank()) {
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-private fun formatTime(ms: Long): String {
-    val totalSeconds = (ms / 1000).coerceAtLeast(0)
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-    return String.format("%02d:%02d", minutes, seconds)
 }

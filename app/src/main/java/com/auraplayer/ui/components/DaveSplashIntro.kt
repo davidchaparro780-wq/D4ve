@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -104,9 +105,11 @@ fun DaveSplashIntro(
     val overlayAlpha = remember { Animatable(1f) }
     val glyphRainProgress = remember { Animatable(0f) }
     val creatorFlashAlpha = remember { Animatable(0f) }
-    val glyphPaint = remember {
+    val density = LocalDensity.current
+    val glyphTextSizePx = remember(density) { with(density) { 11.sp.toPx() } }
+    val glyphPaint = remember(glyphTextSizePx) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 11.dp.value * android.content.res.Resources.getSystem().displayMetrics.scaledDensity
+            textSize = glyphTextSizePx
             typeface = android.graphics.Typeface.MONOSPACE
             textAlign = Paint.Align.CENTER
         }

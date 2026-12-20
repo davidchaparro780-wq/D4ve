@@ -34,7 +34,7 @@ class AlternativeMusicRepository {
         const val AUDIUS_BASE_URL = "https://api.audius.co/v1"
         const val AUDIUS_APP_NAME = "DaVEPlayer"
         const val ARCHIVE_SEARCH_URL = "https://archive.org/advancedsearch.php"
-        const val USER_AGENT = "DaVEPlayer/6.5.0"
+        const val USER_AGENT = "DaVEPlayer/6.6.1"
 
         fun getAudiusStreamUrl(trackId: String): String {
             val cleanId = trackId.removePrefix("au_").trim()

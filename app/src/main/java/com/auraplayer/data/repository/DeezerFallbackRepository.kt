@@ -18,7 +18,7 @@ class DeezerFallbackRepository {
     companion object {
         private const val TAG = "DeezerFallbackRepo"
         const val API_BASE = "https://api.deezer.com"
-        const val USER_AGENT = "DaVEPlayer/6.6.0"
+        const val USER_AGENT = "DaVEPlayer/6.6.1"
     }
 
     @Volatile

@@ -49,6 +49,10 @@ class DownloadEngine(
     // Costuras internas de testabilidad (sin efecto en producción).
     internal var streamResolverOverride: (suspend (String) -> String?)? = null
     internal var fallbackUrlResolverOverride: (suspend (String, String) -> String?)? = null
+    internal var openFallbackResolverOverride: (suspend (String, String) -> OnlineTrack?)? = null
+    internal var jamendoFallbackResolverOverride: (suspend (String, String) -> OnlineTrack?)? = null
+    internal var ccMixterFallbackResolverOverride: (suspend (String, String) -> OnlineTrack?)? = null
+    internal var deezerPreviewResolverOverride: ((String, String) -> String?)? = null
     internal var lyricsFetcher: suspend (MediaModel) -> Unit = { lyricsManager.getLyrics(it) }
     internal var downloadDirectoryOverride: File? = null
 
@@ -761,44 +765,45 @@ class DownloadEngine(
     }
 
     private suspend fun searchFallbackAudioUrl(artist: String, title: String): String? {
-        // 1. Fuentes abiertas completas: Audius (descargable) e Internet Archive
-        try {
-            val openTrack = altRepo.searchAndResolveFullTrack(artist, title, requireDownloadable = true)
-            if (openTrack != null && openTrack.audioUrl.isNotBlank()) {
-                AppLog.d(TAG, "Alternativa abierta encontrada (${openTrack.source})")
-                SourceChainConfig.recordSourceUsed(SourceChainConfig.detectSourceForUrl(openTrack.audioUrl, openTrack.source))
-                return openTrack.audioUrl
-            }
-        } catch (e: Exception) {
-            AppLog.w(TAG, "No se pudo buscar alternativa abierta (Audius/Archive): ${e.message}")
-        }
-
-        // 2. ccMixter (MP3 completo Creative Commons, requiere Referer manejado en performDownload)
-        try {
-            if (SourceChainConfig.isEnabled("ccMixter") && !SourceChainConfig.isInCooldown("ccMixter")) {
-                val ccTrack = ccMixterRepo.searchTracks("$artist $title", limit = 3)
-                    .firstOrNull { it.isDownloadable && it.audioUrl.isNotBlank() }
-                if (ccTrack != null) {
-                    AppLog.d(TAG, "Alternativa ccMixter encontrada")
-                    SourceChainConfig.recordSourceUsed("ccMixter")
-                    return ccTrack.audioUrl
+        val jamendoClient = JamendoSearchClient(logTag = TAG)
+        val resolver = DownloadFallbackResolver(
+            openTrackProvider = { a, t ->
+                val override = openFallbackResolverOverride
+                if (override != null) {
+                    override(a, t)
+                } else {
+                    altRepo.searchAndResolveFullTrack(a, t, requireDownloadable = true)
                 }
-            }
-        } catch (e: Exception) {
-            AppLog.w(TAG, "No se pudo buscar alternativa en ccMixter: ${e.message}")
-        }
-
-        // 3. Último recurso: preview oficial de Deezer (30s) vía DeezerFallbackRepository
-        try {
-            val preview = deezerRepo.fetchFreshPreview(artist, title)
-            if (!preview.isNullOrBlank()) {
-                SourceChainConfig.recordSourceUsed("Deezer")
-                return preview
-            }
-        } catch (e: Exception) {
-            AppLog.w(TAG, "No se pudo buscar una URL de audio alternativa en Deezer", e)
-        }
-        return null
+            },
+            jamendoProvider = { a, t ->
+                val override = jamendoFallbackResolverOverride
+                if (override != null) {
+                    override(a, t)
+                } else {
+                    jamendoClient.search("$a $t", isTrending = false)
+                        .firstOrNull { it.isDownloadable && it.audioUrl.isNotBlank() }
+                }
+            },
+            ccMixterProvider = { a, t ->
+                val override = ccMixterFallbackResolverOverride
+                if (override != null) {
+                    override(a, t)
+                } else {
+                    ccMixterRepo.searchTracks("$a $t", limit = 3)
+                        .firstOrNull { it.isDownloadable && it.audioUrl.isNotBlank() }
+                }
+            },
+            deezerPreviewProvider = { a, t ->
+                val override = deezerPreviewResolverOverride
+                if (override != null) {
+                    override(a, t)
+                } else {
+                    deezerRepo.fetchFreshPreview(a, t)
+                }
+            },
+            tag = TAG
+        )
+        return resolver.resolve(artist, title)?.url
     }
 
     private fun streamWithProgress(

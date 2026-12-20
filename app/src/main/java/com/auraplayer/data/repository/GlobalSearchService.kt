@@ -49,7 +49,7 @@ class GlobalSearchService private constructor(
 
     internal constructor(providers: SearchProviders) : this(null, null, null, null, null, null, providers)
 
-    private val jamendoClientId = "3dce8b55"
+    private val jamendoClient = JamendoSearchClient()
     private val tag = "GlobalSearch"
     private val trendingCache = java.util.concurrent.ConcurrentHashMap<String, List<OnlineTrack>>()
 
@@ -63,7 +63,7 @@ class GlobalSearchService private constructor(
         overrideProviders?.archive?.invoke(query) ?: altRepo?.searchArchive(query, limit = 5) ?: emptyList()
 
     private suspend fun searchJamendoSource(query: String, isTrending: Boolean): List<OnlineTrack> =
-        overrideProviders?.jamendo?.invoke(query, isTrending) ?: queryJamendo(query, isTrending)
+        overrideProviders?.jamendo?.invoke(query, isTrending) ?: jamendoClient.search(query, isTrending)
 
     private suspend fun searchSoulseekSource(query: String): List<OnlineTrack> =
         overrideProviders?.soulseek?.invoke(query) ?: soulseekRepo?.search(query) ?: emptyList()
@@ -483,9 +483,11 @@ class GlobalSearchService private constructor(
                     if (root.optInt("code", -1) == 0) {
                         val data = root.optJSONObject("data")
                         val musicInfo = data?.optJSONObject("music_info")
-                        val title = musicInfo?.optString("title", data?.optString("title", "Audio TikTok")) ?: "Audio TikTok"
-                        val author = musicInfo?.optString("author", data?.optJSONObject("author")?.optString("nickname", "TikTok") ?: "TikTok") ?: "TikTok"
-                        val cover = musicInfo?.optString("cover", data?.optString("cover", "")) ?: ""
+                        val title = (musicInfo?.optString("title") ?: data?.optString("title"))
+                            .takeUnless { it.isNullOrBlank() } ?: "Audio TikTok"
+                        val author = (musicInfo?.optString("author") ?: data?.optJSONObject("author")?.optString("nickname"))
+                            .takeUnless { it.isNullOrBlank() } ?: "TikTok"
+                        val cover = (musicInfo?.optString("cover") ?: data?.optString("cover")).orEmpty()
 
                         val videoDuration = data?.optInt("duration", 0) ?: 0
                         val musicDuration = musicInfo?.optInt("duration", 0) ?: 0
@@ -661,244 +663,5 @@ class GlobalSearchService private constructor(
         SourceChainConfig.dedupeAndRank(merged, query)
     }
 
-    private fun queryJamendo(query: String, isTrending: Boolean): List<OnlineTrack> {
-        val list = mutableListOf<OnlineTrack>()
-        if (!SourceChainConfig.isEnabled("Jamendo") || SourceChainConfig.isInCooldown("Jamendo")) return list
-        try {
-            val urlStr = if (isTrending || query.isBlank()) {
-                "https://api.jamendo.com/v3.0/tracks/?client_id=$jamendoClientId&format=json&limit=25&order=popularity_week&audioformat=mp32&include=musicinfo"
-            } else {
-                val encoded = URLEncoder.encode(query.trim(), "UTF-8")
-                "https://api.jamendo.com/v3.0/tracks/?client_id=$jamendoClientId&format=json&limit=25&search=$encoded&order=popularity_total&audioformat=mp32&include=musicinfo"
-            }
-
-            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 3000
-                readTimeout = 3000
-                requestMethod = "GET"
-                setRequestProperty("User-Agent", "Mozilla/5.0")
-            }
-
-            if (conn.responseCode != 200) return list
-            val root = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-            val results = root.optJSONArray("results") ?: return list
-
-            for (i in 0 until results.length()) {
-                val item = results.getJSONObject(i)
-                val duration = item.optInt("duration", 0)
-                if (duration < 30) continue
-
-                val trackId = item.optString("id", "")
-                val name = item.optString("name", "Canción").trim()
-                val artist = item.optString("artist_name", "Artista").trim()
-                val album = item.optString("album_name", "Álbum").trim()
-
-                val audioUrl = item.optString("audio", "")
-                    .ifBlank { item.optString("audiodownload", "") }
-
-                val cover = item.optString("image", "")
-
-                if (name.isNotBlank() && audioUrl.isNotBlank()) {
-                    list.add(
-                        OnlineTrack(
-                            id = "jm_$trackId",
-                            title = name,
-                            artist = artist,
-                            album = album,
-                            durationSec = duration,
-                            audioUrl = audioUrl,
-                            coverUrl = cover,
-                            format = "MP3 Completo",
-                            bitrateKbps = 320,
-                            license = "Creative Commons",
-                            source = "Jamendo",
-                            isDownloadable = true,
-                            realSourceName = "jamendo",
-                            rawTrackId = trackId,
-                            streamUrl = audioUrl,
-                            isPreview = false,
-                            audioFormat = "mp3"
-                        )
-                    )
-                }
-            }
-            if (list.isNotEmpty()) SourceChainConfig.recordSourceUsed("Jamendo")
-        } catch (e: Exception) {
-            AppLog.w(tag, "Fallo al buscar en Jamendo la query=$query", e)
-        }
-        return list
-    }
-
-    fun getRealFallbackCatalog(): List<OnlineTrack> = listOf(
-        OnlineTrack(
-            id = "dz_2629469792",
-            title = "Gata Only",
-            artist = "FloyyMenor, Cris Mj",
-            album = "Gata Only - Single",
-            durationSec = 222,
-            audioUrl = "https://cdnt-preview.dzcdn.net/api/1/1/8/6/7/0/86748734ecd3254461e062cededb86b5.mp3",
-            coverUrl = "https://cdn-images.dzcdn.net/images/cover/2b637eeb2dadc47f968313f017d2546c/500x500-000000-80-0-0.jpg",
-            format = "MP3 Completo",
-            bitrateKbps = 320,
-            license = "Top TikTok Viral",
-            source = "TikTok Viral",
-            isDownloadable = true,
-            realSourceName = "deezer-preview",
-            isPreview = true,
-            audioFormat = "mp3"
-        ),
-        OnlineTrack(
-            id = "dz_2550186982",
-            title = "LUNA",
-            artist = "Feid, ATL Jacob",
-            album = "FERXXOCALIPSIS",
-            durationSec = 196,
-            audioUrl = "https://cdnt-preview.dzcdn.net/api/1/1/2/5/9/0/2591604a4341b55979f4c3c3a0785f26.mp3",
-            coverUrl = "https://cdn-images.dzcdn.net/images/cover/c96d93375c3db6bbd1d58079555c4d08/500x500-000000-80-0-0.jpg",
-            format = "MP3 Completo",
-            bitrateKbps = 320,
-            license = "Top TikTok Viral",
-            source = "TikTok Viral",
-            isDownloadable = true,
-            realSourceName = "deezer-preview",
-            isPreview = true,
-            audioFormat = "mp3"
-        ),
-        OnlineTrack(
-            id = "dz_2839218492",
-            title = "REAL GANGSTA LOVE",
-            artist = "Trueno",
-            album = "EL ÚLTIMO BAILE",
-            durationSec = 145,
-            audioUrl = "https://cdnt-preview.dzcdn.net/api/1/1/a/1/f/0/a1f592ff37c86a64b9d0315488582cae.mp3",
-            coverUrl = "https://cdn-images.dzcdn.net/images/cover/2e5d7790b4bf5ba42968ffc6010b9f87/500x500-000000-80-0-0.jpg",
-            format = "MP3 Completo",
-            bitrateKbps = 320,
-            license = "Top TikTok Viral",
-            source = "TikTok Viral",
-            isDownloadable = true,
-            realSourceName = "deezer-preview",
-            isPreview = true,
-            audioFormat = "mp3"
-        ),
-        OnlineTrack(
-            id = "dz_2881293812",
-            title = "Si Antes Te Hubiera Conocido",
-            artist = "KAROL G",
-            album = "Si Antes Te Hubiera Conocido",
-            durationSec = 195,
-            audioUrl = "https://cdnt-preview.dzcdn.net/api/1/1/f/b/4/0/fb4ce05c48b2929e71ec9d9a7ec8f679.mp3",
-            coverUrl = "https://cdn-images.dzcdn.net/images/cover/9079f2df12678c1b3d68fb46487e4ea6/500x500-000000-80-0-0.jpg",
-            format = "MP3 Completo",
-            bitrateKbps = 320,
-            license = "Top TikTok Viral",
-            source = "TikTok Viral",
-            isDownloadable = true,
-            realSourceName = "deezer-preview",
-            isPreview = true,
-            audioFormat = "mp3"
-        ),
-        OnlineTrack(
-            id = "dz_2719283712",
-            title = "Espresso",
-            artist = "Sabrina Carpenter",
-            album = "Short n' Sweet",
-            durationSec = 175,
-            audioUrl = "https://cdnt-preview.dzcdn.net/api/1/1/1/2/4/0/1247ff5f0c9769da89ce0c91ba4e320f.mp3",
-            coverUrl = "https://cdn-images.dzcdn.net/images/cover/7452e8502db6aa5e62fba23dd7759881/500x500-000000-80-0-0.jpg",
-            format = "MP3 Completo",
-            bitrateKbps = 320,
-            license = "Top TikTok Viral",
-            source = "TikTok Viral",
-            isDownloadable = true,
-            realSourceName = "deezer-preview",
-            isPreview = true,
-            audioFormat = "mp3"
-        ),
-        OnlineTrack(
-            id = "dz_2638192842",
-            title = "Beautiful Things",
-            artist = "Benson Boone",
-            album = "Fireworks & Rollerblades",
-            durationSec = 180,
-            audioUrl = "https://cdnt-preview.dzcdn.net/api/1/1/3/4/2/0/3421d0171a48c4d3da9a63c65e8a7194.mp3",
-            coverUrl = "https://cdn-images.dzcdn.net/images/cover/96f8c7b8ff5e135cb17b8f97fc5bf261/500x500-000000-80-0-0.jpg",
-            format = "MP3 Completo",
-            bitrateKbps = 320,
-            license = "Top TikTok Viral",
-            source = "TikTok Viral",
-            isDownloadable = true,
-            realSourceName = "deezer-preview",
-            isPreview = true,
-            audioFormat = "mp3"
-        ),
-        OnlineTrack(
-            id = "dz_2819203912",
-            title = "BIRDS OF A FEATHER",
-            artist = "Billie Eilish",
-            album = "HIT ME HARD AND SOFT",
-            durationSec = 194,
-            audioUrl = "https://cdnt-preview.dzcdn.net/api/1/1/e/1/6/0/e16f7344931ea7085a6a2468ea90c422.mp3",
-            coverUrl = "https://cdn-images.dzcdn.net/images/cover/fc4da0a86e921d7b38d386bb0bbf0281/500x500-000000-80-0-0.jpg",
-            format = "MP3 Completo",
-            bitrateKbps = 320,
-            license = "Top TikTok Viral",
-            source = "TikTok Viral",
-            isDownloadable = true,
-            realSourceName = "deezer-preview",
-            isPreview = true,
-            audioFormat = "mp3"
-        ),
-        OnlineTrack(
-            id = "dz_2718291029",
-            title = "MILLION DOLLAR BABY",
-            artist = "Tommy Richman",
-            album = "MILLION DOLLAR BABY",
-            durationSec = 155,
-            audioUrl = "https://cdnt-preview.dzcdn.net/api/1/1/c/2/7/0/c276332ec28eafe9fca9510103759c9d.mp3",
-            coverUrl = "https://cdn-images.dzcdn.net/images/cover/5f58c73656919db8ce4d5fbfa0fafe96/500x500-000000-80-0-0.jpg",
-            format = "MP3 Completo",
-            bitrateKbps = 320,
-            license = "Top TikTok Viral",
-            source = "TikTok Viral",
-            isDownloadable = true,
-            realSourceName = "deezer-preview",
-            isPreview = true,
-            audioFormat = "mp3"
-        ),
-        OnlineTrack(
-            id = "dz_2518291039",
-            title = "MONACO",
-            artist = "Bad Bunny",
-            album = "nadie sabe lo que va a pasar mañana",
-            durationSec = 267,
-            audioUrl = "https://cdnt-preview.dzcdn.net/api/1/1/b/9/4/0/b9449f87424ad5a23072ae0b3956cb6b.mp3",
-            coverUrl = "https://cdn-images.dzcdn.net/images/cover/59eecf3f4c633a6943b1c674251cb7e4/500x500-000000-80-0-0.jpg",
-            format = "MP3 Completo",
-            bitrateKbps = 320,
-            license = "Top TikTok Viral",
-            source = "TikTok Viral",
-            isDownloadable = true,
-            realSourceName = "deezer-preview",
-            isPreview = true,
-            audioFormat = "mp3"
-        ),
-        OnlineTrack(
-            id = "dz_2729102938",
-            title = "I Like the Way You Kiss Me",
-            artist = "Artemas",
-            album = "I Like the Way You Kiss Me",
-            durationSec = 142,
-            audioUrl = "https://cdnt-preview.dzcdn.net/api/1/1/2/4/1/0/2418579df6e16694602bb6c8a2b5e28c.mp3",
-            coverUrl = "https://cdn-images.dzcdn.net/images/cover/ea0a520bfd8a4c0cbdddf2b270cf27ce/500x500-000000-80-0-0.jpg",
-            format = "MP3 Completo",
-            bitrateKbps = 320,
-            license = "Top TikTok Viral",
-            source = "TikTok Viral",
-            isDownloadable = true,
-            realSourceName = "deezer-preview",
-            isPreview = true,
-            audioFormat = "mp3"
-        )
-    )
+    fun getRealFallbackCatalog(): List<OnlineTrack> = FallbackCatalog.tracks
 }
