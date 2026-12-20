@@ -80,7 +80,8 @@ fun SongOptionsBottomSheet(
     onDeleteSong: () -> Unit,
     onCleanTitle: (() -> Unit)? = null,
     isJudged: Boolean = false,
-    onToggleJudged: (() -> Unit)? = null
+    onToggleJudged: (() -> Unit)? = null,
+    onShareKiraCard: (() -> Unit)? = null
 ) {
     val view = LocalView.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -244,8 +245,16 @@ fun SongOptionsBottomSheet(
                     QuickActionButton(
                         modifier = Modifier.weight(1f),
                         icon = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        iconTint = if (isFavorite) Color(0xFFEC4899) else Color(0xFF94A3B8),
+                        iconTint = if (isFavorite) Color(0xFFB31217) else Color(0xFF94A3B8),
                         label = if (isFavorite) "Favorito" else "Añadir Fav",
+                        iconContent = {
+                            com.auraplayer.ui.deathnote.RyukAppleIcon(
+                                isFavorite = isFavorite,
+                                size = 22.dp,
+                                activeColor = Color(0xFFB31217),
+                                inactiveColor = Color(0xFF94A3B8)
+                            )
+                        },
                         onClick = {
                             AuraHaptic.heavy(view)
                             onToggleFavorite()
@@ -268,6 +277,20 @@ fun SongOptionsBottomSheet(
                             .background(Color(0xFF131B2E).copy(alpha = 0.7f))
                             .border(BorderStroke(1.dp, Color(0xFF1E293B)), RoundedCornerShape(16.dp))
                     ) {
+                        if (onShareKiraCard != null) {
+                            GroupedOptionItem(
+                                icon = Icons.Default.Share,
+                                iconTint = Color(0xFFB31217),
+                                title = "Compartir Tarjeta Kira",
+                                subtitle = "Tarjeta negra con sello rojo, REGLA #XX y firma KIRA",
+                                onClick = {
+                                    AuraHaptic.click(view)
+                                    onDismiss()
+                                    onShareKiraCard()
+                                }
+                            )
+                            OptionDivider()
+                        }
                         GroupedOptionItem(
                             icon = Icons.Default.Done,
                             iconTint = Color(0xFFB31217),
@@ -446,6 +469,7 @@ private fun QuickActionButton(
     icon: ImageVector,
     iconTint: Color,
     label: String,
+    iconContent: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
 ) {
     Column(
@@ -472,12 +496,16 @@ private fun QuickActionButton(
                 .background(iconTint.copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = iconTint,
-                modifier = Modifier.size(20.dp)
-            )
+            if (iconContent != null) {
+                iconContent()
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = iconTint,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(

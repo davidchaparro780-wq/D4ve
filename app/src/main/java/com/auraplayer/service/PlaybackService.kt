@@ -168,6 +168,9 @@ class PlaybackService : MediaLibraryService() {
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 isCurrentlyPlaying = isPlaying
+                try {
+                    com.auraplayer.audio.RealtimeVisualizerManager.instance.setPlaybackPlaying(isPlaying)
+                } catch (_: Throwable) {}
                 if (!isPlaying && isOverlapActive) {
                     isOverlapActive = false
                     overlapSourceMediaId = null

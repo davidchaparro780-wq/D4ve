@@ -11,6 +11,7 @@ import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.PresetReverb
 import android.media.audiofx.Virtualizer
 import android.os.Build
+import com.auraplayer.data.repository.CloudSyncEvents
 import com.auraplayer.util.AppLog
 
 class EqualizerManager private constructor() {
@@ -111,10 +112,25 @@ val bandLevels = FloatArray(10) { 0f }
             }
             putInt("current_preset", currentPresetIndex)
             putInt("current_profile", currentProfileIndex)
-            
+            putLong("eq_updated_at", System.currentTimeMillis())
             apply()
         }
+        CloudSyncEvents.notifyChanged()
     }
+
+    /** Aplica un preset fusionado desde la nube sin re-disparar sincronización. */
+    fun applyPresetFromSync(presetIndex: Int, updatedAt: Long) {
+        CloudSyncEvents.suppressing {
+            if (presetIndex in 0..17) {
+                applyPreset(presetIndex)
+            }
+            prefs?.edit()?.putLong("eq_updated_at", updatedAt)?.apply()
+        }
+    }
+
+    fun getSyncUpdatedAt(): Long = prefs?.getLong("eq_updated_at", 0L) ?: 0L
+
+    fun currentPresetIndexSafe(): Int = currentPresetIndex.coerceAtLeast(0)
 
     fun attachToAudioSession(audioSessionId: Int) {
         if (audioSessionId <= 0) return

@@ -688,6 +688,7 @@ fun AuraApp(
         com.auraplayer.widget.DaVEAppWidgetProvider.updateAllWidgets(context, currentMedia, isPlaying)
     }
 
+
     // Restore the playback queue saved from the previous session
     LaunchedEffect(controller) {
         val ctrl = controller ?: return@LaunchedEffect
@@ -820,6 +821,104 @@ fun AuraApp(
     val settingsManager = remember { SettingsManager.getInstance(context) }
     var showSettingsScreen by remember { mutableStateOf(false) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
+
+    // v7: historial de escucha por pista + sincronización Firestore offline-first (invitado = solo local)
+    LaunchedEffect(Unit) {
+        runCatching { com.auraplayer.audio.EqualizerManager.instance.initPrefs(context.applicationContext) }
+    }
+    val historyManager = remember {
+        com.auraplayer.data.repository.ListeningHistoryManager(context.applicationContext)
+    }
+    val cloudLocalStore = remember {
+        com.auraplayer.data.repository.LocalCloudSyncStore(
+            favoritesManager = favoritesManager,
+            playlistManager = playlistManager,
+            settingsManager = settingsManager,
+            equalizerManager = com.auraplayer.audio.EqualizerManager.instance,
+            historyManager = historyManager,
+            trackMetaProvider = { id ->
+                songs.firstOrNull { it.id == id }?.let { s ->
+                    com.auraplayer.data.repository.SyncTrackMeta(
+                        id = s.id,
+                        title = s.title,
+                        artist = s.artist,
+                        album = s.album,
+                        durationMs = s.duration
+                    )
+                }
+            }
+        )
+    }
+    val cloudCoordinator = remember {
+        com.auraplayer.data.repository.CloudSyncCoordinator(
+            remote = com.auraplayer.data.repository.FirestoreCloudSyncRemote(),
+            local = cloudLocalStore
+        )
+    }
+    var cloudTick by remember { mutableIntStateOf(0) }
+    var cloudSyncRequest by remember { mutableIntStateOf(0) }
+    var lastSyncedUid by remember { mutableStateOf<String?>(null) }
+    var lastHistoryKey by remember { mutableStateOf<String?>(null) }
+    DisposableEffect(Unit) {
+        com.auraplayer.data.repository.CloudSyncEvents.onLocalChange = {
+            scope.launch { cloudTick++ }
+        }
+        onDispose {
+            com.auraplayer.data.repository.CloudSyncEvents.onLocalChange = null
+        }
+    }
+    LaunchedEffect(userManager.currentUser?.uid, userManager.currentUser?.isGuest) {
+        val profile = userManager.currentUser ?: return@LaunchedEffect
+        if (!profile.isGuest && profile.uid.isNotBlank()) {
+            cloudSyncRequest++
+        }
+    }
+    LaunchedEffect(cloudTick, cloudSyncRequest) {
+        val profile = userManager.currentUser ?: return@LaunchedEffect
+        // Invitado anónimo: nunca toca Firestore, todo queda local.
+        if (profile.isGuest || profile.uid.isBlank()) return@LaunchedEffect
+        val isDebouncedWrite = cloudTick > 0 && lastSyncedUid == profile.uid
+        if (isDebouncedWrite) kotlinx.coroutines.delay(1200)
+        val result = withContext(Dispatchers.IO) {
+            cloudCoordinator.sync(profile.uid, isGuest = false)
+        }
+        lastSyncedUid = profile.uid
+        when (result) {
+            is com.auraplayer.data.repository.CloudSyncResult.Synced -> {
+                result.snapshot.settings?.theme?.takeIf {
+                    it.isNotBlank() && it != currentAccent
+                }?.let { mergedTheme -> onAccentChange(mergedTheme) }
+            }
+            is com.auraplayer.data.repository.CloudSyncResult.OfflineFallback -> {
+                AppLog.w(TAG, "Sincronización cloud no disponible; usando datos locales")
+            }
+            is com.auraplayer.data.repository.CloudSyncResult.GuestLocalOnly -> Unit
+        }
+    }
+
+    // Historial por pista (fuente, playedAt, listenedMs) para Firestore y la partida Kira vs L.
+    LaunchedEffect(currentMedia, isPlaying) {
+        val media = currentMedia ?: return@LaunchedEffect
+        if (!isPlaying) return@LaunchedEffect
+        val trackId = media.rawTrackId.ifBlank {
+            media.id.toString().ifBlank { media.path }
+        }
+        if (trackId.isBlank()) return@LaunchedEffect
+        val historyKey = "$trackId|${media.title}"
+        if (lastHistoryKey != historyKey) {
+            historyManager.recordPlayStart(
+                trackId = trackId,
+                title = media.title,
+                artist = media.artist,
+                source = media.source.ifBlank { media.realSourceName }.ifBlank { "Local" }
+            )
+            lastHistoryKey = historyKey
+        }
+        while (true) {
+            kotlinx.coroutines.delay(5000)
+            historyManager.addListened(trackId, 5000)
+        }
+    }
 
     val clipRequests = remember { mutableSetOf<Long>() }
     com.auraplayer.diagnostics.CrashPanel()
@@ -1624,6 +1723,7 @@ fun AuraApp(
                                 return@launch
                             }
                             withContext(Dispatchers.Main) {
+                                com.auraplayer.ui.deathnote.RyukFailureSignal.trigger()
                                 Toast.makeText(context, "No se pudo reproducir este audio. Intenta con otra canción.", Toast.LENGTH_SHORT).show()
                             }
                         }
@@ -1633,6 +1733,7 @@ fun AuraApp(
                             controller?.prepare()
                             controller?.play()
                         } else {
+                            com.auraplayer.ui.deathnote.RyukFailureSignal.trigger()
                             Toast.makeText(context, "Error al reproducir audio o archivo no disponible.", Toast.LENGTH_SHORT).show()
                         }
                     }
@@ -3070,50 +3171,73 @@ fun AuraApp(
                 onOpenDownloads = { showDownloadsScreen = true },
                 onPreviewTrack = { onlineTrack ->
                     scope.launch {
-                        val validUrl = searchService.resolveValidAudioUrl(onlineTrack)
-                        val trackDurationMs = onlineTrack.durationSec * 1000L
-                        val resolvedStreamUrl = validUrl
+                        val offlineRecord = downloadEngine.getOfflineRecord(onlineTrack.id, onlineTrack.rawTrackId)
+                        val localUri = downloadEngine.resolveLocalUri(onlineTrack)
+                        val effectiveTrack = offlineRecord?.toOnlineTrack() ?: onlineTrack
+                        val validUrl: String = localUri ?: try {
+                            val resolved = searchService.resolveValidAudioUrl(effectiveTrack)
+                            if (resolved.isBlank()) {
+                                throw IllegalStateException("URL vacía")
+                            }
+                            resolved
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            val fallbackLocal = downloadEngine.resolveLocalUri(onlineTrack)
+                            if (!fallbackLocal.isNullOrBlank()) {
+                                fallbackLocal
+                            } else {
+                                com.auraplayer.util.AppLog.w(TAG, "Ninguna fuente respondió para la pista online")
+                                com.auraplayer.ui.deathnote.RyukFailureSignal.trigger()
+                                Toast.makeText(context, "// RYUK SE RÍE — NINGUNA FUENTE RESPONDIÓ", Toast.LENGTH_SHORT).show()
+                                return@launch
+                            }
+                        }
+                        val trackDurationMs = effectiveTrack.durationSec * 1000L
+                        val resolvedStreamUrl = if (localUri != null) {
+                            effectiveTrack.streamUrl.ifBlank { effectiveTrack.audioUrl }.ifBlank { validUrl }
+                        } else validUrl
                         val bundle = android.os.Bundle().apply {
                             putLong("duration_ms", trackDurationMs)
-                            putString("source", onlineTrack.source)
-                            putString("real_source_name", onlineTrack.realSourceName)
-                            putInt("bitrate_kbps", onlineTrack.bitrateKbps)
-                            putString("audio_format", onlineTrack.audioFormat)
-                            putBoolean("is_preview", onlineTrack.isPreview)
-                            putBoolean("is_downloadable", onlineTrack.isDownloadable)
-                            putString("raw_track_id", onlineTrack.rawTrackId)
+                            putString("source", effectiveTrack.source)
+                            putString("real_source_name", effectiveTrack.realSourceName)
+                            putInt("bitrate_kbps", effectiveTrack.bitrateKbps)
+                            putString("audio_format", effectiveTrack.audioFormat)
+                            putBoolean("is_preview", effectiveTrack.isPreview)
+                            putBoolean("is_downloadable", effectiveTrack.isDownloadable)
+                            putString("raw_track_id", effectiveTrack.rawTrackId)
                             putString("stream_url", resolvedStreamUrl)
                         }
                         val previewItem = MediaItem.Builder()
                             .setUri(validUrl)
-                            .setMediaId("online_${onlineTrack.id}")
+                            .setMediaId("online_${effectiveTrack.id}")
                             .setMediaMetadata(
                                 MediaMetadata.Builder()
-                                    .setTitle(onlineTrack.title)
-                                    .setArtist(onlineTrack.artist)
-                                    .setAlbumTitle(onlineTrack.album)
-                                    .setArtworkUri(if (onlineTrack.coverUrl.isNotBlank()) Uri.parse(onlineTrack.coverUrl) else null)
+                                    .setTitle(effectiveTrack.title)
+                                    .setArtist(effectiveTrack.artist)
+                                    .setAlbumTitle(effectiveTrack.album)
+                                    .setArtworkUri(if (effectiveTrack.coverUrl.isNotBlank()) Uri.parse(effectiveTrack.coverUrl) else null)
                                     .setExtras(bundle)
                                     .build()
                             )
                             .build()
                         currentMedia = MediaModel(
                             id = -1L,
-                            title = onlineTrack.title,
-                            artist = onlineTrack.artist,
-                            album = onlineTrack.album,
+                            title = effectiveTrack.title,
+                            artist = effectiveTrack.artist,
+                            album = effectiveTrack.album,
                             duration = trackDurationMs,
                             uri = Uri.parse(validUrl),
                             path = validUrl,
-                            artworkUri = if (onlineTrack.coverUrl.isNotBlank()) Uri.parse(onlineTrack.coverUrl) else null,
-                            source = onlineTrack.source,
-                            realSourceName = onlineTrack.realSourceName,
-                            bitrateKbps = onlineTrack.bitrateKbps,
-                            audioFormat = onlineTrack.audioFormat,
-                            isPreview = onlineTrack.isPreview,
-                            isDownloadable = onlineTrack.isDownloadable,
-                            rawTrackId = onlineTrack.rawTrackId,
-                            streamUrl = validUrl
+                            artworkUri = if (effectiveTrack.coverUrl.isNotBlank()) Uri.parse(effectiveTrack.coverUrl) else null,
+                            source = effectiveTrack.source,
+                            realSourceName = effectiveTrack.realSourceName,
+                            bitrateKbps = effectiveTrack.bitrateKbps,
+                            audioFormat = effectiveTrack.audioFormat,
+                            isPreview = effectiveTrack.isPreview,
+                            isDownloadable = effectiveTrack.isDownloadable,
+                            rawTrackId = effectiveTrack.rawTrackId,
+                            streamUrl = resolvedStreamUrl
                         )
                         durationMs = trackDurationMs
                         controller?.run {
@@ -3125,36 +3249,56 @@ fun AuraApp(
                 },
                 onAddToQueue = { onlineTrack ->
                     scope.launch {
-                        val validUrl = searchService.resolveValidAudioUrl(onlineTrack)
-                        val trackDurationMs = onlineTrack.durationSec * 1000L
-                        val resolvedQueueUrl = validUrl
+                        val offlineRecord = downloadEngine.getOfflineRecord(onlineTrack.id, onlineTrack.rawTrackId)
+                        val localUri = downloadEngine.resolveLocalUri(onlineTrack)
+                        val effectiveTrack = offlineRecord?.toOnlineTrack() ?: onlineTrack
+                        val validUrl: String = localUri ?: try {
+                            val resolved = searchService.resolveValidAudioUrl(effectiveTrack)
+                            if (resolved.isBlank()) throw IllegalStateException("URL vacía")
+                            resolved
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            val fallbackLocal = downloadEngine.resolveLocalUri(onlineTrack)
+                            if (!fallbackLocal.isNullOrBlank()) {
+                                fallbackLocal
+                            } else {
+                                com.auraplayer.ui.deathnote.RyukFailureSignal.trigger()
+                                Toast.makeText(context, "// RYUK SE RÍE — NINGUNA FUENTE RESPONDIÓ", Toast.LENGTH_SHORT).show()
+                                return@launch
+                            }
+                        }
+                        val trackDurationMs = effectiveTrack.durationSec * 1000L
+                        val resolvedQueueUrl = if (localUri != null) {
+                            effectiveTrack.streamUrl.ifBlank { effectiveTrack.audioUrl }.ifBlank { validUrl }
+                        } else validUrl
                         val bundle = android.os.Bundle().apply {
                             putLong("duration_ms", trackDurationMs)
-                            putString("source", onlineTrack.source)
-                            putString("real_source_name", onlineTrack.realSourceName)
-                            putInt("bitrate_kbps", onlineTrack.bitrateKbps)
-                            putString("audio_format", onlineTrack.audioFormat)
-                            putBoolean("is_preview", onlineTrack.isPreview)
-                            putBoolean("is_downloadable", onlineTrack.isDownloadable)
-                            putString("raw_track_id", onlineTrack.rawTrackId)
+                            putString("source", effectiveTrack.source)
+                            putString("real_source_name", effectiveTrack.realSourceName)
+                            putInt("bitrate_kbps", effectiveTrack.bitrateKbps)
+                            putString("audio_format", effectiveTrack.audioFormat)
+                            putBoolean("is_preview", effectiveTrack.isPreview)
+                            putBoolean("is_downloadable", effectiveTrack.isDownloadable)
+                            putString("raw_track_id", effectiveTrack.rawTrackId)
                             putString("stream_url", resolvedQueueUrl)
                         }
                         val queueItem = MediaItem.Builder()
                             .setUri(validUrl)
-                            .setMediaId("online_${onlineTrack.id}")
+                            .setMediaId("online_${effectiveTrack.id}")
                             .setMediaMetadata(
                                 MediaMetadata.Builder()
-                                    .setTitle(onlineTrack.title)
-                                    .setArtist(onlineTrack.artist)
-                                    .setAlbumTitle(onlineTrack.album)
-                                    .setArtworkUri(if (onlineTrack.coverUrl.isNotBlank()) Uri.parse(onlineTrack.coverUrl) else null)
+                                    .setTitle(effectiveTrack.title)
+                                    .setArtist(effectiveTrack.artist)
+                                    .setAlbumTitle(effectiveTrack.album)
+                                    .setArtworkUri(if (effectiveTrack.coverUrl.isNotBlank()) Uri.parse(effectiveTrack.coverUrl) else null)
                                     .setExtras(bundle)
                                     .build()
                             )
                             .build()
                         controller?.let { ctrl ->
                             ctrl.addMediaItem(queueItem)
-                            Toast.makeText(context, "✓ '${onlineTrack.title}' añadida a la cola", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "✓ '${effectiveTrack.title}' añadida a la cola", Toast.LENGTH_SHORT).show()
                         }
                     }
                 },
@@ -3269,7 +3413,8 @@ fun AuraApp(
                 playlistManager = playlistManager,
                 currentAccent = currentAccent,
                 onAccentChange = onAccentChange,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                isPlaying = isPlaying
             )
         }
     }
@@ -3656,60 +3801,81 @@ fun AuraApp(
             downloadEngine = downloadEngine,
             onClose = { showDownloadsScreen = false },
             onPlayTrack = { onlineTrack ->
-                val cleanTitle = onlineTrack.title.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim()
-                val localMatch = songs.firstOrNull { it.title.contains(cleanTitle, ignoreCase = true) || it.path.contains(cleanTitle, ignoreCase = true) }
-                if (localMatch != null) {
+                scope.launch {
+                    val record = downloadEngine.getOfflineRecord(onlineTrack.id, onlineTrack.rawTrackId)
+                    val effectiveTrack = record?.toOnlineTrack() ?: onlineTrack
+                    val localUri = record?.localUri?.takeIf { it.isNotBlank() } ?: downloadEngine.resolveLocalUri(onlineTrack)
+                    val validUrl: String = localUri ?: try {
+                        val resolved = searchService.resolveValidAudioUrl(effectiveTrack)
+                        if (resolved.isBlank()) throw IllegalStateException("URL vacía")
+                        resolved
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        val fallbackLocal = downloadEngine.resolveLocalUri(onlineTrack)
+                        if (!fallbackLocal.isNullOrBlank()) {
+                            fallbackLocal
+                        } else {
+                            com.auraplayer.ui.deathnote.RyukFailureSignal.trigger()
+                            Toast.makeText(context, "// RYUK SE RÍE — NINGUNA FUENTE RESPONDIÓ", Toast.LENGTH_SHORT).show()
+                            return@launch
+                        }
+                    }
+                    val trackDurationMs = if (effectiveTrack.durationSec > 0) {
+                        effectiveTrack.durationSec * 1000L
+                    } else {
+                        songs.firstOrNull { it.title.contains(onlineTrack.title, ignoreCase = true) }?.duration ?: 0L
+                    }
+                    val restoredStreamUrl = if (localUri != null) {
+                        effectiveTrack.streamUrl.ifBlank { effectiveTrack.audioUrl }.ifBlank { record?.streamUrl.orEmpty() }.ifBlank { validUrl }
+                    } else validUrl
+                    val bundle = android.os.Bundle().apply {
+                        putLong("duration_ms", trackDurationMs)
+                        putString("source", effectiveTrack.source)
+                        putString("real_source_name", effectiveTrack.realSourceName)
+                        putInt("bitrate_kbps", effectiveTrack.bitrateKbps)
+                        putString("audio_format", effectiveTrack.audioFormat)
+                        putBoolean("is_preview", effectiveTrack.isPreview)
+                        putBoolean("is_downloadable", effectiveTrack.isDownloadable)
+                        putString("raw_track_id", effectiveTrack.rawTrackId)
+                        putString("stream_url", restoredStreamUrl)
+                    }
                     val item = MediaItem.Builder()
-                        .setUri(localMatch.uri)
-                        .setMediaId(localMatch.id.toString())
+                        .setUri(validUrl)
+                        .setMediaId("online_${effectiveTrack.id}")
                         .setMediaMetadata(
                             MediaMetadata.Builder()
-                                .setTitle(localMatch.title)
-                                .setArtist(localMatch.artist)
-                                .setAlbumTitle(localMatch.album)
-                                .setArtworkUri(localMatch.artworkUri)
+                                .setTitle(effectiveTrack.title)
+                                .setArtist(effectiveTrack.artist)
+                                .setAlbumTitle(effectiveTrack.album)
+                                .setArtworkUri(if (effectiveTrack.coverUrl.isNotBlank()) Uri.parse(effectiveTrack.coverUrl) else null)
+                                .setExtras(bundle)
                                 .build()
                         )
                         .build()
-                    currentMedia = localMatch
-                    durationMs = localMatch.duration
+                    currentMedia = MediaModel(
+                        id = -1L,
+                        title = effectiveTrack.title,
+                        artist = effectiveTrack.artist,
+                        album = effectiveTrack.album,
+                        duration = trackDurationMs,
+                        uri = Uri.parse(validUrl),
+                        path = validUrl,
+                        artworkUri = if (effectiveTrack.coverUrl.isNotBlank()) Uri.parse(effectiveTrack.coverUrl) else null,
+                        source = effectiveTrack.source,
+                        realSourceName = effectiveTrack.realSourceName,
+                        bitrateKbps = effectiveTrack.bitrateKbps,
+                        audioFormat = effectiveTrack.audioFormat,
+                        isPreview = effectiveTrack.isPreview,
+                        isDownloadable = effectiveTrack.isDownloadable,
+                        rawTrackId = effectiveTrack.rawTrackId,
+                        streamUrl = restoredStreamUrl
+                    )
+                    durationMs = trackDurationMs
                     controller?.run {
                         setMediaItem(item)
                         prepare()
                         play()
-                    }
-                } else {
-                    scope.launch {
-                        val validUrl = searchService.resolveValidAudioUrl(onlineTrack)
-                        val trackDurationMs = onlineTrack.durationSec * 1000L
-                        val item = MediaItem.Builder()
-                            .setUri(validUrl)
-                            .setMediaId("online_${onlineTrack.id}")
-                            .setMediaMetadata(
-                                MediaMetadata.Builder()
-                                    .setTitle(onlineTrack.title)
-                                    .setArtist(onlineTrack.artist)
-                                    .setAlbumTitle(onlineTrack.album)
-                                    .setArtworkUri(if (onlineTrack.coverUrl.isNotBlank()) Uri.parse(onlineTrack.coverUrl) else null)
-                                    .build()
-                            )
-                            .build()
-                        currentMedia = MediaModel(
-                            id = -1L,
-                            title = onlineTrack.title,
-                            artist = onlineTrack.artist,
-                            album = onlineTrack.album,
-                            duration = trackDurationMs,
-                            uri = Uri.parse(validUrl),
-                            path = validUrl,
-                            artworkUri = if (onlineTrack.coverUrl.isNotBlank()) Uri.parse(onlineTrack.coverUrl) else null
-                        )
-                        durationMs = trackDurationMs
-                        controller?.run {
-                            setMediaItem(item)
-                            prepare()
-                            play()
-                        }
                     }
                 }
             },
@@ -3994,6 +4160,9 @@ fun AuraApp(
             }
         )
     }
+
+    // Ryuk: overlay breve (~400ms) cuando TODAS las fuentes fallan (gated por reduced motion)
+    com.auraplayer.ui.deathnote.RyukFeatherOverlayHost()
 
     // Opening cinematic splash and animated aura
     if (showAppIntro) {

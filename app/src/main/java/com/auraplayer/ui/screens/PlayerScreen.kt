@@ -257,6 +257,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -387,6 +388,37 @@ fun PlayerScreen(
     val shinigamiEyesEnabled = deathNoteSettings.isShinigamiEyesEnabled(uiState.isCreator)
     val visualFlags = remember(lMode) { DeathNoteLogic.visualFlags(lMode) }
     val dnAccent = deathNoteAccentColor(lMode)
+    // Presencia de Ryuk: manzana rota en el chip de fuente si hay cooldown o bloqueo.
+    val sourceChainRevision by com.auraplayer.data.repository.SourceChainConfig.revision.collectAsState()
+    var sourceClockMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val currentSourceName = uiState.currentTrack?.realSourceName?.takeIf { it.isNotBlank() }
+        ?: currentMedia.source.ifBlank { currentMedia.realSourceName }
+    val canonicalSource = remember(currentSourceName) {
+        com.auraplayer.data.repository.SourceChainConfig.detectSourceForUrl(currentSourceName, currentSourceName)
+    }
+    val sourceCooldownMs = remember(sourceChainRevision, sourceClockMs, canonicalSource) {
+        val cooldownMap = com.auraplayer.data.repository.SourceChainConfig.snapshotCooldowns(sourceClockMs)
+        val matched = cooldownMap.entries.firstOrNull { (key, _) ->
+            canonicalSource.isNotBlank() && (
+                key.equals(canonicalSource, ignoreCase = true) ||
+                    canonicalSource.contains(key, ignoreCase = true) ||
+                    key.contains(canonicalSource, ignoreCase = true)
+                )
+        }
+        matched?.value?.first?.times(1000L) ?: 0L
+    }
+    val sourceBlocked = remember(sourceChainRevision, canonicalSource) {
+        canonicalSource in com.auraplayer.data.repository.SourceChainConfig.ORDERED_SOURCES &&
+            !com.auraplayer.data.repository.SourceChainConfig.isEnabled(canonicalSource)
+    }
+    val sourceNeedsTick = sourceCooldownMs > 0L
+    LaunchedEffect(sourceChainRevision, sourceNeedsTick, canonicalSource) {
+        if (!sourceNeedsTick) return@LaunchedEffect
+        while (true) {
+            sourceClockMs = System.currentTimeMillis()
+            kotlinx.coroutines.delay(1000L)
+        }
+    }
 
     val artworkPalette = DynamicArtworkTheme.current
     LaunchedEffect(currentMedia?.artworkUri) {
@@ -1354,11 +1386,11 @@ fun PlayerScreen(
                                     onToggleFavorite()
                                     showHeartBurst = true
                                 }, modifier = Modifier.size(34.dp).deathNoteGlitchPress().bounceClick()) {
-                                    Icon(
-                                        imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                        contentDescription = "Favorito",
-                                        tint = if (isFavorite) (if (lMode) DeathNoteColors.ColdTeal else DeathNoteColors.BloodRed) else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
+                                    com.auraplayer.ui.deathnote.RyukAppleIcon(
+                                        isFavorite = isFavorite,
+                                        size = 20.dp,
+                                        activeColor = if (lMode) DeathNoteColors.ColdTeal else DeathNoteColors.BloodRed,
+                                        inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
 
@@ -2920,6 +2952,8 @@ fun PlayerScreen(
                         lMode = lMode,
                         shinigamiEyesEnabled = shinigamiEyesEnabled,
                         isCreator = uiState.isCreator,
+                        sourceCooldownMs = sourceCooldownMs,
+                        sourceBlocked = sourceBlocked,
                         onToggleShinigamiEyes = {
                             AuraHaptic.click(view)
                             deathNoteSettings.setShinigamiEyes(!shinigamiEyesEnabled)
@@ -4012,6 +4046,23 @@ fun PlayerScreen(
                         label = { Text("📸 Estado / Historia", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFFEC4899)
+                        )
+                    )
+
+                    // Kira Card Share Chip (tarjeta negra + sello rojo + REGLA #XX)
+                    FilterChip(
+                        selected = false,
+                        onClick = {
+                            AuraHaptic.click(view)
+                            com.auraplayer.ui.components.KiraShareCardRenderer.shareKiraCard(
+                                context = context,
+                                song = currentMedia,
+                                lMode = lMode
+                            )
+                        },
+                        label = { Text("🃏 Tarjeta Kira", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            labelColor = DeathNoteColors.BloodRed
                         )
                     )
 

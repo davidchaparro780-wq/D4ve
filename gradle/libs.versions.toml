@@ -10,6 +10,7 @@ media3 = "1.5.1"
 coil = "2.7.0"
 materialIconsExtended = "1.7.6"
 googleServices = "4.4.2"
+crashlytics = "3.0.2"
 firebaseBom = "33.7.0"
 
 [libraries]
@@ -40,3 +41,4 @@ android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
+firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "crashlytics" }

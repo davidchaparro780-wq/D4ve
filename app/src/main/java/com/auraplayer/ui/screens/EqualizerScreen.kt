@@ -1,5 +1,7 @@
 package com.auraplayer.ui.screens
 
+import android.os.SystemClock
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,9 +42,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +60,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -64,15 +71,30 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.auraplayer.audio.AudioEffectsGating
 import com.auraplayer.audio.EqualizerManager
+import com.auraplayer.audio.RealtimeVisualizerManager
 import com.auraplayer.data.repository.PlaylistManager
+import com.auraplayer.ui.deathnote.DeathNoteBodyFamily
+import com.auraplayer.ui.deathnote.DeathNoteChamferButton
+import com.auraplayer.ui.deathnote.DeathNoteColors
+import com.auraplayer.ui.deathnote.DeathNoteHudFamily
+import com.auraplayer.ui.deathnote.DeathNoteTitleFamily
+import com.auraplayer.ui.deathnote.deathNoteChamferPanel
+import com.auraplayer.ui.deathnote.deathNoteCornerTicks
+import com.auraplayer.ui.theme.rememberIsAppInForeground
+import com.auraplayer.ui.theme.rememberReducedMotion
+import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.sin
 
 @Composable
 fun EqualizerScreen(
     playlistManager: PlaylistManager,
     currentAccent: String,
     onAccentChange: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isPlaying: Boolean = false
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val view = androidx.compose.ui.platform.LocalView.current
@@ -110,16 +132,44 @@ fun EqualizerScreen(
     var isSpatial8D by remember { mutableStateOf(eqManager.isSpatial8DEnabled) }
     var selectedEqTab by remember { mutableIntStateOf(0) }
 
+    val visManager = remember { RealtimeVisualizerManager.instance }
+    val audioSessionId by visManager.sessionIdState.collectAsState()
+    val reducedMotion = rememberReducedMotion()
+    val inForeground = rememberIsAppInForeground()
+    val visualizerActive = AudioEffectsGating.shouldRunVisualizer(
+        isPlaying = isPlaying,
+        isAppInForeground = inForeground,
+        reducedMotion = reducedMotion,
+        audioSessionId = audioSessionId
+    )
+    val usesOrganicFallback = AudioEffectsGating.useOrganicFallback(
+        isPlaying = isPlaying,
+        hasRecentRealData = visManager.hasRecentRealData(),
+        hardwareAttached = visManager.isHardwareAttached()
+    )
+    LaunchedEffect(visualizerActive) {
+        visManager.setSuspended(!visualizerActive)
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            visManager.setSuspended(true)
+        }
+    }
+    val fallbackMessage = AudioEffectsGating.fallbackMessage(
+        audioSessionId = audioSessionId,
+        hardwareAvailable = visManager.isHardwareAttached()
+    )
+
     val themePrimary = MaterialTheme.colorScheme.primary
     val themeSecondary = MaterialTheme.colorScheme.secondary
-    val themeBackground = MaterialTheme.colorScheme.background
-    val atmosphericGradient = remember(themePrimary, themeSecondary, themeBackground) {
+    val themeBackground = DeathNoteColors.Void
+    val atmosphericGradient = remember(themePrimary, themeSecondary) {
         Brush.verticalGradient(
             listOf(
-                themePrimary.copy(alpha = 0.20f),
-                themeSecondary.copy(alpha = 0.10f),
-                themeBackground,
-                themeBackground
+                DeathNoteColors.BloodRed.copy(alpha = 0.10f),
+                DeathNoteColors.ColdTeal.copy(alpha = 0.05f),
+                DeathNoteColors.Void,
+                DeathNoteColors.Void
             )
         )
     }
@@ -139,6 +189,119 @@ fun EqualizerScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
+        // Death Note HUD: AUDIO//DSP + visualizador real (FFT) con fallback orgánico
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(
+                    text = "AUDIO//DSP",
+                    fontFamily = DeathNoteTitleFamily,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.sp,
+                    color = DeathNoteColors.Bone
+                )
+                Text(
+                    text = "SYS://DEATH-NOTE-EQ // 10 BANDAS",
+                    fontFamily = DeathNoteHudFamily,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.4.sp,
+                    color = DeathNoteColors.ColdTeal
+                )
+            }
+            DeathNoteChamferButton(
+                onClick = {
+                    com.auraplayer.audio.AuraHaptic.click(view)
+                    eqManager.applyPreset(0)
+                    eqManager.setProfileIndex(-1)
+                    selectedPreset = 0
+                    selectedProfile = -1
+                    for (i in 0 until 10) bandLevels[i] = 0f
+                    bassBoost = 0f
+                    virtualizer = 0f
+                    loudness = 0f
+                    if (isSpatial8D) {
+                        isSpatial8D = false
+                        eqManager.setSpatial8DEnabled(false)
+                    }
+                },
+                active = true,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = "RESET",
+                    fontFamily = DeathNoteHudFamily,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = DeathNoteColors.Bone
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .deathNoteChamferPanel(
+                    cut = 10.dp,
+                    background = DeathNoteColors.Panel.copy(alpha = 0.94f),
+                    borderColor = DeathNoteColors.PanelBorder,
+                    hardShadow = 3.dp
+                )
+                .deathNoteCornerTicks(color = DeathNoteColors.Bone.copy(alpha = 0.35f), length = 6.dp)
+                .padding(horizontal = 10.dp, vertical = 8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = when {
+                        visualizerActive && !usesOrganicFallback -> "LIVE // FFT 32"
+                        visualizerActive -> "LIVE // ORGÁNICO"
+                        reducedMotion -> "STANDBY // REDUCED MOTION"
+                        !isPlaying -> "STANDBY // PAUSA"
+                        !inForeground -> "STANDBY // SEGUNDO PLANO"
+                        else -> "STANDBY // SIN SESIÓN"
+                    },
+                    fontFamily = DeathNoteHudFamily,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.1.sp,
+                    color = if (visualizerActive) DeathNoteColors.ColdTeal else DeathNoteColors.Muted
+                )
+                Text(
+                    text = "SESIÓN ${if (audioSessionId > 0) "#$audioSessionId" else "—"} // ${if (isEqEnabled) "EQ ON" else "EQ OFF"}",
+                    fontFamily = DeathNoteHudFamily,
+                    fontSize = 8.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = if (isEqEnabled) DeathNoteColors.Bone else DeathNoteColors.Muted
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            DeathNoteThinBarsVisualizer(
+                active = visualizerActive,
+                organic = usesOrganicFallback,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (fallbackMessage != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "// $fallbackMessage",
+                    fontFamily = DeathNoteBodyFamily,
+                    fontSize = 10.5.sp,
+                    color = DeathNoteColors.Muted
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+
         // Master Toggle Card
         Card(
             modifier = Modifier
@@ -1133,5 +1296,64 @@ fun EqualizerScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
     }
+    }
+}
+
+@Composable
+private fun DeathNoteThinBarsVisualizer(
+    active: Boolean,
+    organic: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val visManager = remember { RealtimeVisualizerManager.instance }
+    var tick by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(active) {
+        if (!active) {
+            tick = 0L
+            return@LaunchedEffect
+        }
+        while (true) {
+            tick = SystemClock.uptimeMillis()
+            delay(60L)
+        }
+    }
+    Canvas(
+        modifier = modifier
+            .height(52.dp)
+            .semantics { contentDescription = "Visualizador HUD Death Note" }
+    ) {
+        val totalBars = 28
+        val gap = size.width * 0.012f
+        val barWidth = ((size.width - gap * (totalBars - 1)) / totalBars).coerceAtLeast(1f)
+        val timeSec = tick / 1000.0
+        for (i in 0 until totalBars) {
+            val rawEnergy: Float = if (!active) {
+                0f
+            } else if (organic) {
+                val base = (sin(timeSec * 4.4 + i * 0.45) + 1.0) * 0.5
+                val kick = if (sin(timeSec * 3.1) > 0.55) 0.26 else 0.0
+                val harmonic = (sin(timeSec * 8.2 + i * 0.8) + 1.0) * 0.12
+                (base * 0.55 + kick + harmonic).coerceIn(0.06, 1.0).toFloat()
+            } else {
+                visManager.getBand(i, totalBars, true)
+            }
+            val energy = AudioEffectsGating.barEnergy(
+                liveEnergy = rawEnergy,
+                barIndex = i,
+                totalBars = totalBars,
+                active = active
+            )
+            val barHeight = (size.height * energy).coerceAtLeast(2f)
+            val color = when {
+                i < totalBars / 3 -> DeathNoteColors.BloodRed
+                i < (totalBars * 2) / 3 -> DeathNoteColors.Bone
+                else -> DeathNoteColors.ColdTeal
+            }
+            drawRect(
+                color = if (active) color.copy(alpha = 0.92f) else color.copy(alpha = 0.22f),
+                topLeft = Offset(i * (barWidth + gap), size.height - barHeight),
+                size = Size(barWidth, barHeight)
+            )
+        }
     }
 }

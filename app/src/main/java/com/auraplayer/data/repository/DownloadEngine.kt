@@ -15,10 +15,18 @@ import androidx.core.app.NotificationCompat
 import com.auraplayer.data.model.MediaModel
 import com.auraplayer.data.model.OnlineTrack
 import com.auraplayer.util.AppLog
+import com.auraplayer.data.model.inferIsPreview
+import com.auraplayer.data.model.mimeTypeForAudioFormat
+import com.auraplayer.data.model.normalizeRealSourceName
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -28,14 +36,27 @@ import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
 
 sealed class DownloadStatus {
     object Idle : DownloadStatus()
     data class Downloading(val progress: Int) : DownloadStatus()
+    data class Paused(val progress: Int, val message: String = "Descarga en pausa") : DownloadStatus()
     object Tagging : DownloadStatus()
     object Completed : DownloadStatus()
     data class Error(val message: String) : DownloadStatus()
 }
+
+private class DownloadControlException(val paused: Boolean, val progress: Int) :
+    IllegalStateException(if (paused) "Descarga pausada" else "Descarga cancelada")
+
+internal data class SavedDownload(
+    val uri: Uri?,
+    val filePath: String?,
+    val fileName: String,
+    val mimeType: String,
+    val sizeBytes: Long
+)
 
 class DownloadEngine(
     private val context: Context,
@@ -85,8 +106,27 @@ class DownloadEngine(
 
     private val registryPrefs = context.getSharedPreferences("dave_download_registry", Context.MODE_PRIVATE)
 
+    private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val activeJobs = ConcurrentHashMap<String, Job>()
+    private val controlFlags = ConcurrentHashMap<String, String>()
+    private val currentProgress = ConcurrentHashMap<String, Int>()
+
+    private val _downloadQueue = MutableStateFlow<List<String>>(emptyList())
+    val downloadQueue: StateFlow<List<String>> = _downloadQueue.asStateFlow()
+
+    private val _offlineRecords = MutableStateFlow<Map<String, OfflineDownloadRecord>>(emptyMap())
+    val offlineRecords: StateFlow<Map<String, OfflineDownloadRecord>> = _offlineRecords.asStateFlow()
+
+    private val offlineDir: File
+        get() = File(context.filesDir, "offline_library").apply { if (!exists()) mkdirs() }
+    private val offlineIndexFile: File
+        get() = File(offlineDir, "index.json")
+    private val offlineSidecarDir: File
+        get() = File(offlineDir, "sidecars").apply { if (!exists()) mkdirs() }
+
     init {
         loadPersistedRegistry()
+        loadPersistedOfflineIndex()
     }
 
     private fun loadPersistedRegistry() {
@@ -114,6 +154,7 @@ class DownloadEngine(
                 )
                 when (obj.optString("status", "")) {
                     "completed" -> states[key] = DownloadStatus.Completed
+                    "paused" -> states[key] = DownloadStatus.Paused(obj.optInt("progress", 0))
                     "error" -> states[key] = DownloadStatus.Error(obj.optString("errorMsg", "Error desconocido"))
                 }
             }
@@ -134,6 +175,7 @@ class DownloadEngine(
                 val status = _downloadStates.value[key]
                 val statusLabel = when (status) {
                     is DownloadStatus.Completed -> "completed"
+                    is DownloadStatus.Paused -> "paused"
                     is DownloadStatus.Error -> "error"
                     else -> return@forEach
                 }
@@ -151,6 +193,7 @@ class DownloadEngine(
                         put("bitrateKbps", track.bitrateKbps)
                         put("source", track.source)
                         put("status", statusLabel)
+                        if (status is DownloadStatus.Paused) put("progress", status.progress)
                         if (status is DownloadStatus.Error) put("errorMsg", status.message)
                     }
                 )
@@ -163,6 +206,274 @@ class DownloadEngine(
 
     fun getStatus(trackId: String): DownloadStatus {
         return _downloadStates.value[trackId] ?: DownloadStatus.Idle
+    }
+
+    // --- Biblioteca Offline real: índice, sidecars, consulta local-first y borrado ---
+
+    private fun loadPersistedOfflineIndex() {
+        val records = try {
+            if (offlineIndexFile.exists()) {
+                OfflineIndexCodec.decode(offlineIndexFile.readText())
+            } else {
+                OfflineIndexCodec.decode(registryPrefs.getString("offline_index_v1", null))
+            }
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo leer el índice offline", e)
+            emptyList()
+        }
+        if (records.isEmpty()) return
+        val valid = records.filter { record -> isLocalUriAvailable(record.localUri, record.localPath) }
+        _offlineRecords.value = valid.associateBy { it.trackId }
+        // Mantiene el registro de descargas sincronizado con el índice real.
+        val tracks = _trackRegistry.value.toMutableMap()
+        val states = _downloadStates.value.toMutableMap()
+        valid.forEach { record ->
+            tracks[record.trackId] = record.toOnlineTrack()
+            states[record.trackId] = DownloadStatus.Completed
+        }
+        if (tracks.isNotEmpty()) {
+            _trackRegistry.value = tracks
+            _downloadStates.value = states
+        }
+    }
+
+    private fun persistOfflineIndex() {
+        try {
+            val payload = OfflineIndexCodec.encode(_offlineRecords.value.values)
+            offlineDir.mkdirs()
+            offlineIndexFile.writeText(payload)
+            registryPrefs.edit().putString("offline_index_v1", payload).apply()
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo guardar el índice offline", e)
+        }
+    }
+
+    private fun persistSidecar(record: OfflineDownloadRecord) {
+        try {
+            val sidecar = File(offlineSidecarDir, OfflineMediaNaming.sidecarFileName(record.trackId))
+            sidecar.writeText(record.toJson().toString())
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo guardar sidecar de metadatos offline", e)
+        }
+    }
+
+    private fun isLocalUriAvailable(localUri: String, localPath: String = ""): Boolean {
+        if (localUri.isBlank()) return false
+        return try {
+            val uri = Uri.parse(localUri)
+            when (uri.scheme?.lowercase()) {
+                "file" -> {
+                    val path = uri.path ?: localPath
+                    path.isNotBlank() && File(path).exists() && File(path).length() > 0L
+                }
+                "content", "android.resource" -> true
+                else -> localPath.isNotBlank() && File(localPath).exists()
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun fileSizeOf(uri: Uri?, path: String?): Long {
+        val direct = path?.let { runCatching { File(it).length() }.getOrNull() } ?: 0L
+        if (direct > 0L) return direct
+        if (uri == null) return 0L
+        val fromResolver = runCatching {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
+                if (afd.length >= 0L) afd.length else 0L
+            } ?: 0L
+        }.getOrDefault(0L)
+        if (fromResolver > 0L) return fromResolver
+        val fromQuery = runCatching {
+            context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else 0L
+            } ?: 0L
+        }.getOrDefault(0L)
+        return fromQuery.coerceAtLeast(0L)
+    }
+
+    private fun registerOfflineRecord(track: OnlineTrack, saved: SavedDownload, extraFileName: String? = null) {
+        val resolvedFormat = track.audioFormat.ifBlank {
+            com.auraplayer.data.model.inferAudioFormat(track.format, track.audioUrl)
+        }.lowercase()
+        val resolvedSource = normalizeRealSourceName(track.source, track.audioUrl)
+        val fileName = extraFileName ?: saved.fileName
+        val sizeBytes = if (saved.sizeBytes > 0L) saved.sizeBytes else fileSizeOf(saved.uri, saved.filePath)
+        val record = OfflineDownloadRecord(
+            trackId = track.id,
+            rawTrackId = track.rawTrackId.ifBlank { track.id },
+            title = track.title,
+            artist = track.artist,
+            album = track.album,
+            durationSec = track.durationSec,
+            source = track.source,
+            realSourceName = resolvedSource,
+            coverUrl = track.coverUrl,
+            audioUrl = track.audioUrl,
+            streamUrl = track.streamUrl.ifBlank { track.audioUrl },
+            format = resolvedFormat,
+            bitrateKbps = track.bitrateKbps,
+            isPreview = track.isPreview || inferIsPreview(track.format, track.source, track.audioUrl),
+            isDownloadable = track.isDownloadable,
+            localUri = saved.uri?.toString() ?: saved.filePath?.let { "file://$it" }.orEmpty(),
+            localPath = saved.filePath.orEmpty(),
+            fileName = fileName,
+            mimeType = saved.mimeType.ifBlank { mimeTypeForAudioFormat(resolvedFormat) },
+            sizeBytes = sizeBytes,
+            downloadedAt = System.currentTimeMillis()
+        )
+        _offlineRecords.value = OfflineIndexLogic.merge(_offlineRecords.value, record)
+        persistOfflineIndex()
+        persistSidecar(record)
+    }
+
+    /** URI local preferente si la pista ya está descargada; null => usar streaming. */
+    fun resolveLocalUri(track: OnlineTrack): String? {
+        val uri = OfflineIndexLogic.findLocalUri(_offlineRecords.value, track.id, track.rawTrackId) ?: return null
+        val record = _offlineRecords.value[track.id]
+            ?: _offlineRecords.value.values.firstOrNull {
+                it.localUri == uri || (track.rawTrackId.isNotBlank() && it.rawTrackId == track.rawTrackId)
+            }
+        return if (record == null || isLocalUriAvailable(record.localUri, record.localPath)) uri else null
+    }
+
+    fun resolveLocalUri(trackId: String, rawTrackId: String = ""): String? {
+        val uri = OfflineIndexLogic.findLocalUri(_offlineRecords.value, trackId, rawTrackId) ?: return null
+        val record = _offlineRecords.value.values.firstOrNull { it.localUri == uri }
+        return if (record == null || isLocalUriAvailable(record.localUri, record.localPath)) uri else null
+    }
+
+    fun getOfflineRecord(trackId: String, rawTrackId: String = ""): OfflineDownloadRecord? {
+        _offlineRecords.value[trackId]?.let { return it }
+        if (rawTrackId.isNotBlank()) {
+            _offlineRecords.value[rawTrackId]?.let { return it }
+            _offlineRecords.value.values.firstOrNull { it.rawTrackId == rawTrackId }?.let { return it }
+        }
+        return null
+    }
+
+    fun offlineStorageUsageBytes(): Long = OfflineIndexLogic.totalBytes(_offlineRecords.value.values)
+
+    private fun deleteOfflineArtifacts(record: OfflineDownloadRecord): Boolean {
+        var deleted = false
+        try {
+            val uri = Uri.parse(record.localUri)
+            if (uri.scheme == "content") {
+                context.contentResolver.delete(uri, null, null)
+                deleted = true
+            } else {
+                val path = record.localPath.ifBlank { uri.path.orEmpty() }
+                if (path.isNotBlank()) {
+                    val file = File(path)
+                    if (file.exists()) deleted = file.delete() || deleted
+                }
+            }
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo borrar el archivo offline ${record.title}", e)
+            val path = record.localPath.ifBlank { runCatching { Uri.parse(record.localUri).path }.getOrNull().orEmpty() }
+            if (path.isNotBlank()) {
+                runCatching { deleted = File(path).delete() || deleted }
+            }
+        }
+        runCatching {
+            val sidecar = File(offlineSidecarDir, OfflineMediaNaming.sidecarFileName(record.trackId))
+            if (sidecar.exists()) sidecar.delete()
+        }
+        return deleted
+    }
+
+    /** Elimina una descarga completada y su archivo local real. */
+    fun deleteOfflineDownload(key: String): Boolean {
+        val record = _offlineRecords.value[key]
+        val removed = record?.let { deleteOfflineArtifacts(it) } ?: false
+        if (record != null) {
+            _offlineRecords.value = _offlineRecords.value - key
+            persistOfflineIndex()
+        }
+        removeEntry(key)
+        return removed
+    }
+
+    /** Elimina todas las descargas completadas (archivos, sidecars, índice y registro). */
+    fun deleteAllDownloads(): Int {
+        val records = _offlineRecords.value.values.toList()
+        records.forEach { deleteOfflineArtifacts(it) }
+        _offlineRecords.value = emptyMap()
+        persistOfflineIndex()
+        val completedKeys = _downloadStates.value.filter { it.value is DownloadStatus.Completed }.keys
+        val newStates = _downloadStates.value.toMutableMap()
+        val newRegistry = _trackRegistry.value.toMutableMap()
+        completedKeys.forEach { key ->
+            newStates.remove(key)
+            newRegistry.remove(key)
+        }
+        _downloadStates.value = newStates
+        _trackRegistry.value = newRegistry
+        persistRegistry()
+        return records.size
+    }
+
+    // --- Cola de descargas con pausa / reanudar / cancelar / reintentar ---
+
+    fun enqueueDownload(track: OnlineTrack): Boolean {
+        if (!track.isDownloadable) {
+            updateState(track.id, DownloadStatus.Error("El creador no permitió descargar esta pista. Puedes escucharla en streaming."))
+            return false
+        }
+        val existing = _downloadStates.value[track.id]
+        if (existing is DownloadStatus.Downloading || activeJobs[track.id]?.isActive == true) return false
+        if (track.id !in _downloadQueue.value) {
+            _downloadQueue.value = _downloadQueue.value + track.id
+        }
+        controlFlags.remove(track.id)
+        _trackRegistry.value = _trackRegistry.value + (track.id to track)
+        val job = engineScope.launch {
+            try {
+                downloadTrack(track = track)
+            } finally {
+                activeJobs.remove(track.id)
+                _downloadQueue.value = _downloadQueue.value.filterNot { it == track.id }
+            }
+        }
+        activeJobs[track.id] = job
+        return true
+    }
+
+    fun pauseDownload(trackId: String) {
+        val status = _downloadStates.value[trackId]
+        if (status is DownloadStatus.Downloading || status is DownloadStatus.Tagging) {
+            controlFlags[trackId] = "pause"
+        } else if (status is DownloadStatus.Paused) {
+            // ya pausada
+        }
+    }
+
+    fun resumeDownload(track: OnlineTrack): Boolean {
+        controlFlags.remove(track.id)
+        return enqueueDownload(track)
+    }
+
+    fun cancelDownload(trackId: String) {
+        controlFlags[trackId] = "cancel"
+        activeJobs[trackId]?.cancel()
+        activeJobs.remove(trackId)
+        _downloadQueue.value = _downloadQueue.value.filterNot { it == trackId }
+        cancelProgressNotification(trackId)
+        currentProgress.remove(trackId)
+        // Si existía una descarga completada previa, se conserva; si no, se descarta la entrada.
+        if (_offlineRecords.value.containsKey(trackId)) {
+            updateState(trackId, DownloadStatus.Completed)
+        } else {
+            removeEntry(trackId)
+        }
+        controlFlags.remove(trackId)
+    }
+
+    private fun throwIfControlled(trackId: String) {
+        when (controlFlags[trackId]) {
+            "pause" -> throw DownloadControlException(paused = true, progress = currentProgress[trackId] ?: 0)
+            "cancel" -> throw DownloadControlException(paused = false, progress = currentProgress[trackId] ?: 0)
+        }
     }
 
     fun removeEntry(key: String) {
@@ -248,6 +559,18 @@ class DownloadEngine(
         onComplete: (() -> Unit)? = null,
         onError: ((String) -> Unit)? = null
     ) = withContext(Dispatchers.IO) {
+        // Respeta SIEMPRE la restricción de descarga de la fuente/creador.
+        if (!track.isDownloadable) {
+            val restrictedMsg = if (track.source == "Audius" || track.id.startsWith("au_")) {
+                "El creador en Audius no habilitó descargas para esta pista. Puedes reproducirla en streaming."
+            } else {
+                "El creador no permitió descargar esta pista. Puedes escucharla en streaming."
+            }
+            _trackRegistry.value = _trackRegistry.value + (track.id to track)
+            updateState(track.id, DownloadStatus.Error(restrictedMsg))
+            withContext(Dispatchers.Main) { onError?.invoke(restrictedMsg) }
+            return@withContext
+        }
         if (track.audioUrl.startsWith("slsk://")) {
             withContext(Dispatchers.Main) {
                 SoulseekHub.attach(context, this@DownloadEngine)
@@ -257,16 +580,14 @@ class DownloadEngine(
             return@withContext
         }
         _trackRegistry.value = _trackRegistry.value + (track.id to track)
+        currentProgress[track.id] = 0
+        controlFlags.remove(track.id)
         updateState(track.id, DownloadStatus.Downloading(0))
 
         try {
+            throwIfControlled(track.id)
             val safeArtist = sanitize(track.artist).ifBlank { "DaVE Artist" }
             val safeTitle = sanitize(track.title).ifBlank { "DaVE Song" }
-
-            // Respect creator download permission on Audius tracks
-            if ((track.source == "Audius" || track.id.startsWith("au_")) && !track.isDownloadable) {
-                throw IllegalStateException("El creador en Audius no habilitó descargas para esta pista. Puedes reproducirla en streaming.")
-            }
 
             // 1. Resolve direct stream URL — skip if already resolved to a direct stream
             var resolvedAudioUrl = track.audioUrl
@@ -349,17 +670,22 @@ class DownloadEngine(
             var lastException: Exception? = null
             for (attempt in 1..3) {
                 try {
-                    if (resolvedAudioUrl.startsWith("slsk://") || resolvedAudioUrl.startsWith("slskd://")) {
+                    throwIfControlled(track.id)
+                    val saved = if (resolvedAudioUrl.startsWith("slsk://") || resolvedAudioUrl.startsWith("slskd://")) {
                         performSoulseekDownload(resolvedAudioUrl, track, safeArtist, safeTitle)
                     } else {
                         performDownload(resolvedAudioUrl, track, safeArtist, safeTitle)
                     }
+                    throwIfControlled(track.id)
 
                     if (resolvedAudioUrl.startsWith("slsk://") || resolvedAudioUrl.startsWith("slskd://")) {
                         SourceChainConfig.recordSourceUsed("Soulseek")
                     } else {
                         SourceChainConfig.recordSourceUsed(SourceChainConfig.detectSourceForUrl(resolvedAudioUrl, track.source))
                     }
+                    registerOfflineRecord(track, saved)
+                    currentProgress.remove(track.id)
+                    controlFlags.remove(track.id)
                     updateState(track.id, DownloadStatus.Completed)
                     cancelProgressNotification(track.id)
                     showDownloadCompletedNotification(track.title, track.artist)
@@ -368,6 +694,10 @@ class DownloadEngine(
                         onComplete?.invoke()
                     }
                     return@withContext // SUCCESS - exit
+                } catch (e: DownloadControlException) {
+                    throw e
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     if (track.source == "Soulseek") throw e
                     lastException = e
@@ -414,6 +744,22 @@ class DownloadEngine(
             // All attempts failed
             throw lastException ?: IllegalStateException("Error de descarga desconocido")
 
+        } catch (e: DownloadControlException) {
+            cancelProgressNotification(track.id)
+            if (e.paused) {
+                updateState(track.id, DownloadStatus.Paused(e.progress.coerceIn(0, 99)))
+            } else {
+                // Cancelada explícitamente: limpia el estado salvo que exista una copia completada.
+                if (_offlineRecords.value.containsKey(track.id)) {
+                    updateState(track.id, DownloadStatus.Completed)
+                } else {
+                    removeEntry(track.id)
+                }
+            }
+            controlFlags.remove(track.id)
+        } catch (e: CancellationException) {
+            cancelProgressNotification(track.id)
+            throw e
         } catch (e: Exception) {
             AppLog.e(TAG, "No se pudo descargar la canción ${track.title}", e)
             val userMsg = when {
@@ -425,6 +771,7 @@ class DownloadEngine(
                 else -> e.localizedMessage ?: "Error de descarga"
             }
             cancelProgressNotification(track.id)
+            controlFlags.remove(track.id)
             updateState(track.id, DownloadStatus.Error(userMsg))
             withContext(Dispatchers.Main) {
                 onError?.invoke(userMsg)
@@ -441,7 +788,8 @@ class DownloadEngine(
     }
 
     internal suspend fun publishPeerFile(track: OnlineTrack, file: File) {
-        performSoulseekDownload(track.audioUrl, track, sanitize(track.artist), sanitize(track.title), file)
+        val saved = performSoulseekDownload(track.audioUrl, track, sanitize(track.artist), sanitize(track.title), file)
+        registerOfflineRecord(track, saved)
         _trackRegistry.value = _trackRegistry.value + (track.id to track)
         updateState(track.id, DownloadStatus.Completed)
         runCatching { showDownloadCompletedNotification(track.title, track.artist) }
@@ -454,7 +802,7 @@ class DownloadEngine(
         safeArtist: String,
         safeTitle: String,
         ready: File? = null
-    ) {
+    ): SavedDownload {
         val ext = track.format.lowercase().let {
             if (it in setOf("flac", "mp3", "m4a", "ogg", "opus", "wav", "aac", "alac")) it else "mp3"
         }
@@ -466,13 +814,15 @@ class DownloadEngine(
             "wav" -> "audio/wav"
             else -> "audio/mpeg"
         }
-        val safeFileName = "${safeArtist} - ${safeTitle}.$ext"
+        val safeFileName = OfflineMediaNaming.safeFileName(safeArtist, safeTitle, ext)
         val soulseekRepo = SoulseekRepository.getInstance(context)
         var lastPercent = -1
         val onProgress: (Long, Long) -> Unit = progress@{ dl, total ->
+            throwIfControlled(track.id)
             val pct = if (total > 0L) (dl * 100.0 / total).toInt().coerceIn(0, 100) else 0
             if (pct == lastPercent) return@progress
             lastPercent = pct
+            currentProgress[track.id] = pct
             updateState(track.id, DownloadStatus.Downloading(pct))
             showProgressNotification(track.id, track.title, track.artist, pct, isIndeterminate = total <= 0L)
         }
@@ -504,16 +854,29 @@ class DownloadEngine(
                     throw IllegalStateException("El peer de Soulseek no respondió o rechazó la descarga")
                 }
                 val updateValues = ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }
-                check(context.contentResolver.update(uri, updateValues, null, null) == 1)
+                val updated = context.contentResolver.update(uri, updateValues, null, null) == 1
+                if (!updated) {
+                    try { context.contentResolver.delete(uri, null, null) } catch (_: Exception) {}
+                    throw IllegalStateException("No se pudo finalizar el archivo de audio")
+                }
+                return SavedDownload(
+                    uri = uri,
+                    filePath = null,
+                    fileName = safeFileName,
+                    mimeType = mimeType,
+                    sizeBytes = fileSizeOf(uri, null)
+                )
             } catch (e: Exception) {
                 try { context.contentResolver.delete(uri, null, null) } catch (_: Exception) {}
                 throw e
             }
         } else {
-            val publicMusicDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "DaVEPlayer")
-            val targetDir = if (publicMusicDir.exists() || publicMusicDir.mkdirs()) publicMusicDir
-            else File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "DaVEPlayer").apply { mkdirs() }
-            val targetFile = VaultFiles.reserve(targetDir, safeFileName)
+            val targetDir = downloadDirectoryOverride?.apply { if (!exists()) mkdirs() } ?: run {
+                val publicMusicDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "DaVEPlayer")
+                if (publicMusicDir.exists() || publicMusicDir.mkdirs()) publicMusicDir
+                else File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "DaVEPlayer").apply { mkdirs() }
+            }
+            val targetFile = File(targetDir, safeFileName)
             try {
                 check(FileOutputStream(targetFile).use { out ->
                     writeAudio(out)
@@ -523,6 +886,13 @@ class DownloadEngine(
                 throw e
             }
             MediaScannerConnection.scanFile(context, arrayOf(targetFile.absolutePath), arrayOf(mimeType), null)
+            return SavedDownload(
+                uri = Uri.fromFile(targetFile),
+                filePath = targetFile.absolutePath,
+                fileName = safeFileName,
+                mimeType = mimeType,
+                sizeBytes = targetFile.length()
+            )
         }
     }
 
@@ -531,7 +901,7 @@ class DownloadEngine(
         track: OnlineTrack,
         safeArtist: String,
         safeTitle: String
-    ) {
+    ): SavedDownload {
         // Establish HTTP connection with multi-redirect support (CDNs, Storage)
         var currentUrl = audioUrl
         var connection: HttpURLConnection
@@ -636,7 +1006,7 @@ class DownloadEngine(
             else -> "audio/mpeg"
         }
 
-        val safeFileName = "$safeArtist - $safeTitle$extension"
+        val safeFileName = OfflineMediaNaming.safeFileName(safeArtist, safeTitle, extension.trimStart('.'))
         // Use content-length header; fallback to -1 if unknown (chunked transfer)
         val contentLength = connection.getHeaderField("Content-Length")?.toLongOrNull()?.toInt() ?: connection.contentLength
         val inputStream = connection.inputStream
@@ -717,6 +1087,8 @@ class DownloadEngine(
                 }
             } catch (e: Exception) {
                 try { targetFile.delete() } catch (_: Exception) {}
+                try { inputStream.close() } catch (_: Exception) {}
+                try { connection.disconnect() } catch (_: Exception) {}
                 throw e
             }
 
@@ -762,6 +1134,18 @@ class DownloadEngine(
                 lyricsFetcher(dummyMedia)
             } catch (e: Exception) { AppLog.d(TAG, "No se pudo pre-cachear la letra de la canción", e) }
         }
+
+        val finalUri = savedFileUri
+        if (finalUri == null && savedFilePath == null) {
+            throw IllegalStateException("No se pudo guardar el archivo de audio")
+        }
+        return SavedDownload(
+            uri = finalUri,
+            filePath = savedFilePath,
+            fileName = safeFileName,
+            mimeType = mimeType,
+            sizeBytes = fileSizeOf(finalUri, savedFilePath)
+        )
     }
 
     private suspend fun searchFallbackAudioUrl(artist: String, title: String): String? {
@@ -826,13 +1210,23 @@ class DownloadEngine(
             showProgressNotification(trackId, title, subtitle, 0, isIndeterminate = contentLength <= 0)
         }
 
-        while (bufferedIn.read(buffer).also { bytesRead = it } != -1) {
+        while (true) {
+            if (trackId.isNotBlank()) {
+                when (controlFlags[trackId]) {
+                    "pause" -> throw DownloadControlException(paused = true, progress = currentProgress[trackId] ?: lastReportedProgress.coerceAtLeast(0))
+                    "cancel" -> throw DownloadControlException(paused = false, progress = currentProgress[trackId] ?: lastReportedProgress.coerceAtLeast(0))
+                }
+            }
+            val read = bufferedIn.read(buffer)
+            if (read == -1) break
+            bytesRead = read
             bufferedOut.write(buffer, 0, bytesRead)
             totalBytesRead += bytesRead
             if (contentLength > 0) {
                 val progress = ((totalBytesRead * 100) / contentLength).toInt().coerceIn(0, 99)
                 if (progress != lastReportedProgress) {
                     lastReportedProgress = progress
+                    currentProgress[trackId] = progress
                     updateState(trackId, DownloadStatus.Downloading(progress))
                     if (progress - lastNotifProgress >= 4 || progress >= 99) {
                         lastNotifProgress = progress

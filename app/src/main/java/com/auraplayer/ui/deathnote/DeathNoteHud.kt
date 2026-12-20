@@ -59,6 +59,8 @@ fun DeathNoteHudRow(
     fallbackBitrate: Int,
     isPlaying: Boolean,
     lMode: Boolean,
+    sourceCooldownMs: Long = 0L,
+    sourceBlocked: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val source = metadata?.realSourceName?.takeIf { it.isNotBlank() }
@@ -106,6 +108,14 @@ fun DeathNoteHudRow(
             color = accent,
             fontFamily = DeathNoteHudFamily
         )
+        if (sourceCooldownMs > 0L || sourceBlocked) {
+            Spacer(modifier = Modifier.width(5.dp))
+            RyukBrokenAppleChip(
+                remainingMs = if (sourceBlocked && sourceCooldownMs <= 0L) 60_000L else sourceCooldownMs,
+                totalMs = 60_000L,
+                labelPrefix = if (sourceBlocked) "FUENTE BLOQUEADA" else "FUENTE EN PAUSA"
+            )
+        }
         HudSeparator(accent)
         DeathNoteTypewriterText(
             text = "RATE//${bitrate}kbps",

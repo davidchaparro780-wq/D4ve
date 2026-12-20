@@ -24,7 +24,9 @@ class FavoritesManager(context: Context) {
             // Persistir el juicio (JUDGED) de forma independiente al favorito.
             editor.putBoolean("judged_$songId", true)
         }
+        editor.putLong("fav_ts_$songId", System.currentTimeMillis())
         editor.apply()
+        CloudSyncEvents.notifyChanged()
         return !current
     }
 
@@ -40,8 +42,10 @@ class FavoritesManager(context: Context) {
         ids.forEach {
             editor.putBoolean("fav_$it", true)
             editor.putBoolean("judged_$it", true)
+            editor.putLong("fav_ts_$it", System.currentTimeMillis())
         }
         editor.apply()
+        CloudSyncEvents.notifyChanged()
     }
 
     // ------------------------------------------------------------------
@@ -55,10 +59,17 @@ class FavoritesManager(context: Context) {
 
     fun markJudged(songId: Long, judged: Boolean = true) {
         if (judged) {
-            prefs.edit().putBoolean("judged_$songId", true).apply()
+            prefs.edit()
+                .putBoolean("judged_$songId", true)
+                .putLong("fav_ts_$songId", System.currentTimeMillis())
+                .apply()
         } else {
-            prefs.edit().remove("judged_$songId").apply()
+            prefs.edit()
+                .remove("judged_$songId")
+                .putLong("fav_ts_$songId", System.currentTimeMillis())
+                .apply()
         }
+        CloudSyncEvents.notifyChanged()
     }
 
     /** Alterna el sello JUDGED sin alterar el estado de favorito. */
@@ -79,5 +90,37 @@ class FavoritesManager(context: Context) {
         prefs.all.keys.filter { it.startsWith("judged_") }.forEach { editor.remove(it) }
         ids.forEach { editor.putBoolean("judged_$it", true) }
         editor.apply()
+        CloudSyncEvents.notifyChanged()
+    }
+
+    // ------------------------------------------------------------------
+    // Sincronización en la nube (favoritos + sello Kira con timestamps)
+    // ------------------------------------------------------------------
+
+    fun getSyncFavorites(): List<SyncFavorite> {
+        val ids = getFavoriteIds() + getJudgedIds()
+        return ids.distinct().sorted().map { id ->
+            SyncFavorite(
+                trackId = id,
+                favorite = isFavorite(id),
+                judged = isJudged(id),
+                updatedAt = prefs.getLong("fav_ts_$id", 0L)
+            )
+        }
+    }
+
+    fun applySyncedFavorites(favorites: List<SyncFavorite>) {
+        CloudSyncEvents.suppressing {
+            val editor = prefs.edit()
+            prefs.all.keys.filter {
+                it.startsWith("fav_") || it.startsWith("judged_") || it.startsWith("fav_ts_")
+            }.forEach { editor.remove(it) }
+            favorites.forEach { fav ->
+                if (fav.favorite) editor.putBoolean("fav_${fav.trackId}", true)
+                if (fav.judged || fav.favorite) editor.putBoolean("judged_${fav.trackId}", true)
+                if (fav.updatedAt > 0L) editor.putLong("fav_ts_${fav.trackId}", fav.updatedAt)
+            }
+            editor.apply()
+        }
     }
 }

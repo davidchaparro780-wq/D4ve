@@ -2897,6 +2897,13 @@ fun MusicScreen(
                 favoritesManager.toggleJudged(song.id)
                 dnFavoritesRevision++
             },
+            onShareKiraCard = {
+                com.auraplayer.ui.components.KiraShareCardRenderer.shareKiraCard(
+                    context = context,
+                    song = song,
+                    lMode = com.auraplayer.data.repository.SettingsManager.getInstance(context).lModeEnabled
+                )
+            },
             onEditTags = { selectedSongForTagEdit = song },
             onFetchCover = { onFetchCover(song) },
             onCutAudio = { songToCut = song },

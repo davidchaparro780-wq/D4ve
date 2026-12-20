@@ -197,6 +197,10 @@ class UserManager(
                 code == "ERROR_NETWORK_REQUEST_FAILED" -> "Sin conexión. Verifica tu internet e inténtalo de nuevo"
                 code == "ERROR_USER_DISABLED" -> "Esta cuenta está deshabilitada"
                 code == "ERROR_OPERATION_NOT_ALLOWED" -> "El método de acceso no está habilitado en Firebase Console"
+                code == "ERROR_CONFIGURATION_NOT_FOUND" ||
+                    rawMessage.contains("CONFIGURATION_NOT_FOUND", ignoreCase = true) ||
+                    rawMessage.contains("configuration-not-found", ignoreCase = true) ->
+                    "Firebase Authentication no está configurado completamente. Activa el proveedor de correo/contraseña en Firebase Console."
                 rawMessage.contains("API key not valid", ignoreCase = true) ||
                     rawMessage.contains("api-key-not-valid", ignoreCase = true) ||
                     code == "ERROR_INVALID_API_KEY" ->

@@ -94,6 +94,8 @@ internal fun DeathNotePlayerControlCluster(
     lMode: Boolean,
     shinigamiEyesEnabled: Boolean,
     isCreator: Boolean,
+    sourceCooldownMs: Long = 0L,
+    sourceBlocked: Boolean = false,
     onToggleShinigamiEyes: () -> Unit,
     onToggleLMode: () -> Unit
 ) {
@@ -103,6 +105,8 @@ internal fun DeathNotePlayerControlCluster(
         fallbackBitrate = fallbackBitrate,
         isPlaying = isPlaying,
         lMode = lMode,
+        sourceCooldownMs = sourceCooldownMs,
+        sourceBlocked = sourceBlocked,
         modifier = Modifier.deathNotePanelEntrance()
     )
     Spacer(modifier = Modifier.height(5.dp))

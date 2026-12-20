@@ -28,21 +28,49 @@ class RealtimeVisualizerManager private constructor() {
     private var visualizer: Visualizer? = null
     private var currentSessionId: Int = -1
 
+    private val _sessionIdState = MutableStateFlow(-1)
+    val sessionIdState: StateFlow<Int> = _sessionIdState.asStateFlow()
+
     @Volatile
     private var isSuspended: Boolean = false
 
+    @Volatile
+    private var isPlaybackPlaying: Boolean = false
+
     @Synchronized
-    fun setSuspended(suspended: Boolean) {
-        if (isSuspended == suspended) return
-        isSuspended = suspended
+    private fun updateEnabledState() {
         try {
-            visualizer?.enabled = !suspended
+            visualizer?.enabled = !isSuspended && isPlaybackPlaying
         } catch (t: Throwable) {
             AppLog.w(TAG, "Error alternando estado del visualizador: ${t.message}")
         }
     }
 
+    @Synchronized
+    fun setSuspended(suspended: Boolean) {
+        if (isSuspended == suspended) return
+        isSuspended = suspended
+        updateEnabledState()
+    }
+
+    /** El servicio pausa el visualizador cuando no hay reproducción activa (ahorro de batería). */
+    @Synchronized
+    fun setPlaybackPlaying(playing: Boolean) {
+        if (isPlaybackPlaying == playing) return
+        isPlaybackPlaying = playing
+        updateEnabledState()
+    }
+
     fun isSuspended(): Boolean = isSuspended
+
+    fun currentSessionId(): Int = currentSessionId
+
+    fun isHardwareAttached(): Boolean = visualizer != null
+
+    fun hasRecentRealData(maxAgeMs: Long = 1500L): Boolean {
+        val last = lastDataTime
+        return last > 0L && (SystemClock.uptimeMillis() - last) <= maxAgeMs
+    }
 
     // 32 frequency bands (0.0f .. 1.0f) representing Sub-bass, Bass, Mids, Highs
     private val bandEnergies = FloatArray(NUM_BANDS) { 0.05f }
@@ -80,6 +108,7 @@ class RealtimeVisualizerManager private constructor() {
         if (audioSessionId <= 0 || audioSessionId == currentSessionId) return
         release()
         currentSessionId = audioSessionId
+        _sessionIdState.value = audioSessionId
 
         var createdVis: Visualizer? = null
         try {
@@ -119,7 +148,7 @@ class RealtimeVisualizerManager private constructor() {
                 )
             }
             createdVis = vis
-            vis.enabled = !isSuspended
+            vis.enabled = !isSuspended && isPlaybackPlaying
             visualizer = vis
         } catch (e: Throwable) {
             AppLog.w(TAG, "No se pudo iniciar el visualizador nativo para sesión $audioSessionId: ${e.message}")
@@ -284,6 +313,8 @@ class RealtimeVisualizerManager private constructor() {
         val vis = visualizer
         visualizer = null
         currentSessionId = -1
+        isPlaybackPlaying = false
+        _sessionIdState.value = -1
         if (vis != null) {
             try {
                 vis.enabled = false

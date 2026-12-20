@@ -1,7 +1,7 @@
 {
-    "versionCode": 253,
-    "versionName": "6.6.1",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v6.6.1/app-release.apk",
-    "changelog": "v6.6.1 Salud de código y pruebas de fallback:\n- Refactor seguro de componentes Death Note, catálogo/fallback de fuentes y política de cooldown de YouTube.\n- Corregidos warnings de Kotlin (LocalLifecycleOwner, quadraticTo, scaledDensity).\n- Nuevas pruebas de fallback de búsqueda/descarga, parseo de Retry-After (segundos y fecha HTTP), reduced motion y edge cases de Phase 3.\n- Higiene de autenticación/logs y versión 6.6.1 (Build 253).",
-    "fileSizeMb": 6.30
+    "versionCode": 254,
+    "versionName": "7.0.0",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.0.0/app-release.apk",
+    "changelog": "v7.0.0 Death Note HUD y experiencia completa:\n- Autenticación HUD Death Note (scanlines, watermark original, errores en español, guía de verificación y acento Kira para el creador).\n- Reproducción Media3/ExoPlayer en segundo plano, notificación, lockscreen y controles Bluetooth/cable.\n- Descargas offline reales con índice, sidecars de metadatos, biblioteca local, cola con pausa/cancelar/reintentar y borrado.\n- Ecualizador y visualizador reales con gating de reduced motion, fallback orgánico y liberación limpia.\n- Sincronización Firestore offline-first (favoritos/Juzgados, playlists, historial y ajustes) con reglas por usuario.\n- Extras: partida Kira vs L, tarjeta Kira compartible, manzana de Ryuk y overlay de fallo total de fuentes.\n- Crashlytics, Analytics, AAB firmado y CI de release.",
+    "fileSizeMb": 8.96
 }

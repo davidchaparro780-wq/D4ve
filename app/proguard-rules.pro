@@ -44,3 +44,14 @@
 # en el buildType release y prueba en un dispositivo real:
 #   1. Busqueda de YouTube (NewPipeExtractor)  2. Caratulas (Coil)
 #   3. QR share (ZXing)  4. Servidor WiFi (org.json via JSONObject)
+
+# ---- Firebase Auth / Firestore / Analytics / Crashlytics ----
+-keep class com.google.firebase.** { *; }
+-keep class com.google.android.gms.** { *; }
+-dontwarn com.google.firebase.**
+-dontwarn com.google.android.gms.**
+-keepattributes Signature, InnerClasses, EnclosingMethod, *Annotation*
+
+# Well-known types opcionales de Firestore no usados por la app (excluidos junto a protolite-well-known-types)
+-dontwarn com.google.rpc.**
+-dontwarn com.google.type.**

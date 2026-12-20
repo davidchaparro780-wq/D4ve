@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -95,7 +97,11 @@ fun DaveInsightsDialog(
             }
         },
         text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState())
+            ) {
                 // Tarjetas de Métricas Rápidas
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -178,6 +184,15 @@ fun DaveInsightsDialog(
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Partida Kira vs L derivada del historial de escucha
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val history = remember {
+                    com.auraplayer.data.repository.ListeningHistoryManager(context.applicationContext).getHistory()
+                }
+                DeathNoteChessCard(history = history, startExpanded = false)
 
                 Spacer(modifier = Modifier.height(14.dp))
 

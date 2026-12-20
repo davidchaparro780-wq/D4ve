@@ -53,8 +53,24 @@ class SettingsManager private constructor(context: Context) {
 
     fun setLMode(enabled: Boolean) {
         lModeEnabled = enabled
-        prefs.edit().putBoolean(KEY_L_MODE, enabled).apply()
+        prefs.edit()
+            .putBoolean(KEY_L_MODE, enabled)
+            .putLong("l_mode_updated_at", System.currentTimeMillis())
+            .apply()
+        CloudSyncEvents.notifyChanged()
     }
+
+    fun setLModeFromSync(enabled: Boolean, updatedAt: Long) {
+        CloudSyncEvents.suppressing {
+            lModeEnabled = enabled
+            prefs.edit()
+                .putBoolean(KEY_L_MODE, enabled)
+                .putLong("l_mode_updated_at", updatedAt)
+                .apply()
+        }
+    }
+
+    fun getLModeUpdatedAt(): Long = prefs.getLong("l_mode_updated_at", 0L)
 
     // Phase 3: Shinigami Eyes (null = preferencia no fijada; creador ON por defecto)
     var shinigamiEyesPreference: Boolean? by mutableStateOf(
@@ -67,8 +83,27 @@ class SettingsManager private constructor(context: Context) {
 
     fun setShinigamiEyes(enabled: Boolean) {
         shinigamiEyesPreference = enabled
-        prefs.edit().putBoolean(KEY_SHINIGAMI_EYES, enabled).apply()
+        prefs.edit()
+            .putBoolean(KEY_SHINIGAMI_EYES, enabled)
+            .putLong("shinigami_eyes_updated_at", System.currentTimeMillis())
+            .apply()
+        CloudSyncEvents.notifyChanged()
     }
+
+    fun setShinigamiEyesFromSync(enabled: Boolean?, updatedAt: Long) {
+        CloudSyncEvents.suppressing {
+            shinigamiEyesPreference = enabled
+            val editor = prefs.edit()
+            if (enabled != null) {
+                editor.putBoolean(KEY_SHINIGAMI_EYES, enabled)
+            } else {
+                editor.remove(KEY_SHINIGAMI_EYES)
+            }
+            editor.putLong("shinigami_eyes_updated_at", updatedAt).apply()
+        }
+    }
+
+    fun getShinigamiEyesUpdatedAt(): Long = prefs.getLong("shinigami_eyes_updated_at", 0L)
 
     fun setFlipToPauseEnabled(enabled: Boolean) {
         flipToPause = enabled

@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.google.services)
+    alias(libs.plugins.firebase.crashlytics)
 }
 
 android {
@@ -15,27 +16,46 @@ android {
         applicationId = "com.auraplayer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 253
-        versionName = "6.6.1"
+        versionCode = 254
+        versionName = "7.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
         create("daveConfig") {
-            val keystoreFile = file("dave.keystore")
-            if (keystoreFile.exists()) {
-                val detectedAlias = try {
-                    val ks = KeyStore.getInstance("PKCS12")
-                    keystoreFile.inputStream().use { ks.load(it, "daveplayer".toCharArray()) }
+            // Prioridad: variables de entorno / gradle properties (CI con secretos) → dave.keystore local.
+            val keystoreFromEnv = System.getenv("DAVE_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }?.let { file(it) }
+            val keystoreFromProp = providers.gradleProperty("dave.keystore.file").orNull
+                ?.takeIf { it.isNotBlank() }?.let { file(it) }
+            val keystoreFile = listOfNotNull(keystoreFromEnv, keystoreFromProp, file("dave.keystore"))
+                .firstOrNull { it.exists() }
+            if (keystoreFile != null) {
+                val storePass = System.getenv("DAVE_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+                    ?: providers.gradleProperty("dave.keystore.password").orNull?.takeIf { it.isNotBlank() }
+                    ?: "daveplayer"
+                val keyPass = System.getenv("DAVE_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+                    ?: providers.gradleProperty("dave.key.password").orNull?.takeIf { it.isNotBlank() }
+                    ?: storePass
+                val explicitAlias = System.getenv("DAVE_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+                    ?: providers.gradleProperty("dave.key.alias").orNull?.takeIf { it.isNotBlank() }
+                val detectedAlias = explicitAlias ?: try {
+                    val ks = runCatching { KeyStore.getInstance("PKCS12") }.getOrElse { KeyStore.getInstance("JKS") }
+                    keystoreFile.inputStream().use { ks.load(it, storePass.toCharArray()) }
                     ks.aliases().toList().firstOrNull() ?: "davekey"
                 } catch (_: Exception) {
-                    "davekey"
+                    try {
+                        val ks = KeyStore.getInstance("JKS")
+                        keystoreFile.inputStream().use { ks.load(it, storePass.toCharArray()) }
+                        ks.aliases().toList().firstOrNull() ?: "davekey"
+                    } catch (_: Exception) {
+                        "davekey"
+                    }
                 }
                 storeFile = keystoreFile
-                storePassword = "daveplayer"
+                storePassword = storePass
                 keyAlias = detectedAlias
-                keyPassword = "daveplayer"
+                keyPassword = keyPass
             }
         }
     }
@@ -120,9 +140,16 @@ dependencies {
     // Storage Access Framework (SAF) DocumentFile for Android 11+ WhatsApp Statuses
     implementation("androidx.documentfile:documentfile:1.0.1")
 
-    // Firebase Authentication (email/password, anonymous guest, verification, reset)
+    // Firebase Authentication, Firestore, Analytics & Crashlytics (BoM 33.7.0)
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-firestore") {
+        // protobuf-javalite 4.x (requerido por NewPipeExtractor) ya incluye los well-known types;
+        // protolite-well-known-types duplica clases (DescriptorProtos, Any, Timestamp...).
+        exclude(group = "com.google.firebase", module = "protolite-well-known-types")
+    }
+    implementation("com.google.firebase:firebase-analytics")
+    implementation("com.google.firebase:firebase-crashlytics")
 
     // Unit Testing
     testImplementation("junit:junit:4.13.2")

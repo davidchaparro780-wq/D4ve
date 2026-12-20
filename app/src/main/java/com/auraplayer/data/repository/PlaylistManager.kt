@@ -10,7 +10,8 @@ import org.json.JSONObject
 data class Playlist(
     val id: String,
     val name: String,
-    val songIds: List<Long>
+    val songIds: List<Long>,
+    val updatedAt: Long = 0L
 )
 
 data class TagOverride(
@@ -103,7 +104,7 @@ class PlaylistManager(context: Context) {
                 for (j in 0 until songsArr.length()) {
                     songs.add(songsArr.getLong(j))
                 }
-                list.add(Playlist(id, name, songs))
+                list.add(Playlist(id, name, songs, obj.optLong("updatedAt", 0L)))
             }
             list
         } catch (e: Exception) {
@@ -114,7 +115,7 @@ class PlaylistManager(context: Context) {
     fun createPlaylist(name: String): Playlist {
         val current = getPlaylists().toMutableList()
         val id = System.currentTimeMillis().toString()
-        val newPl = Playlist(id, name, emptyList())
+        val newPl = Playlist(id, name, emptyList(), System.currentTimeMillis())
         current.add(0, newPl)
         savePlaylists(current)
         return newPl
@@ -123,6 +124,7 @@ class PlaylistManager(context: Context) {
     fun deletePlaylist(id: String) {
         val current = getPlaylists().filter { it.id != id }
         savePlaylists(current)
+        prefs.edit().putLong("playlist_deleted_ts_$id", System.currentTimeMillis()).apply()
     }
 
     fun addSongToPlaylist(playlistId: String, songId: Long): Boolean {
@@ -132,7 +134,7 @@ class PlaylistManager(context: Context) {
             val pl = current[index]
             if (!pl.songIds.contains(songId)) {
                 val updatedSongs = pl.songIds + songId
-                current[index] = pl.copy(songIds = updatedSongs)
+                current[index] = pl.copy(songIds = updatedSongs, updatedAt = System.currentTimeMillis())
                 savePlaylists(current)
                 return true
             }
@@ -146,22 +148,47 @@ class PlaylistManager(context: Context) {
         if (index != -1) {
             val pl = current[index]
             val updatedSongs = pl.songIds.filter { it != songId }
-            current[index] = pl.copy(songIds = updatedSongs)
+            current[index] = pl.copy(songIds = updatedSongs, updatedAt = System.currentTimeMillis())
             savePlaylists(current)
         }
     }
 
     fun savePlaylists(playlists: List<Playlist>) {
+        writePlaylists(playlists.map { pl ->
+            if (pl.updatedAt > 0L) pl else pl.copy(updatedAt = System.currentTimeMillis())
+        }, notify = true)
+    }
+
+    private fun writePlaylists(playlists: List<Playlist>, notify: Boolean) {
         val jsonArray = JSONArray()
         playlists.forEach { pl ->
             val obj = JSONObject()
             obj.put("id", pl.id)
             obj.put("name", pl.name)
             obj.put("songs", JSONArray(pl.songIds))
+            obj.put("updatedAt", pl.updatedAt)
             jsonArray.put(obj)
         }
         prefs.edit().putString("playlists_data", jsonArray.toString()).apply()
+        if (notify) CloudSyncEvents.notifyChanged()
     }
+
+    /** Reemplaza playlists locales con el resultado fusionado sin disparar otro sync. */
+    fun replaceFromSync(playlists: List<Playlist>) {
+        CloudSyncEvents.suppressing {
+            writePlaylists(playlists, notify = false)
+        }
+    }
+
+    fun getPlaylistSyncUpdatedAt(): Long {
+        val maxPl = getPlaylists().maxOfOrNull { it.updatedAt } ?: 0L
+        return maxOf(maxPl, prefs.getLong("theme_accent_ts", 0L))
+    }
+
+    fun getDeletedPlaylistIdsSince(ts: Long): Set<String> =
+        prefs.all.filter { (k, v) ->
+            k.startsWith("playlist_deleted_ts_") && v is Long && v > ts
+        }.map { it.key.removePrefix("playlist_deleted_ts_") }.toSet()
 
     // --- TAG EDITOR PERSISTENCE (Pulsar / Musicolet Style) ---
 
@@ -287,8 +314,23 @@ class PlaylistManager(context: Context) {
     }
 
     fun setThemeAccent(accent: String) {
-        prefs.edit().putString("theme_accent", accent).apply()
+        prefs.edit()
+            .putString("theme_accent", accent)
+            .putLong("theme_accent_ts", System.currentTimeMillis())
+            .apply()
+        CloudSyncEvents.notifyChanged()
     }
+
+    fun setThemeAccentFromSync(accent: String, updatedAt: Long) {
+        CloudSyncEvents.suppressing {
+            prefs.edit()
+                .putString("theme_accent", accent)
+                .putLong("theme_accent_ts", updatedAt)
+                .apply()
+        }
+    }
+
+    fun getThemeAccentUpdatedAt(): Long = prefs.getLong("theme_accent_ts", 0L)
 
     // --- SPOTIFY REPLAYGAIN & AUTOPLAY ---
 

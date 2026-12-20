@@ -513,7 +513,18 @@ fun DiscoverScreen(
                 }
             }
 
-            // Nebulosa de constelación arcano (Suite Misteriosa)
+            // Partida Kira (blancas) vs L (negras) derivada del historial de escucha
+            val dnHistoryManager = remember { com.auraplayer.data.repository.ListeningHistoryManager(context.applicationContext) }
+            val dnChessHistory = remember(currentPlayingTitle, isPlaying) { dnHistoryManager.getHistory() }
+            if (dnChessHistory.isNotEmpty()) {
+                com.auraplayer.ui.components.DeathNoteChessCard(
+                    history = dnChessHistory,
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+            }
+
+            // Nebulosa de constelación arcana (Suite Misteriosa)
             if (isMysterious) {
                 com.auraplayer.ui.components.StellarConstellationBanner(
                     accentColor = MaterialTheme.colorScheme.primary
@@ -2017,6 +2028,22 @@ fun OnlineTrackCard(
                             contentDescription = "Reintentar",
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                is DownloadStatus.Paused -> {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFFF59E0B).copy(alpha = 0.18f))
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "EN PAUSA",
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFF59E0B)
                         )
                     }
                 }
