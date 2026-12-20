@@ -19,7 +19,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode as AnimRepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import com.auraplayer.ui.motion.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.slideInVertically
@@ -297,15 +297,8 @@ private const val TAG = "PlayerScreen"
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun PlayerScreen(
-    currentMedia: MediaModel?,
-    isPlaying: Boolean,
-    currentPositionMs: Long,
-    durationMs: Long,
-    isShuffle: Boolean,
-    repeatMode: RepeatMode,
+    uiState: com.auraplayer.ui.viewmodel.PlayerUiState,
     isFavorite: Boolean,
-    playbackSpeed: Float,
-    playbackPitch: Float,
     isShakeEnabled: Boolean,
     isWaveEnabled: Boolean = false,
     lyrics: SongLyrics?,
@@ -345,6 +338,14 @@ fun PlayerScreen(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val currentMedia = uiState.currentMedia
+    val isPlaying = uiState.isPlaying
+    val currentPositionMs = uiState.positionMs
+    val durationMs = uiState.durationMs
+    val isShuffle = uiState.isShuffle
+    val repeatMode = uiState.repeatMode
+    val playbackSpeed = uiState.playbackSpeed
+    val playbackPitch = uiState.playbackPitch
     if (currentMedia == null) return
 
     val effectiveDurationMs = remember(durationMs, currentMedia.duration) {
@@ -794,9 +795,14 @@ fun PlayerScreen(
 
     // Hardware-accelerated continuous vinyl rotation (RenderThread / GPU execution with zero Compose recomposition)
     val vinylRotation = remember { Animatable(0f) }
+    val reducedMotion = rememberReducedMotion()
 
-    LaunchedEffect(currentMedia.id) {
+    LaunchedEffect(currentMedia.id, reducedMotion) {
         supernovaTrigger = System.currentTimeMillis()
+        if (reducedMotion) {
+            vinylRotation.snapTo(0f)
+            return@LaunchedEffect
+        }
         launch {
             vinylRotation.animateTo(
                 targetValue = vinylRotation.value + 720f,
@@ -805,7 +811,11 @@ fun PlayerScreen(
         }
     }
 
-    LaunchedEffect(isPlaying) {
+    LaunchedEffect(isPlaying, reducedMotion) {
+        if (reducedMotion) {
+            vinylRotation.snapTo(0f)
+            return@LaunchedEffect
+        }
         if (isPlaying) {
             while (isActive) {
                 vinylRotation.animateTo(

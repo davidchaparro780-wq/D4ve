@@ -76,7 +76,13 @@ class OnlineMusicRepository {
                                     coverUrl = coverUrl,
                                     format = "MP3",
                                     bitrateKbps = 320,
-                                    license = "Digital Master HD"
+                                    license = "Digital Master HD",
+                                    source = "Deezer",
+                                    realSourceName = "deezer-preview",
+                                    rawTrackId = id,
+                                    streamUrl = audioUrl,
+                                    isPreview = true,
+                                    audioFormat = "mp3"
                                 )
                             )
                         }

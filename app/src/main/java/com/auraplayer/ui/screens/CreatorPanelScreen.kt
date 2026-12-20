@@ -68,7 +68,11 @@ private fun sourceDisplayName(source: String): String = when (source) {
 @Composable
 fun CreatorPanelScreen(
     userManager: UserManager,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onToggleSource: ((String, Boolean) -> Unit)? = null,
+    onClearYouTubeCooldown: (() -> Unit)? = null,
+    onClearAllCooldowns: (() -> Unit)? = null,
+    onCooldownTick: (() -> Unit)? = null
 ) {
     val user = userManager.currentUser
     // Defensa en profundidad: el panel jamás se muestra a una cuenta no creadora.
@@ -80,6 +84,7 @@ fun CreatorPanelScreen(
     LaunchedEffect(Unit) {
         while (true) {
             nowMs = System.currentTimeMillis()
+            onCooldownTick?.invoke()
             delay(1000L)
         }
     }
@@ -196,7 +201,8 @@ fun CreatorPanelScreen(
                 ) {
                     Button(
                         onClick = {
-                            SourceChainConfig.clearYouTubeCooldowns()
+                            if (onClearYouTubeCooldown != null) onClearYouTubeCooldown()
+                            else SourceChainConfig.clearYouTubeCooldowns()
                             nowMs = System.currentTimeMillis()
                         },
                         modifier = Modifier.weight(1f),
@@ -209,7 +215,8 @@ fun CreatorPanelScreen(
                     }
                     OutlinedButton(
                         onClick = {
-                            SourceChainConfig.clearAllCooldowns()
+                            if (onClearAllCooldowns != null) onClearAllCooldowns()
+                            else SourceChainConfig.clearAllCooldowns()
                             nowMs = System.currentTimeMillis()
                         },
                         modifier = Modifier.weight(1f),
@@ -256,7 +263,10 @@ fun CreatorPanelScreen(
                         }
                         Switch(
                             checked = SourceChainConfig.isEnabled(source),
-                            onCheckedChange = { enabled -> SourceChainConfig.setEnabled(source, enabled) },
+                            onCheckedChange = { enabled ->
+                                if (onToggleSource != null) onToggleSource(source, enabled)
+                                else SourceChainConfig.setEnabled(source, enabled)
+                            },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color(0xFFE8E0CF),
                                 checkedTrackColor = Color(0xFFB31217)

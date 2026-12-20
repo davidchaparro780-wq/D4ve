@@ -84,6 +84,7 @@ fun CarModeScreen(
     isFavorite: Boolean = false,
     onToggleFavorite: (() -> Unit)? = null
 ) {
+    val reducedMotion = com.auraplayer.ui.theme.rememberReducedMotion()
     val context = LocalContext.current
     val view = LocalView.current
     var gestureFeedbackText by remember { mutableStateOf<String?>(null) }
@@ -345,7 +346,7 @@ fun CarModeScreen(
                                 val midY = size.height / 2f
 
                                 for (i in 0 until barCount) {
-                                    val factor = if (isPlaying) {
+                                    val factor = if (isPlaying && !reducedMotion) {
                                         RealtimeVisualizerManager.instance.getBand(i, barCount, true)
                                     } else 0.08f
                                     val barHeight = (maxHeight * factor).coerceIn(4f, maxHeight)

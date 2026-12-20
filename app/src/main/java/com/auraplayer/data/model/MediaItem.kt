@@ -54,7 +54,23 @@ data class MediaModel(
     val folderName: String = "",
     val path: String = "",
     val size: Long = 0L,
-    val dateAdded: Long = 0L
+    val dateAdded: Long = 0L,
+    /** Fuente legible para UI ("YouTube", "Audius", "Local"...). */
+    val source: String = "",
+    /** Fuente real canónica: audius, archive, ccmixter, youtube, jamendo, soulseek, deezer-preview. */
+    val realSourceName: String = "",
+    /** Bitrate de audio en kbps (0 si se desconoce). */
+    val bitrateKbps: Int = 0,
+    /** Formato de audio normalizado (mp3, m4a, flac...). */
+    val audioFormat: String = "",
+    /** True si la pista es un preview corto. */
+    val isPreview: Boolean = false,
+    /** True si la fuente permite descarga local. */
+    val isDownloadable: Boolean = true,
+    /** Identificador crudo original de la fuente online. */
+    val rawTrackId: String = "",
+    /** URL real de streaming (para pistas online). */
+    val streamUrl: String = ""
 ) {
     val isRecentlyAdded: Boolean
         get() {

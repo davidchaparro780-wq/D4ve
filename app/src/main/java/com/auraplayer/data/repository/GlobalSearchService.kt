@@ -377,7 +377,12 @@ class GlobalSearchService private constructor(
                                         bitrateKbps = 320,
                                         license = "Pista Oficial",
                                         source = "Deezer",
-                                        isDownloadable = true
+                                        isDownloadable = true,
+                                        realSourceName = "deezer-preview",
+                                        rawTrackId = tid.toString(),
+                                        streamUrl = preview,
+                                        isPreview = true,
+                                        audioFormat = "mp3"
                                     )
                                 )
                             }
@@ -420,7 +425,12 @@ class GlobalSearchService private constructor(
                                         bitrateKbps = 320,
                                         license = "Pista Oficial",
                                         source = "Deezer",
-                                        isDownloadable = true
+                                        isDownloadable = true,
+                                        realSourceName = "deezer-preview",
+                                        rawTrackId = tid.toString(),
+                                        streamUrl = preview,
+                                        isPreview = true,
+                                        audioFormat = "mp3"
                                     )
                                 )
                             }
@@ -702,7 +712,12 @@ class GlobalSearchService private constructor(
                             bitrateKbps = 320,
                             license = "Creative Commons",
                             source = "Jamendo",
-                            isDownloadable = true
+                            isDownloadable = true,
+                            realSourceName = "jamendo",
+                            rawTrackId = trackId,
+                            streamUrl = audioUrl,
+                            isPreview = false,
+                            audioFormat = "mp3"
                         )
                     )
                 }
@@ -727,7 +742,10 @@ class GlobalSearchService private constructor(
             bitrateKbps = 320,
             license = "Top TikTok Viral",
             source = "TikTok Viral",
-            isDownloadable = true
+            isDownloadable = true,
+            realSourceName = "deezer-preview",
+            isPreview = true,
+            audioFormat = "mp3"
         ),
         OnlineTrack(
             id = "dz_2550186982",
@@ -741,7 +759,10 @@ class GlobalSearchService private constructor(
             bitrateKbps = 320,
             license = "Top TikTok Viral",
             source = "TikTok Viral",
-            isDownloadable = true
+            isDownloadable = true,
+            realSourceName = "deezer-preview",
+            isPreview = true,
+            audioFormat = "mp3"
         ),
         OnlineTrack(
             id = "dz_2839218492",
@@ -755,7 +776,10 @@ class GlobalSearchService private constructor(
             bitrateKbps = 320,
             license = "Top TikTok Viral",
             source = "TikTok Viral",
-            isDownloadable = true
+            isDownloadable = true,
+            realSourceName = "deezer-preview",
+            isPreview = true,
+            audioFormat = "mp3"
         ),
         OnlineTrack(
             id = "dz_2881293812",
@@ -769,7 +793,10 @@ class GlobalSearchService private constructor(
             bitrateKbps = 320,
             license = "Top TikTok Viral",
             source = "TikTok Viral",
-            isDownloadable = true
+            isDownloadable = true,
+            realSourceName = "deezer-preview",
+            isPreview = true,
+            audioFormat = "mp3"
         ),
         OnlineTrack(
             id = "dz_2719283712",
@@ -783,7 +810,10 @@ class GlobalSearchService private constructor(
             bitrateKbps = 320,
             license = "Top TikTok Viral",
             source = "TikTok Viral",
-            isDownloadable = true
+            isDownloadable = true,
+            realSourceName = "deezer-preview",
+            isPreview = true,
+            audioFormat = "mp3"
         ),
         OnlineTrack(
             id = "dz_2638192842",
@@ -797,7 +827,10 @@ class GlobalSearchService private constructor(
             bitrateKbps = 320,
             license = "Top TikTok Viral",
             source = "TikTok Viral",
-            isDownloadable = true
+            isDownloadable = true,
+            realSourceName = "deezer-preview",
+            isPreview = true,
+            audioFormat = "mp3"
         ),
         OnlineTrack(
             id = "dz_2819203912",
@@ -811,7 +844,10 @@ class GlobalSearchService private constructor(
             bitrateKbps = 320,
             license = "Top TikTok Viral",
             source = "TikTok Viral",
-            isDownloadable = true
+            isDownloadable = true,
+            realSourceName = "deezer-preview",
+            isPreview = true,
+            audioFormat = "mp3"
         ),
         OnlineTrack(
             id = "dz_2718291029",
@@ -825,7 +861,10 @@ class GlobalSearchService private constructor(
             bitrateKbps = 320,
             license = "Top TikTok Viral",
             source = "TikTok Viral",
-            isDownloadable = true
+            isDownloadable = true,
+            realSourceName = "deezer-preview",
+            isPreview = true,
+            audioFormat = "mp3"
         ),
         OnlineTrack(
             id = "dz_2518291039",
@@ -839,7 +878,10 @@ class GlobalSearchService private constructor(
             bitrateKbps = 320,
             license = "Top TikTok Viral",
             source = "TikTok Viral",
-            isDownloadable = true
+            isDownloadable = true,
+            realSourceName = "deezer-preview",
+            isPreview = true,
+            audioFormat = "mp3"
         ),
         OnlineTrack(
             id = "dz_2729102938",
@@ -853,7 +895,10 @@ class GlobalSearchService private constructor(
             bitrateKbps = 320,
             license = "Top TikTok Viral",
             source = "TikTok Viral",
-            isDownloadable = true
+            isDownloadable = true,
+            realSourceName = "deezer-preview",
+            isPreview = true,
+            audioFormat = "mp3"
         )
     )
 }

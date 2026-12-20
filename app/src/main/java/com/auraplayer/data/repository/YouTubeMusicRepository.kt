@@ -325,6 +325,8 @@ class YouTubeMusicRepository {
                             list.add(
                                 OnlineTrack(
                                     id = "yt_$videoId",
+                                    realSourceName = "youtube",
+                                    rawTrackId = videoId,
                                     title = title,
                                     artist = author,
                                     album = "YouTube Music",
@@ -381,6 +383,8 @@ class YouTubeMusicRepository {
                         list.add(
                             OnlineTrack(
                                 id = "yt_$videoId",
+                                realSourceName = "youtube",
+                                rawTrackId = videoId,
                                 title = item.name ?: "Canción",
                                 artist = item.uploaderName ?: "Artista",
                                 album = if (filters.isNotEmpty()) "YouTube Music" else "YouTube",
@@ -427,6 +431,8 @@ class YouTubeMusicRepository {
                         list.add(
                             OnlineTrack(
                                 id = "yt_$videoId",
+                                realSourceName = "youtube",
+                                rawTrackId = videoId,
                                 title = obj.optString("title", "Canción"),
                                 artist = obj.optString("author", "Artista"),
                                 album = "YouTube Music",
@@ -1171,6 +1177,8 @@ class YouTubeMusicRepository {
                     list.add(
                         OnlineTrack(
                             id = "yt_$videoId",
+                            realSourceName = "youtube",
+                            rawTrackId = videoId,
                             title = title,
                             artist = author,
                             album = "Álbum Completo",
@@ -1226,6 +1234,8 @@ class YouTubeMusicRepository {
                     list.add(
                         OnlineTrack(
                             id = "yt_$videoId",
+                            realSourceName = "youtube",
+                            rawTrackId = videoId,
                             title = item.name ?: "Canción",
                             artist = item.uploaderName ?: "Artista",
                             album = plName,
@@ -1266,6 +1276,8 @@ class YouTubeMusicRepository {
                             list.add(
                                 OnlineTrack(
                                     id = "yt_$videoId",
+                                    realSourceName = "youtube",
+                                    rawTrackId = videoId,
                                     title = v.optString("title", "Canción"),
                                     artist = v.optString("author", "Artista"),
                                     album = root.optString("title", "Álbum Completo"),
@@ -1311,6 +1323,8 @@ class YouTubeMusicRepository {
                 } else ""
                 return@withContext OnlineTrack(
                     id = "yt_$cleanId",
+                    realSourceName = "youtube",
+                    rawTrackId = cleanId,
                     title = videoDetails.optString("title", "Canción YouTube"),
                     artist = videoDetails.optString("author", "YouTube"),
                     album = "YouTube Track",
@@ -1336,6 +1350,8 @@ class YouTubeMusicRepository {
             val thumb = extractor.thumbnails?.maxByOrNull { it.height }?.url ?: ""
             return@withContext OnlineTrack(
                 id = "yt_$cleanId",
+                realSourceName = "youtube",
+                rawTrackId = cleanId,
                 title = extractor.name ?: "Canción YouTube",
                 artist = extractor.uploaderName ?: "YouTube",
                 album = "YouTube Track",
@@ -1365,6 +1381,8 @@ class YouTubeMusicRepository {
                 val root = JSONObject(conn.inputStream.bufferedReader().use { it.readVideoResponse() })
                 return@withContext OnlineTrack(
                     id = "yt_$cleanId",
+                    realSourceName = "youtube",
+                    rawTrackId = cleanId,
                     title = root.optString("title", "Canción YouTube"),
                     artist = root.optString("author_name", "YouTube"),
                     album = "YouTube Track",
@@ -1386,6 +1404,8 @@ class YouTubeMusicRepository {
 
         OnlineTrack(
             id = "yt_$cleanId",
+            realSourceName = "youtube",
+            rawTrackId = cleanId,
             title = "YouTube Audio",
             artist = "YouTube",
             album = "YouTube Track",

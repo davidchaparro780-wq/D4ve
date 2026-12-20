@@ -81,7 +81,13 @@ class JamendoMusicRepository {
                                     coverUrl = image,
                                     format = "MP3 Full",
                                     bitrateKbps = 320,
-                                    license = "Libre / Completa"
+                                    license = "Libre / Completa",
+                                    source = "Jamendo",
+                                    realSourceName = "jamendo",
+                                    rawTrackId = id,
+                                    streamUrl = audioUrl,
+                                    isPreview = false,
+                                    audioFormat = "mp3"
                                 )
                             )
                         }

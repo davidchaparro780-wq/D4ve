@@ -69,7 +69,12 @@ class CcMixterRepository {
                         bitrateKbps = 192,
                         license = license,
                         source = "ccMixter",
-                        isDownloadable = true
+                        isDownloadable = true,
+                        realSourceName = "ccmixter",
+                        rawTrackId = uploadId,
+                        streamUrl = bestUrl,
+                        isPreview = false,
+                        audioFormat = "mp3"
                     )
                 )
             }

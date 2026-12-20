@@ -8,7 +8,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import com.auraplayer.ui.motion.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -113,7 +113,13 @@ fun StandByScreen(
     var burnInOffsetX by remember { mutableFloatStateOf(0f) }
     var burnInOffsetY by remember { mutableFloatStateOf(0f) }
 
-    LaunchedEffect(Unit) {
+    val reducedMotion = com.auraplayer.ui.theme.rememberReducedMotion()
+    LaunchedEffect(reducedMotion) {
+        if (reducedMotion) {
+            burnInOffsetX = 0f
+            burnInOffsetY = 0f
+            return@LaunchedEffect
+        }
         while (true) {
             delay(60000L)
             burnInOffsetX = ((-5..5).random()).toFloat()

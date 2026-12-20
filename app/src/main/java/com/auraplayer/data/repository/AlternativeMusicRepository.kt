@@ -103,7 +103,12 @@ class AlternativeMusicRepository {
                         bitrateKbps = 320,
                         license = if (isDownloadable) "Audius (descarga libre)" else "Audius (solo streaming)",
                         source = "Audius",
-                        isDownloadable = isDownloadable
+                        isDownloadable = isDownloadable,
+                        realSourceName = "audius",
+                        rawTrackId = id,
+                        streamUrl = getAudiusStreamUrl(id),
+                        isPreview = false,
+                        audioFormat = "mp3"
                     )
                 )
             }
@@ -280,7 +285,12 @@ class AlternativeMusicRepository {
                             bitrateKbps = 192,
                             license = licenseLabel,
                             source = "Archive",
-                            isDownloadable = true
+                            isDownloadable = true,
+                            realSourceName = "archive",
+                            rawTrackId = doc.identifier,
+                            streamUrl = chosen.downloadUrl,
+                            isPreview = false,
+                            audioFormat = "mp3"
                         )
                     )
                 } catch (e: kotlinx.coroutines.CancellationException) {

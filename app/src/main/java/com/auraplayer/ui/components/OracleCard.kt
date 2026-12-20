@@ -1,6 +1,7 @@
 package com.auraplayer.ui.components
 
 import androidx.compose.animation.core.*
+import com.auraplayer.ui.motion.rememberInfiniteTransition
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*

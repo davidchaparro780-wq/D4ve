@@ -2,6 +2,7 @@ package com.auraplayer.data.repository
 
 import android.content.Context
 import com.auraplayer.data.model.OnlineTrack
+import com.auraplayer.data.model.inferAudioFormat
 import com.auraplayer.util.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -66,7 +67,12 @@ class SoulseekRepository(private val context: Context? = null) {
                             artist = artist, title = title, album = album, durationSec = file.duration,
                             audioUrl = url, coverUrl = "", format = file.path.substringAfterLast('.').uppercase(),
                             bitrateKbps = file.bitrate, source = "Soulseek", license = "P2P (${file.user})",
-                            isDownloadable = true
+                            isDownloadable = true,
+                            realSourceName = "soulseek",
+                            rawTrackId = file.path,
+                            streamUrl = url,
+                            isPreview = false,
+                            audioFormat = inferAudioFormat(file.path.substringAfterLast('.').uppercase(), url)
                         )
                     }
                 }
@@ -226,7 +232,12 @@ class SoulseekRepository(private val context: Context? = null) {
                             bitrateKbps = bitrate,
                             license = "slskd ($peerUser)",
                             source = "Soulseek",
-                            isDownloadable = true
+                            isDownloadable = true,
+                            realSourceName = "soulseek",
+                            rawTrackId = id,
+                            streamUrl = "slskd://$encodedUser/$encodedPath",
+                            isPreview = false,
+                            audioFormat = inferAudioFormat(ext.uppercase(), "slskd://$encodedUser/$encodedPath")
                         )
                     )
                     if (list.size >= limit * 2) break

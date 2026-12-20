@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import android.os.Build
 import android.os.Bundle
@@ -525,6 +526,11 @@ fun AuraApp(
             androidx.lifecycle.ViewModelProvider(it)[com.auraplayer.ui.viewmodel.LibraryViewModel::class.java]
         }
     }
+    val fallbackPlayerState = remember {
+        kotlinx.coroutines.flow.MutableStateFlow(com.auraplayer.ui.viewmodel.PlayerUiState())
+    }
+    val playerState by (playerViewModel?.uiState ?: fallbackPlayerState)
+        .collectAsStateWithLifecycle()
     LaunchedEffect(songs) {
         libraryViewModel?.setSongs(songs)
     }
@@ -532,7 +538,10 @@ fun AuraApp(
         playerViewModel?.updateMedia(currentMedia, durationMs)
     }
     LaunchedEffect(isPlaying, positionState.longValue) {
-        playerViewModel?.updatePlaybackState(isPlaying, positionState.longValue)
+        playerViewModel?.updatePlaybackState(
+            isPlaying = isPlaying,
+            positionMs = positionState.longValue
+        )
     }
     LaunchedEffect(playbackSpeed, playbackPitch) {
         playerViewModel?.updateAudioFx(playbackSpeed, playbackPitch)
@@ -560,6 +569,24 @@ fun AuraApp(
     var showBatchCleanerDialog by remember { mutableStateOf(false) }
     var showHeadphonesDialog by remember { mutableStateOf(false) }
     val userManager = remember { com.auraplayer.data.repository.UserManager(context) }
+    val sourceChainRevision by com.auraplayer.data.repository.SourceChainConfig.revision
+        .collectAsStateWithLifecycle()
+    LaunchedEffect(sourceChainRevision) {
+        playerViewModel?.refreshSourceState()
+    }
+    LaunchedEffect(userManager.currentUser) {
+        val profile = userManager.currentUser
+        playerViewModel?.updateCreator(profile?.name, profile?.isCreator == true)
+    }
+    LaunchedEffect(playerState.isYouTubeOnCooldown) {
+        if (!playerState.isYouTubeOnCooldown) return@LaunchedEffect
+        while (isActive) {
+            playerViewModel?.refreshSourceState()
+            if (playerViewModel?.uiState?.value?.isYouTubeOnCooldown != true) break
+            delay(1000L)
+        }
+    }
+    // Hooks Phase 3: mantener el flujo de eventos del ViewModel activo para futuros consumidores.
     var showAuthDialog by remember { mutableStateOf(false) }
     var showProfileDialog by remember { mutableStateOf(false) }
     var showCreatorPanel by remember { mutableStateOf(false) }
@@ -600,6 +627,52 @@ fun AuraApp(
 
     LaunchedEffect(controller) {
         MainActivity.activeController = controller
+    }
+
+    DisposableEffect(controller, playerViewModel) {
+        val vm = playerViewModel
+        val ctrl = controller
+        val adapter = if (vm != null && ctrl != null) {
+            object : com.auraplayer.ui.viewmodel.PlayerTransport {
+                override fun play() { ctrl.play() }
+                override fun pause() { ctrl.pause() }
+                override fun seekTo(positionMs: Long) { ctrl.seekTo(positionMs) }
+                override fun skipNext() { ctrl.seekToNextMediaItem() }
+                override fun skipPrevious() { ctrl.seekToPreviousMediaItem() }
+                override fun selectTrack(track: MediaModel, index: Int) {
+                    var targetIdx = -1
+                    for (i in 0 until ctrl.mediaItemCount) {
+                        if (ctrl.getMediaItemAt(i).mediaId == track.id.toString()) {
+                            targetIdx = i
+                            break
+                        }
+                    }
+                    if (targetIdx != -1) {
+                        ctrl.seekToDefaultPosition(targetIdx)
+                    } else if (index in 0 until ctrl.mediaItemCount) {
+                        ctrl.seekToDefaultPosition(index)
+                    }
+                    ctrl.play()
+                }
+                override fun setShuffle(enabled: Boolean) {
+                    ctrl.shuffleModeEnabled = enabled
+                }
+                override fun setRepeatMode(mode: RepeatMode) {
+                    ctrl.repeatMode = when (mode) {
+                        RepeatMode.OFF -> Player.REPEAT_MODE_OFF
+                        RepeatMode.ALL -> Player.REPEAT_MODE_ALL
+                        RepeatMode.ONE -> Player.REPEAT_MODE_ONE
+                    }
+                }
+                override fun setAudioFx(speed: Float, pitch: Float) {
+                    ctrl.playbackParameters = PlaybackParameters(speed, pitch)
+                }
+            }
+        } else null
+        if (vm != null && adapter != null) vm.bindTransport(adapter)
+        onDispose {
+            if (vm != null && adapter != null) vm.unbindTransport(adapter)
+        }
     }
 
     LaunchedEffect(currentMedia, isPlaying) {
@@ -1445,6 +1518,8 @@ fun AuraApp(
                         val meta = item.mediaMetadata
                         val extraDuration = meta.extras?.getLong("duration_ms", 0L) ?: 0L
                         val fallbackDuration = if (extraDuration > 0L) extraDuration else (currentMedia?.takeIf { it.id == -1L }?.duration ?: 0L)
+                        val extras = meta.extras
+                        val mediaUriStr = item.localConfiguration?.uri?.toString() ?: ""
                         currentMedia = MediaModel(
                             id = -1L,
                             title = meta.title?.toString() ?: "Canción",
@@ -1452,8 +1527,16 @@ fun AuraApp(
                             album = meta.albumTitle?.toString() ?: "Online",
                             duration = fallbackDuration,
                             uri = item.localConfiguration?.uri ?: Uri.EMPTY,
-                            path = item.localConfiguration?.uri?.toString() ?: "",
-                            artworkUri = meta.artworkUri
+                            path = mediaUriStr,
+                            artworkUri = meta.artworkUri,
+                            source = extras?.getString("source") ?: "",
+                            realSourceName = extras?.getString("real_source_name") ?: "",
+                            bitrateKbps = extras?.getInt("bitrate_kbps", 0) ?: 0,
+                            audioFormat = extras?.getString("audio_format") ?: "",
+                            isPreview = extras?.getBoolean("is_preview", false) ?: false,
+                            isDownloadable = extras?.getBoolean("is_downloadable", true) ?: true,
+                            rawTrackId = extras?.getString("raw_track_id") ?: "",
+                            streamUrl = extras?.getString("stream_url") ?: mediaUriStr
                         )
                         if (fallbackDuration > 0L) {
                             durationMs = fallbackDuration
@@ -1545,6 +1628,7 @@ fun AuraApp(
         while (isActive && isPlaying) {
             controller?.let {
                 positionState.value = it.currentPosition
+                playerViewModel?.updateBufferedState(it.bufferedPosition)
                 com.auraplayer.audio.AbLooperManager.instance.checkAndLoop(positionState.value) { target ->
                     it.seekTo(target)
                 }
@@ -1957,7 +2041,22 @@ fun AuraApp(
         ) {
             com.auraplayer.ui.screens.CreatorPanelScreen(
                 userManager = userManager,
-                onDismiss = { showCreatorPanel = false }
+                onDismiss = { showCreatorPanel = false },
+                onToggleSource = { source, enabled ->
+                    if (playerViewModel != null) playerViewModel.setSourceEnabled(source, enabled)
+                    else com.auraplayer.data.repository.SourceChainConfig.setEnabled(source, enabled)
+                },
+                onClearYouTubeCooldown = {
+                    if (playerViewModel != null) playerViewModel.clearCooldown()
+                    else com.auraplayer.data.repository.SourceChainConfig.clearYouTubeCooldowns()
+                },
+                onClearAllCooldowns = {
+                    if (playerViewModel != null) playerViewModel.clearAllCooldowns()
+                    else com.auraplayer.data.repository.SourceChainConfig.clearAllCooldowns()
+                },
+                onCooldownTick = {
+                    playerViewModel?.refreshSourceState()
+                }
             )
         }
     }
@@ -2946,8 +3045,17 @@ fun AuraApp(
                     scope.launch {
                         val validUrl = searchService.resolveValidAudioUrl(onlineTrack)
                         val trackDurationMs = onlineTrack.durationSec * 1000L
+                        val resolvedStreamUrl = validUrl
                         val bundle = android.os.Bundle().apply {
                             putLong("duration_ms", trackDurationMs)
+                            putString("source", onlineTrack.source)
+                            putString("real_source_name", onlineTrack.realSourceName)
+                            putInt("bitrate_kbps", onlineTrack.bitrateKbps)
+                            putString("audio_format", onlineTrack.audioFormat)
+                            putBoolean("is_preview", onlineTrack.isPreview)
+                            putBoolean("is_downloadable", onlineTrack.isDownloadable)
+                            putString("raw_track_id", onlineTrack.rawTrackId)
+                            putString("stream_url", resolvedStreamUrl)
                         }
                         val previewItem = MediaItem.Builder()
                             .setUri(validUrl)
@@ -2970,7 +3078,15 @@ fun AuraApp(
                             duration = trackDurationMs,
                             uri = Uri.parse(validUrl),
                             path = validUrl,
-                            artworkUri = if (onlineTrack.coverUrl.isNotBlank()) Uri.parse(onlineTrack.coverUrl) else null
+                            artworkUri = if (onlineTrack.coverUrl.isNotBlank()) Uri.parse(onlineTrack.coverUrl) else null,
+                            source = onlineTrack.source,
+                            realSourceName = onlineTrack.realSourceName,
+                            bitrateKbps = onlineTrack.bitrateKbps,
+                            audioFormat = onlineTrack.audioFormat,
+                            isPreview = onlineTrack.isPreview,
+                            isDownloadable = onlineTrack.isDownloadable,
+                            rawTrackId = onlineTrack.rawTrackId,
+                            streamUrl = validUrl
                         )
                         durationMs = trackDurationMs
                         controller?.run {
@@ -2984,8 +3100,17 @@ fun AuraApp(
                     scope.launch {
                         val validUrl = searchService.resolveValidAudioUrl(onlineTrack)
                         val trackDurationMs = onlineTrack.durationSec * 1000L
+                        val resolvedQueueUrl = validUrl
                         val bundle = android.os.Bundle().apply {
                             putLong("duration_ms", trackDurationMs)
+                            putString("source", onlineTrack.source)
+                            putString("real_source_name", onlineTrack.realSourceName)
+                            putInt("bitrate_kbps", onlineTrack.bitrateKbps)
+                            putString("audio_format", onlineTrack.audioFormat)
+                            putBoolean("is_preview", onlineTrack.isPreview)
+                            putBoolean("is_downloadable", onlineTrack.isDownloadable)
+                            putString("raw_track_id", onlineTrack.rawTrackId)
+                            putString("stream_url", resolvedQueueUrl)
                         }
                         val queueItem = MediaItem.Builder()
                             .setUri(validUrl)
@@ -3168,76 +3293,124 @@ fun AuraApp(
                     emptyList()
                 }
             }
+            LaunchedEffect(queueVersion, controllerQueue, controller) {
+                playerViewModel?.updateQueue(
+                    queue = controllerQueue,
+                    currentIndex = controller?.currentMediaItemIndex
+                        ?: playerViewModel?.uiState?.value?.queue?.currentIndex
+                        ?: 0
+                )
+            }
+            val displayMedia = playerState.currentMedia ?: media
+            val displayIsPlaying = playerState.isPlaying
+            val displayPositionMs = playerState.positionMs
+            val displayDurationMs = when {
+                playerState.durationMs > 0L -> playerState.durationMs
+                durationMs > 0L -> durationMs
+                else -> media.duration
+            }
+            val displayShuffle = playerState.isShuffle
+            val displayRepeatMode = playerState.repeatMode
             PlayerScreen(
-                currentMedia = media,
-                isPlaying = isPlaying,
-                currentPositionMs = positionState.value,
-                durationMs = if (durationMs > 0L) durationMs else media.duration,
-                sleepTimerManager = sleepTimerManager,
-                isShuffle = isShuffle,
-                repeatMode = repeatMode,
+                uiState = playerState.copy(
+                    currentMedia = displayMedia,
+                    isPlaying = displayIsPlaying,
+                    positionMs = displayPositionMs,
+                    durationMs = displayDurationMs
+                ),
                 isFavorite = isFav,
-                playbackSpeed = playbackSpeed,
-                playbackPitch = playbackPitch,
                 isShakeEnabled = isShakeEnabled,
                 lyrics = lyrics,
                 isLoadingLyrics = isLoadingLyrics,
                 queueSongs = controllerQueue,
                 onQueueSongClick = { song, index ->
                     currentMedia = song
-                    controller?.let { ctrl ->
-                        var targetIdx = -1
-                        for (i in 0 until ctrl.mediaItemCount) {
-                            if (ctrl.getMediaItemAt(i).mediaId == song.id.toString()) {
-                                targetIdx = i
-                                break
+                    if (playerViewModel != null) {
+                        playerViewModel.selectTrack(song, queue = controllerQueue, index = index)
+                    } else {
+                        controller?.let { ctrl ->
+                            var targetIdx = -1
+                            for (i in 0 until ctrl.mediaItemCount) {
+                                if (ctrl.getMediaItemAt(i).mediaId == song.id.toString()) {
+                                    targetIdx = i
+                                    break
+                                }
                             }
+                            if (targetIdx != -1) {
+                                ctrl.seekToDefaultPosition(targetIdx)
+                            } else if (index in 0 until ctrl.mediaItemCount) {
+                                ctrl.seekToDefaultPosition(index)
+                            }
+                            ctrl.play()
                         }
-                        if (targetIdx != -1) {
-                            ctrl.seekToDefaultPosition(targetIdx)
-                        } else if (index in 0 until ctrl.mediaItemCount) {
-                            ctrl.seekToDefaultPosition(index)
-                        }
-                        ctrl.play()
                     }
                 },
                 onPlayPauseClick = {
-                    controller?.let {
-                        if (it.isPlaying) it.pause() else it.play()
+                    if (playerViewModel != null) {
+                        playerViewModel.togglePlayPause()
+                    } else {
+                        controller?.let {
+                            if (it.isPlaying) it.pause() else it.play()
+                        }
                     }
                 },
                 onNextClick = {
-                    controller?.seekToNextMediaItem()
+                    if (playerViewModel != null) {
+                        playerViewModel.skipNext()
+                    } else {
+                        controller?.seekToNextMediaItem()
+                    }
                 },
                 onPreviousClick = {
-                    controller?.seekToPreviousMediaItem()
+                    if (playerViewModel != null) {
+                        playerViewModel.skipPrevious()
+                    } else {
+                        controller?.seekToPreviousMediaItem()
+                    }
                 },
                 onSeek = { targetMs ->
-                    controller?.seekTo(targetMs)
+                    if (playerViewModel != null) {
+                        playerViewModel.seekTo(targetMs)
+                    } else {
+                        controller?.seekTo(targetMs)
+                    }
                     positionState.value = targetMs
                 },
                 onSeekRelative = { deltaMs ->
-                    controller?.let { c ->
-                        val target = (c.currentPosition + deltaMs).coerceIn(0L, durationMs)
-                        c.seekTo(target)
-                        positionState.value = target
+                    val basePos = controller?.currentPosition ?: positionState.value
+                    val target = (basePos + deltaMs).coerceIn(0L, displayDurationMs)
+                    if (playerViewModel != null) {
+                        playerViewModel.seekTo(target)
+                    } else {
+                        controller?.seekTo(target)
                     }
+                    positionState.value = target
                 },
                 onShuffleToggle = {
-                    isShuffle = !isShuffle
-                    controller?.shuffleModeEnabled = isShuffle
+                    val next = !displayShuffle
+                    if (playerViewModel != null) {
+                        playerViewModel.setShuffle(next)
+                    } else {
+                        controller?.shuffleModeEnabled = next
+                    }
+                    isShuffle = next
                 },
                 onRepeatToggle = {
-                    repeatMode = when (repeatMode) {
+                    val next = when (displayRepeatMode) {
                         RepeatMode.OFF -> RepeatMode.ALL
                         RepeatMode.ALL -> RepeatMode.ONE
                         RepeatMode.ONE -> RepeatMode.OFF
                     }
-                    controller?.repeatMode = when (repeatMode) {
-                        RepeatMode.OFF -> Player.REPEAT_MODE_OFF
-                        RepeatMode.ALL -> Player.REPEAT_MODE_ALL
-                        RepeatMode.ONE -> Player.REPEAT_MODE_ONE
+                    if (playerViewModel != null) {
+                        playerViewModel.setRepeatMode(next)
+                    } else {
+                        controller?.repeatMode = when (next) {
+                            RepeatMode.OFF -> Player.REPEAT_MODE_OFF
+                            RepeatMode.ALL -> Player.REPEAT_MODE_ALL
+                            RepeatMode.ONE -> Player.REPEAT_MODE_ONE
+                        }
                     }
+                    repeatMode = next
                 },
                 onToggleFavorite = {
                     favoritesManager.toggleFavorite(media.id)
@@ -3283,7 +3456,11 @@ fun AuraApp(
                 onAudioFxChange = { speed, pitch ->
                     playbackSpeed = speed
                     playbackPitch = pitch
-                    controller?.playbackParameters = PlaybackParameters(speed, pitch)
+                    if (playerViewModel != null) {
+                        playerViewModel.setAudioFx(speed, pitch)
+                    } else {
+                        controller?.playbackParameters = PlaybackParameters(speed, pitch)
+                    }
                 },
                 onOpenSleepTimer = { showSleepTimerDialog = true },
                 onOpenCarMode = { showDaveDriveScreen = true },

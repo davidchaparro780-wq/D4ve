@@ -50,21 +50,11 @@ val InkSettleEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
  */
 @Composable
 fun rememberReducedMotion(): Boolean {
-    val context = LocalContext.current
-    return remember(context) { isReducedMotionActive(context) }
+    return com.auraplayer.ui.motion.rememberReducedMotionState()
 }
 
 fun isReducedMotionActive(context: Context): Boolean {
-    return try {
-        val scale = Settings.Global.getFloat(
-            context.contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f
-        )
-        scale == 0f
-    } catch (_: Throwable) {
-        false
-    }
+    return com.auraplayer.ui.motion.MotionPreferences.isReducedMotionActive(context)
 }
 
 /**

@@ -15,6 +15,7 @@ class DaVEApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         com.auraplayer.data.repository.SourceChainConfig.attach(this)
+        com.auraplayer.ui.motion.MotionPreferences.initialize(this)
         com.auraplayer.diagnostics.Diagnostics.install(this)
         try {
             // Crear canal de notificación de actualizaciones

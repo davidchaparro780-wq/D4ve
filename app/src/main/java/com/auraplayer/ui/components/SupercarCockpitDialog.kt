@@ -4,7 +4,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import com.auraplayer.ui.motion.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -86,7 +86,12 @@ fun SupercarCockpitDialog(
 
     // Nivel de RPM reactivo a graves (1,000 RPM en ralentí hasta 9,000 RPM)
     var rpmEnergy by remember { mutableFloatStateOf(0.1f) }
-    LaunchedEffect(isPlaying) {
+    val reducedMotion = com.auraplayer.ui.theme.rememberReducedMotion()
+    LaunchedEffect(isPlaying, reducedMotion) {
+        if (reducedMotion) {
+            rpmEnergy = 0.1f
+            return@LaunchedEffect
+        }
         val visMgr = RealtimeVisualizerManager.instance
         while (true) {
             val target = if (isPlaying) visMgr.getBassEnergy(true) else 0.05f

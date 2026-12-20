@@ -66,7 +66,13 @@ class LiveRadioRepository {
                                 coverUrl = favicon,
                                 format = "Live Stream",
                                 bitrateKbps = if (bitrate > 0) bitrate else 128,
-                                license = "Radio 24/7"
+                                license = "Radio 24/7",
+                                source = "Radio",
+                                realSourceName = "radio",
+                                rawTrackId = id,
+                                streamUrl = streamUrl,
+                                isPreview = false,
+                                audioFormat = "mp3"
                             )
                         )
                     }

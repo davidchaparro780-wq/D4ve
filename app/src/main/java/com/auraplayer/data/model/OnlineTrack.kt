@@ -12,7 +12,17 @@ data class OnlineTrack(
     val bitrateKbps: Int = 320,
     val license: String = "Open / CC",
     val source: String = "Jamendo", // "Jamendo", "Deezer", "Archive", "TikTok"
-    val isDownloadable: Boolean = true
+    val isDownloadable: Boolean = true,
+    /** Fuente real canónica: audius, archive, ccmixter, youtube, jamendo, soulseek, deezer-preview. */
+    val realSourceName: String = normalizeRealSourceName(source, audioUrl),
+    /** Identificador crudo original dentro de la fuente (videoId, uploadId, identifier...). */
+    val rawTrackId: String = id,
+    /** URL de streaming efectiva (puede resolverse distinto a [audioUrl] en algunos proveedores). */
+    val streamUrl: String = audioUrl,
+    /** True si la pista es un preview corto (Deezer 30s, etc.). */
+    val isPreview: Boolean = inferIsPreview(format, source, audioUrl),
+    /** Formato de audio normalizado como extensión (mp3, m4a, flac...). */
+    val audioFormat: String = inferAudioFormat(format, audioUrl)
 ) {
     val durationFormatted: String
         get() {
@@ -21,4 +31,8 @@ data class OnlineTrack(
             val seconds = durationSec % 60
             return String.format("%02d:%02d", minutes, seconds)
         }
+
+    /** MIME type derivado del formato de audio. */
+    val mimeType: String
+        get() = mimeTypeForAudioFormat(audioFormat)
 }
