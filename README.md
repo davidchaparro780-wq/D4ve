@@ -56,3 +56,5 @@
 .\Publicar_DaVE.ps1 -NuevaVersion "4.9.67" -Changelog "Descripcion del release..."
 ```
 El script hace el bump de versión, pushea, espera el CI, crea el release, lee el tamaño real del APK firmado y actualiza `version.json` (el manifiesto del auto-updater).
+
+**Automático desde v7.1.6:** al publicar un tag `v*`, el workflow **Release v* (Tests + APK + AAB)** descarga el `app-release.apk` del release, calcula su SHA-256 y tamaño, genera el changelog con los commits desde el tag anterior y actualiza `version.json` en `main` por sí solo.

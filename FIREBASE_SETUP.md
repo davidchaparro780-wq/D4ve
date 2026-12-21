@@ -65,6 +65,11 @@ Pasos para corregirlo (con la cuenta propietaria del proyecto):
   - La pantalla de bloqueo incluye **"Acceso del Creador Oficial"**: un diálogo
     restringido (sin crear cuenta, sin invitado y sin omitir) donde solo la cuenta
     verificada del creador puede iniciar sesión y liberar el dispositivo.
+  - El Panel del Creador → **Usuarios** escucha `users` en tiempo real (sin pulsar
+    recargar), tiene buscador por nombre/correo/UID, pide confirmación antes de
+    inhabilitar y muestra **"En línea ahora"** o la última conexión
+    ("Hoy/Ayer/fecha"). La app activa actualiza `lastSeenAt` cada 60 s mientras está
+    abierta en primer plano.
   - Mientras la app está abierta, escucha `users/{uid}` en tiempo real: el bloqueo se
     aplica en cuanto el creador inhabilita la cuenta y se libera automáticamente
     cuando la vuelve a habilitar (solo con confirmación del servidor, nunca desde caché).

@@ -98,3 +98,100 @@ jobs:
             app/build/outputs/apk/debug/app-debug.apk \
             app/build/outputs/bundle/release/app-release.aab \
             --clobber
+
+  update-version-json:
+    name: Actualizar version.json con SHA-256 y tamaño
+    needs: test-and-build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Descargar APK del release y actualizar version.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release-apk"
+          gh release download "$TAG" --pattern app-release.apk --dir "$RUNNER_TEMP/release-apk" --clobber
+          APK="$RUNNER_TEMP/release-apk/app-release.apk"
+          test -f "$APK"
+          SHA256=$(sha256sum "$APK" | awk '{print $1}')
+          SIZE_BYTES=$(stat -c%s "$APK")
+          git fetch --tags --force origin
+          PREV_TAG=$(git describe --tags --abbrev=0 --match 'v*' "${TAG}^" 2>/dev/null || true)
+
+          python3 - "$TAG" "$SHA256" "$SIZE_BYTES" "$PREV_TAG" "$GITHUB_REPOSITORY" <<'PY'
+          import json
+          import re
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          tag, sha256, size_bytes, prev_tag, repo = sys.argv[1:6]
+          version_name = tag[1:] if tag.startswith("v") else tag
+
+          gradle_text = Path("app/build.gradle.kts").read_text(encoding="utf-8")
+          code_match = re.search(r"versionCode\s*=\s*(\d+)", gradle_text)
+          name_match = re.search(r'versionName\s*=\s*"([^"]+)"', gradle_text)
+          if not code_match or not name_match:
+              sys.exit("No se encontró versionCode/versionName en app/build.gradle.kts")
+          version_code = int(code_match.group(1))
+          gradle_name = name_match.group(1)
+          if gradle_name != version_name:
+              sys.exit(f"versionName de main ({gradle_name}) no coincide con el tag {tag}")
+
+          if prev_tag:
+              raw = subprocess.check_output(
+                  ["git", "log", "--no-merges", "--pretty=format:%s", f"{prev_tag}..{tag}"],
+                  text=True,
+              )
+              subjects = [line.strip() for line in raw.splitlines() if line.strip()]
+          else:
+              subjects = []
+          subjects = [s for s in subjects if "version.json" not in s.lower()]
+          if subjects:
+              changelog = f"v{version_name}:\n" + "\n".join(f"- {s}" for s in subjects[:30])
+          else:
+              changelog = f"v{version_name}:\n- Nueva versión de DaVE Player con mejoras y correcciones."
+
+          size_mb = round(int(size_bytes) / (1024 * 1024), 1)
+          path = Path("version.json")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          data["versionCode"] = version_code
+          data["versionName"] = version_name
+          data["downloadUrl"] = f"https://github.com/{repo}/releases/download/{tag}/app-release.apk"
+          data["changelog"] = changelog
+          data["fileSizeMb"] = size_mb
+          data["sha256"] = sha256
+          path.write_text(json.dumps(data, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
+          print(f"version.json actualizado: v{version_name} (código {version_code}), {size_mb} MB, sha256={sha256}")
+          PY
+
+          if git diff --quiet -- version.json; then
+            echo "version.json ya está actualizado para $TAG"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version.json
+          git commit -m "chore: version.json ${TAG} con APK publicado y SHA-256 [skip ci]"
+
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              echo "version.json publicado en main"
+              exit 0
+            fi
+            if ! git pull --rebase origin main; then
+              git rebase --abort || true
+            fi
+            sleep 3
+          done
+          echo "::error::No se pudo publicar version.json en main"
+          exit 1

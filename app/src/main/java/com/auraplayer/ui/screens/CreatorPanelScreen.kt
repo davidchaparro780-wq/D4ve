@@ -20,7 +20,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -29,6 +31,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -49,21 +53,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.auraplayer.BuildConfig
 import com.auraplayer.data.repository.AccountDirectoryRepository
+import com.auraplayer.data.repository.AccountListEvent
 import com.auraplayer.data.repository.AccountSummary
 import com.auraplayer.data.repository.SourceChainConfig
+import com.auraplayer.data.repository.isAccountOnline
+import com.auraplayer.data.repository.presenceLabel
 import com.auraplayer.data.repository.UserManager
 import com.auraplayer.util.CreatorConfig
 import com.google.firebase.FirebaseApp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 private fun formatRemaining(ms: Long): String {
     if (ms <= 0L) return "00:00"
@@ -77,11 +82,6 @@ private fun sourceDisplayName(source: String): String = when (source) {
     "Archive" -> "Internet Archive"
     "Deezer" -> "Deezer (preview)"
     else -> source
-}
-
-private fun formatLastSeen(ms: Long): String {
-    if (ms <= 0L) return "Desconocida"
-    return SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(ms))
 }
 
 @Composable
@@ -103,16 +103,33 @@ fun CreatorPanelScreen(
     var accountsLoading by remember { mutableStateOf(true) }
     var accountsError by remember { mutableStateOf<String?>(null) }
     var accountsRefreshKey by remember { mutableIntStateOf(0) }
+    var accountsFromCache by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
     var togglingUid by remember { mutableStateOf<String?>(null) }
     var pendingDisable by remember { mutableStateOf<AccountSummary?>(null) }
 
     LaunchedEffect(accountsRefreshKey) {
         accountsLoading = true
         accountsError = null
-        accountDirectory.listAccounts()
-            .onSuccess { accounts = it }
-            .onFailure { accountsError = it.localizedMessage ?: "No se pudieron cargar los usuarios" }
-        accountsLoading = false
+        try {
+            accountDirectory.observeAccounts().collect { event ->
+                when (event) {
+                    is AccountListEvent.Success -> {
+                        accounts = event.accounts
+                        accountsFromCache = event.fromCache
+                        accountsError = null
+                        accountsLoading = false
+                    }
+                    is AccountListEvent.Error -> {
+                        accountsError = event.error.localizedMessage
+                            ?: "No se pudieron cargar los usuarios"
+                        accountsLoading = false
+                    }
+                }
+            }
+        } finally {
+            accountsLoading = false
+        }
     }
 
     fun updateAccountDisabled(target: AccountSummary, disable: Boolean) {
@@ -125,7 +142,7 @@ fun CreatorPanelScreen(
                 accounts = accounts.map {
                     if (it.uid == target.uid) it.copy(disabled = disable) else it
                 }
-                accountsRefreshKey++
+                accountsError = null
             }.onFailure {
                 accountsError = it.localizedMessage ?: "No se pudo actualizar el usuario"
             }
@@ -150,6 +167,18 @@ fun CreatorPanelScreen(
     val snapshot = SourceChainConfig.snapshotCooldowns(nowMs)
     val otherCooldowns = snapshot.filterKeys { it != "YouTube" && it != SourceChainConfig.YOUTUBE_SEARCH_KEY && it != SourceChainConfig.YOUTUBE_PLAYER_KEY }
     val activeSources = SourceChainConfig.enabledSources()
+    val filteredAccounts = remember(accounts, searchQuery) {
+        val query = searchQuery.trim().lowercase()
+        if (query.isEmpty()) {
+            accounts
+        } else {
+            accounts.filter { account ->
+                account.displayName.lowercase().contains(query) ||
+                    account.email.lowercase().contains(query) ||
+                    account.uid.lowercase().contains(query)
+            }
+        }
+    }
 
     // Leer revision mantiene la UI sincronizada con setEnabled, cooldowns y última fuente usada.
     revision.let { }
@@ -302,7 +331,7 @@ fun CreatorPanelScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Usuarios", color = Color(0xFFE8E0CF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Text(
-                            "Cuentas registradas. Inhabilitar bloquea el acceso a la app en su dispositivo y la sincronización.",
+                            "Cuentas registradas, en vivo. Inhabilitar bloquea el acceso a la app en su dispositivo y la sincronización.",
                             color = Color(0xFF94A3B8),
                             fontSize = 10.sp
                         )
@@ -326,6 +355,51 @@ fun CreatorPanelScreen(
                             modifier = Modifier.size(18.dp)
                         )
                     }
+                }
+
+                if (accounts.isNotEmpty()) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = {
+                            Text(
+                                "Buscar por nombre, correo o UID",
+                                color = Color(0xFF64748B),
+                                fontSize = 11.sp
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Search,
+                                contentDescription = null,
+                                tint = Color(0xFF94A3B8),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Limpiar búsqueda",
+                                        tint = Color(0xFF94A3B8),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        textStyle = TextStyle(color = Color(0xFFE8E0CF), fontSize = 12.sp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color(0xFF38BDF8).copy(alpha = 0.7f),
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
+                            cursorColor = Color(0xFF38BDF8),
+                            focusedContainerColor = Color(0xFF0B1220),
+                            unfocusedContainerColor = Color(0xFF0B1220)
+                        )
+                    )
                 }
 
                 when {
@@ -354,9 +428,34 @@ fun CreatorPanelScreen(
                         accountsError?.let { err ->
                             Text(text = err, color = Color(0xFFF59E0B), fontSize = 10.sp)
                         }
-                        accounts.forEach { account ->
+                        if (accountsFromCache) {
+                            Text(
+                                text = "Mostrando datos guardados; actualizando en vivo…",
+                                color = Color(0xFFF59E0B),
+                                fontSize = 9.sp
+                            )
+                        }
+                        Text(
+                            text = if (searchQuery.isBlank()) {
+                                val label = if (accounts.size == 1) "cuenta registrada" else "cuentas registradas"
+                                "${accounts.size} $label · en vivo"
+                            } else {
+                                "${filteredAccounts.size} de ${accounts.size} coincidencias"
+                            },
+                            color = Color(0xFF64748B),
+                            fontSize = 9.sp
+                        )
+                        if (filteredAccounts.isEmpty()) {
+                            Text(
+                                text = "No hay usuarios que coincidan con la búsqueda.",
+                                color = Color(0xFF64748B),
+                                fontSize = 11.sp
+                            )
+                        }
+                        filteredAccounts.forEach { account ->
                             val isSelf = account.uid == user.uid
                             val isProtected = isSelf || account.email.equals(CreatorConfig.CREATOR_EMAIL, ignoreCase = true)
+                            val online = isAccountOnline(account.lastSeenAt, nowMs)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -372,8 +471,11 @@ fun CreatorPanelScreen(
                                         )
                                         .border(
                                             1.dp,
-                                            if (account.disabled) Color(0xFFEF4444).copy(alpha = 0.6f)
-                                            else Color(0xFF38BDF8).copy(alpha = 0.35f),
+                                            when {
+                                                account.disabled -> Color(0xFFEF4444).copy(alpha = 0.6f)
+                                                online -> Color(0xFF22C55E).copy(alpha = 0.65f)
+                                                else -> Color(0xFF38BDF8).copy(alpha = 0.35f)
+                                            },
                                             CircleShape
                                         ),
                                     contentAlignment = Alignment.Center
@@ -422,11 +524,14 @@ fun CreatorPanelScreen(
                                     )
                                     Text(
                                         text = buildString {
-                                            append("Última vez: ")
-                                            append(formatLastSeen(account.lastSeenAt))
+                                            append(presenceLabel(account.lastSeenAt, nowMs))
                                             if (account.disabled) append(" · INHABILITADO")
                                         },
-                                        color = if (account.disabled) Color(0xFFEF4444) else Color(0xFF64748B),
+                                        color = when {
+                                            account.disabled -> Color(0xFFEF4444)
+                                            online -> Color(0xFF22C55E)
+                                            else -> Color(0xFF64748B)
+                                        },
                                         fontSize = 9.sp
                                     )
                                 }

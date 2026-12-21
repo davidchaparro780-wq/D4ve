@@ -15,7 +15,12 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -62,6 +67,45 @@ data class AccountStatusEvent(
     val result: AccountGateResult,
     val fromCache: Boolean
 )
+
+/** Evento del listado de usuarios en tiempo real para el Panel del Creador. */
+sealed interface AccountListEvent {
+    data class Success(val accounts: List<AccountSummary>, val fromCache: Boolean) : AccountListEvent
+    data class Error(val error: Throwable) : AccountListEvent
+}
+
+/** Minutos de margen para considerar a una cuenta "En línea ahora" (latido cada 60 s). */
+internal const val ACCOUNT_ONLINE_WINDOW_MS = 2 * 60_000L
+
+/** True si la cuenta envió su último latido dentro de la ventana de presencia. */
+internal fun isAccountOnline(lastSeenAt: Long, nowMs: Long): Boolean {
+    if (lastSeenAt <= 0L) return false
+    val delta = nowMs - lastSeenAt
+    return delta in -60_000L..ACCOUNT_ONLINE_WINDOW_MS
+}
+
+/**
+ * Etiqueta legible de presencia para el Panel del Creador:
+ * "En línea ahora" o "Última vez: Hoy/Ayer/fecha".
+ */
+internal fun presenceLabel(
+    lastSeenAt: Long,
+    nowMs: Long,
+    zone: ZoneId = ZoneId.systemDefault(),
+    locale: Locale = Locale.getDefault()
+): String {
+    if (lastSeenAt <= 0L) return "Última vez: desconocida"
+    if (isAccountOnline(lastSeenAt, nowMs)) return "En línea ahora"
+    val seen = Instant.ofEpochMilli(lastSeenAt).atZone(zone)
+    val now = Instant.ofEpochMilli(nowMs).atZone(zone)
+    val time = DateTimeFormatter.ofPattern("HH:mm", locale).format(seen)
+    val formatted = when (seen.toLocalDate()) {
+        now.toLocalDate() -> "Hoy $time"
+        now.toLocalDate().minusDays(1) -> "Ayer $time"
+        else -> DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", locale).format(seen)
+    }
+    return "Última vez: $formatted"
+}
 
 /**
  * Calcula el bloqueo local tras una comprobación de Firestore.
@@ -124,6 +168,8 @@ interface AccountDirectoryRemote {
     suspend fun list(): List<AccountSummary>
     suspend fun setDisabled(uid: String, disabled: Boolean, byUid: String)
     fun observeStatus(uid: String): Flow<AccountStatusEvent> = emptyFlow()
+    fun observeAccounts(): Flow<AccountListEvent> = emptyFlow()
+    suspend fun touchPresence(uid: String) = Unit
 }
 
 class FirestoreAccountDirectoryRemote(
@@ -249,6 +295,41 @@ class FirestoreAccountDirectoryRemote(
         }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeAccounts(): Flow<AccountListEvent> = callbackFlow {
+        val registration = firestoreProvider().collection(COLLECTION).addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                AppLog.w(TAG, "No se pudo observar usuarios (${error.javaClass.simpleName}: ${error.message})")
+                trySend(AccountListEvent.Error(error))
+                return@addSnapshotListener
+            }
+            val accounts = snapshot?.documents
+                ?.mapNotNull { doc -> parseSummary(doc.id, doc.data) }
+                .orEmpty()
+            trySend(
+                AccountListEvent.Success(
+                    accounts = accounts,
+                    fromCache = snapshot?.metadata?.isFromCache ?: true
+                )
+            )
+        }
+        awaitClose { registration.remove() }
+    }
+
+    override suspend fun touchPresence(uid: String) {
+        try {
+            document(uid).set(
+                mapOf("lastSeenAt" to FieldValue.serverTimestamp()),
+                SetOptions.merge()
+            ).awaitResult()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo actualizar la presencia (${e.javaClass.simpleName}: ${e.message})")
+            throw e
+        }
+    }
+
     override suspend fun setDisabled(uid: String, disabled: Boolean, byUid: String) {
         try {
             val data = mutableMapOf<String, Any>(
@@ -315,19 +396,46 @@ class AccountDirectoryRepository(
     /** Escucha cambios del estado de la cuenta en tiempo real (bloqueo/desbloqueo inmediato). */
     fun observeStatus(uid: String): Flow<AccountStatusEvent> = remote.observeStatus(uid)
 
+    /** Escucha el directorio de usuarios en tiempo real, ordenado y con errores legibles. */
+    fun observeAccounts(): Flow<AccountListEvent> = remote.observeAccounts().map { event ->
+        when (event) {
+            is AccountListEvent.Success -> AccountListEvent.Success(
+                accounts = sortAccounts(event.accounts),
+                fromCache = event.fromCache
+            )
+            is AccountListEvent.Error -> AccountListEvent.Error(
+                IllegalStateException(friendlyFirestoreError(event.error), event.error)
+            )
+        }
+    }
+
     /** Lista las cuentas para el Panel del Creador (más recientes primero). */
     suspend fun listAccounts(): Result<List<AccountSummary>> = try {
-        val accounts = remote.list().sortedWith(
-            compareByDescending<AccountSummary> { it.lastSeenAt }
-                .thenBy { it.email.lowercase() }
-        )
-        Result.success(accounts)
+        Result.success(sortAccounts(remote.list()))
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         AppLog.w(TAG, "Listado de usuarios no disponible (${e.javaClass.simpleName}: ${e.message})")
         Result.failure(IllegalStateException(friendlyFirestoreError(e), e))
     }
+
+    /** Actualiza el latido de presencia sin interrumpir la app si falla (offline o inhabilitado). */
+    suspend fun touchPresence(uid: String) {
+        if (uid.isBlank()) return
+        try {
+            remote.touchPresence(uid)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.d(TAG, "Presencia no actualizada (${e.javaClass.simpleName}: ${e.message})")
+        }
+    }
+
+    private fun sortAccounts(accounts: List<AccountSummary>): List<AccountSummary> =
+        accounts.sortedWith(
+            compareByDescending<AccountSummary> { it.lastSeenAt }
+                .thenBy { it.email.lowercase() }
+        )
 
     suspend fun setDisabled(uid: String, disabled: Boolean, byUid: String): Result<Unit> = try {
         remote.setDisabled(uid, disabled, byUid)

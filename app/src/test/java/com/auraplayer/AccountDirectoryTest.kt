@@ -3,12 +3,16 @@ package com.auraplayer
 import com.auraplayer.data.repository.AccountDirectoryRemote
 import com.auraplayer.data.repository.AccountDirectoryRepository
 import com.auraplayer.data.repository.AccountGateResult
+import com.auraplayer.data.repository.AccountListEvent
 import com.auraplayer.data.repository.AccountProfile
 import com.auraplayer.data.repository.AccountStatusEvent
 import com.auraplayer.data.repository.AccountSummary
 import com.auraplayer.data.repository.FirestoreAccountDirectoryRemote
 import com.auraplayer.data.repository.LockedAccount
+import com.auraplayer.data.repository.isAccountOnline
+import com.auraplayer.data.repository.presenceLabel
 import com.auraplayer.data.repository.resolveAccountLock
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
@@ -18,16 +22,22 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Locale
 
 private class FakeAccountRemote(
     var registerResult: AccountGateResult = AccountGateResult.ALLOWED,
     var statusResult: AccountGateResult = AccountGateResult.ALLOWED,
     var accounts: MutableList<AccountSummary> = mutableListOf(),
     var failList: Exception? = null,
-    var failSet: Exception? = null
+    var failSet: Exception? = null,
+    var observedEvents: List<AccountListEvent> = emptyList(),
+    var touchError: Exception? = null
 ) : AccountDirectoryRemote {
     var lastRegistered: AccountProfile? = null
     var lastDisabledCall: Triple<String, Boolean, String>? = null
+    var touchUid: String? = null
 
     override suspend fun registerAndCheck(profile: AccountProfile): AccountGateResult {
         lastRegistered = profile
@@ -49,6 +59,13 @@ private class FakeAccountRemote(
         accounts = accounts.map {
             if (it.uid == uid) it.copy(disabled = disabled) else it
         }.toMutableList()
+    }
+
+    override fun observeAccounts(): Flow<AccountListEvent> = flowOf(*observedEvents.toTypedArray())
+
+    override suspend fun touchPresence(uid: String) {
+        touchError?.let { throw it }
+        touchUid = uid
     }
 }
 
@@ -302,5 +319,63 @@ class AccountDirectoryTest {
         val repo = AccountDirectoryRepository(remote)
 
         assertEquals(listOf(event), repo.observeStatus("u1").toList())
+    }
+
+    @Test
+    fun observeAccountsSortsSuccessAndMapsErrorsToFriendlyMessage() = runTest {
+        val remote = FakeAccountRemote(
+            observedEvents = listOf(
+                AccountListEvent.Success(
+                    accounts = listOf(
+                        AccountSummary("u1", "b@example.com", "B", true, false, false, 0L, 100L),
+                        AccountSummary("u2", "a@example.com", "A", true, false, false, 0L, 200L)
+                    ),
+                    fromCache = true
+                ),
+                AccountListEvent.Error(
+                    IllegalStateException("PERMISSION_DENIED: Missing or insufficient permissions.")
+                )
+            )
+        )
+        val repo = AccountDirectoryRepository(remote)
+
+        val events = repo.observeAccounts().toList()
+
+        assertEquals(2, events.size)
+        val loaded = events[0] as AccountListEvent.Success
+        assertEquals(listOf("u2", "u1"), loaded.accounts.map { it.uid })
+        assertTrue(loaded.fromCache)
+        val failed = events[1] as AccountListEvent.Error
+        assertTrue(failed.error.message.orEmpty().contains("reglas", ignoreCase = true))
+    }
+
+    @Test
+    fun touchPresenceDelegatesAndIgnoresFailures() = runTest {
+        val remote = FakeAccountRemote()
+        val repo = AccountDirectoryRepository(remote)
+
+        repo.touchPresence("u1")
+        assertEquals("u1", remote.touchUid)
+
+        remote.touchError = IllegalStateException("offline")
+        repo.touchPresence("u1")
+    }
+
+    @Test
+    fun presenceLabelShowsOnlineWindowAndRelativeDates() {
+        val zone = ZoneId.of("UTC")
+        val locale = Locale.forLanguageTag("es-ES")
+        val now = Instant.parse("2026-12-21T12:00:00Z").toEpochMilli()
+
+        assertEquals("En línea ahora", presenceLabel(now - 30_000L, now, zone, locale))
+        assertTrue(isAccountOnline(now - 30_000L, now))
+        assertFalse(isAccountOnline(now - 5 * 60_000L, now))
+
+        assertEquals("Última vez: Hoy 11:45", presenceLabel(now - 15 * 60_000L, now, zone, locale))
+        val yesterday = Instant.parse("2026-12-20T23:50:00Z").toEpochMilli()
+        assertEquals("Última vez: Ayer 23:50", presenceLabel(yesterday, now, zone, locale))
+        val old = Instant.parse("2026-12-19T08:05:00Z").toEpochMilli()
+        assertEquals("Última vez: 19/12/2026 08:05", presenceLabel(old, now, zone, locale))
+        assertEquals("Última vez: desconocida", presenceLabel(0L, now, zone, locale))
     }
 }

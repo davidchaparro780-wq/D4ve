@@ -162,6 +162,7 @@ import com.auraplayer.ui.screens.VideoPlayerScreen
 import com.auraplayer.ui.screens.VideoScreen
 import com.auraplayer.ui.theme.AuraTheme
 import com.auraplayer.ui.theme.notebookHardShadow
+import com.auraplayer.ui.theme.rememberIsAppInForeground
 import com.auraplayer.ui.components.TikTokDownloaderDialog
 import com.auraplayer.ui.components.InstagramDownloaderDialog
 import com.auraplayer.ui.components.WhatsAppStatusDialog
@@ -886,6 +887,7 @@ fun AuraApp(
     var lastHistoryKey by remember { mutableStateOf<String?>(null) }
     var readyScope by remember { mutableStateOf<String?>(null) }
     val observedProfile = userManager.currentUser
+    val isAppInForeground = rememberIsAppInForeground()
 
     fun applyAccountGate(
         profile: com.auraplayer.data.repository.UserProfile,
@@ -989,6 +991,27 @@ fun AuraApp(
         if (profile.isGuest || profile.isCreator || profile.uid.isBlank()) return@LaunchedEffect
         accountDirectory.observeStatus(profile.uid).collect { event ->
             applyAccountGate(profile, event.result, event.fromCache)
+        }
+    }
+
+    // Latido de presencia mientras la app está abierta y en primer plano: el Panel del
+    // Creador muestra "En línea ahora" y una última conexión reciente.
+    LaunchedEffect(
+        observedProfile?.uid,
+        observedProfile?.isGuest,
+        observedProfile?.isEmailVerified,
+        lockedAccount?.uid,
+        isAppInForeground
+    ) {
+        val profile = observedProfile
+        if (profile == null || profile.isGuest || profile.uid.isBlank() ||
+            lockedAccount != null || !isAppInForeground
+        ) {
+            return@LaunchedEffect
+        }
+        while (isActive) {
+            accountDirectory.touchPresence(profile.uid)
+            delay(60_000L)
         }
     }
     val currentScope = com.auraplayer.data.repository.LocalAccountDataVault.scopeKey(
