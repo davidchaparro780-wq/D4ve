@@ -2,7 +2,7 @@
     "versionCode": 273,
     "versionName": "7.4.1",
     "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.4.1/app-release.apk",
-    "changelog": "v7.4.1:\n- Discover/Explorar limpio con estética HUD Death Note: cabecera oscura compacta, búsqueda primero y filtros de géneros/fuentes ordenados\n- Paleta Death Note en toda la pantalla (sin gradientes neón), filas horizontales corregidas y sin partículas/huecos\n- Cuaderno de Reglas y Partida Kira vs L movidos a tarjeta compacta colapsable debajo de Tendencias\n- MiniPlayer con placeholder HUD Death Note (ojo Shinigami, cuervo y nota) y fallback ante error de carátula\n- MotionGate/reduced motion respetado en Discover y MiniPlayer",
+    "changelog": "v7.4.1:\n- Discover/Explorar HUD cleanup and MiniPlayer placeholder",
     "fileSizeMb": 8.9,
-    "sha256": ""
+    "sha256": "e9531a61769c1a141213e6b42005d81a798f4e644cd9d8101c72998f5a3a7d61"
 }
