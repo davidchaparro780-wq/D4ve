@@ -28,6 +28,8 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import kotlin.concurrent.thread
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 private class FakeSharedPreferences : SharedPreferences {
     private val data = mutableMapOf<String, Any?>()
@@ -376,6 +378,163 @@ class DownloadEngineFallbackTest {
         assertNotNull(errorMessage)
         assertTrue("Mensaje 429 en español esperado: $errorMessage", errorMessage!!.contains("HTTP 429"))
         assertTrue(errorMessage!!.contains("Audius"))
+    }
+
+    @Test
+    fun cancelDownloadKeepsPreviousGoodFileAndRemovesPartFile() = runBlocking {
+        val oldBytes = "previous-good-audio".toByteArray()
+        val target = File(tempDir, "Cancel Artist - Cancel Song.mp3")
+        target.writeBytes(oldBytes)
+
+        val chunk = ByteArray(64 * 1024) { 7 }
+        val declaredLength = chunk.size * 32
+        val sent = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val socket = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        serverSocket = socket
+        serverThread = thread(start = true, isDaemon = true, name = "dave-test-http-cancel") {
+            try {
+                socket.accept().use { client ->
+                    val reader = client.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+                    var line = reader.readLine()
+                    while (!line.isNullOrEmpty()) line = reader.readLine()
+                    val output = client.getOutputStream()
+                    val header = "HTTP/1.1 200 OK\r\n" +
+                        "Content-Type: audio/mpeg\r\n" +
+                        "Content-Length: $declaredLength\r\n" +
+                        "Connection: close\r\n\r\n"
+                    output.write(header.toByteArray(Charsets.ISO_8859_1))
+                    output.write(chunk)
+                    output.write(chunk)
+                    output.flush()
+                    sent.countDown()
+                    // Mantiene la conexión abierta a medias para que el cliente bloquee en read().
+                    release.await(15, TimeUnit.SECONDS)
+                }
+            } catch (_: Exception) {
+            }
+        }
+
+        val context = DownloadTestContext(tempDir)
+        val engine = DownloadEngine(
+            context = context,
+            coverArtManager = CoverArtManager(context),
+            lyricsManager = LyricsManager(context)
+        )
+        engine.lyricsFetcher = { }
+        engine.downloadDirectoryOverride = tempDir
+
+        val track = OnlineTrack(
+            id = "cancel_1",
+            title = "Cancel Song",
+            artist = "Cancel Artist",
+            album = "Test Album",
+            durationSec = 120,
+            audioUrl = "http://127.0.0.1:${socket.localPort}/stream.mp3",
+            coverUrl = "",
+            format = "MP3",
+            source = "Audius",
+            isDownloadable = true
+        )
+
+        try {
+            assertTrue(engine.enqueueDownload(track))
+            assertTrue("El servidor debe enviar la primera parte", sent.await(5, TimeUnit.SECONDS))
+
+            // Espera a que la descarga haya leído progreso real (stream registrado y bloqueado en read).
+            val progressDeadline = System.currentTimeMillis() + 5_000
+            var observedProgress = false
+            while (System.currentTimeMillis() < progressDeadline) {
+                val status = engine.getStatus(track.id)
+                if (status is DownloadStatus.Downloading && status.progress > 0) {
+                    observedProgress = true
+                    break
+                }
+                Thread.sleep(20)
+            }
+            assertTrue("Debe observarse progreso antes de cancelar (estado=${engine.getStatus(track.id)})", observedProgress)
+
+            engine.cancelDownload(track.id)
+
+            val partFile = File(tempDir, "Cancel Artist - Cancel Song.mp3.part")
+            fun isActiveDownload(): Boolean {
+                val st = engine.getStatus(track.id)
+                return st is DownloadStatus.Downloading || st is DownloadStatus.Tagging || st is DownloadStatus.Paused
+            }
+            val cleanupDeadline = System.currentTimeMillis() + 5_000
+            while (System.currentTimeMillis() < cleanupDeadline && (partFile.exists() || isActiveDownload())) {
+                Thread.sleep(20)
+            }
+
+            assertTrue("La copia previa debe seguir existiendo", target.exists())
+            assertTrue("La copia previa no debe ser modificada", oldBytes.contentEquals(target.readBytes()))
+            assertFalse("El archivo temporal .part debe limpiarse al cancelar", partFile.exists())
+            assertFalse("Sin descarga previa registrada, no debe quedar estado activo", isActiveDownload())
+            assertFalse(engine.getStatus(track.id) is DownloadStatus.Completed)
+            assertNull(engine.getOfflineRecord(track.id))
+        } finally {
+            release.countDown()
+        }
+    }
+
+    @Test
+    fun successfulDownloadReplacesExistingFileAndLeavesNoPartFile() = runBlocking {
+        val oldBytes = "old-corrupt-copy".toByteArray()
+        val target = File(tempDir, "Replace Artist - Replace Song.mp3")
+        target.writeBytes(oldBytes)
+        val payload = ByteArray(8192) { (it % 241).toByte() }
+        val socket = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        serverSocket = socket
+        serverThread = thread(start = true, isDaemon = true, name = "dave-test-http-replace") {
+            try {
+                socket.accept().use { client ->
+                    val reader = client.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+                    var line = reader.readLine()
+                    while (!line.isNullOrEmpty()) line = reader.readLine()
+                    val header = "HTTP/1.1 200 OK\r\n" +
+                        "Content-Type: audio/mpeg\r\n" +
+                        "Content-Length: ${payload.size}\r\n" +
+                        "Connection: close\r\n\r\n"
+                    val output = client.getOutputStream()
+                    output.write(header.toByteArray(Charsets.ISO_8859_1))
+                    output.write(payload)
+                    output.flush()
+                }
+            } catch (_: Exception) {
+            }
+        }
+
+        val context = DownloadTestContext(tempDir)
+        val engine = DownloadEngine(
+            context = context,
+            coverArtManager = CoverArtManager(context),
+            lyricsManager = LyricsManager(context)
+        )
+        engine.lyricsFetcher = { }
+        engine.downloadDirectoryOverride = tempDir
+
+        val track = OnlineTrack(
+            id = "replace_1",
+            title = "Replace Song",
+            artist = "Replace Artist",
+            album = "Test Album",
+            durationSec = 120,
+            audioUrl = "http://127.0.0.1:${socket.localPort}/stream.mp3",
+            coverUrl = "",
+            format = "MP3",
+            source = "Audius",
+            isDownloadable = true
+        )
+
+        var completed = false
+        var errorMessage: String? = null
+        engine.downloadTrack(track = track, onComplete = { completed = true }, onError = { errorMessage = it })
+
+        assertNull("No debe fallar: $errorMessage", errorMessage)
+        assertTrue(completed)
+        assertTrue(target.exists())
+        assertTrue("El archivo final debe ser el nuevo contenido", payload.contentEquals(target.readBytes()))
+        assertFalse(File(tempDir, "Replace Artist - Replace Song.mp3.part").exists())
     }
 
     private companion object {

@@ -122,9 +122,15 @@ class PlaylistManager(context: Context) {
     }
 
     fun deletePlaylist(id: String) {
+        if (id.isBlank()) return
         val current = getPlaylists().filter { it.id != id }
-        savePlaylists(current)
-        prefs.edit().putLong("playlist_deleted_ts_$id", System.currentTimeMillis()).apply()
+        val now = System.currentTimeMillis()
+        val tombstone = maxOf(now, prefs.getLong("playlist_deleted_ts_$id", 0L))
+        CloudSyncEvents.suppressing {
+            writePlaylists(current, notify = false)
+            prefs.edit().putLong("playlist_deleted_ts_$id", tombstone).apply()
+        }
+        CloudSyncEvents.notifyChanged()
     }
 
     fun addSongToPlaylist(playlistId: String, songId: Long): Boolean {
@@ -173,12 +179,34 @@ class PlaylistManager(context: Context) {
         if (notify) CloudSyncEvents.notifyChanged()
     }
 
-    /** Reemplaza playlists locales con el resultado fusionado sin disparar otro sync. */
-    fun replaceFromSync(playlists: List<Playlist>) {
+    /**
+     * Reemplaza playlists y tombstones locales con el resultado fusionado sin disparar otro sync.
+     * Los tombstones deben conservarse para que un borrado local siga ganando en próximos syncs.
+     */
+    fun replaceFromSync(
+        playlists: List<Playlist>,
+        deletedTombstones: Map<String, Long> = emptyMap()
+    ) {
         CloudSyncEvents.suppressing {
+            val editor = prefs.edit()
+            prefs.all.keys.filter { it.startsWith("playlist_deleted_ts_") }.forEach { editor.remove(it) }
+            deletedTombstones.forEach { (id, ts) ->
+                if (id.isNotBlank() && ts > 0L) editor.putLong("playlist_deleted_ts_$id", ts)
+            }
+            editor.apply()
             writePlaylists(playlists, notify = false)
         }
     }
+
+    /** Tombstones de playlists borradas: id -> timestamp de borrado. */
+    fun getDeletedPlaylistTombstones(): Map<String, Long> =
+        prefs.all.mapNotNull { (key, value) ->
+            if (key.startsWith("playlist_deleted_ts_") && value is Long && value > 0L) {
+                key.removePrefix("playlist_deleted_ts_") to value
+            } else {
+                null
+            }
+        }.toMap()
 
     fun getPlaylistSyncUpdatedAt(): Long {
         val maxPl = getPlaylists().maxOfOrNull { it.updatedAt } ?: 0L

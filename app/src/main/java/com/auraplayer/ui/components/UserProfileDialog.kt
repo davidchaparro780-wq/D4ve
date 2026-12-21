@@ -39,6 +39,7 @@ fun UserProfileDialog(
     playlistManager: PlaylistManager,
     totalPlaysCount: Int = 0,
     onOpenCreatorPanel: (() -> Unit)? = null,
+    onSyncNow: (suspend () -> com.auraplayer.data.repository.CloudSyncResult)? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -46,6 +47,8 @@ fun UserProfileDialog(
     val user = userManager.currentUser ?: return
     var authActionMessage by remember { mutableStateOf<String?>(null) }
     var authActionLoading by remember { mutableStateOf(false) }
+    var syncLoading by remember { mutableStateOf(false) }
+    var syncMessage by remember { mutableStateOf<String?>(null) }
 
     val favoriteIds = remember { favoritesManager.getFavoriteIds() }
     val playlists = remember { playlistManager.getPlaylists() }
@@ -293,7 +296,7 @@ fun UserProfileDialog(
                     }
                 }
 
-                // 2. Cloud Backup & Sync Card
+                // 2. Cloud Sync Card (sincronización real con Firestore; invitado = solo local)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -306,62 +309,89 @@ fun UserProfileDialog(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.CloudSync, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Respaldo & Sincronización", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 13.sp)
+                            Text("Sincronización en la nube", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 13.sp)
                         }
 
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Guarda tus canciones favoritas y listas para recuperarlas en cualquier momento:",
+                            text = if (user.isGuest) {
+                                "Como invitado, tus favoritos, listas y ajustes se guardan solo en este dispositivo. Inicia sesión para sincronizarlos entre dispositivos."
+                            } else {
+                                "Tus favoritos, listas, historial y ajustes se sincronizan con tu cuenta en Firestore y se fusionan por campo sin perder cambios."
+                            },
                             fontSize = 11.sp,
                             color = Color(0xFF94A3B8)
                         )
                         Text(
-                            text = "Último respaldo: $lastSyncFormatted",
+                            text = if (user.isGuest) {
+                                "Almacenamiento: solo local"
+                            } else {
+                                "Última sincronización: $lastSyncFormatted"
+                            },
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color(0xFF38BDF8),
                             modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
                         )
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
+                        if (!user.isGuest) {
                             Button(
                                 onClick = {
-                                    val ok = userManager.backupUserData(favoritesManager.getFavoriteIds(), playlistManager.getPlaylists())
-                                    if (ok) {
-                                        Toast.makeText(context, "☁️ ¡Respaldo guardado con éxito!", Toast.LENGTH_SHORT).show()
+                                    if (syncLoading) return@Button
+                                    val action = onSyncNow
+                                    if (action == null) {
+                                        Toast.makeText(context, "Sincronización no disponible en este momento", Toast.LENGTH_SHORT).show()
+                                        return@Button
+                                    }
+                                    syncLoading = true
+                                    syncMessage = null
+                                    scope.launch {
+                                        val result = runCatching { action() }.getOrNull()
+                                        syncLoading = false
+                                        val (toast, inline) = when (result) {
+                                            is com.auraplayer.data.repository.CloudSyncResult.Synced ->
+                                                "☁️ Sincronizado con la nube" to
+                                                    if (result.pushed) "Sincronización completada." else "Todo está al día."
+                                            is com.auraplayer.data.repository.CloudSyncResult.OfflineFallback ->
+                                                "Sin conexión: datos guardados localmente" to
+                                                    "No se pudo contactar la nube. Se reintentará automáticamente."
+                                            is com.auraplayer.data.repository.CloudSyncResult.GuestLocalOnly ->
+                                                "Los datos de invitado son solo locales" to "Inicia sesión para sincronizar."
+                                            null -> "No se pudo sincronizar" to "Intenta de nuevo en un momento."
+                                        }
+                                        syncMessage = inline
+                                        Toast.makeText(context, toast, Toast.LENGTH_SHORT).show()
                                     }
                                 },
-                                modifier = Modifier.weight(1f).height(38.dp),
+                                enabled = !syncLoading,
+                                modifier = Modifier.fillMaxWidth().height(38.dp),
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B5CF6))
                             ) {
-                                Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(15.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Respaldar", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                if (syncLoading) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(15.dp),
+                                        strokeWidth = 2.dp,
+                                        color = Color.White
+                                    )
+                                } else {
+                                    Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(15.dp))
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    if (syncLoading) "Sincronizando…" else "Sincronizar ahora",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp
+                                )
                             }
-
-                            OutlinedButton(
-                                onClick = {
-                                    val restored = userManager.restoreUserData()
-                                    if (restored != null) {
-                                        favoritesManager.setFavorites(restored.first)
-                                        playlistManager.savePlaylists(restored.second)
-                                        Toast.makeText(context, "📥 ¡${restored.first.size} favoritos y ${restored.second.size} listas restauradas!", Toast.LENGTH_LONG).show()
-                                    } else {
-                                        Toast.makeText(context, "No hay respaldos previos en esta cuenta", Toast.LENGTH_SHORT).show()
-                                    }
-                                },
-                                modifier = Modifier.weight(1f).height(38.dp),
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF38BDF8)),
-                                border = ButtonDefaults.outlinedButtonBorder(enabled = true).copy(brush = Brush.horizontalGradient(listOf(Color(0xFF38BDF8), Color(0xFF38BDF8))))
-                            ) {
-                                Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(15.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Restaurar", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            syncMessage?.let { msg ->
+                                Text(
+                                    text = msg,
+                                    fontSize = 10.sp,
+                                    color = Color(0xFF38BDF8),
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(top = 6.dp)
+                                )
                             }
                         }
                     }

@@ -302,7 +302,8 @@ class MainActivity : ComponentActivity() {
                         playlistManager.setThemeAccent(newAccent)
                         currentAccent = newAccent
                         settingsManager.setDynamicColorEnabled(false)
-                    }
+                    },
+                    onAccentRestored = { restoredAccent -> currentAccent = restoredAccent }
                 )
             }
         }
@@ -444,7 +445,8 @@ class MainActivity : ComponentActivity() {
 fun AuraApp(
     playlistManager: PlaylistManager,
     currentAccent: String,
-    onAccentChange: (String) -> Unit
+    onAccentChange: (String) -> Unit,
+    onAccentRestored: (String) -> Unit = onAccentChange
 ) {
     val context = LocalContext.current
     val view = androidx.compose.ui.platform.LocalView.current
@@ -469,35 +471,27 @@ fun AuraApp(
     }
 
     val appPrefs = remember { context.getSharedPreferences("dave_app_prefs", Context.MODE_PRIVATE) }
-    val permKey = "media_permissions_granted"
-    val isPermanentlyGranted = appPrefs.getBoolean(permKey, false)
-
-    val mediaPermissions = remember {
+    // Para explorar la biblioteca musical solo exigimos el permiso de audio; video,
+    // imágenes y notificaciones se piden de forma contextual en sus propias pantallas.
+    val audioLibraryPermission = remember {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            listOf(
-                Manifest.permission.READ_MEDIA_AUDIO,
-                Manifest.permission.READ_MEDIA_VIDEO,
-                Manifest.permission.READ_MEDIA_IMAGES
-            )
+            Manifest.permission.READ_MEDIA_AUDIO
         } else {
-            listOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+            Manifest.permission.READ_EXTERNAL_STORAGE
         }
     }
+    fun hasAudioLibraryPermission(): Boolean =
+        ContextCompat.checkSelfPermission(context, audioLibraryPermission) == PackageManager.PERMISSION_GRANTED
 
-    var hasPermission by remember {
-        val hasAnySystemPerm = mediaPermissions.any {
-            ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-        }
-        mutableStateOf(isPermanentlyGranted || hasAnySystemPerm)
-    }
+    var hasPermission by remember { mutableStateOf(hasAudioLibraryPermission()) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
-        val granted = result.values.any { it } || isPermanentlyGranted
-        hasPermission = granted
-        if (granted) {
-            appPrefs.edit().putBoolean(permKey, true).apply()
+        hasPermission = hasAudioLibraryPermission() || result[audioLibraryPermission] == true
+        if (hasPermission) {
+            // Limpia la marca antigua que concedía acceso permanente con cualquier permiso.
+            appPrefs.edit().remove("media_permissions_granted").apply()
         }
     }
 
@@ -855,10 +849,19 @@ fun AuraApp(
             local = cloudLocalStore
         )
     }
+    val accountVault = remember {
+        com.auraplayer.data.repository.LocalAccountDataVault(context.applicationContext, cloudLocalStore)
+    }
     var cloudTick by remember { mutableIntStateOf(0) }
     var cloudSyncRequest by remember { mutableIntStateOf(0) }
     var lastSyncedUid by remember { mutableStateOf<String?>(null) }
     var lastHistoryKey by remember { mutableStateOf<String?>(null) }
+    var readyScope by remember { mutableStateOf<String?>(null) }
+    val observedProfile = userManager.currentUser
+    val currentScope = com.auraplayer.data.repository.LocalAccountDataVault.scopeKey(
+        uid = observedProfile?.uid.orEmpty(),
+        isGuest = observedProfile?.isGuest ?: true
+    )
     DisposableEffect(Unit) {
         com.auraplayer.data.repository.CloudSyncEvents.onLocalChange = {
             scope.launch { cloudTick++ }
@@ -867,30 +870,44 @@ fun AuraApp(
             com.auraplayer.data.repository.CloudSyncEvents.onLocalChange = null
         }
     }
-    LaunchedEffect(userManager.currentUser?.uid, userManager.currentUser?.isGuest) {
-        val profile = userManager.currentUser ?: return@LaunchedEffect
-        if (!profile.isGuest && profile.uid.isNotBlank()) {
+    // Cambio de ámbito local por cuenta: guarda el snapshot anterior y restaura el nuevo
+    // antes de permitir cualquier sincronización con Firestore.
+    LaunchedEffect(currentScope) {
+        withContext(Dispatchers.IO) { accountVault.switchTo(currentScope) }
+        onAccentRestored(playlistManager.getThemeAccent())
+        readyScope = currentScope
+        val profile = userManager.currentUser
+        val profileScope = com.auraplayer.data.repository.LocalAccountDataVault.scopeKey(
+            uid = profile?.uid.orEmpty(),
+            isGuest = profile?.isGuest ?: true
+        )
+        if (profile != null && !profile.isGuest && profile.uid.isNotBlank() && profileScope == currentScope) {
             cloudSyncRequest++
         }
     }
-    LaunchedEffect(cloudTick, cloudSyncRequest) {
+    LaunchedEffect(cloudTick, cloudSyncRequest, readyScope, currentScope) {
         val profile = userManager.currentUser ?: return@LaunchedEffect
         // Invitado anónimo: nunca toca Firestore, todo queda local.
         if (profile.isGuest || profile.uid.isBlank()) return@LaunchedEffect
+        val profileScope = com.auraplayer.data.repository.LocalAccountDataVault.scopeKey(profile.uid, profile.isGuest)
+        if (readyScope != profileScope || currentScope != profileScope) return@LaunchedEffect
         val isDebouncedWrite = cloudTick > 0 && lastSyncedUid == profile.uid
         if (isDebouncedWrite) kotlinx.coroutines.delay(1200)
         val result = withContext(Dispatchers.IO) {
             cloudCoordinator.sync(profile.uid, isGuest = false)
         }
+        if (currentScope != profileScope) return@LaunchedEffect
         lastSyncedUid = profile.uid
         when (result) {
             is com.auraplayer.data.repository.CloudSyncResult.Synced -> {
+                userManager.recordCloudSyncTime()
                 result.snapshot.settings?.theme?.takeIf {
                     it.isNotBlank() && it != currentAccent
-                }?.let { mergedTheme -> onAccentChange(mergedTheme) }
+                }?.let { mergedTheme -> onAccentRestored(mergedTheme) }
             }
             is com.auraplayer.data.repository.CloudSyncResult.OfflineFallback -> {
                 AppLog.w(TAG, "Sincronización cloud no disponible; usando datos locales")
+                com.auraplayer.worker.CloudSyncWorker.enqueue(context)
             }
             is com.auraplayer.data.repository.CloudSyncResult.GuestLocalOnly -> Unit
         }
@@ -914,9 +931,18 @@ fun AuraApp(
             )
             lastHistoryKey = historyKey
         }
-        while (true) {
-            kotlinx.coroutines.delay(5000)
-            historyManager.addListened(trackId, 5000)
+        var lastTick = android.os.SystemClock.elapsedRealtime()
+        try {
+            while (true) {
+                kotlinx.coroutines.delay(1000)
+                val now = android.os.SystemClock.elapsedRealtime()
+                val delta = (now - lastTick).coerceIn(0L, 10_000L)
+                lastTick = now
+                if (delta > 0L) historyManager.addListened(trackId, delta)
+            }
+        } finally {
+            val tail = (android.os.SystemClock.elapsedRealtime() - lastTick).coerceIn(0L, 10_000L)
+            if (tail > 0L) historyManager.addListened(trackId, tail, forceNotify = true)
         }
     }
 
@@ -988,6 +1014,7 @@ fun AuraApp(
         val componentActivity = context as? ComponentActivity
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                hasPermission = hasAudioLibraryPermission()
                 checkClipboardForMediaLinks()
             }
         }
@@ -1898,23 +1925,13 @@ fun AuraApp(
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "DaVE necesita permisos para explorar tu música y videos.",
+                    text = "DaVE necesita permiso para explorar tu música.",
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.padding(24.dp)
                 )
                 Button(
                     onClick = {
-                        val perms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            arrayOf(
-                                Manifest.permission.READ_MEDIA_AUDIO,
-                                Manifest.permission.READ_MEDIA_VIDEO,
-                                Manifest.permission.READ_MEDIA_IMAGES,
-                                Manifest.permission.POST_NOTIFICATIONS
-                            )
-                        } else {
-                            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-                        }
-                        permissionLauncher.launch(perms)
+                        permissionLauncher.launch(arrayOf(audioLibraryPermission))
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) {
@@ -2157,6 +2174,37 @@ fun AuraApp(
             onOpenCreatorPanel = if (userManager.currentUser?.isCreator == true) {
                 { showCreatorPanel = true }
             } else null,
+            onSyncNow = {
+                val profile = userManager.currentUser
+                if (profile == null || profile.isGuest || profile.uid.isBlank()) {
+                    com.auraplayer.data.repository.CloudSyncResult.GuestLocalOnly(cloudLocalStore.readLocal())
+                } else {
+                    val profileScope = com.auraplayer.data.repository.LocalAccountDataVault.scopeKey(profile.uid, profile.isGuest)
+                    if (readyScope != profileScope || currentScope != profileScope) {
+                        com.auraplayer.data.repository.CloudSyncResult.OfflineFallback(
+                            snapshot = cloudLocalStore.readLocal(),
+                            message = "Cambiando de cuenta. Intenta de nuevo en un momento."
+                        )
+                    } else {
+                        val result = withContext(Dispatchers.IO) {
+                            cloudCoordinator.sync(profile.uid, isGuest = false)
+                        }
+                        when (result) {
+                            is com.auraplayer.data.repository.CloudSyncResult.Synced -> {
+                                userManager.recordCloudSyncTime()
+                                result.snapshot.settings?.theme?.takeIf {
+                                    it.isNotBlank() && it != currentAccent
+                                }?.let { mergedTheme -> onAccentRestored(mergedTheme) }
+                            }
+                            is com.auraplayer.data.repository.CloudSyncResult.OfflineFallback -> {
+                                com.auraplayer.worker.CloudSyncWorker.enqueue(context)
+                            }
+                            is com.auraplayer.data.repository.CloudSyncResult.GuestLocalOnly -> Unit
+                        }
+                        result
+                    }
+                }
+            },
             onDismiss = { showProfileDialog = false }
         )
     }

@@ -20,14 +20,19 @@ import com.auraplayer.data.model.mimeTypeForAudioFormat
 import com.auraplayer.data.model.normalizeRealSourceName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -114,6 +119,9 @@ class DownloadEngine(
     private val activeJobs = ConcurrentHashMap<String, Job>()
     private val controlFlags = ConcurrentHashMap<String, String>()
     private val currentProgress = ConcurrentHashMap<String, Int>()
+    private val activeConnections = ConcurrentHashMap<String, HttpURLConnection>()
+    private val activeStreams = ConcurrentHashMap<String, java.io.InputStream>()
+    private val jobLock = Any()
 
     private val _downloadQueue = MutableStateFlow<List<String>>(emptyList())
     val downloadQueue: StateFlow<List<String>> = _downloadQueue.asStateFlow()
@@ -424,23 +432,43 @@ class DownloadEngine(
             updateState(track.id, DownloadStatus.Error("El creador no permitió descargar esta pista. Puedes escucharla en streaming."))
             return false
         }
-        val existing = _downloadStates.value[track.id]
-        if (existing is DownloadStatus.Downloading || activeJobs[track.id]?.isActive == true) return false
-        if (track.id !in _downloadQueue.value) {
-            _downloadQueue.value = _downloadQueue.value + track.id
-        }
-        controlFlags.remove(track.id)
-        _trackRegistry.value = _trackRegistry.value + (track.id to track)
-        val job = engineScope.launch {
-            try {
-                downloadTrack(track = track)
-            } finally {
-                activeJobs.remove(track.id)
-                _downloadQueue.value = _downloadQueue.value.filterNot { it == track.id }
+        synchronized(jobLock) {
+            // Bloquea reencolar mientras el job anterior (aunque esté cancelándose) siga vivo:
+            // evita que su finally pise el estado del nuevo intento.
+            if (activeJobs.containsKey(track.id)) return false
+            val existing = _downloadStates.value[track.id]
+            if (existing is DownloadStatus.Downloading || existing is DownloadStatus.Tagging) return false
+            if (track.id !in _downloadQueue.value) {
+                _downloadQueue.value = _downloadQueue.value + track.id
             }
+            controlFlags.remove(track.id)
+            currentProgress.remove(track.id)
+            _trackRegistry.value = _trackRegistry.value + (track.id to track)
+            val job = engineScope.launch(start = CoroutineStart.LAZY) {
+                try {
+                    downloadTrack(track = track)
+                } finally {
+                    val self = currentCoroutineContext()[Job]
+                    var streamToClose: java.io.InputStream? = null
+                    var connectionToClose: HttpURLConnection? = null
+                    synchronized(jobLock) {
+                        if (activeJobs[track.id] === self) {
+                            activeJobs.remove(track.id)
+                            _downloadQueue.value = _downloadQueue.value.filterNot { it == track.id }
+                            controlFlags.remove(track.id)
+                            currentProgress.remove(track.id)
+                            streamToClose = activeStreams.remove(track.id)
+                            connectionToClose = activeConnections.remove(track.id)
+                        }
+                    }
+                    streamToClose?.let { runCatching { it.close() } }
+                    connectionToClose?.let { runCatching { it.disconnect() } }
+                }
+            }
+            activeJobs[track.id] = job
+            job.start()
+            return true
         }
-        activeJobs[track.id] = job
-        return true
     }
 
     fun pauseDownload(trackId: String) {
@@ -453,14 +481,20 @@ class DownloadEngine(
     }
 
     fun resumeDownload(track: OnlineTrack): Boolean {
+        if (activeJobs.containsKey(track.id)) return false
         controlFlags.remove(track.id)
         return enqueueDownload(track)
     }
 
     fun cancelDownload(trackId: String) {
-        controlFlags[trackId] = "cancel"
-        activeJobs[trackId]?.cancel()
-        activeJobs.remove(trackId)
+        val job = synchronized(jobLock) {
+            controlFlags[trackId] = "cancel"
+            activeJobs[trackId]
+        }
+        // Despierta lecturas bloqueantes cerrando el stream y la conexión en curso.
+        activeStreams.remove(trackId)?.let { runCatching { it.close() } }
+        activeConnections.remove(trackId)?.let { runCatching { it.disconnect() } }
+        job?.cancel()
         _downloadQueue.value = _downloadQueue.value.filterNot { it == trackId }
         cancelProgressNotification(trackId)
         currentProgress.remove(trackId)
@@ -470,7 +504,11 @@ class DownloadEngine(
         } else {
             removeEntry(trackId)
         }
-        controlFlags.remove(trackId)
+        // El flag "cancel" y la limpieza de recursos se mantienen hasta que el job termina;
+        // el finally de enqueueDownload los retira. Si no había job, se limpia aquí.
+        if (job == null) {
+            controlFlags.remove(trackId)
+        }
     }
 
     private fun throwIfControlled(trackId: String) {
@@ -478,6 +516,11 @@ class DownloadEngine(
             "pause" -> throw DownloadControlException(paused = true, progress = currentProgress[trackId] ?: 0)
             "cancel" -> throw DownloadControlException(paused = false, progress = currentProgress[trackId] ?: 0)
         }
+    }
+
+    private fun closeTransfer(trackId: String) {
+        activeStreams.remove(trackId)?.let { runCatching { it.close() } }
+        activeConnections.remove(trackId)?.let { runCatching { it.disconnect() } }
     }
 
     fun removeEntry(key: String) {
@@ -548,6 +591,8 @@ class DownloadEngine(
                         onProgress(done, total, track.title)
                     }
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 done++
                 onProgress(done, total, track.title)
@@ -680,17 +725,25 @@ class DownloadEngine(
                     } else {
                         performDownload(resolvedAudioUrl, track, safeArtist, safeTitle)
                     }
-                    throwIfControlled(track.id)
-
-                    if (resolvedAudioUrl.startsWith("slsk://") || resolvedAudioUrl.startsWith("slskd://")) {
-                        SourceChainConfig.recordSourceUsed("Soulseek")
-                    } else {
-                        SourceChainConfig.recordSourceUsed(SourceChainConfig.detectSourceForUrl(resolvedAudioUrl, track.source))
+                    val commitJob = currentCoroutineContext()[Job]
+                    val committed = synchronized(jobLock) {
+                        val cancelled = controlFlags[track.id] == "cancel" || commitJob?.isActive == false
+                        if (!cancelled) {
+                            if (resolvedAudioUrl.startsWith("slsk://") || resolvedAudioUrl.startsWith("slskd://")) {
+                                SourceChainConfig.recordSourceUsed("Soulseek")
+                            } else {
+                                SourceChainConfig.recordSourceUsed(SourceChainConfig.detectSourceForUrl(resolvedAudioUrl, track.source))
+                            }
+                            registerOfflineRecord(track, saved)
+                            currentProgress.remove(track.id)
+                            controlFlags.remove(track.id)
+                            updateState(track.id, DownloadStatus.Completed)
+                        }
+                        !cancelled
                     }
-                    registerOfflineRecord(track, saved)
-                    currentProgress.remove(track.id)
-                    controlFlags.remove(track.id)
-                    updateState(track.id, DownloadStatus.Completed)
+                    if (!committed) {
+                        throw DownloadControlException(paused = false, progress = currentProgress[track.id] ?: 0)
+                    }
                     cancelProgressNotification(track.id)
                     showDownloadCompletedNotification(track.title, track.artist)
                     onDownloadCompleted?.invoke(track)
@@ -763,6 +816,12 @@ class DownloadEngine(
             controlFlags.remove(track.id)
         } catch (e: CancellationException) {
             cancelProgressNotification(track.id)
+            // Cancelación cooperativa: nunca se registra Completed si no había copia previa.
+            if (_offlineRecords.value.containsKey(track.id)) {
+                updateState(track.id, DownloadStatus.Completed)
+            } else {
+                removeEntry(track.id)
+            }
             throw e
         } catch (e: Exception) {
             AppLog.e(TAG, "No se pudo descargar la canción ${track.title}", e)
@@ -822,7 +881,9 @@ class DownloadEngine(
         val soulseekRepo = SoulseekRepository.getInstance(context)
         var lastPercent = -1
         val onProgress: (Long, Long) -> Unit = progress@{ dl, total ->
-            throwIfControlled(track.id)
+            if (controlFlags[track.id] == "cancel" || controlFlags[track.id] == "pause") {
+                throwIfControlled(track.id)
+            }
             val pct = if (total > 0L) (dl * 100.0 / total).toInt().coerceIn(0, 100) else 0
             if (pct == lastPercent) return@progress
             lastPercent = pct
@@ -857,6 +918,8 @@ class DownloadEngine(
                     try { context.contentResolver.delete(uri, null, null) } catch (_: Exception) {}
                     throw IllegalStateException("El peer de Soulseek no respondió o rechazó la descarga")
                 }
+                currentCoroutineContext().ensureActive()
+                throwIfControlled(track.id)
                 val updateValues = ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }
                 val updated = context.contentResolver.update(uri, updateValues, null, null) == 1
                 if (!updated) {
@@ -881,12 +944,18 @@ class DownloadEngine(
                 else File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "DaVEPlayer").apply { mkdirs() }
             }
             val targetFile = File(targetDir, safeFileName)
+            val partFile = File(targetDir, "$safeFileName.part")
             try {
-                check(FileOutputStream(targetFile).use { out ->
+                check(FileOutputStream(partFile).use { out ->
                     writeAudio(out)
                 }) { "No se completó la descarga de Soulseek" }
+                currentCoroutineContext().ensureActive()
+                throwIfControlled(track.id)
+                // Reemplazo atómico: rename() sobre Linux/Android sustituye el destino
+                // solo cuando la nueva copia está completa; la copia anterior queda intacta si falla.
+                check(partFile.renameTo(targetFile)) { "No se pudo guardar el archivo de audio" }
             } catch (e: Exception) {
-                targetFile.delete()
+                partFile.delete()
                 throw e
             }
             MediaScannerConnection.scanFile(context, arrayOf(targetFile.absolutePath), arrayOf(mimeType), null)
@@ -1013,21 +1082,25 @@ class DownloadEngine(
         val safeFileName = OfflineMediaNaming.safeFileName(safeArtist, safeTitle, extension.trimStart('.'))
         // Use content-length header; fallback to -1 if unknown (chunked transfer)
         val contentLength = connection.getHeaderField("Content-Length")?.toLongOrNull()?.toInt() ?: connection.contentLength
-        val inputStream = connection.inputStream
+        activeConnections[track.id] = connection
+        val inputStream = try {
+            connection.inputStream
+        } catch (e: Exception) {
+            activeConnections.remove(track.id)?.let { runCatching { it.disconnect() } }
+            throw e
+        }
+        activeStreams[track.id] = inputStream
 
         var savedFileUri: Uri? = null
         var savedFilePath: String? = null
+        var pendingMediaUri: Uri? = null
+        var pendingPartFile: File? = null
+        var targetAudioFile: File? = null
 
-        // Write file using MediaStore on Android 10+ (Scoped Storage safe)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            try {
-                // First, delete any existing file with the same name to prevent conflicts
-                val selection = "${MediaStore.Audio.Media.DISPLAY_NAME} = ? AND ${MediaStore.Audio.Media.RELATIVE_PATH} = ?"
-                val selectionArgs = arrayOf(safeFileName, "Music/DaVEPlayer/")
-                try {
-                    context.contentResolver.delete(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, selection, selectionArgs)
-                } catch (e: Exception) { AppLog.d(TAG, "No se pudo borrar el archivo existente en MediaStore antes de insertar", e) }
-
+        try {
+            // Android 10+: se escribe en una entrada PENDING nueva sin tocar la copia
+            // anterior; el reemplazo ocurre solo cuando la descarga está completa.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val values = ContentValues().apply {
                     put(MediaStore.Audio.Media.DISPLAY_NAME, safeFileName)
                     put(MediaStore.Audio.Media.TITLE, track.title)
@@ -1038,118 +1111,146 @@ class DownloadEngine(
                     put(MediaStore.Audio.Media.IS_MUSIC, 1)
                     put(MediaStore.Audio.Media.IS_PENDING, 1)
                 }
-                var pendingUri: Uri? = null
-                try {
-                    val uri = context.contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
-                    pendingUri = uri
-                    if (uri != null) {
-                        context.contentResolver.openOutputStream(uri)?.use { outputStream ->
-                            streamWithProgress(inputStream, outputStream, contentLength, track.id, track.title, track.artist)
-                        }
-                        val updateValues = ContentValues().apply {
-                            put(MediaStore.Audio.Media.IS_PENDING, 0)
-                        }
-                        context.contentResolver.update(uri, updateValues, null, null)
-                        savedFileUri = uri
-                        try {
-                            val audioFullPath = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "DaVEPlayer/$safeFileName").absolutePath
-                            MediaScannerConnection.scanFile(context, arrayOf(audioFullPath), arrayOf(mimeType), null)
-                        } catch (_: Exception) {}
+                val uri = context.contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
+                    ?: throw IllegalStateException("No se pudo crear archivo en MediaStore")
+                pendingMediaUri = uri
+                val outputStream = context.contentResolver.openOutputStream(uri)
+                    ?: throw IllegalStateException("No se pudo abrir el archivo en MediaStore")
+                outputStream.use { out ->
+                    streamWithProgress(inputStream, out, contentLength, track.id, track.title, track.artist)
+                }
+                savedFileUri = uri
+            } else {
+                // Android 9 o inferior: se escribe en un .part y se renombra al final.
+                val targetDir = downloadDirectoryOverride?.apply { if (!exists()) mkdirs() } ?: run {
+                    val publicMusicDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "DaVEPlayer")
+                    if (publicMusicDir.exists() || publicMusicDir.mkdirs()) {
+                        publicMusicDir
+                    } else {
+                        File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "DaVEPlayer").apply { mkdirs() }
                     }
-                } catch (e: Exception) {
-                    AppLog.e(TAG, "Escritura en MediaStore falló: ${e.message}", e)
-                    pendingUri?.let {
-                        try { context.contentResolver.delete(it, null, null) } catch (_: Exception) {}
-                    }
-                    throw e
                 }
-            } catch (e: Exception) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    throw e
-                }
-                savedFileUri = null
-            }
-        }
-
-        // Fallback for Android 9 or below
-        if (savedFileUri == null) {
-            val targetDir = downloadDirectoryOverride?.apply { if (!exists()) mkdirs() } ?: run {
-                val publicMusicDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "DaVEPlayer")
-                if (publicMusicDir.exists() || publicMusicDir.mkdirs()) {
-                    publicMusicDir
-                } else {
-                    File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "DaVEPlayer").apply { mkdirs() }
-                }
-            }
-            val targetFile = File(targetDir, safeFileName)
-            savedFilePath = targetFile.absolutePath
-            savedFileUri = Uri.fromFile(targetFile)
-
-            try {
-                FileOutputStream(targetFile).use { outputStream ->
+                val targetFile = File(targetDir, safeFileName)
+                val partFile = File(targetDir, "$safeFileName.part")
+                targetAudioFile = targetFile
+                pendingPartFile = partFile
+                FileOutputStream(partFile).use { outputStream ->
                     streamWithProgress(inputStream, outputStream, contentLength, track.id, track.title, track.artist)
                 }
-            } catch (e: Exception) {
-                try { targetFile.delete() } catch (_: Exception) {}
-                try { inputStream.close() } catch (_: Exception) {}
-                try { connection.disconnect() } catch (_: Exception) {}
-                throw e
+                savedFilePath = targetFile.absolutePath
+                savedFileUri = Uri.fromFile(targetFile)
             }
 
-            MediaScannerConnection.scanFile(
-                context,
-                arrayOf(targetFile.absolutePath),
-                arrayOf(mimeType),
-                null
+            // La red ya no se necesita: liberar antes de descargar carátula/letra.
+            closeTransfer(track.id)
+
+            updateState(track.id, DownloadStatus.Tagging)
+            showProgressNotification(track.id, track.title, "Etiquetando metadatos...", 100, isIndeterminate = true)
+
+            // Save Cover Art locally for instant offline display
+            if (track.coverUrl.isNotBlank()) {
+                val mediaStoreId = savedFileUri?.lastPathSegment?.toLongOrNull()
+                downloadCoverArt(track.artist, track.title, track.coverUrl, mediaStoreId, safeFileName)
+            }
+
+            // Pre-cache synced lyrics if available
+            val mediaUri = savedFileUri
+            if (mediaUri != null) {
+                val dummyMedia = MediaModel(
+                    id = System.currentTimeMillis(),
+                    title = track.title,
+                    artist = track.artist,
+                    album = track.album,
+                    duration = track.durationSec * 1000L,
+                    uri = mediaUri,
+                    artworkUri = if (track.coverUrl.isNotBlank()) Uri.parse(track.coverUrl) else null,
+                    path = savedFilePath ?: "",
+                    size = 0L
+                )
+                try {
+                    lyricsFetcher(dummyMedia)
+                } catch (e: Exception) { AppLog.d(TAG, "No se pudo pre-cachear la letra de la canción", e) }
+            }
+
+            // Último punto de control: si se canceló durante el etiquetado, se descarta
+            // el archivo nuevo y la copia buena anterior permanece intacta.
+            currentCoroutineContext().ensureActive()
+            throwIfControlled(track.id)
+            if (controlFlags[track.id] == "cancel") {
+                throw DownloadControlException(paused = false, progress = currentProgress[track.id] ?: 0)
+            }
+
+            val publishedUri = pendingMediaUri
+            if (publishedUri != null) {
+                val resolver = context.contentResolver
+                val idSegment = publishedUri.lastPathSegment.orEmpty()
+
+                // 1) Publicar la copia nueva (IS_PENDING=0).
+                val publishValues = ContentValues().apply {
+                    put(MediaStore.Audio.Media.IS_PENDING, 0)
+                }
+                val published = resolver.update(publishedUri, publishValues, null, null) == 1
+                if (!published) throw IllegalStateException("No se pudo finalizar el archivo de audio")
+
+                // 2) Recién ahora borrar copias anteriores con el mismo nombre, sin tocar la nueva.
+                val selection = buildString {
+                    append("${MediaStore.Audio.Media.DISPLAY_NAME} = ? AND ${MediaStore.Audio.Media.RELATIVE_PATH} = ?")
+                    if (idSegment.isNotBlank()) append(" AND ${MediaStore.Audio.Media._ID} != ?")
+                }
+                val selectionArgs = if (idSegment.isNotBlank()) arrayOf(safeFileName, "Music/DaVEPlayer/", idSegment)
+                else arrayOf(safeFileName, "Music/DaVEPlayer/")
+                try {
+                    resolver.delete(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, selection, selectionArgs)
+                } catch (e: Exception) {
+                    AppLog.d(TAG, "No se pudo borrar la copia anterior en MediaStore", e)
+                }
+
+                // 3) Si MediaStore deduplicó el nombre al insertar, restaurar el nombre canónico.
+                val renameValues = ContentValues().apply {
+                    put(MediaStore.Audio.Media.DISPLAY_NAME, safeFileName)
+                }
+                try {
+                    resolver.update(publishedUri, renameValues, null, null)
+                } catch (e: Exception) {
+                    AppLog.d(TAG, "No se pudo restaurar el nombre final en MediaStore", e)
+                }
+                pendingMediaUri = null
+                try {
+                    val audioFullPath = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "DaVEPlayer/$safeFileName").absolutePath
+                    MediaScannerConnection.scanFile(context, arrayOf(audioFullPath), arrayOf(mimeType), null)
+                } catch (_: Exception) {}
+            } else if (targetAudioFile != null && pendingPartFile != null) {
+                val part = pendingPartFile
+                val target = targetAudioFile!!
+                // En Android/Linux rename() reemplaza atómicamente el archivo existente.
+                if (!part.renameTo(target)) {
+                    throw IllegalStateException("No se pudo guardar el archivo de audio")
+                }
+                pendingPartFile = null
+                MediaScannerConnection.scanFile(context, arrayOf(target.absolutePath), arrayOf(mimeType), null)
+            }
+
+            val finalUri = savedFileUri
+            if (finalUri == null && savedFilePath == null) {
+                throw IllegalStateException("No se pudo guardar el archivo de audio")
+            }
+            return SavedDownload(
+                uri = finalUri,
+                filePath = savedFilePath,
+                fileName = safeFileName,
+                mimeType = mimeType,
+                sizeBytes = fileSizeOf(finalUri, savedFilePath)
             )
+        } catch (e: Exception) {
+            closeTransfer(track.id)
+            pendingMediaUri?.let { uri ->
+                try { context.contentResolver.delete(uri, null, null) } catch (_: Exception) {}
+            }
+            pendingPartFile?.let { part ->
+                try { part.delete() } catch (_: Exception) {}
+            }
+            throw e
         }
-
-        try {
-            inputStream.close()
-        } catch (e: Exception) { AppLog.d(TAG, "No se pudo cerrar el flujo de entrada de la descarga", e) }
-        try {
-            connection.disconnect()
-        } catch (e: Exception) { AppLog.d(TAG, "No se pudo cerrar la conexión HTTP de la descarga", e) }
-
-        updateState(track.id, DownloadStatus.Tagging)
-        showProgressNotification(track.id, track.title, "Etiquetando metadatos...", 100, isIndeterminate = true)
-
-        // Save Cover Art locally for instant offline display
-        if (track.coverUrl.isNotBlank()) {
-            val mediaStoreId = savedFileUri?.lastPathSegment?.toLongOrNull()
-            downloadCoverArt(track.artist, track.title, track.coverUrl, mediaStoreId, safeFileName)
-        }
-
-        // Pre-cache synced lyrics if available
-        val mediaUri = savedFileUri
-        if (mediaUri != null) {
-            val dummyMedia = MediaModel(
-                id = System.currentTimeMillis(),
-                title = track.title,
-                artist = track.artist,
-                album = track.album,
-                duration = track.durationSec * 1000L,
-                uri = mediaUri,
-                artworkUri = if (track.coverUrl.isNotBlank()) Uri.parse(track.coverUrl) else null,
-                path = savedFilePath ?: "",
-                size = 0L
-            )
-            try {
-                lyricsFetcher(dummyMedia)
-            } catch (e: Exception) { AppLog.d(TAG, "No se pudo pre-cachear la letra de la canción", e) }
-        }
-
-        val finalUri = savedFileUri
-        if (finalUri == null && savedFilePath == null) {
-            throw IllegalStateException("No se pudo guardar el archivo de audio")
-        }
-        return SavedDownload(
-            uri = finalUri,
-            filePath = savedFilePath,
-            fileName = safeFileName,
-            mimeType = mimeType,
-            sizeBytes = fileSizeOf(finalUri, savedFilePath)
-        )
     }
 
     private suspend fun searchFallbackAudioUrl(artist: String, title: String): String? {
@@ -1194,7 +1295,7 @@ class DownloadEngine(
         return resolver.resolve(artist, title)?.url
     }
 
-    private fun streamWithProgress(
+    private suspend fun streamWithProgress(
         inputStream: java.io.InputStream,
         outputStream: OutputStream,
         contentLength: Int,
@@ -1221,8 +1322,19 @@ class DownloadEngine(
                     "cancel" -> throw DownloadControlException(paused = false, progress = currentProgress[trackId] ?: lastReportedProgress.coerceAtLeast(0))
                 }
             }
-            val read = bufferedIn.read(buffer)
+            currentCoroutineContext().ensureActive()
+            val read = try {
+                bufferedIn.read(buffer)
+            } catch (e: IOException) {
+                // cancelDownload cierra el stream para desbloquear read(): traducir a la señal correcta.
+                if (!currentCoroutineContext().isActive) throw CancellationException("Descarga cancelada", e)
+                throwIfControlled(trackId)
+                throw e
+            }
             if (read == -1) break
+            // No escribir ni un byte más si la cancelación/pausa llegó durante el read().
+            currentCoroutineContext().ensureActive()
+            throwIfControlled(trackId)
             bytesRead = read
             bufferedOut.write(buffer, 0, bytesRead)
             totalBytesRead += bytesRead

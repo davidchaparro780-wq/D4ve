@@ -198,10 +198,11 @@ private fun generateStickerBitmap(context: Context, song: MediaModel, emoji: Str
         val wmPaint = Paint().apply { color = 0xFF6C63FF.toInt(); textSize = 22f; isAntiAlias = true }
         canvas.drawText("DaVE Player 🎵", 24f, size * 0.94f, wmPaint)
 
-        // Save to cache (limpiando stickers anteriores)
-        context.cacheDir.listFiles { f -> f.name.startsWith("sticker_") && f.name.endsWith(".png") }
+        // Save to cache (limpiando stickers anteriores) en subcarpeta acotada por FileProvider
+        val stickerDir = File(context.cacheDir, "stickers").apply { if (!exists()) mkdirs() }
+        stickerDir.listFiles { f -> f.name.startsWith("sticker_") && f.name.endsWith(".png") }
             ?.forEach { it.delete() }
-        val file = File(context.cacheDir, "sticker_${System.currentTimeMillis()}.png")
+        val file = File(stickerDir, "sticker_${System.currentTimeMillis()}.png")
         FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
         FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)

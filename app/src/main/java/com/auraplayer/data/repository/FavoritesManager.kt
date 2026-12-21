@@ -37,12 +37,18 @@ class FavoritesManager(context: Context) {
     }
 
     fun setFavorites(ids: Set<Long>) {
+        val now = System.currentTimeMillis()
         val editor = prefs.edit()
+        val previous = getFavoriteIds() + getJudgedIds()
         prefs.all.keys.filter { it.startsWith("fav_") }.forEach { editor.remove(it) }
+        (previous - ids).forEach { removed ->
+            editor.remove("judged_$removed")
+            editor.putLong("fav_ts_$removed", now)
+        }
         ids.forEach {
             editor.putBoolean("fav_$it", true)
             editor.putBoolean("judged_$it", true)
-            editor.putLong("fav_ts_$it", System.currentTimeMillis())
+            editor.putLong("fav_ts_$it", now)
         }
         editor.apply()
         CloudSyncEvents.notifyChanged()
@@ -98,8 +104,18 @@ class FavoritesManager(context: Context) {
     // ------------------------------------------------------------------
 
     fun getSyncFavorites(): List<SyncFavorite> {
-        val ids = getFavoriteIds() + getJudgedIds()
-        return ids.distinct().sorted().map { id ->
+        // Incluye pistas con timestamp aunque ya no sean favoritas ni juzgadas: son tombstones
+        // que impiden que otro dispositivo resucite el estado antiguo desde la nube.
+        val ids = buildSet {
+            addAll(getFavoriteIds())
+            addAll(getJudgedIds())
+            prefs.all.keys.forEach { key ->
+                if (key.startsWith("fav_ts_")) {
+                    key.removePrefix("fav_ts_").toLongOrNull()?.let { add(it) }
+                }
+            }
+        }
+        return ids.sorted().map { id ->
             SyncFavorite(
                 trackId = id,
                 favorite = isFavorite(id),
@@ -118,6 +134,7 @@ class FavoritesManager(context: Context) {
             favorites.forEach { fav ->
                 if (fav.favorite) editor.putBoolean("fav_${fav.trackId}", true)
                 if (fav.judged || fav.favorite) editor.putBoolean("judged_${fav.trackId}", true)
+                // Se conserva el timestamp también para tombstones (favorite=false, judged=false).
                 if (fav.updatedAt > 0L) editor.putLong("fav_ts_${fav.trackId}", fav.updatedAt)
             }
             editor.apply()

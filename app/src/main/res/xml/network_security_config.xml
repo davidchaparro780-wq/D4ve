@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+      DaVE reproduce radio por HTTP (URLs arbitrarias de RadioBrowser), controla
+      dispositivos DLNA y servidores slskd en la LAN por HTTP. Por eso la política
+      base permite cleartext únicamente con anclas de confianza del sistema.
+      Los servicios críticos (Firebase, GitHub, YouTube, radio-browser API, etc.)
+      quedan explícitamente forzados a HTTPS: sin downgrade a HTTP.
+    -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">googleapis.com</domain>
+        <domain includeSubdomains="true">google.com</domain>
+        <domain includeSubdomains="true">gstatic.com</domain>
+        <domain includeSubdomains="true">firebaseio.com</domain>
+        <domain includeSubdomains="true">firebaseapp.com</domain>
+        <domain includeSubdomains="true">cloudfunctions.net</domain>
+        <domain includeSubdomains="true">github.com</domain>
+        <domain includeSubdomains="true">githubusercontent.com</domain>
+        <domain includeSubdomains="true">youtube.com</domain>
+        <domain includeSubdomains="true">googlevideo.com</domain>
+        <domain includeSubdomains="true">ytimg.com</domain>
+        <domain includeSubdomains="true">spotify.com</domain>
+        <domain includeSubdomains="true">radio-browser.info</domain>
+        <domain includeSubdomains="true">archive.org</domain>
+        <domain includeSubdomains="true">wikimedia.org</domain>
+    </domain-config>
+</network-security-config>

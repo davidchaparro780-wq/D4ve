@@ -29,11 +29,39 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import com.google.common.util.concurrent.SettableFuture
 
 class PlaybackService : MediaLibraryService() {
 
     private val serviceScope = CoroutineScope(Dispatchers.Main + Job())
+    private val libraryScope = CoroutineScope(Dispatchers.IO + Job())
+
+    private fun <T> runLibraryAsync(block: suspend () -> T): ListenableFuture<T> {
+        val future = SettableFuture.create<T>()
+        libraryScope.launch {
+            try {
+                future.set(block())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                future.cancel(true)
+            } catch (e: Throwable) {
+                future.setException(e)
+            }
+        }
+        return future
+    }
+
+    private suspend fun loadLibrarySongs(): List<com.auraplayer.data.model.MediaModel> =
+        runCatching { com.auraplayer.data.repository.MediaRepository(this@PlaybackService).loadAudioFiles() }
+            .getOrDefault(emptyList())
+
+    /** Controladores de confianza: app, sistema/Android Auto; el resto no recibe comandos propios. */
+    private fun isTrustedController(controller: MediaSession.ControllerInfo): Boolean {
+        val pkg = controller.packageName.orEmpty()
+        return pkg == packageName ||
+            pkg == "android" ||
+            pkg.startsWith("com.android.") ||
+            pkg.startsWith("com.google.android.")
+    }
     private var mediaSession: MediaLibrarySession? = null
     private var lastWidgetUpdateMs = 0L
     lateinit var player: ExoPlayer
@@ -123,6 +151,7 @@ class PlaybackService : MediaLibraryService() {
 
         EqualizerManager.instance.initPrefs(this)
         EqualizerManager.instance.attachToAudioSession(player.audioSessionId)
+        com.auraplayer.audio.RealtimeVisualizerManager.instance.init(this)
         com.auraplayer.audio.RealtimeVisualizerManager.instance.attachToAudioSession(player.audioSessionId)
 
         val playlistManager = com.auraplayer.data.repository.PlaylistManager(this)
@@ -327,13 +356,17 @@ class PlaybackService : MediaLibraryService() {
                 session: MediaSession,
                 controller: MediaSession.ControllerInfo
             ): MediaSession.ConnectionResult {
+                if (!isTrustedController(controller)) {
+                    return MediaSession.ConnectionResult.reject()
+                }
                 val connectionResult = super.onConnect(session, controller)
-                val sessionCommands = connectionResult.availableSessionCommands.buildUpon()
-                    .add(favoriteCommand)
-                    .add(shuffleCommand)
-                    .build()
+                val commandsBuilder = connectionResult.availableSessionCommands.buildUpon()
+                // Los comandos personalizados (favorito/aleatorio) solo se exponen a la propia app.
+                if (controller.packageName == packageName) {
+                    commandsBuilder.add(favoriteCommand).add(shuffleCommand)
+                }
                 return MediaSession.ConnectionResult.accept(
-                    sessionCommands,
+                    commandsBuilder.build(),
                     connectionResult.availablePlayerCommands
                 )
             }
@@ -365,44 +398,47 @@ class PlaybackService : MediaLibraryService() {
                 pageSize: Int,
                 params: LibraryParams?
             ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-                val items = when (parentId) {
-                    "root" -> listOf(
+                if (parentId == "root") {
+                    val items = listOf(
                         buildBrowsableFolder("recent", "🕒 Recientes"),
                         buildBrowsableFolder("favorites", "❤️ Favoritos"),
                         buildBrowsableFolder("playlists", "📂 Playlists"),
                         buildBrowsableFolder("songs", "🎵 Todas las Canciones")
                     )
-                    "playlists" -> {
-                        playlistManager.getPlaylists().map { pl ->
-                            buildBrowsableFolder("playlist_${pl.id}", "${pl.name} (${pl.songIds.size})")
-                        }
-                    }
-                    else -> {
-                        val allSongs = runBlocking(Dispatchers.IO) {
-                            com.auraplayer.data.repository.MediaRepository(this@PlaybackService).loadAudioFiles()
-                        }
-                        val filtered = when {
-                            parentId == "recent" -> {
-                                val ids = playlistManager.getRecentlyPlayedIds()
-                                val byId = allSongs.associateBy { it.id }
-                                ids.mapNotNull { byId[it] }
-                            }
-                            parentId == "favorites" -> {
-                                val favMgr = com.auraplayer.data.repository.FavoritesManager(this@PlaybackService)
-                                allSongs.filter { favMgr.isFavorite(it.id) }
-                            }
-                            parentId.startsWith("playlist_") -> {
-                                val plId = parentId.removePrefix("playlist_")
-                                val pl = playlistManager.getPlaylists().find { it.id == plId }
-                                val idSet = pl?.songIds?.toSet() ?: emptySet()
-                                allSongs.filter { idSet.contains(it.id) }
-                            }
-                            else -> allSongs
-                        }
-                        filtered.take(200).map { toPlayableMediaItem(it) }
-                    }
+                    return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(items), params))
                 }
-                return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(items), params))
+                if (parentId == "playlists") {
+                    val items = playlistManager.getPlaylists().map { pl ->
+                        buildBrowsableFolder("playlist_${pl.id}", "${pl.name} (${pl.songIds.size})")
+                    }
+                    return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(items), params))
+                }
+                // La carga de biblioteca se hace en IO sin bloquear el hilo principal.
+                return runLibraryAsync {
+                    val allSongs = loadLibrarySongs()
+                    val filtered = when {
+                        parentId == "recent" -> {
+                            val ids = playlistManager.getRecentlyPlayedIds()
+                            val byId = allSongs.associateBy { it.id }
+                            ids.mapNotNull { byId[it] }
+                        }
+                        parentId == "favorites" -> {
+                            val favMgr = com.auraplayer.data.repository.FavoritesManager(this@PlaybackService)
+                            allSongs.filter { favMgr.isFavorite(it.id) }
+                        }
+                        parentId.startsWith("playlist_") -> {
+                            val plId = parentId.removePrefix("playlist_")
+                            val pl = playlistManager.getPlaylists().find { it.id == plId }
+                            val idSet = pl?.songIds?.toSet() ?: emptySet()
+                            allSongs.filter { idSet.contains(it.id) }
+                        }
+                        else -> allSongs
+                    }
+                    LibraryResult.ofItemList(
+                        ImmutableList.copyOf(filtered.take(200).map { toPlayableMediaItem(it) }),
+                        params
+                    )
+                }
             }
 
             override fun onAddMediaItems(
@@ -410,24 +446,23 @@ class PlaybackService : MediaLibraryService() {
                 controller: MediaSession.ControllerInfo,
                 mediaItems: MutableList<MediaItem>
             ): ListenableFuture<MutableList<MediaItem>> {
-                val allSongs = runBlocking(Dispatchers.IO) {
-                    com.auraplayer.data.repository.MediaRepository(this@PlaybackService).loadAudioFiles()
-                }
-                val byId = allSongs.associateBy { it.id.toString() }
-                val resolved = mediaItems.map { item ->
-                    val query = item.requestMetadata.searchQuery
-                    when {
-                        byId.containsKey(item.mediaId) -> toPlayableMediaItem(byId[item.mediaId]!!)
-                        !query.isNullOrBlank() -> {
-                            val match = allSongs.firstOrNull {
-                                it.title.contains(query, true) || it.artist.contains(query, true)
+                return runLibraryAsync {
+                    val allSongs = loadLibrarySongs()
+                    val byId = allSongs.associateBy { it.id.toString() }
+                    mediaItems.map { item ->
+                        val query = item.requestMetadata.searchQuery
+                        when {
+                            byId.containsKey(item.mediaId) -> toPlayableMediaItem(byId[item.mediaId]!!)
+                            !query.isNullOrBlank() -> {
+                                val match = allSongs.firstOrNull {
+                                    it.title.contains(query, true) || it.artist.contains(query, true)
+                                }
+                                if (match != null) toPlayableMediaItem(match) else item
                             }
-                            if (match != null) toPlayableMediaItem(match) else item
+                            else -> item
                         }
-                        else -> item
-                    }
-                }.toMutableList()
-                return Futures.immediateFuture(resolved)
+                    }.toMutableList()
+                }
             }
 
             override fun onGetSearchResult(
@@ -438,13 +473,13 @@ class PlaybackService : MediaLibraryService() {
                 pageSize: Int,
                 params: LibraryParams?
             ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-                val allSongs = runBlocking(Dispatchers.IO) {
-                    com.auraplayer.data.repository.MediaRepository(this@PlaybackService).loadAudioFiles()
+                return runLibraryAsync {
+                    val allSongs = loadLibrarySongs()
+                    val matches = allSongs.filter {
+                        it.title.contains(query, true) || it.artist.contains(query, true)
+                    }.take(50).map { toPlayableMediaItem(it) }
+                    LibraryResult.ofItemList(ImmutableList.copyOf(matches), params)
                 }
-                val matches = allSongs.filter {
-                    it.title.contains(query, true) || it.artist.contains(query, true)
-                }.take(50).map { toPlayableMediaItem(it) }
-                return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(matches), params))
             }
 
             override fun onCustomCommand(
@@ -453,19 +488,28 @@ class PlaybackService : MediaLibraryService() {
                 customCommand: androidx.media3.session.SessionCommand,
                 args: android.os.Bundle
             ): ListenableFuture<androidx.media3.session.SessionResult> {
+                // Los comandos personalizados solo se aceptan de la propia app.
+                if (controller.packageName != packageName) {
+                    return Futures.immediateFuture(
+                        androidx.media3.session.SessionResult(
+                            androidx.media3.session.SessionResult.RESULT_ERROR_PERMISSION_DENIED
+                        )
+                    )
+                }
                 when (customCommand.customAction) {
                     "ACTION_TOGGLE_FAVORITE" -> {
-                        val currentMediaItem = player.currentMediaItem
-                        val mediaId = currentMediaItem?.mediaId?.toLongOrNull()
+                        val mediaId = player.currentMediaItem?.mediaId?.toLongOrNull()
                         if (mediaId != null && mediaId > 0L) {
-                            val favManager = com.auraplayer.data.repository.FavoritesManager(this@PlaybackService)
-                            val isFav = favManager.toggleFavorite(mediaId)
-                            android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                android.widget.Toast.makeText(
-                                    this@PlaybackService,
-                                    if (isFav) "❤️ Añadida a Favoritos" else "Eliminada de Favoritos",
-                                    android.widget.Toast.LENGTH_SHORT
-                                ).show()
+                            libraryScope.launch {
+                                val favManager = com.auraplayer.data.repository.FavoritesManager(this@PlaybackService)
+                                val isFav = favManager.toggleFavorite(mediaId)
+                                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                    android.widget.Toast.makeText(
+                                        this@PlaybackService,
+                                        if (isFav) "❤️ Añadida a Favoritos" else "Eliminada de Favoritos",
+                                        android.widget.Toast.LENGTH_SHORT
+                                    ).show()
+                                }
                             }
                         }
                     }
@@ -550,6 +594,7 @@ class PlaybackService : MediaLibraryService() {
         }
         isCurrentlyPlaying = false
         serviceScope.cancel()
+        libraryScope.cancel()
         try { com.auraplayer.audio.RealtimeVisualizerManager.instance.release() } catch (_: Exception) {}
         try { EqualizerManager.instance.release() } catch (_: Exception) {}
         try {

@@ -15,8 +15,6 @@ import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.android.gms.tasks.Task
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
-import org.json.JSONArray
-import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -122,6 +120,7 @@ class FirebaseAuthGateway(
 
 private suspend fun <T> Task<T>.awaitTask(): T = suspendCancellableCoroutine { cont ->
     addOnCompleteListener { task ->
+        if (!cont.isActive) return@addOnCompleteListener
         if (task.isSuccessful) {
             cont.resume(task.result)
         } else {
@@ -421,70 +420,11 @@ class UserManager(
         currentUser = null
     }
 
-    // --- Respaldo local de favoritos y playlists (sincronización simulada) ---
-
-    fun backupUserData(favoriteIds: Set<Long>, playlists: List<Playlist>): Boolean {
-        val user = currentUser ?: return false
+    /** Registra el último sync real con Firestore para mostrarlo en el perfil. */
+    fun recordCloudSyncTime(timestamp: Long = System.currentTimeMillis()) {
+        val user = currentUser ?: return
         val key = accountKey(user.uid, user.email)
-        val now = System.currentTimeMillis()
-
-        val favsArray = JSONArray(favoriteIds.toList())
-        val playlistsArray = JSONArray()
-        for (pl in playlists) {
-            val plObj = JSONObject().apply {
-                put("id", pl.id)
-                put("name", pl.name)
-                put("songIds", JSONArray(pl.songIds))
-            }
-            playlistsArray.put(plObj)
-        }
-
-        store.putString("favs_$key", favsArray.toString())
-        store.putString("playlists_$key", playlistsArray.toString())
-        store.putLong("sync_time_$key", now)
-        currentUser = user.copy(lastSyncTime = now)
-        return true
-    }
-
-    fun restoreUserData(): Pair<Set<Long>, List<Playlist>>? {
-        val user = currentUser ?: return null
-        val key = accountKey(user.uid, user.email)
-        val favsStr = store.getString("favs_$key")
-        val playlistsStr = store.getString("playlists_$key")
-        if (favsStr == null && playlistsStr == null) return null
-
-        val favSet = mutableSetOf<Long>()
-        if (favsStr != null) {
-            try {
-                val arr = JSONArray(favsStr)
-                for (i in 0 until arr.length()) {
-                    favSet.add(arr.getLong(i))
-                }
-            } catch (e: Exception) {
-                runCatching { AppLog.e(TAG, "No se pudo restaurar los favoritos del respaldo", e) }
-            }
-        }
-
-        val plList = mutableListOf<Playlist>()
-        if (playlistsStr != null) {
-            try {
-                val arr = JSONArray(playlistsStr)
-                for (i in 0 until arr.length()) {
-                    val obj = arr.getJSONObject(i)
-                    val id = obj.getString("id")
-                    val name = obj.getString("name")
-                    val songIdsArr = obj.getJSONArray("songIds")
-                    val songIds = mutableListOf<Long>()
-                    for (j in 0 until songIdsArr.length()) {
-                        songIds.add(songIdsArr.getLong(j))
-                    }
-                    plList.add(Playlist(id, name, songIds))
-                }
-            } catch (e: Exception) {
-                runCatching { AppLog.e(TAG, "No se pudo restaurar las listas del respaldo", e) }
-            }
-        }
-
-        return Pair(favSet, plList)
+        store.putLong("sync_time_$key", timestamp)
+        currentUser = user.copy(lastSyncTime = timestamp)
     }
 }

@@ -16,24 +16,25 @@ android {
         applicationId = "com.auraplayer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 255
-        versionName = "7.0.1"
+        versionCode = 256
+        versionName = "7.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
         create("daveConfig") {
-            // Prioridad: variables de entorno / gradle properties (CI con secretos) → dave.keystore local.
+            // La firma de release SOLO se configura con secretos explícitos
+            // (variables de entorno o gradle properties). Nunca se usa un keystore
+            // versionado en el repo ni una contraseña por defecto.
             val keystoreFromEnv = System.getenv("DAVE_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }?.let { file(it) }
             val keystoreFromProp = providers.gradleProperty("dave.keystore.file").orNull
                 ?.takeIf { it.isNotBlank() }?.let { file(it) }
-            val keystoreFile = listOfNotNull(keystoreFromEnv, keystoreFromProp, file("dave.keystore"))
-                .firstOrNull { it.exists() }
-            if (keystoreFile != null) {
-                val storePass = System.getenv("DAVE_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
-                    ?: providers.gradleProperty("dave.keystore.password").orNull?.takeIf { it.isNotBlank() }
-                    ?: "daveplayer"
+            val storePass = System.getenv("DAVE_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+                ?: providers.gradleProperty("dave.keystore.password").orNull?.takeIf { it.isNotBlank() }
+            val keystoreFile = listOfNotNull(keystoreFromEnv, keystoreFromProp)
+                .firstOrNull { it.exists() && storePass != null }
+            if (keystoreFile != null && storePass != null) {
                 val keyPass = System.getenv("DAVE_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
                     ?: providers.gradleProperty("dave.key.password").orNull?.takeIf { it.isNotBlank() }
                     ?: storePass
@@ -74,11 +75,8 @@ android {
             )
         }
         debug {
+            // Debug usa la firma de depuración estándar de Android, separada de release.
             isDebuggable = true
-            val daveSign = signingConfigs.getByName("daveConfig")
-            if (daveSign.storeFile != null) {
-                signingConfig = daveSign
-            }
         }
     }
     compileOptions {

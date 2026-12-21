@@ -1,7 +1,11 @@
 package com.auraplayer.audio
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
 import android.media.audiofx.Visualizer
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import com.auraplayer.util.AppLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,10 +27,38 @@ class RealtimeVisualizerManager private constructor() {
         val instance: RealtimeVisualizerManager by lazy { RealtimeVisualizerManager() }
         const val NUM_BANDS = 32
         const val WAVEFORM_POINTS = 64
+
+        /** El Visualizer nativo de Android exige RECORD_AUDIO; se solicita solo al activar FFT real. */
+        fun hasCapturePermission(context: Context): Boolean =
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
     }
 
+    @Volatile
+    private var appContext: Context? = null
     private var visualizer: Visualizer? = null
     private var currentSessionId: Int = -1
+
+    fun init(context: Context) {
+        if (appContext == null) appContext = context.applicationContext
+    }
+
+    private fun hasCapturePermission(): Boolean =
+        appContext?.let { hasCapturePermission(it) } ?: false
+
+    /**
+     * Reintenta adjuntar el visualizador a la sesión actual tras conceder RECORD_AUDIO,
+     * conservando el estado de reproducción/suspensión.
+     */
+    @Synchronized
+    fun reattachCurrentSession(): Boolean {
+        val session = currentSessionId
+        if (session <= 0) return false
+        tearDownVisualizer()
+        currentSessionId = -1
+        attachToAudioSession(session)
+        return visualizer != null
+    }
 
     private val _sessionIdState = MutableStateFlow(-1)
     val sessionIdState: StateFlow<Int> = _sessionIdState.asStateFlow()
@@ -106,9 +138,16 @@ class RealtimeVisualizerManager private constructor() {
     @Synchronized
     fun attachToAudioSession(audioSessionId: Int) {
         if (audioSessionId <= 0 || audioSessionId == currentSessionId) return
-        release()
+        tearDownVisualizer()
         currentSessionId = audioSessionId
         _sessionIdState.value = audioSessionId
+
+        // Sin RECORD_AUDIO el Visualizer lanza SecurityException: no se intenta y se usa
+        // el fallback sintético hasta que el usuario conceda el permiso desde el ecualizador.
+        if (!hasCapturePermission()) {
+            AppLog.d(TAG, "Visualizer nativo en espera de permiso RECORD_AUDIO (fallback sintético activo)")
+            return
+        }
 
         var createdVis: Visualizer? = null
         try {
@@ -308,13 +347,9 @@ class RealtimeVisualizerManager private constructor() {
         return ((sin(now * 7.5) * 0.35 + 0.45).toFloat() * sens).coerceIn(0.05f, 1.0f)
     }
 
-    @Synchronized
-    fun release() {
+    private fun tearDownVisualizer() {
         val vis = visualizer
         visualizer = null
-        currentSessionId = -1
-        isPlaybackPlaying = false
-        _sessionIdState.value = -1
         if (vis != null) {
             try {
                 vis.enabled = false
@@ -328,5 +363,13 @@ class RealtimeVisualizerManager private constructor() {
                 AppLog.d(TAG, "No se pudo liberar el visualizador de audio", e)
             }
         }
+    }
+
+    @Synchronized
+    fun release() {
+        tearDownVisualizer()
+        currentSessionId = -1
+        isPlaybackPlaying = false
+        _sessionIdState.value = -1
     }
 }

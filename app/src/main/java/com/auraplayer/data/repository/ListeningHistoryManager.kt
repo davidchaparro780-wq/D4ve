@@ -17,6 +17,7 @@ class ListeningHistoryManager(context: Context) {
         const val PREFS_NAME = "dave_listening_history"
         private const val KEY_ITEMS = "items_v1"
         const val MAX_ITEMS = 500
+        private const val LISTENED_NOTIFY_INTERVAL_MS = 30_000L
     }
 
     private val prefs: SharedPreferences =
@@ -98,9 +99,19 @@ class ListeningHistoryManager(context: Context) {
         return item
     }
 
-    /** Suma tiempo escuchado real a la última reproducción de la pista activa. */
+    private var lastListenedNotifyAt = 0L
+
+    /**
+     * Suma tiempo escuchado real a la última reproducción de la pista activa.
+     * Notifica al sync con throttle para no escribir Firestore cada 5 s; [forceNotify]
+     * se usa al pausar/cambiar de pista para no perder el último tramo.
+     */
     @Synchronized
-    fun addListened(trackId: String, deltaMs: Long): ListeningHistoryItem? {
+    fun addListened(
+        trackId: String,
+        deltaMs: Long,
+        forceNotify: Boolean = false
+    ): ListeningHistoryItem? {
         if (trackId.isBlank() || deltaMs <= 0L) return null
         val current = getHistory().toMutableList()
         val idx = current.indexOfLast { it.trackId == trackId }
@@ -108,6 +119,11 @@ class ListeningHistoryManager(context: Context) {
         val updated = current[idx].copy(listenedMs = current[idx].listenedMs + deltaMs.coerceAtMost(60_000L))
         current[idx] = updated
         save(current)
+        val now = System.currentTimeMillis()
+        if (forceNotify || now - lastListenedNotifyAt >= LISTENED_NOTIFY_INTERVAL_MS) {
+            lastListenedNotifyAt = now
+            CloudSyncEvents.notifyChanged()
+        }
         return updated
     }
 

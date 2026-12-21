@@ -174,6 +174,124 @@ class CloudSyncTest {
     }
 
     @Test
+    fun `settings merge resolves each field independently by its own timestamp`() {
+        val local = SyncSettings(
+            lMode = false, shinigamiEyes = true, eqPreset = 2, theme = "DEATH_NOTE",
+            updatedAt = 500L,
+            lModeUpdatedAt = 100L,
+            shinigamiEyesUpdatedAt = 500L,
+            eqPresetUpdatedAt = 300L,
+            themeUpdatedAt = 400L
+        )
+        val remote = SyncSettings(
+            lMode = true, shinigamiEyes = false, eqPreset = 7, theme = "MYSTIC_OBSIDIAN",
+            updatedAt = 450L,
+            lModeUpdatedAt = 400L,       // más nuevo -> gana remote.lMode
+            shinigamiEyesUpdatedAt = 200L, // más viejo -> conserva local
+            eqPresetUpdatedAt = 300L,    // empate -> desempate determinista por valor (7 > 2)
+            themeUpdatedAt = 600L        // más nuevo -> gana remote.theme
+        )
+        val merged = CloudSyncMerge.mergeSettings(local, remote)!!
+        assertEquals(true, merged.lMode)
+        assertEquals(400L, merged.lModeUpdatedAt)
+        assertEquals(true, merged.shinigamiEyes)
+        assertEquals(500L, merged.shinigamiEyesUpdatedAt)
+        assertEquals(7, merged.eqPreset)
+        assertEquals(300L, merged.eqPresetUpdatedAt)
+        assertEquals("MYSTIC_OBSIDIAN", merged.theme)
+        assertEquals(600L, merged.themeUpdatedAt)
+        assertEquals(600L, merged.updatedAt)
+
+        // Simétrico: el resultado no depende de quién es local o remoto.
+        val reverse = CloudSyncMerge.mergeSettings(remote, local)!!
+        assertEquals(merged, reverse)
+    }
+
+    @Test
+    fun `playlist tombstone is not resurrected by older active copy and newer copy can recreate`() {
+        val deleted = SyncPlaylist(id = "p1", name = "", updatedAt = 500L, deleted = true)
+        val olderActive = SyncPlaylist(id = "p1", name = "Vieja", trackIds = listOf(1L), updatedAt = 400L)
+        val merged = CloudSyncMerge.mergePlaylists(listOf(olderActive), listOf(deleted)).single()
+        assertTrue(merged.deleted)
+        assertEquals(500L, merged.updatedAt)
+        assertTrue(merged.trackIds.isEmpty())
+
+        val tie = CloudSyncMerge.mergePlaylists(
+            listOf(SyncPlaylist(id = "p2", name = "Activa", trackIds = listOf(2L), updatedAt = 700L)),
+            listOf(SyncPlaylist(id = "p2", name = "", updatedAt = 700L, deleted = true))
+        ).single()
+        assertTrue("En empate el tombstone gana", tie.deleted)
+
+        val recreated = SyncPlaylist(id = "p1", name = "Renacida", trackIds = listOf(9L), updatedAt = 900L)
+        val afterRecreate = CloudSyncMerge.mergePlaylists(listOf(deleted), listOf(recreated)).single()
+        assertFalse(afterRecreate.deleted)
+        assertEquals("Renacida", afterRecreate.name)
+        assertEquals(listOf(9L), afterRecreate.trackIds)
+    }
+
+    @Test
+    fun `favorite tombstone with newer timestamp clears older favorite`() {
+        val local = listOf(SyncFavorite(5L, favorite = true, judged = true, updatedAt = 100L))
+        val remote = listOf(SyncFavorite(5L, favorite = false, judged = false, updatedAt = 300L))
+        val merged = CloudSyncMerge.mergeFavorites(local, remote).single()
+        assertFalse(merged.favorite)
+        assertFalse(merged.judged)
+        assertEquals(300L, merged.updatedAt)
+
+        val tie = CloudSyncMerge.mergeFavorites(local, listOf(remote.single().copy(updatedAt = 100L))).single()
+        assertFalse("Tombstone gana en empate para no resucitar", tie.favorite)
+        assertFalse(tie.judged)
+    }
+
+    @Test
+    fun `json round trip preserves playlist tombstones and per-field setting timestamps`() {
+        val snapshot = CloudSyncSnapshot(
+            playlists = listOf(
+                SyncPlaylist(id = "gone", name = "", updatedAt = 700L, deleted = true),
+                SyncPlaylist(id = "live", name = "Viva", trackIds = listOf(1L), updatedAt = 650L)
+            ),
+            settings = SyncSettings(
+                lMode = true, shinigamiEyes = false, eqPreset = 3, theme = "DEATH_NOTE",
+                updatedAt = 900L,
+                lModeUpdatedAt = 110L,
+                shinigamiEyesUpdatedAt = 220L,
+                eqPresetUpdatedAt = 330L,
+                themeUpdatedAt = 900L
+            ),
+            updatedAt = 900L
+        )
+        val decoded = CloudSyncJson.decode(CloudSyncJson.encode(snapshot))
+        assertEquals(snapshot, decoded)
+        assertEquals(true, decoded!!.playlists.first { it.id == "gone" }.deleted)
+
+        // Compatibilidad con JSON legacy sin timestamps por campo ni "deleted".
+        val legacy = """{"version":1,"playlists":[{"id":"old","name":"Old","trackIds":[1],"updatedAt":10}],"settings":{"lMode":false,"eqPreset":1,"theme":"X","updatedAt":42},"updatedAt":42}"""
+        val legacyDecoded = CloudSyncJson.decode(legacy)!!
+        assertEquals(false, legacyDecoded.playlists.single().deleted)
+        val legacySettings = legacyDecoded.settings!!
+        assertEquals(42L, legacySettings.lModeUpdatedAt)
+        assertEquals(42L, legacySettings.shinigamiEyesUpdatedAt)
+        assertEquals(42L, legacySettings.eqPresetUpdatedAt)
+        assertEquals(42L, legacySettings.themeUpdatedAt)
+    }
+
+    @Test
+    fun `sync does not push when remote already matches merged state`() = runTest {
+        val same = CloudSyncSnapshot(
+            favorites = listOf(SyncFavorite(1L, true, true, 100L)),
+            settings = SyncSettings(lMode = true, eqPreset = 2, theme = "DEATH_NOTE", updatedAt = 100L),
+            updatedAt = 100L
+        )
+        val local = FakeLocal(same)
+        val remote = FakeRemote(same)
+        val result = CloudSyncCoordinator(remote, local).sync("uid-1", isGuest = false)
+        assertTrue(result is CloudSyncResult.Synced)
+        assertFalse((result as CloudSyncResult.Synced).pushed)
+        assertEquals(1, remote.pullCount)
+        assertEquals(0, remote.pushCount)
+    }
+
+    @Test
     fun `guest sync is strictly local and never touches remote`() = runTest {
         val local = FakeLocal(CloudSyncSnapshot(updatedAt = 123L))
         val remote = FakeRemote()

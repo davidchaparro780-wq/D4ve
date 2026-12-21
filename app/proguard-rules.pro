@@ -2,8 +2,18 @@
 # By default, the flags in this file are appended to flags specified
 # in C:\Users\...\AppData\Local\Android\sdk/tools/proguard/proguard-android.txt
 
-# ---- Codigo de la app (data models usan reflecion de Compose/serializacion) ----
--keep class com.auraplayer.** { *; }
+# ---- Código de la app ----
+# Solo se preservan modelos de datos y diagnósticos (serialización/reflexión indirecta);
+# el resto de clases de la app se ofusca y recorta para reducir el APK y la superficie.
+-keep class com.auraplayer.data.model.** { *; }
+-keep class com.auraplayer.diagnostics.** { *; }
+-keepclassmembers class com.auraplayer.data.repository.** {
+    public static final ** INSTANCE;
+}
+-keepclassmembers enum com.auraplayer.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
 
 # ---- NewPipeExtractor & Rhino JS Engine (refleccion intensiva) ----
 -keep class org.mozilla.javascript.** { *; }
@@ -40,10 +50,9 @@
 -keepclassmembers class kotlinx.coroutines.** { volatile <fields>; }
 -dontwarn kotlinx.coroutines.**
 
-# ---- Para activar R8: en app/build.gradle.kts cambia isMinifyEnabled = true
-# en el buildType release y prueba en un dispositivo real:
-#   1. Busqueda de YouTube (NewPipeExtractor)  2. Caratulas (Coil)
-#   3. QR share (ZXing)  4. Servidor WiFi (org.json via JSONObject)
+# R8 está activo en release (app/build.gradle.kts). Tras cambios en reglas, probar en
+# dispositivo real: 1. Arranque + login Firestore  2. Búsqueda YouTube (NewPipeExtractor)
+# 3. Carátulas (Coil)  4. QR share (ZXing)  5. Descargas y reproductor en segundo plano.
 
 # ---- Firebase Auth / Firestore / Analytics / Crashlytics ----
 -keep class com.google.firebase.** { *; }

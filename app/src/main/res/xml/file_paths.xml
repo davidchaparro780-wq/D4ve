@@ -1,7 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-files-path name="external_files_path" path="." />
-    <cache-path name="cache_files" path="." />
-    <external-cache-path name="external_cache_files" path="." />
-    <files-path name="internal_files" path="." />
+    <!-- APK de actualizaciones (getExternalFilesDir(DIRECTORY_DOWNLOADS)) -->
+    <external-files-path name="updates" path="Download/" />
+    <!-- Archivos propios de audio/video en almacenamiento externo de la app -->
+    <external-files-path name="external_music" path="Music/" />
+    <external-files-path name="external_movies" path="Movies/" />
+    <external-files-path name="external_dcim" path="DCIM/" />
+    <!-- Tarjetas/stickers generados en cache -->
+    <cache-path name="stickers" path="stickers/" />
+    <cache-path name="story_cards" path="story_cards/" />
+    <cache-path name="kira_cards" path="kira_cards/" />
+    <!-- Carátulas descargadas en files/covers -->
+    <files-path name="covers" path="covers/" />
 </paths>

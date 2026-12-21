@@ -3,20 +3,22 @@ package com.auraplayer.data.repository
 import com.auraplayer.audio.EqualizerManager
 import com.auraplayer.util.AppLog
 import com.google.android.gms.tasks.Task
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
-import org.json.JSONArray
 import org.json.JSONObject
+import java.security.MessageDigest
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
  * Transporte Firestore real bajo `users/{uid}`.
- * Guarda favoritos/Juzgados, playlists con metadatos, historial de escucha y ajustes.
- * Cualquier fallo (sin red, sin configuración, sin permisos) se propaga al coordinador
- * que degrada a almacenamiento local sin romper la app.
+ *
+ * v7.1: el documento principal solo guarda metadatos y ajustes; favoritos, playlists e
+ * historial viven en subcolecciones para no acercarse al límite de 1 MiB ni reescribir
+ * todo el usuario en cada cambio. Los documentos legacy con arrays en el documento
+ * principal se leen y se migran automáticamente al primer push.
  */
 class FirestoreCloudSyncRemote(
     private val firestoreProvider: () -> FirebaseFirestore = { FirebaseFirestore.getInstance() }
@@ -25,11 +27,16 @@ class FirestoreCloudSyncRemote(
     companion object {
         private const val TAG = "FirestoreCloudSync"
         private const val COLLECTION = "users"
-        private const val SCHEMA_VERSION = 1
+        private const val SCHEMA_VERSION = 2
+        private const val COL_FAVORITES = "favorites"
+        private const val COL_PLAYLISTS = "playlists"
+        private const val COL_HISTORY = "history"
+        private const val MAX_BATCH_OPS = 400
     }
 
     private suspend fun <T> Task<T>.awaitResult(): T = suspendCancellableCoroutine { cont ->
         addOnCompleteListener { task ->
+            if (!cont.isActive) return@addOnCompleteListener
             if (task.isSuccessful) {
                 cont.resume(task.result)
             } else {
@@ -52,29 +59,111 @@ class FirestoreCloudSyncRemote(
         }
         if (!snapshot.exists()) return null
         val data = snapshot.data ?: return null
-        val decoded = try {
-            CloudSyncJson.decode(JSONObject(data).toString())
-        } catch (e: Exception) {
-            AppLog.w(TAG, "Documento remoto con formato inválido", e)
-            null
+        val schemaVersion = (data["schemaVersion"] as? Number)?.toInt() ?: 1
+
+        // Formato legacy v1: todo en arrays dentro del documento principal.
+        if (schemaVersion < 2) {
+            return try {
+                CloudSyncJson.decode(JSONObject(data).toString())
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Documento remoto legacy con formato inválido", e)
+                null
+            }
         }
-        return decoded
+
+        return try {
+            val docRef = document(uid)
+            val favoritesSnap = docRef.collection(COL_FAVORITES).get().awaitResult()
+            val playlistsSnap = docRef.collection(COL_PLAYLISTS).get().awaitResult()
+            val historySnap = docRef.collection(COL_HISTORY).get().awaitResult()
+
+            val favorites = favoritesSnap.documents.mapNotNull { doc ->
+                parseFavorite(doc.data)
+            }.sortedBy { it.trackId }
+
+            val playlists = playlistsSnap.documents.mapNotNull { doc ->
+                parsePlaylist(doc.data)
+            }.sortedByDescending { it.updatedAt }
+
+            val history = historySnap.documents.mapNotNull { doc ->
+                parseHistoryItem(doc.data)
+            }.sortedByDescending { it.playedAt }.take(CloudSyncMerge.MAX_HISTORY)
+
+            val settings = parseSettings(data["settings"] as? Map<*, *>)
+            val updatedAt = data["updatedAt"].asLong(0L)
+            CloudSyncSnapshot(
+                favorites = favorites,
+                playlists = playlists,
+                history = history,
+                settings = settings,
+                updatedAt = updatedAt
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudieron leer las subcolecciones remotas (${e.javaClass.simpleName})")
+            throw e
+        }
     }
 
     override suspend fun push(uid: String, snapshot: CloudSyncSnapshot) {
         try {
-            val json = JSONObject(CloudSyncJson.encode(snapshot))
-            val payload = mutableMapOf<String, Any>(
+            val firestore = firestoreProvider()
+            val docRef = firestore.collection(COLLECTION).document(uid)
+
+            // El documento principal se reemplaza completo: limpia arrays legacy y evita
+            // arrastrar campos viejos de versiones anteriores.
+            val meta = mutableMapOf<String, Any>(
                 "schemaVersion" to SCHEMA_VERSION,
                 "updatedAt" to snapshot.updatedAt,
-                "favorites" to jsonArrayToPlainList(json.optJSONArray("favorites")),
-                "playlists" to jsonArrayToPlainList(json.optJSONArray("playlists")),
-                "history" to jsonArrayToPlainList(json.optJSONArray("history"))
+                "serverUpdatedAt" to FieldValue.serverTimestamp()
             )
-            json.optJSONObject("settings")?.let { settings ->
-                payload["settings"] = jsonObjectToPlainMap(settings)
+            snapshot.settings?.let { meta["settings"] = settingsToMap(it) }
+            docRef.set(meta).awaitResult()
+
+            val favoriteDocs = snapshot.favorites.associate { fav ->
+                fav.trackId.toString() to mapOf(
+                    "trackId" to fav.trackId,
+                    "favorite" to fav.favorite,
+                    "judged" to fav.judged,
+                    "updatedAt" to fav.updatedAt
+                )
             }
-            document(uid).set(payload, SetOptions.merge()).awaitResult()
+            val playlistDocs = snapshot.playlists.filter { it.id.isNotBlank() }.associate { pl ->
+                stableDocumentId(pl.id) to mapOf(
+                    "id" to pl.id,
+                    "name" to pl.name,
+                    "trackIds" to pl.trackIds,
+                    "tracks" to pl.tracks.map { t ->
+                        mapOf(
+                            "id" to t.id,
+                            "title" to t.title,
+                            "artist" to t.artist,
+                            "album" to t.album,
+                            "durationMs" to t.durationMs
+                        )
+                    },
+                    "updatedAt" to pl.updatedAt,
+                    "deleted" to pl.deleted
+                )
+            }
+            val historyDocs = snapshot.history
+                .filter { it.trackId.isNotBlank() && it.playedAt > 0L }
+                .take(CloudSyncMerge.MAX_HISTORY)
+                .associate { item ->
+                    stableDocumentId("${item.trackId}|${item.playedAt}") to mapOf(
+                        "trackId" to item.trackId,
+                        "title" to item.title,
+                        "artist" to item.artist,
+                        "source" to item.source,
+                        "playedAt" to item.playedAt,
+                        "listenedMs" to item.listenedMs
+                    )
+                }
+
+            replaceCollection(firestore, docRef.collection(COL_FAVORITES), favoriteDocs)
+            replaceCollection(firestore, docRef.collection(COL_PLAYLISTS), playlistDocs)
+            replaceCollection(firestore, docRef.collection(COL_HISTORY), historyDocs)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -83,31 +172,125 @@ class FirestoreCloudSyncRemote(
         }
     }
 
-    private fun jsonArrayToPlainList(array: JSONArray?): List<Any?> {
-        if (array == null) return emptyList()
-        return buildList {
-            for (i in 0 until array.length()) {
-                add(jsonValueToPlain(array.opt(i)))
+    private suspend fun replaceCollection(
+        firestore: FirebaseFirestore,
+        collection: com.google.firebase.firestore.CollectionReference,
+        docs: Map<String, Map<String, Any?>>
+    ) {
+        val existing = collection.get().awaitResult().documents.map { it.id }.toSet()
+        val toDelete = existing - docs.keys
+        val ops = mutableListOf<Pair<String, Any?>>()
+        toDelete.forEach { id -> ops.add(id to null) }
+        docs.forEach { (id, data) -> ops.add(id to data) }
+        if (ops.isEmpty()) return
+
+        ops.chunked(MAX_BATCH_OPS).forEach { chunk ->
+            val batch = firestore.batch()
+            chunk.forEach { (id, data) ->
+                val ref = collection.document(id)
+                if (data == null) batch.delete(ref) else batch.set(ref, data)
             }
+            batch.commit().awaitResult()
         }
     }
 
-    private fun jsonObjectToPlainMap(obj: JSONObject): Map<String, Any?> {
-        val map = linkedMapOf<String, Any?>()
-        val keys = obj.keys()
-        while (keys.hasNext()) {
-            val key = keys.next()
-            map[key] = jsonValueToPlain(obj.opt(key))
-        }
-        return map
+    private fun stableDocumentId(raw: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
     }
 
-    private fun jsonValueToPlain(value: Any?): Any? = when (value) {
-        null, JSONObject.NULL -> null
-        is JSONObject -> jsonObjectToPlainMap(value)
-        is JSONArray -> jsonArrayToPlainList(value)
-        is Boolean, is Number, is String -> value
-        else -> value.toString()
+    private fun settingsToMap(s: SyncSettings): Map<String, Any?> = buildMap {
+        put("lMode", s.lMode)
+        s.shinigamiEyes?.let { put("shinigamiEyes", it) }
+        put("eqPreset", s.eqPreset)
+        put("theme", s.theme)
+        put("updatedAt", s.updatedAt)
+        put("lModeUpdatedAt", s.lModeUpdatedAt)
+        put("shinigamiEyesUpdatedAt", s.shinigamiEyesUpdatedAt)
+        put("eqPresetUpdatedAt", s.eqPresetUpdatedAt)
+        put("themeUpdatedAt", s.themeUpdatedAt)
+    }
+
+    private fun parseSettings(map: Map<*, *>?): SyncSettings? {
+        if (map == null) return null
+        val legacyTs = map["updatedAt"].asLong(0L)
+        val eyes = map["shinigamiEyes"] as? Boolean
+        fun fieldTs(key: String): Long =
+            if (map.containsKey(key)) map[key].asLong(legacyTs) else legacyTs
+        return SyncSettings(
+            lMode = map["lMode"] as? Boolean ?: false,
+            shinigamiEyes = eyes,
+            eqPreset = map["eqPreset"].asLong(0L).toInt(),
+            theme = map["theme"] as? String ?: "MYSTIC_OBSIDIAN",
+            updatedAt = legacyTs,
+            lModeUpdatedAt = fieldTs("lModeUpdatedAt"),
+            shinigamiEyesUpdatedAt = fieldTs("shinigamiEyesUpdatedAt"),
+            eqPresetUpdatedAt = fieldTs("eqPresetUpdatedAt"),
+            themeUpdatedAt = fieldTs("themeUpdatedAt")
+        )
+    }
+
+    private fun parseFavorite(map: Map<String, Any>?): SyncFavorite? {
+        if (map == null) return null
+        val trackId = map["trackId"].asLong(0L)
+        if (trackId == 0L && map["trackId"] == null) return null
+        return SyncFavorite(
+            trackId = trackId,
+            favorite = map["favorite"] as? Boolean ?: false,
+            judged = map["judged"] as? Boolean ?: false,
+            updatedAt = map["updatedAt"].asLong(0L)
+        )
+    }
+
+    private fun parsePlaylist(map: Map<String, Any>?): SyncPlaylist? {
+        if (map == null) return null
+        val id = map["id"] as? String ?: return null
+        val trackIds = (map["trackIds"] as? List<*>)?.mapNotNull { it.asLongOrNull() } ?: emptyList()
+        val tracks = (map["tracks"] as? List<*>)?.mapNotNull { raw ->
+            val t = raw as? Map<*, *> ?: return@mapNotNull null
+            SyncTrackMeta(
+                id = t["id"].asLong(0L),
+                title = t["title"] as? String ?: "",
+                artist = t["artist"] as? String ?: "",
+                album = t["album"] as? String ?: "",
+                durationMs = t["durationMs"].asLong(0L)
+            )
+        } ?: emptyList()
+        return SyncPlaylist(
+            id = id,
+            name = map["name"] as? String ?: "",
+            trackIds = trackIds,
+            tracks = tracks,
+            updatedAt = map["updatedAt"].asLong(0L),
+            deleted = map["deleted"] as? Boolean ?: false
+        )
+    }
+
+    private fun parseHistoryItem(map: Map<String, Any>?): ListeningHistoryItem? {
+        if (map == null) return null
+        val trackId = map["trackId"] as? String ?: return null
+        val playedAt = map["playedAt"].asLong(0L)
+        if (trackId.isBlank() || playedAt <= 0L) return null
+        return ListeningHistoryItem(
+            trackId = trackId,
+            title = map["title"] as? String ?: "",
+            artist = map["artist"] as? String ?: "",
+            source = map["source"] as? String ?: "",
+            playedAt = playedAt,
+            listenedMs = map["listenedMs"].asLong(0L)
+        )
+    }
+
+    private fun Any?.asLong(default: Long): Long = when (this) {
+        is Number -> toLong()
+        is String -> toLongOrNull() ?: default
+        else -> default
+    }
+
+    private fun Any?.asLongOrNull(): Long? = when (this) {
+        is Number -> toLong()
+        is String -> toLongOrNull()
+        else -> null
     }
 }
 
@@ -126,7 +309,7 @@ class LocalCloudSyncStore(
 
     override fun readLocal(): CloudSyncSnapshot {
         val favorites = favoritesManager.getSyncFavorites()
-        val playlists = playlistManager.getPlaylists().map { playlist ->
+        val activePlaylists = playlistManager.getPlaylists().map { playlist ->
             SyncPlaylist(
                 id = playlist.id,
                 name = playlist.name,
@@ -135,19 +318,28 @@ class LocalCloudSyncStore(
                 updatedAt = playlist.updatedAt
             )
         }
+        val tombstones = playlistManager.getDeletedPlaylistTombstones().map { (id, ts) ->
+            SyncPlaylist(id = id, name = "", updatedAt = ts, deleted = true)
+        }
+        // Normaliza duplicados activo/tombstone conservando metadatos de pistas.
+        val playlists = CloudSyncMerge.mergePlaylists(activePlaylists + tombstones, emptyList())
+
         val history = historyManager.getHistory()
-        val settingsUpdatedAt = maxOf(
-            settingsManager.getLModeUpdatedAt(),
-            settingsManager.getShinigamiEyesUpdatedAt(),
-            equalizerManager.getSyncUpdatedAt(),
-            playlistManager.getThemeAccentUpdatedAt()
-        )
+        val lModeTs = settingsManager.getLModeUpdatedAt()
+        val eyesTs = settingsManager.getShinigamiEyesUpdatedAt()
+        val eqTs = equalizerManager.getSyncUpdatedAt()
+        val themeTs = playlistManager.getThemeAccentUpdatedAt()
+        val settingsUpdatedAt = maxOf(lModeTs, eyesTs, eqTs, themeTs)
         val settings = SyncSettings(
             lMode = settingsManager.lModeEnabled,
             shinigamiEyes = settingsManager.shinigamiEyesPreference,
             eqPreset = equalizerManager.currentPresetIndexSafe(),
             theme = playlistManager.getThemeAccent(),
-            updatedAt = settingsUpdatedAt
+            updatedAt = settingsUpdatedAt,
+            lModeUpdatedAt = lModeTs,
+            shinigamiEyesUpdatedAt = eyesTs,
+            eqPresetUpdatedAt = eqTs,
+            themeUpdatedAt = themeTs
         )
         val latest = maxOf(
             favorites.maxOfOrNull { it.updatedAt } ?: 0L,
@@ -167,22 +359,24 @@ class LocalCloudSyncStore(
     override fun applyMerged(snapshot: CloudSyncSnapshot): CloudSyncSnapshot {
         CloudSyncEvents.suppressing {
             favoritesManager.applySyncedFavorites(snapshot.favorites)
-            playlistManager.replaceFromSync(
-                snapshot.playlists.map { playlist ->
-                    Playlist(
-                        id = playlist.id,
-                        name = playlist.name,
-                        songIds = playlist.trackIds,
-                        updatedAt = playlist.updatedAt
-                    )
-                }
-            )
+            val activePlaylists = snapshot.playlists.filterNot { it.deleted }.map { playlist ->
+                Playlist(
+                    id = playlist.id,
+                    name = playlist.name,
+                    songIds = playlist.trackIds,
+                    updatedAt = playlist.updatedAt
+                )
+            }
+            val tombstones = snapshot.playlists
+                .filter { it.deleted && it.id.isNotBlank() }
+                .associate { it.id to it.updatedAt }
+            playlistManager.replaceFromSync(activePlaylists, tombstones)
             historyManager.replaceFromSync(snapshot.history)
             snapshot.settings?.let { settings ->
-                settingsManager.setLModeFromSync(settings.lMode, settings.updatedAt)
-                settingsManager.setShinigamiEyesFromSync(settings.shinigamiEyes, settings.updatedAt)
-                equalizerManager.applyPresetFromSync(settings.eqPreset, settings.updatedAt)
-                playlistManager.setThemeAccentFromSync(settings.theme, settings.updatedAt)
+                settingsManager.setLModeFromSync(settings.lMode, settings.lModeUpdatedAt)
+                settingsManager.setShinigamiEyesFromSync(settings.shinigamiEyes, settings.shinigamiEyesUpdatedAt)
+                equalizerManager.applyPresetFromSync(settings.eqPreset, settings.eqPresetUpdatedAt)
+                playlistManager.setThemeAccentFromSync(settings.theme, settings.themeUpdatedAt)
             }
         }
         return readLocal()

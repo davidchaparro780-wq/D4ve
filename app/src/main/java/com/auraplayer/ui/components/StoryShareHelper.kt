@@ -156,8 +156,9 @@ object StoryShareHelper {
             }
             canvas.drawText("🎵 DaVE Player • Hi-Fi", width / 2f, height * 0.88f + 56f, badgeTextPaint)
 
-            // Save Bitmap to cache directory
-            val storyFile = File(context.cacheDir, "dave_story.png")
+            // Save Bitmap to cache directory (subcarpeta acotada por FileProvider)
+            val storyDir = File(context.cacheDir, "story_cards").apply { if (!exists()) mkdirs() }
+            val storyFile = File(storyDir, "dave_story.png")
             FileOutputStream(storyFile).use { fos ->
                 bitmap.compress(Bitmap.CompressFormat.PNG, 95, fos)
                 fos.flush()

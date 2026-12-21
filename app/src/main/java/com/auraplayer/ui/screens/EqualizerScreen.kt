@@ -133,7 +133,20 @@ fun EqualizerScreen(
     var selectedEqTab by remember { mutableIntStateOf(0) }
 
     val visManager = remember { RealtimeVisualizerManager.instance }
+    LaunchedEffect(Unit) { visManager.init(context) }
     val audioSessionId by visManager.sessionIdState.collectAsState()
+    var hasVisualizerPermission by remember {
+        mutableStateOf(RealtimeVisualizerManager.hasCapturePermission(context))
+    }
+    val visualizerPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasVisualizerPermission = RealtimeVisualizerManager.hasCapturePermission(context)
+        if (granted) {
+            visManager.init(context)
+            visManager.reattachCurrentSession()
+        }
+    }
     val reducedMotion = rememberReducedMotion()
     val inForeground = rememberIsAppInForeground()
     val visualizerActive = AudioEffectsGating.shouldRunVisualizer(
@@ -298,6 +311,39 @@ fun EqualizerScreen(
                     fontSize = 10.5.sp,
                     color = DeathNoteColors.Muted
                 )
+            }
+            if (!hasVisualizerPermission) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "// FFT real requiere permiso de micrófono (no graba audio).",
+                        fontFamily = DeathNoteBodyFamily,
+                        fontSize = 10.sp,
+                        color = DeathNoteColors.Muted,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    DeathNoteChamferButton(
+                        onClick = {
+                            visualizerPermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
+                        },
+                        active = true,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "ACTIVAR FFT",
+                            fontFamily = DeathNoteHudFamily,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            color = DeathNoteColors.Bone
+                        )
+                    }
+                }
             }
         }
         Spacer(modifier = Modifier.height(14.dp))

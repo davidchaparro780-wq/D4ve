@@ -1,6 +1,10 @@
 package com.auraplayer.data.repository
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -26,7 +30,9 @@ data class SyncPlaylist(
     val name: String,
     val trackIds: List<Long> = emptyList(),
     val tracks: List<SyncTrackMeta> = emptyList(),
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
+    /** Tombstone: la playlist fue borrada en updatedAt y no debe resucitar desde otro dispositivo. */
+    val deleted: Boolean = false
 )
 
 /** Evento de escucha por pista: fuente, momento y duración escuchada. */
@@ -45,7 +51,12 @@ data class SyncSettings(
     val shinigamiEyes: Boolean? = null,
     val eqPreset: Int = 0,
     val theme: String = "MYSTIC_OBSIDIAN",
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
+    // Timestamp independiente por ajuste: cambiar el tema no debe pisar L mode/EQ/ojos.
+    val lModeUpdatedAt: Long = updatedAt,
+    val shinigamiEyesUpdatedAt: Long = updatedAt,
+    val eqPresetUpdatedAt: Long = updatedAt,
+    val themeUpdatedAt: Long = updatedAt
 )
 
 /** Snapshot completo bajo users/{uid}. */
@@ -79,6 +90,7 @@ object CloudSyncJson {
                     put("id", pl.id)
                     put("name", pl.name)
                     put("updatedAt", pl.updatedAt)
+                    if (pl.deleted) put("deleted", true)
                     put("trackIds", JSONArray().apply { pl.trackIds.forEach { put(it) } })
                     put("tracks", JSONArray().apply {
                         pl.tracks.forEach { t ->
@@ -113,6 +125,10 @@ object CloudSyncJson {
                 put("eqPreset", s.eqPreset)
                 put("theme", s.theme)
                 put("updatedAt", s.updatedAt)
+                put("lModeUpdatedAt", s.lModeUpdatedAt)
+                put("shinigamiEyesUpdatedAt", s.shinigamiEyesUpdatedAt)
+                put("eqPresetUpdatedAt", s.eqPresetUpdatedAt)
+                put("themeUpdatedAt", s.themeUpdatedAt)
             })
         } ?: put("settings", JSONObject.NULL)
     }.toString()
@@ -166,7 +182,8 @@ object CloudSyncJson {
                                     name = o.optString("name", "Playlist"),
                                     trackIds = ids,
                                     tracks = tracks,
-                                    updatedAt = o.optLong("updatedAt", 0L)
+                                    updatedAt = o.optLong("updatedAt", 0L),
+                                    deleted = o.optBoolean("deleted", false)
                                 )
                             )
                         }
@@ -191,12 +208,17 @@ object CloudSyncJson {
                 }.orEmpty(),
                 settings = if (obj.isNull("settings")) null else obj.optJSONObject("settings")?.let { s ->
                     val eyes = if (s.has("shinigamiEyes") && !s.isNull("shinigamiEyes")) s.optBoolean("shinigamiEyes") else null
+                    val legacyUpdatedAt = s.optLong("updatedAt", 0L)
                     SyncSettings(
                         lMode = s.optBoolean("lMode", false),
                         shinigamiEyes = eyes,
                         eqPreset = s.optInt("eqPreset", 0),
                         theme = s.optString("theme", "MYSTIC_OBSIDIAN"),
-                        updatedAt = s.optLong("updatedAt", 0L)
+                        updatedAt = legacyUpdatedAt,
+                        lModeUpdatedAt = if (s.has("lModeUpdatedAt")) s.optLong("lModeUpdatedAt", legacyUpdatedAt) else legacyUpdatedAt,
+                        shinigamiEyesUpdatedAt = if (s.has("shinigamiEyesUpdatedAt")) s.optLong("shinigamiEyesUpdatedAt", legacyUpdatedAt) else legacyUpdatedAt,
+                        eqPresetUpdatedAt = if (s.has("eqPresetUpdatedAt")) s.optLong("eqPresetUpdatedAt", legacyUpdatedAt) else legacyUpdatedAt,
+                        themeUpdatedAt = if (s.has("themeUpdatedAt")) s.optLong("themeUpdatedAt", legacyUpdatedAt) else legacyUpdatedAt
                     )
                 },
                 updatedAt = obj.optLong("updatedAt", 0L)
@@ -240,9 +262,15 @@ object CloudSyncMerge {
             if (current == null) {
                 merged[incoming.trackId] = incoming
             } else {
+                val currentCleared = !current.favorite && !current.judged
+                val incomingCleared = !incoming.favorite && !incoming.judged
                 val winner = when {
                     incoming.updatedAt > current.updatedAt -> incoming
                     incoming.updatedAt < current.updatedAt -> current
+                    // Empate: un tombstone (sin favorito ni juicio) gana para no resucitar;
+                    // si ambos conservan algún flag, se unifican como antes.
+                    currentCleared -> current.copy(updatedAt = maxOf(current.updatedAt, incoming.updatedAt))
+                    incomingCleared -> incoming.copy(updatedAt = maxOf(current.updatedAt, incoming.updatedAt))
                     else -> current.copy(
                         favorite = current.favorite || incoming.favorite,
                         judged = current.judged || incoming.judged,
@@ -260,20 +288,52 @@ object CloudSyncMerge {
         (local + remote).forEach { incoming ->
             if (incoming.id.isBlank()) return@forEach
             val current = merged[incoming.id]
-            merged[incoming.id] = when {
-                current == null -> incoming
-                incoming.updatedAt > current.updatedAt -> incoming
-                incoming.updatedAt < current.updatedAt -> current
-                else -> {
-                    // Empate: conserva metadatos del más reciente y unifica pistas.
-                    val ids = (current.trackIds + incoming.trackIds).distinct()
-                    val metas = (current.tracks + incoming.tracks).distinctBy { it.id }
-                    current.copy(trackIds = ids, tracks = metas, updatedAt = current.updatedAt)
-                }
+            merged[incoming.id] = if (current == null) {
+                normalizePlaylist(incoming)
+            } else {
+                mergePlaylistEntry(current, incoming)
             }
         }
         return merged.values.sortedByDescending { it.updatedAt }
     }
+
+    private fun normalizePlaylist(playlist: SyncPlaylist): SyncPlaylist =
+        if (playlist.deleted) {
+            playlist.copy(name = "", trackIds = emptyList(), tracks = emptyList())
+        } else {
+            playlist.copy(tracks = playlist.tracks.distinctBy { it.id })
+        }
+
+    private fun mergePlaylistEntry(current: SyncPlaylist, incoming: SyncPlaylist): SyncPlaylist {
+        if (incoming.updatedAt > current.updatedAt) return normalizePlaylist(incoming)
+        if (incoming.updatedAt < current.updatedAt) return normalizePlaylist(current)
+        // Empate: un tombstone gana para que un borrado no resucite.
+        if (current.deleted != incoming.deleted) {
+            return normalizePlaylist(if (current.deleted) current else incoming)
+        }
+        if (current.deleted && incoming.deleted) {
+            return current.copy(updatedAt = maxOf(current.updatedAt, incoming.updatedAt))
+        }
+        // Empate entre playlists activas: unifica pistas conservando metadatos de ambos.
+        val ids = (current.trackIds + incoming.trackIds).distinct()
+        val metas = linkedMapOf<Long, SyncTrackMeta>()
+        current.tracks.forEach { metas[it.id] = it }
+        incoming.tracks.forEach { metas.putIfAbsent(it.id, it) }
+        return current.copy(
+            trackIds = ids,
+            tracks = ids.mapNotNull { metas[it] }.ifEmpty { metas.values.toList() },
+            updatedAt = current.updatedAt
+        )
+    }
+
+    /**
+     * Normaliza un snapshot para almacenarlo/restaurarlo por cuenta.
+     * Garantiza que ajustes ausentes vuelvan a valores por defecto en vez de heredar
+     * los de otra cuenta que usó el mismo dispositivo.
+     */
+    fun emptySnapshotForAccount(): CloudSyncSnapshot = CloudSyncSnapshot(
+        settings = SyncSettings(updatedAt = 0L)
+    )
 
     fun mergeHistory(local: List<ListeningHistoryItem>, remote: List<ListeningHistoryItem>): List<ListeningHistoryItem> {
         data class Key(val trackId: String, val playedAt: Long)
@@ -298,11 +358,45 @@ object CloudSyncMerge {
             .take(MAX_HISTORY)
     }
 
-    fun mergeSettings(local: SyncSettings?, remote: SyncSettings?): SyncSettings? = when {
-        local == null -> remote
-        remote == null -> local
-        remote.updatedAt > local.updatedAt -> remote
-        else -> local
+    fun mergeSettings(local: SyncSettings?, remote: SyncSettings?): SyncSettings? {
+        if (local == null) return remote
+        if (remote == null) return local
+        @Suppress("UNCHECKED_CAST")
+        fun <T> pick(localValue: T, localTs: Long, remoteValue: T, remoteTs: Long): Pair<T, Long> {
+            if (remoteTs > localTs) return remoteValue to remoteTs
+            if (localTs > remoteTs) return localValue to localTs
+            if (localValue == remoteValue) return localValue to localTs
+            // Empate real: desempate determinista e idempotente para que todos los
+            // dispositivos converjan al mismo valor y no se pisen mutuamente.
+            val winner: T = when {
+                localValue is Boolean && remoteValue is Boolean -> (localValue || remoteValue) as T
+                localValue is Int && remoteValue is Int -> maxOf(localValue, remoteValue) as T
+                localValue is Long && remoteValue is Long -> maxOf(localValue, remoteValue) as T
+                else -> {
+                    val l = localValue?.toString().orEmpty()
+                    val r = remoteValue?.toString().orEmpty()
+                    if (l >= r) localValue else remoteValue
+                }
+            }
+            return winner to localTs
+        }
+
+        val (lMode, lModeTs) = pick(local.lMode, local.lModeUpdatedAt, remote.lMode, remote.lModeUpdatedAt)
+        val (eyes, eyesTs) = pick(local.shinigamiEyes, local.shinigamiEyesUpdatedAt, remote.shinigamiEyes, remote.shinigamiEyesUpdatedAt)
+        val (eq, eqTs) = pick(local.eqPreset, local.eqPresetUpdatedAt, remote.eqPreset, remote.eqPresetUpdatedAt)
+        val (theme, themeTs) = pick(local.theme, local.themeUpdatedAt, remote.theme, remote.themeUpdatedAt)
+        val latest = maxOf(lModeTs, eyesTs, eqTs, themeTs)
+        return SyncSettings(
+            lMode = lMode,
+            shinigamiEyes = eyes,
+            eqPreset = eq,
+            theme = theme,
+            updatedAt = latest,
+            lModeUpdatedAt = lModeTs,
+            shinigamiEyesUpdatedAt = eyesTs,
+            eqPresetUpdatedAt = eqTs,
+            themeUpdatedAt = themeTs
+        )
     }
 }
 
@@ -353,6 +447,14 @@ sealed class CloudSyncResult {
 }
 
 /**
+ * Cerrojo compartido entre el sync y el cambio de cuenta local. Evita que un sync
+ * en vuelo aplique datos de la cuenta A después de que la interfaz cambió a la cuenta B.
+ */
+object CloudSyncGate {
+    internal val mutex = Mutex()
+}
+
+/**
  * Coordinador offline-first:
  * - Invitado: nunca toca la nube (solo almacenamiento local).
  * - Autenticado: pull → merge por timestamps → aplicar local → push.
@@ -367,12 +469,12 @@ class CloudSyncCoordinator(
             "Sincronización en la nube no disponible. Tus datos siguen guardados localmente."
     }
 
-    suspend fun sync(uid: String, isGuest: Boolean): CloudSyncResult {
+    suspend fun sync(uid: String, isGuest: Boolean): CloudSyncResult = CloudSyncGate.mutex.withLock {
         val localSnapshot = local.readLocal()
         if (isGuest || uid.isBlank()) {
-            return CloudSyncResult.GuestLocalOnly(localSnapshot)
+            return@withLock CloudSyncResult.GuestLocalOnly(localSnapshot)
         }
-        return try {
+        try {
             val remoteSnapshot = remote.pull(uid)
             val merged = if (remoteSnapshot == null) {
                 localSnapshot
@@ -380,9 +482,16 @@ class CloudSyncCoordinator(
                 CloudSyncMerge.merge(localSnapshot, remoteSnapshot)
             }
             val applied = local.applyMerged(merged)
-            val stamped = applied.copy(updatedAt = maxOf(applied.updatedAt, System.currentTimeMillis()))
-            remote.push(uid, stamped)
-            CloudSyncResult.Synced(stamped, pushed = true)
+            // No inflar updatedAt con el reloj local en cada sync ni reescribir si nada cambió.
+            val changed = remoteSnapshot == null || applied != remoteSnapshot
+            if (changed) {
+                // Si el usuario cambia de cuenta mientras se escribe, dejamos terminar la
+                // escritura de la cuenta anterior antes de soltar el cerrojo (evita carreras).
+                withContext(NonCancellable) {
+                    remote.push(uid, applied)
+                }
+            }
+            CloudSyncResult.Synced(applied, pushed = changed)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
