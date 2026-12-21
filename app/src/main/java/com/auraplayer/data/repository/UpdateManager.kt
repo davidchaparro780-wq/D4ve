@@ -109,6 +109,18 @@ internal fun oldUpdateFilesToDelete(files: List<File>, keepFiles: Set<File>): Li
     }
 }
 
+/**
+ * Elige el par APK + .tmp de la actualización más reciente (por última modificación)
+ * para conservarlo mientras se eliminan las versiones antiguas al estar al día.
+ */
+internal fun keepFilesForNewestUpdate(files: List<File>): Set<File> {
+    val candidates = oldUpdateFilesToDelete(files, emptySet())
+    val newest = candidates.maxByOrNull { it.lastModified() } ?: return emptySet()
+    val baseName = newest.name.removeSuffix(".tmp")
+    val parent = newest.parentFile
+    return setOf(File(parent, baseName), File(parent, "$baseName.tmp"))
+}
+
 internal data class ContentRangeInfo(val start: Long, val end: Long, val total: Long?)
 
 /** Parsea `Content-Range: bytes inicio-fin/total` (total puede ser `*`). */
@@ -349,6 +361,8 @@ class UpdateManager(private val context: Context) {
      * Consulta version.json (en D4ve o AuraPlayer) y como fallback la API de GitHub Releases.
      */
     suspend fun checkForUpdate(): UpdateInfo? = withContext(Dispatchers.IO) {
+        // Limpia versiones antiguas aunque la app ya esté al día, conservando la más reciente.
+        cleanupStaleUpdateApksKeepingLatest()
         val currentVersion = currentVersionName.removePrefix("v").trim()
 
         // 1. Consulta directa a version.json
@@ -498,6 +512,13 @@ class UpdateManager(private val context: Context) {
             AppLog.d(tag, "APK(s) de actualización antiguos eliminados: $deleted")
         }
         return deleted
+    }
+
+    /** Deja solo el APK (y su .tmp) de la actualización más reciente en Download. */
+    fun cleanupStaleUpdateApksKeepingLatest(): Int {
+        val dir = updateDownloadDir()
+        val files = dir.listFiles()?.toList().orEmpty()
+        return cleanupOldUpdateApks(keepFilesForNewestUpdate(files))
     }
 
     @Suppress("DEPRECATION")
