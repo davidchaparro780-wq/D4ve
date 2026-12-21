@@ -2,6 +2,7 @@ package com.auraplayer
 
 import com.auraplayer.data.repository.RELEASE_SIGNING_CERT_SHA256
 import com.auraplayer.data.repository.isTrustedUpdateApkSignature
+import com.auraplayer.data.repository.keepFilesForNewestUpdate
 import com.auraplayer.data.repository.oldUpdateFilesToDelete
 import com.auraplayer.data.repository.parseContentRange
 import org.junit.Assert.assertEquals
@@ -73,6 +74,40 @@ class UpdaterHardeningTest {
             )
 
             assertEquals(setOf(oldApk.name, oldTmp.name), toDelete.map { it.name }.toSet())
+            assertFalse(toDelete.any { it.name == unrelated.name })
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `newest update pair is kept while stale versions are removed`() {
+        val dir = File.createTempFile("dave-updates-", "").let { file ->
+            file.delete()
+            file.mkdirs()
+            file
+        }
+        try {
+            val oldApk = File(dir, "DaVE-update-v6.6.1.apk").apply {
+                writeText("old")
+                setLastModified(1_700_000_000_000L)
+            }
+            val newerApk = File(dir, "DaVE-update-v7.1.9.apk").apply {
+                writeText("new")
+                setLastModified(1_700_000_200_000L)
+            }
+            val newerTmp = File(dir, "DaVE-update-v7.1.9.apk.tmp").apply {
+                writeText("partial")
+                setLastModified(1_700_000_300_000L)
+            }
+            val unrelated = File(dir, "notes.txt").apply { writeText("x") }
+
+            val files = dir.listFiles()!!.toList()
+            val keep = keepFilesForNewestUpdate(files)
+            assertEquals(setOf(newerApk.name, newerTmp.name), keep.map { it.name }.toSet())
+
+            val toDelete = oldUpdateFilesToDelete(files, keep)
+            assertEquals(setOf(oldApk.name), toDelete.map { it.name }.toSet())
             assertFalse(toDelete.any { it.name == unrelated.name })
         } finally {
             dir.deleteRecursively()
