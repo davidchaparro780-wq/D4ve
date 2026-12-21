@@ -17,7 +17,7 @@ internal object FallbackCatalog {
             bitrateKbps = 320,
             license = "Top TikTok Viral",
             source = "TikTok Viral",
-            isDownloadable = true,
+            isDownloadable = false,
             realSourceName = "deezer-preview",
             isPreview = true,
             audioFormat = "mp3"
@@ -34,7 +34,7 @@ internal object FallbackCatalog {
             bitrateKbps = 320,
             license = "Top TikTok Viral",
             source = "TikTok Viral",
-            isDownloadable = true,
+            isDownloadable = false,
             realSourceName = "deezer-preview",
             isPreview = true,
             audioFormat = "mp3"
@@ -51,7 +51,7 @@ internal object FallbackCatalog {
             bitrateKbps = 320,
             license = "Top TikTok Viral",
             source = "TikTok Viral",
-            isDownloadable = true,
+            isDownloadable = false,
             realSourceName = "deezer-preview",
             isPreview = true,
             audioFormat = "mp3"
@@ -68,7 +68,7 @@ internal object FallbackCatalog {
             bitrateKbps = 320,
             license = "Top TikTok Viral",
             source = "TikTok Viral",
-            isDownloadable = true,
+            isDownloadable = false,
             realSourceName = "deezer-preview",
             isPreview = true,
             audioFormat = "mp3"
@@ -85,7 +85,7 @@ internal object FallbackCatalog {
             bitrateKbps = 320,
             license = "Top TikTok Viral",
             source = "TikTok Viral",
-            isDownloadable = true,
+            isDownloadable = false,
             realSourceName = "deezer-preview",
             isPreview = true,
             audioFormat = "mp3"
@@ -102,7 +102,7 @@ internal object FallbackCatalog {
             bitrateKbps = 320,
             license = "Top TikTok Viral",
             source = "TikTok Viral",
-            isDownloadable = true,
+            isDownloadable = false,
             realSourceName = "deezer-preview",
             isPreview = true,
             audioFormat = "mp3"
@@ -119,7 +119,7 @@ internal object FallbackCatalog {
             bitrateKbps = 320,
             license = "Top TikTok Viral",
             source = "TikTok Viral",
-            isDownloadable = true,
+            isDownloadable = false,
             realSourceName = "deezer-preview",
             isPreview = true,
             audioFormat = "mp3"
@@ -136,7 +136,7 @@ internal object FallbackCatalog {
             bitrateKbps = 320,
             license = "Top TikTok Viral",
             source = "TikTok Viral",
-            isDownloadable = true,
+            isDownloadable = false,
             realSourceName = "deezer-preview",
             isPreview = true,
             audioFormat = "mp3"
@@ -153,7 +153,7 @@ internal object FallbackCatalog {
             bitrateKbps = 320,
             license = "Top TikTok Viral",
             source = "TikTok Viral",
-            isDownloadable = true,
+            isDownloadable = false,
             realSourceName = "deezer-preview",
             isPreview = true,
             audioFormat = "mp3"
@@ -170,7 +170,7 @@ internal object FallbackCatalog {
             bitrateKbps = 320,
             license = "Top TikTok Viral",
             source = "TikTok Viral",
-            isDownloadable = true,
+            isDownloadable = false,
             realSourceName = "deezer-preview",
             isPreview = true,
             audioFormat = "mp3"

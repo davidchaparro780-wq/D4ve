@@ -43,7 +43,7 @@ internal class DownloadFallbackResolver(
         if (SourceChainConfig.isEnabled("Jamendo") && !SourceChainConfig.isInCooldown("Jamendo")) {
             try {
                 val jamendoTrack = jamendoProvider(artist, title)
-                if (jamendoTrack != null && jamendoTrack.isDownloadable && jamendoTrack.audioUrl.isNotBlank()) {
+                if (jamendoTrack != null && jamendoTrack.effectiveDownloadable && jamendoTrack.audioUrl.isNotBlank()) {
                     AppLog.d(tag, "Alternativa Jamendo encontrada")
                     SourceChainConfig.recordSourceUsed("Jamendo")
                     return FallbackAudio(url = jamendoTrack.audioUrl, source = "Jamendo")
@@ -59,7 +59,7 @@ internal class DownloadFallbackResolver(
         if (SourceChainConfig.isEnabled("ccMixter") && !SourceChainConfig.isInCooldown("ccMixter")) {
             try {
                 val ccTrack = ccMixterProvider(artist, title)
-                if (ccTrack != null && ccTrack.isDownloadable && ccTrack.audioUrl.isNotBlank()) {
+                if (ccTrack != null && ccTrack.effectiveDownloadable && ccTrack.audioUrl.isNotBlank()) {
                     AppLog.d(tag, "Alternativa ccMixter encontrada")
                     SourceChainConfig.recordSourceUsed("ccMixter")
                     return FallbackAudio(url = ccTrack.audioUrl, source = "ccMixter")

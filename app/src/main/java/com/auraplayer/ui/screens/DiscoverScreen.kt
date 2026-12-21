@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
@@ -103,6 +104,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -111,6 +113,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.auraplayer.R
 import com.auraplayer.audio.AuraHaptic
 import com.auraplayer.data.model.OnlineTrack
 import com.auraplayer.data.repository.CuadernoRegla
@@ -230,6 +233,7 @@ fun DiscoverScreen(
     }
 
     val downloadStates by downloadEngine.downloadStates.collectAsState()
+    val soulseekUnread by com.auraplayer.data.repository.SoulseekHub.unread.collectAsState()
 
     val sourceAllLabel = androidx.compose.ui.res.stringResource(com.auraplayer.R.string.discover_source_all)
     val sourceYouTubeLabel = androidx.compose.ui.res.stringResource(com.auraplayer.R.string.discover_source_youtube)
@@ -345,515 +349,359 @@ fun DiscoverScreen(
         modifier = modifier.fillMaxSize(),
         color = DeathNoteColors.Void
     ) {
-        Box(modifier = Modifier.fillMaxSize().background(DeathNoteColors.Void)) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                // -----------------------------------------------------------------
-                // Cabecera HUD compacta + búsqueda (acción primaria arriba)
-                // -----------------------------------------------------------------
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(DeathNoteColors.Void)
-                        .padding(horizontal = 14.dp)
+        // Flujo vertical único: cabecera -> búsqueda -> fuentes -> contenido con weight(1f).
+        // Nada se apila en un Box sobre la cabecera (causa del solapamiento en v7.4.1).
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(DeathNoteColors.Void)
+        ) {
+            // -----------------------------------------------------------------
+            // 1) Cabecera HUD compacta (título a la izquierda, acciones a la derecha)
+            // -----------------------------------------------------------------
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(ChamferShape(6.dp))
-                                    .background(DeathNoteColors.Panel)
-                                    .border(1.dp, accent.copy(alpha = 0.75f), ChamferShape(6.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.CloudDownload,
-                                    contentDescription = null,
-                                    tint = accent,
-                                    modifier = Modifier.size(17.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(9.dp))
-                            Column {
-                                Text(
-                                    text = androidx.compose.ui.res.stringResource(com.auraplayer.R.string.discover_title).uppercase(),
-                                    fontFamily = DeathNoteHudFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DeathNoteColors.Bone,
-                                    fontSize = 13.sp,
-                                    letterSpacing = 1.0.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = androidx.compose.ui.res.stringResource(com.auraplayer.R.string.discover_subtitle).uppercase(),
-                                    fontFamily = DeathNoteHudFamily,
-                                    fontSize = 8.5.sp,
-                                    letterSpacing = 0.7.sp,
-                                    color = DeathNoteColors.Muted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.width(8.dp))
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            val redesShape = ChamferShape(6.dp)
-                            Box(
-                                modifier = Modifier
-                                    .clip(redesShape)
-                                    .background(DeathNoteColors.Panel)
-                                    .border(1.dp, DeathNoteColors.BloodRed.copy(alpha = 0.7f), redesShape)
-                                    .clickable {
-                                        AuraHaptic.click(view)
-                                        showSocialDownloaderSheet = true
-                                    }
-                                    .padding(horizontal = 9.dp, vertical = 6.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = androidx.compose.ui.res.stringResource(com.auraplayer.R.string.discover_social).uppercase(),
-                                    fontFamily = DeathNoteHudFamily,
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp,
-                                    color = DeathNoteColors.Bone
-                                )
-                            }
-
-                            val is320 = downloadQuality == "320"
-                            val qAccent = if (is320) accent else DeathNoteColors.Muted
-                            val qShape = ChamferShape(6.dp)
-                            Box(
-                                modifier = Modifier
-                                    .clip(qShape)
-                                    .background(DeathNoteColors.Panel)
-                                    .border(1.dp, qAccent.copy(alpha = 0.7f), qShape)
-                                    .clickable {
-                                        AuraHaptic.tick(view)
-                                        val next = if (is320) "160" else "320"
-                                        downloadQuality = next
-                                        appPrefs.edit().putString("download_quality", next).apply()
-                                        Toast.makeText(
-                                            context,
-                                            if (next == "320") "Calidad: 320 kbps" else "Calidad: 160 kbps",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = if (is320) "320K" else "160K",
-                                    fontFamily = DeathNoteHudFamily,
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.6.sp,
-                                    color = qAccent
-                                )
-                            }
-                        }
-                    }
-
-                    // Aviso de pausa de YouTube (cooldown compartido con SourceChainConfig)
-                    if (youtubeRemainingMs > 0L) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        val totalSec = (youtubeRemainingMs + 999L) / 1000L
-                        val timeText = String.format(java.util.Locale.US, "%02d:%02d", totalSec / 60L, totalSec % 60L)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(ChamferShape(6.dp))
-                                .background(DeathNoteColors.Panel)
-                                .border(1.dp, DeathNoteColors.BloodRed.copy(alpha = 0.45f), ChamferShape(6.dp))
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Info,
-                                contentDescription = null,
-                                tint = DeathNoteColors.BloodRed,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(7.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "YOUTUBE EN PAUSA // FUENTES ABIERTAS",
-                                    fontFamily = DeathNoteHudFamily,
-                                    color = DeathNoteColors.Bone,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.6.sp
-                                )
-                                Text(
-                                    text = "Audius, Archive, Jamendo, ccMixter y Deezer · vuelve en $timeText",
-                                    fontFamily = DeathNoteBodyFamily,
-                                    color = DeathNoteColors.Muted,
-                                    fontSize = 9.5.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Barra de búsqueda HUD (acción primaria cerca del inicio)
-                    val searchShape = ChamferShape(8.dp)
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(46.dp)
-                            .clip(searchShape)
+                            .size(32.dp)
+                            .clip(ChamferShape(6.dp))
                             .background(DeathNoteColors.Panel)
-                            .border(1.dp, accent.copy(alpha = 0.55f), searchShape),
-                        contentAlignment = Alignment.CenterStart
+                            .border(1.dp, DeathNoteColors.PanelBorder, ChamferShape(6.dp)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            placeholder = {
-                                Text(
-                                    androidx.compose.ui.res.stringResource(com.auraplayer.R.string.discover_search_hint),
-                                    color = DeathNoteColors.Muted,
-                                    fontSize = 12.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            leadingIcon = {
-                                IconButton(onClick = {
-                                    AuraHaptic.click(view)
-                                    executeSearch()
-                                }) {
-                                    Icon(
-                                        imageVector = Icons.Default.Search,
-                                        contentDescription = "Buscar",
-                                        tint = accent,
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
-                            },
-                            trailingIcon = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (searchQuery.isNotEmpty()) {
-                                        IconButton(onClick = {
-                                            AuraHaptic.click(view)
-                                            searchQuery = ""
-                                            scope.launch {
-                                                searchError = null
-                                                isLoading = true
-                                                trackList = searchService.getTrending(selectedGenre, selectedSource)
-                                                isLoading = false
-                                            }
-                                        }) {
-                                            Icon(
-                                                imageVector = Icons.Default.Clear,
-                                                contentDescription = "Limpiar",
-                                                tint = DeathNoteColors.Muted,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    } else {
-                                        IconButton(onClick = {
-                                            AuraHaptic.click(view)
-                                            val clip = context.getSafeClipboardText()
-                                            if (!clip.isNullOrBlank()) {
-                                                searchQuery = clip
-                                                executeSearch()
-                                            } else {
-                                                Toast.makeText(context, "Portapapeles vacío", Toast.LENGTH_SHORT).show()
-                                            }
-                                        }) {
-                                            Icon(
-                                                imageVector = Icons.Default.ContentPaste,
-                                                contentDescription = "Pegar enlace",
-                                                tint = accent,
-                                                modifier = Modifier.size(19.dp)
-                                            )
-                                        }
-                                    }
-
-                                    val activeDownloadCount = downloadStates.values.count { status ->
-                                        status !is DownloadStatus.Completed && status !is DownloadStatus.Idle
-                                    }
-                                    IconButton(onClick = {
-                                        AuraHaptic.click(view)
-                                        onOpenDownloads()
-                                    }) {
-                                        Box {
-                                            Icon(
-                                                imageVector = Icons.Default.Download,
-                                                contentDescription = "Descargas",
-                                                tint = accent,
-                                                modifier = Modifier.size(19.dp)
-                                            )
-                                            if (activeDownloadCount > 0) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(15.dp)
-                                                        .clip(CircleShape)
-                                                        .background(DeathNoteColors.BloodRed)
-                                                        .align(Alignment.TopEnd),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Text(
-                                                        text = if (activeDownloadCount > 9) "9+" else "$activeDownloadCount",
-                                                        color = DeathNoteColors.Bone,
-                                                        fontSize = 8.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        maxLines = 1
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            },
-                            singleLine = true,
-                            shape = searchShape,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = Color.Transparent,
-                                unfocusedBorderColor = Color.Transparent,
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent,
-                                focusedTextColor = DeathNoteColors.Bone,
-                                unfocusedTextColor = DeathNoteColors.Bone,
-                                cursorColor = accent
-                            ),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = {
-                                AuraHaptic.click(view)
-                                executeSearch()
-                            })
+                        Icon(
+                            imageVector = Icons.Default.CloudDownload,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(17.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
-
-                // -----------------------------------------------------------------
-                // Filtros limpios: géneros LazyRow + fuentes LazyRow + Shinigami Eyes
-                // -----------------------------------------------------------------
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    items(genres, key = { it.first }) { (key, label) ->
-                        val isSelected = selectedGenre == key
-                        val chipShape = ChamferShape(5.dp)
-                        Box(
-                            modifier = Modifier
-                                .clip(chipShape)
-                                .background(if (isSelected) accent.copy(alpha = 0.16f) else DeathNoteColors.Panel)
-                                .border(
-                                    1.dp,
-                                    if (isSelected) accent.copy(alpha = 0.85f) else DeathNoteColors.PanelBorder,
-                                    chipShape
-                                )
-                                .clickable {
-                                    AuraHaptic.tick(view)
-                                    selectedGenre = key
-                                    if (searchQuery.isNotBlank()) {
-                                        searchQuery = ""
-                                    }
-                                }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                fontFamily = DeathNoteHudFamily,
-                                fontSize = 10.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                letterSpacing = 0.5.sp,
-                                color = if (isSelected) DeathNoteColors.Bone else DeathNoteColors.Muted
-                            )
-                        }
+                    Spacer(modifier = Modifier.width(9.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.discover_title).uppercase(),
+                            fontFamily = DeathNoteHudFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = DeathNoteColors.Bone,
+                            fontSize = 13.sp,
+                            letterSpacing = 0.9.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = stringResource(R.string.discover_subtitle).uppercase(),
+                            fontFamily = DeathNoteHudFamily,
+                            fontSize = 8.5.sp,
+                            letterSpacing = 0.5.sp,
+                            color = DeathNoteColors.Muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
-
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    items(sourceFilters, key = { it.first }) { (sourceKey, sourceLabel) ->
-                        val isSelected = selectedSource == sourceKey
-                        val chipShape = ChamferShape(5.dp)
-                        Box(
-                            modifier = Modifier
-                                .clip(chipShape)
-                                .background(if (isSelected) accent.copy(alpha = 0.16f) else DeathNoteColors.Panel)
-                                .border(
-                                    1.dp,
-                                    if (isSelected) accent.copy(alpha = 0.85f) else DeathNoteColors.PanelBorder,
-                                    chipShape
-                                )
-                                .clickable {
-                                    AuraHaptic.tick(view)
-                                    selectedSource = sourceKey
-                                    if (searchQuery.isNotBlank() && sourceKey != "Local") {
-                                        executeSearch()
-                                    }
-                                }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = sourceLabel,
-                                fontFamily = DeathNoteHudFamily,
-                                fontSize = 10.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                letterSpacing = 0.4.sp,
-                                color = if (isSelected) DeathNoteColors.Bone else DeathNoteColors.Muted
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.width(8.dp))
 
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    ShinigamiEyesToggle(
-                        enabled = shinigamiEyesEnabled,
-                        lMode = lMode,
-                        onToggle = {
-                            AuraHaptic.click(view)
-                            dnSettings.setShinigamiEyes(!shinigamiEyesEnabled)
-                        }
-                    )
-                    Spacer(modifier = Modifier.weight(1f))
-                    val unread by com.auraplayer.data.repository.SoulseekHub.unread.collectAsState()
-                    if (selectedSource == "Soulseek" || unread > 0) {
-                        val hubShape = ChamferShape(5.dp)
-                        Box(
-                            modifier = Modifier
-                                .clip(hubShape)
-                                .background(DeathNoteColors.Panel)
-                                .border(1.dp, DeathNoteColors.ColdTeal.copy(alpha = 0.6f), hubShape)
-                                .clickable {
-                                    AuraHaptic.click(view)
-                                    showSoulseekHub = true
-                                }
-                                .padding(horizontal = 8.dp, vertical = 5.dp)
-                        ) {
-                            Text(
-                                text = if (unread > 0) "COLA ($unread)" else "COLA",
-                                fontFamily = DeathNoteHudFamily,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.5.sp,
-                                color = DeathNoteColors.ColdTeal
-                            )
-                        }
-                        val cfgShape = ChamferShape(5.dp)
-                        Box(
-                            modifier = Modifier
-                                .clip(cfgShape)
-                                .background(DeathNoteColors.Panel)
-                                .border(1.dp, DeathNoteColors.PanelBorder, cfgShape)
-                                .clickable {
-                                    AuraHaptic.click(view)
-                                    showSoulseekConfig = true
-                                }
-                                .padding(horizontal = 8.dp, vertical = 5.dp)
-                        ) {
-                            Text(
-                                text = "CFG",
-                                fontFamily = DeathNoteHudFamily,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.5.sp,
-                                color = DeathNoteColors.Bone
-                            )
-                        }
-                    }
-                }
-
-                if (searchQuery.isBlank() && searchHistory.historyList.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    val redesShape = ChamferShape(6.dp)
+                    Box(
+                        modifier = Modifier
+                            .clip(redesShape)
+                            .background(DeathNoteColors.Panel)
+                            .border(1.dp, DeathNoteColors.PanelBorder, redesShape)
+                            .clickable {
+                                AuraHaptic.click(view)
+                                showSocialDownloaderSheet = true
+                            }
+                            .padding(horizontal = 9.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        items(searchHistory.historyList, key = { "hist_$it" }) { q ->
-                            val histShape = ChamferShape(5.dp)
-                            Box(
-                                modifier = Modifier
-                                    .clip(histShape)
-                                    .background(DeathNoteColors.Panel)
-                                    .border(1.dp, DeathNoteColors.PanelBorder, histShape)
-                                    .clickable {
-                                        AuraHaptic.tick(view)
-                                        searchQuery = q
-                                        executeSearch()
-                                    }
-                                    .padding(horizontal = 9.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = q,
-                                    fontFamily = DeathNoteBodyFamily,
-                                    fontSize = 10.5.sp,
-                                    color = DeathNoteColors.Bone.copy(alpha = 0.82f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                        Text(
+                            text = stringResource(R.string.discover_social).uppercase(),
+                            fontFamily = DeathNoteHudFamily,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.7.sp,
+                            color = DeathNoteColors.Bone
+                        )
+                    }
+
+                    val is320 = downloadQuality == "320"
+                    val qAccent = if (is320) accent else DeathNoteColors.Muted
+                    val qShape = ChamferShape(6.dp)
+                    Box(
+                        modifier = Modifier
+                            .clip(qShape)
+                            .background(DeathNoteColors.Panel)
+                            .border(1.dp, if (is320) accent.copy(alpha = 0.65f) else DeathNoteColors.PanelBorder, qShape)
+                            .clickable {
+                                AuraHaptic.tick(view)
+                                val next = if (is320) "160" else "320"
+                                downloadQuality = next
+                                appPrefs.edit().putString("download_quality", next).apply()
+                                Toast.makeText(
+                                    context,
+                                    if (next == "320") "Calidad: 320 kbps" else "Calidad: 160 kbps",
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
-                        }
-                        item(key = "clear_hist_btn") {
-                            val clearShape = ChamferShape(5.dp)
-                            Box(
-                                modifier = Modifier
-                                    .clip(clearShape)
-                                    .background(DeathNoteColors.Panel)
-                                    .border(1.dp, DeathNoteColors.PanelBorder, clearShape)
-                                    .clickable {
-                                        AuraHaptic.click(view)
-                                        searchHistory.clear()
-                                    }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = "✕",
-                                    fontSize = 10.sp,
-                                    color = DeathNoteColors.Muted
-                                )
-                            }
-                        }
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (is320) "320K" else "160K",
+                            fontFamily = DeathNoteHudFamily,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp,
+                            color = qAccent
+                        )
                     }
                 }
             }
 
+            // Aviso de pausa de YouTube (cooldown compartido con SourceChainConfig)
+            if (youtubeRemainingMs > 0L) {
+                val totalSec = (youtubeRemainingMs + 999L) / 1000L
+                val timeText = String.format(java.util.Locale.US, "%02d:%02d", totalSec / 60L, totalSec % 60L)
+                val bannerShape = ChamferShape(6.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp)
+                        .clip(bannerShape)
+                        .background(DeathNoteColors.Panel)
+                        .border(1.dp, DeathNoteColors.PanelBorder, bannerShape)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = null,
+                        tint = DeathNoteColors.ColdTeal,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(7.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "YOUTUBE EN PAUSA // FUENTES ABIERTAS",
+                            fontFamily = DeathNoteHudFamily,
+                            color = DeathNoteColors.Bone,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Audius, Archive, Jamendo, ccMixter y Deezer · vuelve en $timeText",
+                            fontFamily = DeathNoteBodyFamily,
+                            color = DeathNoteColors.Muted,
+                            fontSize = 9.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+
             // -----------------------------------------------------------------
-            // Contenido principal: Local / Carga / Error / Vacío / Tendencias
+            // 2) Barra de búsqueda HUD (acción primaria cerca del inicio)
+            // -----------------------------------------------------------------
+            val searchShape = ChamferShape(8.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp)
+                    .height(46.dp)
+                    .clip(searchShape)
+                    .background(DeathNoteColors.Panel)
+                    .border(1.dp, DeathNoteColors.PanelBorder, searchShape),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = {
+                        Text(
+                            stringResource(R.string.discover_search_hint),
+                            color = DeathNoteColors.Muted,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    leadingIcon = {
+                        IconButton(onClick = {
+                            AuraHaptic.click(view)
+                            executeSearch()
+                        }) {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = "Buscar",
+                                tint = accent,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    },
+                    trailingIcon = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = {
+                                    AuraHaptic.click(view)
+                                    searchQuery = ""
+                                    scope.launch {
+                                        searchError = null
+                                        isLoading = true
+                                        trackList = searchService.getTrending(selectedGenre, selectedSource)
+                                        isLoading = false
+                                    }
+                                }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Clear,
+                                        contentDescription = "Limpiar",
+                                        tint = DeathNoteColors.Muted,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            } else {
+                                IconButton(onClick = {
+                                    AuraHaptic.click(view)
+                                    val clip = context.getSafeClipboardText()
+                                    if (!clip.isNullOrBlank()) {
+                                        searchQuery = clip
+                                        executeSearch()
+                                    } else {
+                                        Toast.makeText(context, "Portapapeles vacío", Toast.LENGTH_SHORT).show()
+                                    }
+                                }) {
+                                    Icon(
+                                        imageVector = Icons.Default.ContentPaste,
+                                        contentDescription = "Pegar enlace",
+                                        tint = accent,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                            }
+
+                            val activeDownloadCount = downloadStates.values.count { status ->
+                                status !is DownloadStatus.Completed && status !is DownloadStatus.Idle
+                            }
+                            IconButton(onClick = {
+                                AuraHaptic.click(view)
+                                onOpenDownloads()
+                            }) {
+                                Box {
+                                    Icon(
+                                        imageVector = Icons.Default.Download,
+                                        contentDescription = "Descargas",
+                                        tint = accent,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                    if (activeDownloadCount > 0) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(15.dp)
+                                                .clip(CircleShape)
+                                                .background(DeathNoteColors.BloodRed)
+                                                .align(Alignment.TopEnd),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = if (activeDownloadCount > 9) "9+" else "$activeDownloadCount",
+                                                color = DeathNoteColors.Bone,
+                                                fontSize = 8.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = searchShape,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        focusedTextColor = DeathNoteColors.Bone,
+                        unfocusedTextColor = DeathNoteColors.Bone,
+                        cursorColor = accent
+                    ),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = {
+                        AuraHaptic.click(view)
+                        executeSearch()
+                    })
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // -----------------------------------------------------------------
+            // 3) Chips de fuentes (LazyRow con padding simétrico, sin corte inicial)
+            // -----------------------------------------------------------------
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items(sourceFilters, key = { it.first }) { (sourceKey, sourceLabel) ->
+                    val isSelected = selectedSource == sourceKey
+                    val chipShape = ChamferShape(5.dp)
+                    Box(
+                        modifier = Modifier
+                            .clip(chipShape)
+                            .background(if (isSelected) accent.copy(alpha = 0.14f) else DeathNoteColors.Panel)
+                            .border(
+                                1.dp,
+                                if (isSelected) accent.copy(alpha = 0.80f) else DeathNoteColors.PanelBorder,
+                                chipShape
+                            )
+                            .clickable {
+                                AuraHaptic.tick(view)
+                                selectedSource = sourceKey
+                                if (searchQuery.isNotBlank() && sourceKey != "Local") {
+                                    executeSearch()
+                                }
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = sourceLabel,
+                            fontFamily = DeathNoteHudFamily,
+                            fontSize = 10.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            letterSpacing = 0.4.sp,
+                            color = if (isSelected) DeathNoteColors.Bone else DeathNoteColors.Muted
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // -----------------------------------------------------------------
+            // 4) Contenido principal: ocupa el espacio restante con weight(1f)
             // -----------------------------------------------------------------
             if (selectedSource == "Local") {
                 val localQuery = searchQuery.trim()
@@ -863,9 +711,9 @@ fun DiscoverScreen(
                         song.album.contains(localQuery, ignoreCase = true)
                 }
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 130.dp, top = 6.dp)
+                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 24.dp, top = 2.dp)
                 ) {
                     item(key = "local_header") {
                         Text(
@@ -931,9 +779,9 @@ fun DiscoverScreen(
                 }
             } else if (isLoading) {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 130.dp, top = 6.dp)
+                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 24.dp, top = 6.dp)
                 ) {
                     item {
                         Text(
@@ -960,14 +808,17 @@ fun DiscoverScreen(
                 }
             } else if (trackList.isEmpty() && searchError != null) {
                 val errorMessage = searchError ?: ""
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 24.dp)
                             .clip(ChamferShape(10.dp))
                             .background(DeathNoteColors.Panel)
-                            .border(1.dp, DeathNoteColors.BloodRed.copy(alpha = 0.55f), ChamferShape(10.dp))
+                            .border(1.dp, DeathNoteColors.PanelBorder, ChamferShape(10.dp))
                             .padding(horizontal = 20.dp, vertical = 22.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -1011,7 +862,10 @@ fun DiscoverScreen(
                     }
                 }
             } else if (trackList.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1068,26 +922,124 @@ fun DiscoverScreen(
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 130.dp, top = 4.dp)
+                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 24.dp)
                 ) {
+                    if (searchQuery.isBlank() && searchHistory.historyList.isNotEmpty()) {
+                        item(key = "search_history") {
+                            LazyRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                contentPadding = PaddingValues(horizontal = 0.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                items(searchHistory.historyList, key = { "hist_$it" }) { q ->
+                                    val histShape = ChamferShape(5.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(histShape)
+                                            .background(DeathNoteColors.Panel)
+                                            .border(1.dp, DeathNoteColors.PanelBorder, histShape)
+                                            .clickable {
+                                                AuraHaptic.tick(view)
+                                                searchQuery = q
+                                                executeSearch()
+                                            }
+                                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = q,
+                                            fontFamily = DeathNoteBodyFamily,
+                                            fontSize = 10.5.sp,
+                                            color = DeathNoteColors.Bone.copy(alpha = 0.82f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                item(key = "clear_hist_btn") {
+                                    val clearShape = ChamferShape(5.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(clearShape)
+                                            .background(DeathNoteColors.Panel)
+                                            .border(1.dp, DeathNoteColors.PanelBorder, clearShape)
+                                            .clickable {
+                                                AuraHaptic.click(view)
+                                                searchHistory.clear()
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = "✕",
+                                            fontSize = 10.sp,
+                                            color = DeathNoteColors.Muted
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     if (searchQuery.isBlank()) {
+                        item(key = "genre_filters") {
+                            LazyRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                contentPadding = PaddingValues(horizontal = 0.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                items(genres, key = { it.first }) { (key, label) ->
+                                    val isSelected = selectedGenre == key
+                                    val chipShape = ChamferShape(5.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(chipShape)
+                                            .background(if (isSelected) accent.copy(alpha = 0.14f) else DeathNoteColors.Panel)
+                                            .border(
+                                                1.dp,
+                                                if (isSelected) accent.copy(alpha = 0.80f) else DeathNoteColors.PanelBorder,
+                                                chipShape
+                                            )
+                                            .clickable {
+                                                AuraHaptic.tick(view)
+                                                selectedGenre = key
+                                                if (searchQuery.isNotBlank()) {
+                                                    searchQuery = ""
+                                                }
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            fontFamily = DeathNoteHudFamily,
+                                            fontSize = 10.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            letterSpacing = 0.4.sp,
+                                            color = if (isSelected) DeathNoteColors.Bone else DeathNoteColors.Muted
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         item(key = "bento_categories_hub") {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 2.dp)
+                                    .padding(top = 2.dp)
                             ) {
                                 Text(
                                     text = DiscoverHudLogic.CATEGORIES_TITLE,
                                     fontFamily = DeathNoteHudFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 10.sp,
-                                    letterSpacing = 1.2.sp,
+                                    letterSpacing = 1.1.sp,
                                     color = accent
                                 )
-                                Spacer(modifier = Modifier.height(8.dp))
+                                Spacer(modifier = Modifier.height(6.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1096,7 +1048,7 @@ fun DiscoverScreen(
                                         title = "TOP TIKTOK",
                                         subtitle = "Audios virales",
                                         accent = accent,
-                                        modifier = Modifier.weight(1.2f).height(68.dp),
+                                        modifier = Modifier.weight(1.2f).height(58.dp),
                                         onClick = {
                                             AuraHaptic.click(view)
                                             selectedGenre = "TikTok"
@@ -1106,14 +1058,14 @@ fun DiscoverScreen(
                                         title = "URBANO & FLOW",
                                         subtitle = "Trap & Reggaetón",
                                         accent = DeathNoteColors.BloodRed,
-                                        modifier = Modifier.weight(1f).height(68.dp),
+                                        modifier = Modifier.weight(1f).height(58.dp),
                                         onClick = {
                                             AuraHaptic.click(view)
                                             selectedGenre = "Reggaeton"
                                         }
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(8.dp))
+                                Spacer(modifier = Modifier.height(6.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1122,7 +1074,7 @@ fun DiscoverScreen(
                                         title = "LO-FI CHILL",
                                         subtitle = "Relax y concentración",
                                         accent = DeathNoteColors.ColdTeal,
-                                        modifier = Modifier.weight(1f).height(64.dp),
+                                        modifier = Modifier.weight(1f).height(58.dp),
                                         onClick = {
                                             AuraHaptic.click(view)
                                             selectedGenre = "Lofi"
@@ -1132,7 +1084,7 @@ fun DiscoverScreen(
                                         title = "EDM & HI-FI",
                                         subtitle = "Electrónica 320 kbps",
                                         accent = accent,
-                                        modifier = Modifier.weight(1f).height(64.dp),
+                                        modifier = Modifier.weight(1f).height(58.dp),
                                         onClick = {
                                             AuraHaptic.click(view)
                                             selectedGenre = "Electronic"
@@ -1143,13 +1095,75 @@ fun DiscoverScreen(
                         }
                     }
 
+                    item(key = "shinigami_row") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ShinigamiEyesToggle(
+                                enabled = shinigamiEyesEnabled,
+                                lMode = lMode,
+                                onToggle = {
+                                    AuraHaptic.click(view)
+                                    dnSettings.setShinigamiEyes(!shinigamiEyesEnabled)
+                                }
+                            )
+                            Spacer(modifier = Modifier.weight(1f))
+                            if (selectedSource == "Soulseek" || soulseekUnread > 0) {
+                                val hubShape = ChamferShape(5.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .clip(hubShape)
+                                        .background(DeathNoteColors.Panel)
+                                        .border(1.dp, DeathNoteColors.ColdTeal.copy(alpha = 0.55f), hubShape)
+                                        .clickable {
+                                            AuraHaptic.click(view)
+                                            showSoulseekHub = true
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                                ) {
+                                    Text(
+                                        text = if (soulseekUnread > 0) "COLA ($soulseekUnread)" else "COLA",
+                                        fontFamily = DeathNoteHudFamily,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.5.sp,
+                                        color = DeathNoteColors.ColdTeal
+                                    )
+                                }
+                                val cfgShape = ChamferShape(5.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .clip(cfgShape)
+                                        .background(DeathNoteColors.Panel)
+                                        .border(1.dp, DeathNoteColors.PanelBorder, cfgShape)
+                                        .clickable {
+                                            AuraHaptic.click(view)
+                                            showSoulseekConfig = true
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                                ) {
+                                    Text(
+                                        text = "CFG",
+                                        fontFamily = DeathNoteHudFamily,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.5.sp,
+                                        color = DeathNoteColors.Bone
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     item(key = "results_header") {
-                        val downloadableTracks = remember(trackList) { trackList.filter { it.isDownloadable } }
+                        val downloadableTracks = remember(trackList) { trackList.filter { it.effectiveDownloadable } }
                         val downloadableCount = downloadableTracks.size
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 2.dp, bottom = 2.dp)
+                                .padding(top = 2.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1168,7 +1182,8 @@ fun DiscoverScreen(
                                         letterSpacing = 0.8.sp,
                                         color = DeathNoteColors.Bone,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     val countShape = ChamferShape(4.dp)
@@ -1176,7 +1191,7 @@ fun DiscoverScreen(
                                         modifier = Modifier
                                             .clip(countShape)
                                             .background(DeathNoteColors.Panel)
-                                            .border(1.dp, accent.copy(alpha = 0.5f), countShape)
+                                            .border(1.dp, DeathNoteColors.PanelBorder, countShape)
                                             .padding(horizontal = 6.dp, vertical = 2.dp)
                                     ) {
                                         Text(
@@ -1189,13 +1204,15 @@ fun DiscoverScreen(
                                     }
                                 }
 
+                                Spacer(modifier = Modifier.width(8.dp))
+
                                 if (!isDownloadingBatch) {
                                     val batchShape = ChamferShape(5.dp)
                                     Row(
                                         modifier = Modifier
                                             .clip(batchShape)
                                             .background(DeathNoteColors.Panel)
-                                            .border(1.dp, accent.copy(alpha = 0.65f), batchShape)
+                                            .border(1.dp, accent.copy(alpha = 0.55f), batchShape)
                                             .clickable {
                                                 AuraHaptic.click(view)
                                                 if (downloadableCount > 0) {
@@ -1220,7 +1237,8 @@ fun DiscoverScreen(
                                             fontSize = 9.sp,
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 0.4.sp,
-                                            color = DeathNoteColors.Bone
+                                            color = DeathNoteColors.Bone,
+                                            maxLines = 1
                                         )
                                     }
                                 } else {
@@ -1230,7 +1248,7 @@ fun DiscoverScreen(
                                         modifier = Modifier
                                             .clip(progressShape)
                                             .background(DeathNoteColors.Panel)
-                                            .border(1.dp, accent.copy(alpha = 0.45f), progressShape)
+                                            .border(1.dp, DeathNoteColors.PanelBorder, progressShape)
                                             .padding(horizontal = 8.dp, vertical = 4.dp)
                                     ) {
                                         CircularProgressIndicator(
@@ -1285,7 +1303,7 @@ fun DiscoverScreen(
                                     .background(DeathNoteColors.Panel.copy(alpha = 0.94f))
                                     .border(
                                         1.dp,
-                                        if (notebookSummaryExpanded) accent.copy(alpha = 0.7f) else DeathNoteColors.PanelBorder,
+                                        if (notebookSummaryExpanded) accent.copy(alpha = 0.6f) else DeathNoteColors.PanelBorder,
                                         summaryShape
                                     )
                             ) {
@@ -1296,7 +1314,7 @@ fun DiscoverScreen(
                                             AuraHaptic.tick(view)
                                             notebookSummaryExpanded = !notebookSummaryExpanded
                                         }
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
@@ -1305,7 +1323,7 @@ fun DiscoverScreen(
                                             fontFamily = DeathNoteHudFamily,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
-                                            letterSpacing = 1.2.sp,
+                                            letterSpacing = 1.1.sp,
                                             color = accent
                                         )
                                         Text(
@@ -1385,8 +1403,12 @@ fun DiscoverScreen(
                                 }
                             },
                             onDownload = {
-                                if (!track.isDownloadable) {
-                                    Toast.makeText(context, "Esta pista es una muestra de 30s. Filtra por Jamendo o YouTube para canciones completas.", Toast.LENGTH_LONG).show()
+                                if (!track.effectiveDownloadable) {
+                                    Toast.makeText(
+                                        context,
+                                        DiscoverHudLogic.downloadBlockedMessage(track.isPreview),
+                                        Toast.LENGTH_LONG
+                                    ).show()
                                 } else if (track.source == "Soulseek") {
                                     if (track.audioUrl.startsWith("slsk://")) showSoulseekHub = true
                                     Toast.makeText(context, "Descargando de Soulseek (${track.format})...", Toast.LENGTH_SHORT).show()
@@ -1412,9 +1434,8 @@ fun DiscoverScreen(
             }
         }
     }
-
     if (showBatchConfirmDialog) {
-        val downloadableTracks = trackList.filter { it.isDownloadable }
+        val downloadableTracks = trackList.filter { it.effectiveDownloadable }
         AlertDialog(
             onDismissRequest = { showBatchConfirmDialog = false },
             title = {
@@ -1639,15 +1660,15 @@ fun BentoCard(
         modifier = modifier
             .clip(shape)
             .background(DeathNoteColors.Panel)
-            .border(1.dp, accent.copy(alpha = 0.6f), shape)
+            .border(1.dp, DeathNoteColors.PanelBorder, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         contentAlignment = Alignment.BottomStart
     ) {
         Box(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .width(18.dp)
+                .width(16.dp)
                 .height(2.dp)
                 .background(accent.copy(alpha = 0.85f))
         )
@@ -1655,18 +1676,18 @@ fun BentoCard(
             Text(
                 text = title,
                 fontFamily = DeathNoteHudFamily,
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 0.7.sp,
+                letterSpacing = 0.6.sp,
                 color = DeathNoteColors.Bone,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(1.dp))
             Text(
                 text = subtitle,
                 fontFamily = DeathNoteBodyFamily,
-                fontSize = 10.sp,
+                fontSize = 9.5.sp,
                 color = DeathNoteColors.Muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1739,6 +1760,34 @@ fun AnimatedEqualizerBars(
 }
 
 @Composable
+private fun HudTrackBadge(
+    text: String,
+    color: Color,
+    background: Color,
+    border: Color
+) {
+    val shape = ChamferShape(3.dp)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(background)
+            .border(1.dp, border, shape)
+            .padding(horizontal = 4.dp, vertical = 1.dp)
+    ) {
+        Text(
+            text = text,
+            fontFamily = DeathNoteHudFamily,
+            fontSize = 7.5.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.3.sp,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
 fun OnlineTrackCard(
     track: OnlineTrack,
     status: DownloadStatus,
@@ -1757,33 +1806,34 @@ fun OnlineTrackCard(
     val accent = deathNoteAccentColor(lMode)
     val cardShape = ChamferShape(8.dp)
     val coverShape = ChamferShape(6.dp)
+    val canDownload = track.effectiveDownloadable
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(if (isPlayingThis) accent.copy(alpha = 0.10f) else DeathNoteColors.Panel)
+            .background(if (isPlayingThis) accent.copy(alpha = 0.08f) else DeathNoteColors.Panel)
             .border(
                 1.dp,
-                if (isPlayingThis) accent.copy(alpha = 0.80f) else DeathNoteColors.PanelBorder,
+                if (isPlayingThis) accent.copy(alpha = 0.70f) else DeathNoteColors.PanelBorder,
                 cardShape
             )
             .clickable {
                 AuraHaptic.click(view)
                 onPreview()
             }
-            .padding(9.dp),
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Carátula HUD con placeholder Death Note y barras de reproducción
+        // Carátula compacta 46dp con placeholder HUD
         Box(
             modifier = Modifier
-                .size(54.dp)
+                .size(46.dp)
                 .clip(coverShape)
                 .background(DeathNoteColors.PanelElevated)
                 .border(
                     1.dp,
-                    if (isPlayingThis) accent.copy(alpha = 0.75f) else DeathNoteColors.PanelBorder,
+                    if (isPlayingThis) accent.copy(alpha = 0.70f) else DeathNoteColors.PanelBorder,
                     coverShape
                 ),
             contentAlignment = Alignment.Center
@@ -1791,14 +1841,14 @@ fun OnlineTrackCard(
             Icon(
                 imageVector = Icons.Default.MusicNote,
                 contentDescription = null,
-                tint = accent.copy(alpha = 0.55f),
-                modifier = Modifier.size(22.dp)
+                tint = accent.copy(alpha = 0.50f),
+                modifier = Modifier.size(19.dp)
             )
             if (track.coverUrl.isNotBlank() && !coverFailed) {
                 AsyncImage(
                     model = ImageRequest.Builder(context)
                         .data(track.coverUrl)
-                        .size(180, 180)
+                        .size(160, 160)
                         .crossfade(true)
                         .build(),
                     contentDescription = track.title,
@@ -1817,28 +1867,28 @@ fun OnlineTrackCard(
                     contentAlignment = Alignment.Center
                 ) {
                     AnimatedEqualizerBars(
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(16.dp),
                         color = accent
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(9.dp))
 
-        // Información: título, artista, badges HUD y metadatos Shinigami
+        // Información compacta: título, artista, badges y Shinigami Eyes en grid 2 columnas
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = track.title,
                 fontFamily = DeathNoteHudFamily,
                 fontWeight = FontWeight.Bold,
                 color = if (isPlayingThis) accent else DeathNoteColors.Bone,
-                fontSize = 13.sp,
+                fontSize = 12.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
 
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(1.dp))
 
             Text(
                 text = if (track.source == "Soulseek") {
@@ -1846,144 +1896,130 @@ fun OnlineTrackCard(
                 } else "${track.artist} · ${track.durationFormatted}",
                 fontFamily = DeathNoteBodyFamily,
                 color = DeathNoteColors.Bone.copy(alpha = 0.62f),
-                fontSize = 11.5.sp,
+                fontSize = 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val badgeShape = ChamferShape(3.dp)
-                Box(
-                    modifier = Modifier
-                        .clip(badgeShape)
-                        .background(accent.copy(alpha = 0.14f))
-                        .border(1.dp, accent.copy(alpha = 0.4f), badgeShape)
-                        .padding(horizontal = 5.dp, vertical = 1.5.dp)
-                ) {
-                    Text(
-                        text = track.source.uppercase(),
-                        fontFamily = DeathNoteHudFamily,
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.4.sp,
-                        color = accent
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(5.dp))
-
-                Box(
-                    modifier = Modifier
-                        .clip(badgeShape)
-                        .background(DeathNoteColors.PanelElevated)
-                        .border(1.dp, DeathNoteColors.PanelBorder, badgeShape)
-                        .padding(horizontal = 5.dp, vertical = 1.5.dp)
-                ) {
-                    Text(
-                        text = if (track.source == "Soulseek" && track.bitrateKbps > 0)
-                            "${track.format} · ${track.bitrateKbps} kbps" else track.format,
-                        fontFamily = DeathNoteHudFamily,
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = DeathNoteColors.Bone.copy(alpha = 0.7f)
-                    )
-                }
-
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                HudTrackBadge(
+                    text = track.source.uppercase(),
+                    color = accent,
+                    background = accent.copy(alpha = 0.12f),
+                    border = accent.copy(alpha = 0.32f)
+                )
+                HudTrackBadge(
+                    text = when {
+                        track.source == "Soulseek" && track.bitrateKbps > 0 ->
+                            "${track.format} · ${track.bitrateKbps} kbps"
+                        track.isPreview && !track.format.contains("preview", ignoreCase = true) ->
+                            "${track.format} · 30S"
+                        else -> track.format.uppercase()
+                    },
+                    color = if (track.isPreview) DeathNoteColors.Muted else DeathNoteColors.Bone.copy(alpha = 0.70f),
+                    background = if (track.isPreview) DeathNoteColors.Void.copy(alpha = 0.60f) else DeathNoteColors.PanelElevated,
+                    border = if (track.isPreview) DeathNoteColors.PanelBorderSoft else DeathNoteColors.PanelBorder
+                )
                 if (isPlayingThis) {
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(badgeShape)
-                            .background(accent.copy(alpha = 0.16f))
-                            .padding(horizontal = 5.dp, vertical = 1.5.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            AnimatedEqualizerBars(modifier = Modifier.size(9.dp), color = accent)
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "PREVIEW",
-                                fontFamily = DeathNoteHudFamily,
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = accent
-                            )
-                        }
-                    }
+                    AnimatedEqualizerBars(modifier = Modifier.size(9.dp), color = accent)
                 }
             }
 
-            // Shinigami Eyes: datos reales de la fuente (monospace, blur->sharp 120ms gated)
+            // Shinigami Eyes: grid compacto 2 columnas (3 filas), panel sutil, sin caja gigante
             if (shinigamiEyes) {
                 val metadata = remember(track) { track.toTrackMetadata() }
                 val lines = remember(metadata) {
                     DeathNoteLogic.shinigamiMetadataLines(metadata, true)
                 }
-                Spacer(modifier = Modifier.height(4.dp))
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(ChamferShape(3.dp))
-                        .background(DeathNoteColors.Void.copy(alpha = 0.72f))
-                        .border(1.dp, DeathNoteColors.PanelBorderSoft, ChamferShape(3.dp))
-                        .padding(horizontal = 5.dp, vertical = 3.dp),
-                    verticalArrangement = Arrangement.spacedBy(1.dp)
-                ) {
-                    lines.forEach { (key, value) ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = "$key:",
-                                fontFamily = DeathNoteHudFamily,
-                                fontSize = 8.sp,
-                                letterSpacing = 0.4.sp,
-                                color = DeathNoteColors.Muted,
-                                maxLines = 1
-                            )
-                            Text(
-                                text = value,
-                                fontFamily = DeathNoteHudFamily,
-                                fontSize = 8.5.sp,
-                                color = if (key == "RAW_TRACK_ID") {
-                                    accent
-                                } else DeathNoteColors.Bone.copy(alpha = 0.85f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                if (lines.isNotEmpty()) {
+                    val rows = remember(lines) { DiscoverHudLogic.shinigamiGrid(lines) }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    val metaShape = ChamferShape(3.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(metaShape)
+                            .background(DeathNoteColors.Void.copy(alpha = 0.55f))
+                            .border(1.dp, DeathNoteColors.PanelBorderSoft, metaShape)
+                            .padding(horizontal = 5.dp, vertical = 3.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        rows.forEach { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                rowItems.forEach { (key, value) ->
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Text(
+                                            text = key,
+                                            fontFamily = DeathNoteHudFamily,
+                                            fontSize = 7.sp,
+                                            letterSpacing = 0.2.sp,
+                                            color = DeathNoteColors.Muted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = value,
+                                            fontFamily = DeathNoteHudFamily,
+                                            fontSize = 8.sp,
+                                            color = if (key == "RAW_TRACK_ID") {
+                                                accent
+                                            } else DeathNoteColors.Bone.copy(alpha = 0.86f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                                if (rowItems.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
                         }
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(4.dp))
 
-        // Acciones derecha: descarga HUD + menú
+        // Acciones derecha compactas: descarga (bloqueada en previews) + menú
         Row(verticalAlignment = Alignment.CenterVertically) {
             when (status) {
                 is DownloadStatus.Idle -> {
                     val btnShape = ChamferShape(5.dp)
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(32.dp)
                             .clip(btnShape)
                             .background(DeathNoteColors.PanelElevated)
                             .border(
                                 1.dp,
-                                if (track.isDownloadable) accent.copy(alpha = 0.7f) else DeathNoteColors.PanelBorder,
+                                if (canDownload) accent.copy(alpha = 0.60f) else DeathNoteColors.PanelBorderSoft,
                                 btnShape
                             )
-                            .clickable {
+                            .clickable(enabled = canDownload) {
                                 AuraHaptic.click(view)
                                 onDownload()
                             },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = if (track.isDownloadable) Icons.Default.CloudDownload else Icons.Default.Info,
-                            contentDescription = if (track.isDownloadable) "Descargar canción completa" else "Muestra 30s",
-                            tint = if (track.isDownloadable) accent else DeathNoteColors.Muted,
-                            modifier = Modifier.size(17.dp)
+                            imageVector = if (canDownload) Icons.Default.CloudDownload else Icons.Default.Lock,
+                            contentDescription = if (canDownload) "Descargar canción completa" else "Preview 30s: descarga bloqueada",
+                            tint = if (canDownload) accent else DeathNoteColors.Muted,
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
@@ -1991,22 +2027,22 @@ fun OnlineTrackCard(
                     val btnShape = ChamferShape(5.dp)
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(32.dp)
                             .clip(btnShape)
                             .background(DeathNoteColors.PanelElevated)
-                            .border(1.dp, accent.copy(alpha = 0.7f), btnShape),
+                            .border(1.dp, accent.copy(alpha = 0.65f), btnShape),
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator(
                             progress = { status.progress / 100f },
                             color = accent,
-                            modifier = Modifier.size(28.dp),
+                            modifier = Modifier.size(26.dp),
                             strokeWidth = 2.dp
                         )
                         Text(
                             text = "${status.progress}%",
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 7.5.sp,
+                            fontSize = 7.sp,
                             fontWeight = FontWeight.Bold,
                             color = DeathNoteColors.Bone
                         )
@@ -2016,15 +2052,15 @@ fun OnlineTrackCard(
                     val btnShape = ChamferShape(5.dp)
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(32.dp)
                             .clip(btnShape)
                             .background(DeathNoteColors.PanelElevated)
-                            .border(1.dp, DeathNoteColors.ColdTeal.copy(alpha = 0.7f), btnShape),
+                            .border(1.dp, DeathNoteColors.ColdTeal.copy(alpha = 0.60f), btnShape),
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator(
                             color = DeathNoteColors.ColdTeal,
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(22.dp),
                             strokeWidth = 2.dp
                         )
                     }
@@ -2033,17 +2069,17 @@ fun OnlineTrackCard(
                     val btnShape = ChamferShape(5.dp)
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(32.dp)
                             .clip(btnShape)
-                            .background(DeathNoteColors.ColdTeal.copy(alpha = 0.16f))
-                            .border(1.dp, DeathNoteColors.ColdTeal.copy(alpha = 0.75f), btnShape),
+                            .background(DeathNoteColors.ColdTeal.copy(alpha = 0.14f))
+                            .border(1.dp, DeathNoteColors.ColdTeal.copy(alpha = 0.65f), btnShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = "Descargado",
                             tint = DeathNoteColors.ColdTeal,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(17.dp)
                         )
                     }
                 }
@@ -2051,21 +2087,21 @@ fun OnlineTrackCard(
                     val btnShape = ChamferShape(5.dp)
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(32.dp)
                             .clip(btnShape)
                             .background(DeathNoteColors.PanelElevated)
-                            .border(1.dp, DeathNoteColors.BloodRed.copy(alpha = 0.75f), btnShape)
-                            .clickable {
+                            .border(1.dp, DeathNoteColors.PanelBorder, btnShape)
+                            .clickable(enabled = canDownload) {
                                 AuraHaptic.click(view)
                                 onDownload()
                             },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.ErrorOutline,
-                            contentDescription = "Reintentar",
-                            tint = DeathNoteColors.BloodRed,
-                            modifier = Modifier.size(17.dp)
+                            imageVector = if (canDownload) Icons.Default.ErrorOutline else Icons.Default.Lock,
+                            contentDescription = if (canDownload) "Reintentar" else "Preview 30s: descarga bloqueada",
+                            tint = if (canDownload) DeathNoteColors.BloodRed else DeathNoteColors.Muted,
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
@@ -2075,21 +2111,21 @@ fun OnlineTrackCard(
                         modifier = Modifier
                             .clip(btnShape)
                             .background(DeathNoteColors.PanelElevated)
-                            .border(1.dp, DeathNoteColors.BloodRed.copy(alpha = 0.55f), btnShape)
-                            .padding(horizontal = 6.dp, vertical = 3.dp)
+                            .border(1.dp, DeathNoteColors.PanelBorder, btnShape)
+                            .padding(horizontal = 5.dp, vertical = 3.dp)
                     ) {
                         Text(
                             text = "PAUSA",
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 8.sp,
+                            fontSize = 7.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = DeathNoteColors.BloodRed
+                            color = DeathNoteColors.Muted
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.width(2.dp))
 
             Box {
                 IconButton(
@@ -2097,13 +2133,13 @@ fun OnlineTrackCard(
                         AuraHaptic.tick(view)
                         showMenu = true
                     },
-                    modifier = Modifier.size(30.dp)
+                    modifier = Modifier.size(28.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
                         contentDescription = "Más opciones",
                         tint = DeathNoteColors.Muted,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(17.dp)
                     )
                 }
 

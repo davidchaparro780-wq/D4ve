@@ -3838,7 +3838,7 @@ fun AuraApp(
                             putInt("bitrate_kbps", effectiveTrack.bitrateKbps)
                             putString("audio_format", effectiveTrack.audioFormat)
                             putBoolean("is_preview", effectiveTrack.isPreview)
-                            putBoolean("is_downloadable", effectiveTrack.isDownloadable)
+                            putBoolean("is_downloadable", effectiveTrack.effectiveDownloadable)
                             putString("raw_track_id", effectiveTrack.rawTrackId)
                             putString("stream_url", resolvedStreamUrl)
                         }
@@ -3869,7 +3869,7 @@ fun AuraApp(
                             bitrateKbps = effectiveTrack.bitrateKbps,
                             audioFormat = effectiveTrack.audioFormat,
                             isPreview = effectiveTrack.isPreview,
-                            isDownloadable = effectiveTrack.isDownloadable,
+                            isDownloadable = effectiveTrack.effectiveDownloadable,
                             rawTrackId = effectiveTrack.rawTrackId,
                             streamUrl = resolvedStreamUrl
                         )
@@ -3913,7 +3913,7 @@ fun AuraApp(
                             putInt("bitrate_kbps", effectiveTrack.bitrateKbps)
                             putString("audio_format", effectiveTrack.audioFormat)
                             putBoolean("is_preview", effectiveTrack.isPreview)
-                            putBoolean("is_downloadable", effectiveTrack.isDownloadable)
+                            putBoolean("is_downloadable", effectiveTrack.effectiveDownloadable)
                             putString("raw_track_id", effectiveTrack.rawTrackId)
                             putString("stream_url", resolvedQueueUrl)
                         }
@@ -4470,7 +4470,7 @@ fun AuraApp(
                         putInt("bitrate_kbps", effectiveTrack.bitrateKbps)
                         putString("audio_format", effectiveTrack.audioFormat)
                         putBoolean("is_preview", effectiveTrack.isPreview)
-                        putBoolean("is_downloadable", effectiveTrack.isDownloadable)
+                        putBoolean("is_downloadable", effectiveTrack.effectiveDownloadable)
                         putString("raw_track_id", effectiveTrack.rawTrackId)
                         putString("stream_url", restoredStreamUrl)
                     }
@@ -4501,7 +4501,7 @@ fun AuraApp(
                         bitrateKbps = effectiveTrack.bitrateKbps,
                         audioFormat = effectiveTrack.audioFormat,
                         isPreview = effectiveTrack.isPreview,
-                        isDownloadable = effectiveTrack.isDownloadable,
+                        isDownloadable = effectiveTrack.effectiveDownloadable,
                         rawTrackId = effectiveTrack.rawTrackId,
                         streamUrl = restoredStreamUrl
                     )

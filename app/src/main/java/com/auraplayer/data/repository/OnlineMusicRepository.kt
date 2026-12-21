@@ -81,6 +81,7 @@ class OnlineMusicRepository {
                                     realSourceName = "deezer-preview",
                                     rawTrackId = id,
                                     streamUrl = audioUrl,
+                                    isDownloadable = false,
                                     isPreview = true,
                                     audioFormat = "mp3"
                                 )

@@ -377,7 +377,7 @@ class GlobalSearchService private constructor(
                                         bitrateKbps = 320,
                                         license = "Pista Oficial",
                                         source = "Deezer",
-                                        isDownloadable = true,
+                                        isDownloadable = false,
                                         realSourceName = "deezer-preview",
                                         rawTrackId = tid.toString(),
                                         streamUrl = preview,
@@ -425,7 +425,7 @@ class GlobalSearchService private constructor(
                                         bitrateKbps = 320,
                                         license = "Pista Oficial",
                                         source = "Deezer",
-                                        isDownloadable = true,
+                                        isDownloadable = false,
                                         realSourceName = "deezer-preview",
                                         rawTrackId = tid.toString(),
                                         streamUrl = preview,
@@ -518,7 +518,8 @@ class GlobalSearchService private constructor(
                                     bitrateKbps = 320,
                                     license = "Pista Completa TikTok",
                                     source = "TikTok",
-                                    isDownloadable = true
+                                    isDownloadable = true,
+                                    isPreview = false
                                 )
                             )
                         }

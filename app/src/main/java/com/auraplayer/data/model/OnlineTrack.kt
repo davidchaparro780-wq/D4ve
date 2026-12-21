@@ -24,6 +24,13 @@ data class OnlineTrack(
     /** Formato de audio normalizado como extensión (mp3, m4a, flac...). */
     val audioFormat: String = inferAudioFormat(format, audioUrl)
 ) {
+    /**
+     * Descarga efectiva: un preview (Deezer 30s, etc.) nunca puede descargarse,
+     * aunque la fuente haya marcado [isDownloadable] por defecto.
+     */
+    val effectiveDownloadable: Boolean
+        get() = isDownloadable && !isPreview
+
     val durationFormatted: String
         get() {
             if (durationSec <= 0) return "--:--"

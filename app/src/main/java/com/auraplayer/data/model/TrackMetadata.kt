@@ -82,7 +82,8 @@ fun inferIsPreview(format: String, source: String, audioUrl: String): Boolean {
     val f = format.lowercase()
     val s = source.lowercase()
     val url = audioUrl.lowercase()
-    return f.contains("preview") || s.contains("deezer") || s.contains("tiktok") ||
+    val looksComplete = f.contains("completo") || f.contains("completa") || f.contains("full")
+    return f.contains("preview") || s.contains("deezer") || (s.contains("tiktok") && !looksComplete) ||
         url.contains("dzcdn.net") || url.contains("deezer.com")
 }
 
@@ -127,22 +128,25 @@ data class TrackMetadata(
 }
 
 /** Convierte una pista online en [TrackMetadata] preservando la fuente real y calidad. */
-fun OnlineTrack.toTrackMetadata(): TrackMetadata = TrackMetadata(
-    id = rawTrackId.ifBlank { id },
-    title = title,
-    artist = artist,
-    album = album,
-    source = source,
-    realSourceName = realSourceName.ifBlank { normalizeRealSourceName(source, audioUrl) },
-    bitrateKbps = bitrateKbps,
-    format = audioFormat.ifBlank { inferAudioFormat(format, audioUrl) },
-    isPreview = isPreview || inferIsPreview(format, source, audioUrl),
-    isDownloadable = isDownloadable,
-    rawTrackId = rawTrackId.ifBlank { id },
-    streamUrl = streamUrl.ifBlank { audioUrl },
-    durationMs = durationSec.coerceAtLeast(0) * 1000L,
-    artworkUrl = coverUrl.takeIf { it.isNotBlank() }
-)
+fun OnlineTrack.toTrackMetadata(): TrackMetadata {
+    val inferredPreview = isPreview || inferIsPreview(format, source, audioUrl)
+    return TrackMetadata(
+        id = rawTrackId.ifBlank { id },
+        title = title,
+        artist = artist,
+        album = album,
+        source = source,
+        realSourceName = realSourceName.ifBlank { normalizeRealSourceName(source, audioUrl) },
+        bitrateKbps = bitrateKbps,
+        format = audioFormat.ifBlank { inferAudioFormat(format, audioUrl) },
+        isPreview = inferredPreview,
+        isDownloadable = isDownloadable && !inferredPreview,
+        rawTrackId = rawTrackId.ifBlank { id },
+        streamUrl = streamUrl.ifBlank { audioUrl },
+        durationMs = durationSec.coerceAtLeast(0) * 1000L,
+        artworkUrl = coverUrl.takeIf { it.isNotBlank() }
+    )
+}
 
 /** Convierte una pista local/MediaStore en [TrackMetadata] con valores derivados seguros. */
 fun MediaModel.toTrackMetadata(): TrackMetadata {

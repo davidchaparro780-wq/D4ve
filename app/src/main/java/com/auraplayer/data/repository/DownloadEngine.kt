@@ -326,7 +326,7 @@ class DownloadEngine(
             format = resolvedFormat,
             bitrateKbps = track.bitrateKbps,
             isPreview = track.isPreview || inferIsPreview(track.format, track.source, track.audioUrl),
-            isDownloadable = track.isDownloadable,
+            isDownloadable = track.effectiveDownloadable,
             localUri = saved.uri?.toString() ?: saved.filePath?.let { "file://$it" }.orEmpty(),
             localPath = saved.filePath.orEmpty(),
             fileName = fileName,
@@ -436,8 +436,13 @@ class DownloadEngine(
     }
 
     fun enqueueDownload(track: OnlineTrack): Boolean {
-        if (!track.isDownloadable) {
-            updateState(track.id, DownloadStatus.Error("El creador no permitió descargar esta pista. Puedes escucharla en streaming."))
+        if (!track.effectiveDownloadable) {
+            val restrictedMsg = if (track.isPreview) {
+                "Esta pista es una muestra de 30 segundos (preview) y no se puede descargar. Elige una pista completa o cambia de fuente."
+            } else {
+                "El creador no permitió descargar esta pista. Puedes escucharla en streaming."
+            }
+            updateState(track.id, DownloadStatus.Error(restrictedMsg))
             return false
         }
         disabledSourceMessage(track)?.let { message ->
@@ -570,7 +575,7 @@ class DownloadEngine(
         onProgress: (completed: Int, total: Int, currentTitle: String) -> Unit = { _, _, _ -> },
         onAllCompleted: () -> Unit = {}
     ) = withContext(Dispatchers.IO) {
-        val downloadable = tracks.filter { it.isDownloadable }
+        val downloadable = tracks.filter { it.effectiveDownloadable }
         var done = 0
         val total = downloadable.size
 
@@ -620,9 +625,11 @@ class DownloadEngine(
         onComplete: (() -> Unit)? = null,
         onError: ((String) -> Unit)? = null
     ) = withContext(Dispatchers.IO) {
-        // Respeta SIEMPRE la restricción de descarga de la fuente/creador.
-        if (!track.isDownloadable) {
-            val restrictedMsg = if (track.source == "Audius" || track.id.startsWith("au_")) {
+        // Respeta SIEMPRE la restricción de descarga de la fuente/creador y bloquea previews.
+        if (!track.effectiveDownloadable) {
+            val restrictedMsg = if (track.isPreview) {
+                "Esta pista es una muestra de 30 segundos (preview) y no se puede descargar. Elige una pista completa o cambia de fuente."
+            } else if (track.source == "Audius" || track.id.startsWith("au_")) {
                 "El creador en Audius no habilitó descargas para esta pista. Puedes reproducirla en streaming."
             } else {
                 "El creador no permitió descargar esta pista. Puedes escucharla en streaming."
@@ -1288,7 +1295,7 @@ class DownloadEngine(
                     override(a, t)
                 } else {
                     jamendoClient.search("$a $t", isTrending = false)
-                        .firstOrNull { it.isDownloadable && it.audioUrl.isNotBlank() }
+                        .firstOrNull { it.effectiveDownloadable && it.audioUrl.isNotBlank() }
                 }
             },
             ccMixterProvider = { a, t ->
@@ -1297,7 +1304,7 @@ class DownloadEngine(
                     override(a, t)
                 } else {
                     ccMixterRepo.searchTracks("$a $t", limit = 3)
-                        .firstOrNull { it.isDownloadable && it.audioUrl.isNotBlank() }
+                        .firstOrNull { it.effectiveDownloadable && it.audioUrl.isNotBlank() }
                 }
             },
             deezerPreviewProvider = { a, t ->

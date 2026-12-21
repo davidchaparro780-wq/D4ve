@@ -58,4 +58,34 @@ object DiscoverHudLogic {
         else "TENDENCIAS // ${genre.trim().ifBlank { "TRENDING" }.uppercase()}"
 
     fun downloadButtonLabel(): String = "DESCARGAR TODO"
+
+    /** Orden vertical canónico de secciones de Discover (v7.4.2): sin solapamientos. */
+    val SECTION_ORDER: List<String> = listOf(
+        "header",
+        "search",
+        "sources",
+        "genres",
+        "categories",
+        "shinigami",
+        "trending",
+        "summary",
+        "tracks"
+    )
+
+    /** Divide los metadatos de Shinigami Eyes en filas de [columns] chips compactos. */
+    fun shinigamiGrid(
+        lines: List<Pair<String, String>>,
+        columns: Int = 2
+    ): List<List<Pair<String, String>>> {
+        if (lines.isEmpty()) return emptyList()
+        return lines.chunked(columns.coerceAtLeast(1))
+    }
+
+    /** Texto de bloqueo de descarga para previews o pistas restringidas por el creador. */
+    fun downloadBlockedMessage(isPreview: Boolean): String =
+        if (isPreview) {
+            "Esta pista es una muestra de 30s (preview) y no se puede descargar. Elige una pista completa o cambia de fuente."
+        } else {
+            "El creador no permitió descargar esta pista. Puedes escucharla en streaming."
+        }
 }

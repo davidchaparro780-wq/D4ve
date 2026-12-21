@@ -1,8 +1,8 @@
 {
-    "versionCode": 273,
-    "versionName": "7.4.1",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.4.1/app-release.apk",
-    "changelog": "v7.4.1:\n- Discover/Explorar HUD cleanup and MiniPlayer placeholder",
+    "versionCode": 274,
+    "versionName": "7.4.2",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.4.2/app-release.apk",
+    "changelog": "v7.4.2:\n- Fix de solapamiento en Discover: flujo vertical único (cabecera, búsqueda, fuentes, géneros/categorías, Shinigami Eyes + Tendencias, pistas) con LazyColumn weight(1f)\n- Tarjetas de pista compactas: Shinigami Eyes en grid mono de 2 columnas y carátula/acciones reducidas\n- Previews (Deezer 30s) bloqueados para descarga: isDownloadable=false, botón bloqueado y metadata coherente\n- MiniPlayer asegurado sobre la navegación inferior en Discover con placeholder HUD Death Note\n- Paleta Death Note HUD con bordes neutros y acentos rojo/teal contenidos",
     "fileSizeMb": 8.9,
-    "sha256": "e9531a61769c1a141213e6b42005d81a798f4e644cd9d8101c72998f5a3a7d61"
+    "sha256": ""
 }

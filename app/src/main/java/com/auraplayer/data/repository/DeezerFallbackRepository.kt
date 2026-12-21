@@ -121,7 +121,7 @@ class DeezerFallbackRepository {
                             bitrateKbps = 128,
                             license = if (isChart) "Top Chart (Preview)" else "Deezer Preview 30s",
                             source = "Deezer",
-                            isDownloadable = true,
+                            isDownloadable = false,
                             realSourceName = "deezer-preview",
                             rawTrackId = id.toString(),
                             streamUrl = preview,
