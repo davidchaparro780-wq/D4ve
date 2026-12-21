@@ -1,8 +1,8 @@
 {
-    "versionCode": 267,
-    "versionName": "7.1.11",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.1.11/app-release.apk",
-    "changelog": "v7.1.11:\n- v7.1.11 usuarios anónimos y marca de teléfono en Panel del Creador\n- v7.1.10 limpieza de APKs antiguos al comprobar actualizaciones",
+    "versionCode": 268,
+    "versionName": "7.1.12",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.1.12/app-release.apk",
+    "changelog": "v7.1.12:\n- v7.1.12 guía antispam y correos de verificación en español",
     "fileSizeMb": 8.7,
-    "sha256": "728303af02e4e4b60f00b9edb460e8d9812bf3a098bdf9ef537416210a1f07c8"
+    "sha256": "1a38081945d6f3b291a388caa0b80cafb72ac429c1309826eb9d4ac178185756"
 }
