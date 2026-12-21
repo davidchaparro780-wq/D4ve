@@ -6,6 +6,7 @@ import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -103,7 +104,8 @@ class FirestoreAccountDirectoryRemote(
     override suspend fun registerAndCheck(profile: AccountProfile): AccountGateResult {
         try {
             val docRef = document(profile.uid)
-            val snapshot = docRef.get().awaitResult()
+            // Source.SERVER: evita leer el estado desde caché offline y expone el error real.
+            val snapshot = docRef.get(Source.SERVER).awaitResult()
             if (snapshot.data?.get("disabled") == true) return AccountGateResult.DISABLED
 
             val data = mutableMapOf<String, Any>(
@@ -129,7 +131,7 @@ class FirestoreAccountDirectoryRemote(
 
     override suspend fun status(uid: String): AccountGateResult {
         return try {
-            val snapshot = document(uid).get().awaitResult()
+            val snapshot = document(uid).get(Source.SERVER).awaitResult()
             if (snapshot.data?.get("disabled") == true) AccountGateResult.DISABLED else AccountGateResult.ALLOWED
         } catch (e: CancellationException) {
             throw e
@@ -141,7 +143,9 @@ class FirestoreAccountDirectoryRemote(
 
     override suspend fun list(): List<AccountSummary> {
         try {
-            val snapshot = firestoreProvider().collection(COLLECTION).get().awaitResult()
+            // Source.SERVER: una consulta offline devolvería una lista vacía de caché y ocultaría
+            // que Firestore está inaccesible; forzamos servidor para mostrar el error real.
+            val snapshot = firestoreProvider().collection(COLLECTION).get(Source.SERVER).awaitResult()
             return snapshot.documents.mapNotNull { doc -> parseSummary(doc.id, doc.data) }
         } catch (e: CancellationException) {
             throw e
@@ -183,11 +187,15 @@ class AccountDirectoryRepository(
                     raw.contains("Missing or insufficient permissions", ignoreCase = true) ->
                     "Firestore rechazó la operación. Publica las reglas actualizadas de firestore.rules."
                 raw.contains("UNAVAILABLE", ignoreCase = true) ||
+                    raw.contains("offline", ignoreCase = true) ||
+                    raw.contains("Failed to get document", ignoreCase = true) ||
+                    raw.contains("local cache", ignoreCase = true) ||
+                    raw.contains("Could not reach Cloud Firestore backend", ignoreCase = true) ||
                     raw.contains("network", ignoreCase = true) ||
                     raw.contains("timeout", ignoreCase = true) ->
-                    "Sin conexión con Firestore. Revisa tu internet e inténtalo de nuevo."
+                    "Firestore no está disponible. Comprueba tu conexión; si tienes internet, crea la base de datos en Firebase Console y permite Cloud Firestore en las restricciones de la API key en Google Cloud."
                 else ->
-                    "No se pudo consultar Firestore (${raw.ifBlank { error.javaClass.simpleName }})."
+                    "No se pudo consultar Firestore. Revisa la configuración del proyecto Firebase y vuelve a intentarlo."
             }
         }
     }

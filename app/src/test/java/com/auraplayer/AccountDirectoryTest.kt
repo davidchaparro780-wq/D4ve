@@ -165,6 +165,54 @@ class AccountDirectoryTest {
     }
 
     @Test
+    fun listAccountsMapsOfflineErrorToFirestoreUnavailableMessage() = runTest {
+        val remote = FakeAccountRemote(
+            failList = IllegalStateException("Failed to get collection because the client is offline.")
+        )
+        val repo = AccountDirectoryRepository(remote)
+
+        val result = repo.listAccounts()
+
+        assertTrue(result.isFailure)
+        val message = result.exceptionOrNull()?.message.orEmpty()
+        assertTrue(message.contains("Firestore no está disponible", ignoreCase = true))
+        assertTrue(message.contains("Cloud Firestore", ignoreCase = true))
+    }
+
+    @Test
+    fun listAccountsMapsServerSourceOfflineErrorToActionableMessage() = runTest {
+        val remote = FakeAccountRemote(
+            failList = IllegalStateException(
+                "Failed to get documents from server. (However, these documents may exist in the local cache. " +
+                    "Run again without setting source to SERVER to retrieve the cached documents.)"
+            )
+        )
+        val repo = AccountDirectoryRepository(remote)
+
+        val result = repo.listAccounts()
+
+        assertTrue(result.isFailure)
+        val message = result.exceptionOrNull()?.message.orEmpty()
+        assertTrue(message.contains("Firestore no está disponible", ignoreCase = true))
+        assertTrue(message.contains("Cloud Firestore", ignoreCase = true))
+    }
+
+    @Test
+    fun listAccountsMapsUnknownErrorToFriendlyMessage() = runTest {
+        val remote = FakeAccountRemote(
+            failList = IllegalStateException("INTERNAL: something unexpected")
+        )
+        val repo = AccountDirectoryRepository(remote)
+
+        val result = repo.listAccounts()
+
+        assertTrue(result.isFailure)
+        val message = result.exceptionOrNull()?.message.orEmpty()
+        assertTrue(message.contains("No se pudo consultar Firestore", ignoreCase = true))
+        assertFalse(message.contains("INTERNAL"))
+    }
+
+    @Test
     fun setDisabledDelegatesToRemote() = runTest {
         val remote = FakeAccountRemote(
             accounts = mutableListOf(
