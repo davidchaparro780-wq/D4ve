@@ -58,3 +58,5 @@
 El script hace el bump de versión, pushea, espera el CI, crea el release, lee el tamaño real del APK firmado y actualiza `version.json` (el manifiesto del auto-updater).
 
 **Automático desde v7.1.6:** al publicar un tag `v*`, el workflow **Release v* (Tests + APK + AAB)** descarga el `app-release.apk` del release, calcula su SHA-256 y tamaño, genera el changelog con los commits desde el tag anterior y actualiza `version.json` en `main` por sí solo.
+
+**Firma permanente:** los releases de CI y los builds locales se firman con la keystore del repositorio `app/dave.keystore` (SHA-256 `110cd41e39fd3e3c66f225e8896a335c8945caacc021f14001bc21d4b5018634`). Los workflows verifican esa huella antes de publicar; no uses `DAVE_KEYSTORE_BASE64` con una clave distinta porque rompe las actualizaciones in-place y la verificación de firma de la app.
