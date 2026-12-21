@@ -154,9 +154,22 @@ jobs:
               subjects = [line.strip() for line in raw.splitlines() if line.strip()]
           else:
               subjects = []
-          subjects = [s for s in subjects if "version.json" not in s.lower()]
-          if subjects:
-              changelog = f"v{version_name}:\n" + "\n".join(f"- {s}" for s in subjects[:30])
+          subjects = [
+              s for s in subjects
+              if not re.match(r"^chore:\s*version\.json\b", s, flags=re.IGNORECASE)
+          ]
+          cleaned = [
+              re.sub(
+                  r"^(feat|fix|chore|docs|refactor|test|perf)(\([^)]*\))?:\s*",
+                  "",
+                  s,
+                  flags=re.IGNORECASE,
+              ).strip()
+              for s in subjects
+          ]
+          cleaned = [s for s in cleaned if s]
+          if cleaned:
+              changelog = f"v{version_name}:\n" + "\n".join(f"- {s}" for s in cleaned[:30])
           else:
               changelog = f"v{version_name}:\n- Nueva versión de DaVE Player con mejoras y correcciones."
 

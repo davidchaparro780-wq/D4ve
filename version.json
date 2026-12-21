@@ -2,7 +2,7 @@
     "versionCode": 262,
     "versionName": "7.1.6",
     "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.1.6/app-release.apk",
-    "changelog": "v7.1.6:\n- Nueva versión de DaVE Player con mejoras y correcciones.",
+    "changelog": "v7.1.6:\n- Panel del Creador → Usuarios en tiempo real: la lista se actualiza sola, con buscador por nombre, correo o UID.\n- Presencia en vivo: \"En línea ahora\" y última conexión clara (Hoy/Ayer/fecha); la app envía un latido cada 60 s mientras está abierta en primer plano.\n- Confirmación antes de inhabilitar y protección de la cuenta del Creador Oficial.\n- Publicación automática: GitHub Actions descarga el APK del release, calcula su SHA-256 y tamaño, genera el changelog y actualiza version.json al publicar un tag v*.",
     "fileSizeMb": 8.7,
     "sha256": "3337ae2196c9c918bc0c800d6818d522b2a7afeeade66873a14f29c74654cf4d"
 }
