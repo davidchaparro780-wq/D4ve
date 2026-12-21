@@ -1,8 +1,8 @@
 {
-    "versionCode": 261,
-    "versionName": "7.1.5",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.1.5/app-release.apk",
-    "changelog": "v7.1.5:\n- Cuentas inhabilitadas: bloqueo y desbloqueo en tiempo real. Si el creador inhabilita la cuenta con la app abierta, la pantalla de bloqueo aparece al instante; si la vuelve a habilitar, se libera automáticamente al confirmarlo el servidor.\n- Pantalla de bloqueo no descartable (sin opción de omitir ni entrar como invitado) que persiste tras reiniciar o sin conexión.\n- Botón \"Acceso del Creador Oficial\" en la pantalla de bloqueo: solo la cuenta verificada del creador puede iniciar sesión y desbloquear el dispositivo.\n- El bloqueo solo se libera con confirmación del servidor (nunca desde caché) y la cuenta del Creador Oficial nunca se bloquea.\n- Al inhabilitar se pausa la reproducción y se detiene el servicio de música.",
+    "versionCode": 262,
+    "versionName": "7.1.6",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.1.6/app-release.apk",
+    "changelog": "v7.1.6:\n- Nueva versión de DaVE Player con mejoras y correcciones.",
     "fileSizeMb": 8.7,
-    "sha256": "1d7891d29ea2c9eb5a3c25684324506273901987e7274eaf6fad67e2fb67d70c"
+    "sha256": "3337ae2196c9c918bc0c800d6818d522b2a7afeeade66873a14f29c74654cf4d"
 }
