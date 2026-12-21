@@ -76,9 +76,23 @@ import com.auraplayer.ui.motion.rememberInfiniteTransition
 import com.auraplayer.ui.theme.rememberIsAppInForeground
 import com.auraplayer.ui.theme.rememberReducedMotion
 import com.auraplayer.util.CreatorConfig
+import com.auraplayer.util.openEmailInbox
 import kotlinx.coroutines.launch
 
 private val KiraGold = Color(0xFFD4AF37)
+
+/** Aviso de verificación con indicaciones para encontrar el correo si cae en Spam. */
+internal fun verificationEmailNotice(isRegistration: Boolean): String = if (isRegistration) {
+    "Cuenta creada. Te enviamos un correo de verificación. Si no aparece en Recibidos, " +
+        "búscalo en Spam o No deseado y márcalo como «No es spam» para que los próximos " +
+        "lleguen a tu bandeja. Luego pulsa «Ya verifiqué mi correo»."
+} else {
+    "Tu correo aún no está verificado. Revisa Recibidos y, si no está, Spam o No deseado; " +
+        "márcalo como «No es spam» y verifica tu cuenta para activar todas las funciones."
+}
+
+internal const val VERIFICATION_RESENT_NOTICE =
+    "Correo reenviado. Revisa Recibidos y Spam o No deseado; si está en Spam, márcalo como «No es spam»."
 
 /** Traduce errores técnicos de Firebase a mensajes claros en español. */
 internal fun authErrorMessage(raw: String?): String {
@@ -117,6 +131,7 @@ fun AuthDialog(
     var passwordVisible by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
+    var resendingVerification by remember { mutableStateOf(false) }
     var verificationNotice by remember { mutableStateOf<String?>(null) }
     var pendingCreatorWelcome by remember { mutableStateOf(false) }
 
@@ -166,11 +181,7 @@ fun AuthDialog(
         }
         if (!profile.isGuest && !profile.isEmailVerified) {
             pendingCreatorWelcome = profile.isCreator
-            verificationNotice = if (isRegistration) {
-                "Cuenta creada. Te enviamos un correo de verificación. Verifica tu email para activar la sincronización en la nube y, si eres el creador, desbloquear el acceso Kira."
-            } else {
-                "Tu correo aún no está verificado. Revisa tu bandeja de entrada y verifica tu cuenta para activar todas las funciones."
-            }
+            verificationNotice = verificationEmailNotice(isRegistration)
         } else {
             finishSuccess(profile)
         }
@@ -251,11 +262,36 @@ fun AuthDialog(
                     finishSuccess(profile)
                 } else {
                     verificationNotice =
-                        "Todavía no detectamos la verificación. Revisa tu correo o continúa sin verificar por ahora."
+                        "Todavía no detectamos la verificación. Revisa tu correo (también en Spam o No deseado) o continúa sin verificar por ahora."
                 }
             } else {
                 verificationNotice = "No se pudo actualizar el estado. Puedes continuar sin verificar por ahora."
             }
+        }
+    }
+
+    fun resendVerification() {
+        if (isLoading || resendingVerification) return
+        resendingVerification = true
+        errorMessage = null
+        scope.launch {
+            val res = userManager.resendVerificationEmail()
+            resendingVerification = false
+            res.onSuccess {
+                verificationNotice = VERIFICATION_RESENT_NOTICE
+            }.onFailure {
+                errorMessage = authErrorMessage(it.localizedMessage)
+            }
+        }
+    }
+
+    fun launchEmailInbox() {
+        if (!openEmailInbox(context)) {
+            Toast.makeText(
+                context,
+                "Abre tu app de correo y revisa Recibidos y Spam o No deseado.",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -504,6 +540,38 @@ fun AuthDialog(
                                         fontSize = 12.sp,
                                         color = DeathNoteColors.Bone
                                     )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        DeathNoteChamferButton(
+                                            onClick = { launchEmailInbox() },
+                                            enabled = !isLoading,
+                                            lMode = !kiraAccent,
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                        ) {
+                                            Text(
+                                                text = "ABRIR MI CORREO",
+                                                fontFamily = DeathNoteHudFamily,
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                letterSpacing = 0.8.sp,
+                                                color = DeathNoteColors.Bone
+                                            )
+                                        }
+                                        DeathNoteChamferButton(
+                                            onClick = { resendVerification() },
+                                            enabled = !isLoading && !resendingVerification,
+                                            lMode = !kiraAccent,
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                        ) {
+                                            Text(
+                                                text = if (resendingVerification) "ENVIANDO…" else "REENVIAR CORREO",
+                                                fontFamily = DeathNoteHudFamily,
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                letterSpacing = 0.8.sp,
+                                                color = DeathNoteColors.Bone
+                                            )
+                                        }
+                                    }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         DeathNoteChamferButton(
                                             onClick = { confirmVerification() },

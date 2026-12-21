@@ -92,3 +92,35 @@ Pasos para corregirlo (con la cuenta propietaria del proyecto):
   (`disabled: true` en Auth) hace falta Admin SDK (por ejemplo una Cloud Function con
   `admin.auth().updateUser(uid, { disabled })`), que no se incluye porque necesita el
   plan Blaze y credenciales de administrador.
+
+## Correos de verificación y Spam
+
+La app ya pide los correos en español (`FirebaseAuth.setLanguageCode("es")`) y muestra
+botones **Abrir mi correo** / **Reenviar correo** con instrucciones para buscar en
+Spam/No deseado y marcarlo como **«No es spam»**. Eso ayuda a que el usuario encuentre
+el mensaje, pero la clasificación como Spam la decide el proveedor de correo según el
+remitente y el dominio; no se puede controlar solo desde el APK.
+
+Para mejorar la entrega en Recibidos, entra a **Firebase Console → proyecto
+`daveplayer-51e85`** con la cuenta propietaria:
+
+1. **Authentication → Templates → Email address verification**:
+   - Idioma: **Español**.
+   - Nombre del remitente: **DaVE Player** (no dejes el nombre genérico de Firebase).
+   - Asunto claro, por ejemplo: `Verifica tu correo para DaVE Player`.
+   - En el cuerpo indica que el enlace vence y que, si no solicitaste el correo, lo
+     ignores. Evita mayúsculas excesivas, signos `!!!` y palabras como «gratis» o
+     «premio».
+   - Configura un correo de respuesta (`Reply-to`) real.
+2. **Authentication → Settings → Authorized domains**: añade tu dominio propio si lo
+   tienes y, para personalizar el dominio del enlace de acción, conecta un dominio
+   verificado en Firebase Hosting (DNS con SPF/DKIM/DMARC correctos).
+3. **Máxima entregabilidad (recomendado a largo plazo)**: envía los correos con tu
+   propio dominio mediante SMTP/API autenticado (por ejemplo SendGrid, Resend o
+   Mailgun) desde una Cloud Function o la extensión *Trigger Email*, con SPF, DKIM y
+   DMARC configurados. Eso requiere plan Blaze, un dominio propio y credenciales que
+   no se guardan en la app; el remitente por defecto de Firebase es
+   `noreply@daveplayer-51e85.firebaseapp.com` y no se puede cambiar desde el cliente.
+
+Después de cambiar la plantilla en la consola, las nuevas verificaciones y
+reenvíos usarán el remitente y el texto actualizados.

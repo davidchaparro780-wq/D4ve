@@ -62,6 +62,11 @@ class FirebaseAuthGateway(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance()
 ) : AuthGateway {
 
+    init {
+        // Los correos de verificación/restablecimiento salen en español desde Firebase.
+        runCatching { auth.setLanguageCode("es") }
+    }
+
     override val currentUser: AuthUser?
         get() = auth.currentUser?.toAuthUser()
 

@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.auraplayer.data.repository.FavoritesManager
 import com.auraplayer.data.repository.PlaylistManager
 import com.auraplayer.data.repository.UserManager
+import com.auraplayer.util.openEmailInbox
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -241,7 +242,7 @@ fun UserProfileDialog(
                             }
                             if (!user.isEmailVerified) {
                                 Text(
-                                    text = "Verifica tu correo desde el enlace enviado para desbloquear funciones de cuenta.",
+                                    text = "Verifica tu correo desde el enlace enviado. Si no lo ves en Recibidos, búscalo en Spam o No deseado y márcalo como «No es spam».",
                                     fontSize = 10.sp,
                                     color = Color(0xFF94A3B8)
                                 )
@@ -254,39 +255,57 @@ fun UserProfileDialog(
                                                 val res = userManager.resendVerificationEmail()
                                                 authActionLoading = false
                                                 authActionMessage = res.fold(
-                                                    onSuccess = { "Correo de verificación reenviado." },
+                                                    onSuccess = { "Correo reenviado. Revisa Recibidos y Spam o No deseado; si está en Spam, márcalo como «No es spam»." },
                                                     onFailure = { it.localizedMessage ?: "No se pudo reenviar el correo" }
                                                 )
                                             }
                                         },
                                         enabled = !authActionLoading,
                                         modifier = Modifier.height(34.dp),
-                                        shape = RoundedCornerShape(10.dp)
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp)
                                     ) {
                                         Text("Reenviar correo", fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     }
-                                    Button(
+                                    OutlinedButton(
                                         onClick = {
-                                            if (authActionLoading) return@Button
-                                            authActionLoading = true
-                                            scope.launch {
-                                                val res = userManager.refreshUser()
-                                                authActionLoading = false
-                                                authActionMessage = res.fold(
-                                                    onSuccess = {
-                                                        if (it.isEmailVerified) "Correo verificado correctamente." else "Aún no detectamos la verificación. Revisa tu correo."
-                                                    },
-                                                    onFailure = { it.localizedMessage ?: "No se pudo actualizar el estado" }
-                                                )
+                                            if (!openEmailInbox(context)) {
+                                                Toast.makeText(
+                                                    context,
+                                                    "Abre tu app de correo y revisa Recibidos y Spam o No deseado.",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
                                             }
                                         },
                                         enabled = !authActionLoading,
                                         modifier = Modifier.height(34.dp),
                                         shape = RoundedCornerShape(10.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
+                                        contentPadding = PaddingValues(horizontal = 10.dp)
                                     ) {
-                                        Text("Ya verifiqué", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text("Abrir correo", fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     }
+                                }
+                                Button(
+                                    onClick = {
+                                        if (authActionLoading) return@Button
+                                        authActionLoading = true
+                                        scope.launch {
+                                            val res = userManager.refreshUser()
+                                            authActionLoading = false
+                                            authActionMessage = res.fold(
+                                                onSuccess = {
+                                                    if (it.isEmailVerified) "Correo verificado correctamente." else "Aún no detectamos la verificación. Revisa tu correo (también en Spam o No deseado)."
+                                                },
+                                                onFailure = { it.localizedMessage ?: "No se pudo actualizar el estado" }
+                                            )
+                                        }
+                                    },
+                                    enabled = !authActionLoading,
+                                    modifier = Modifier.height(34.dp),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
+                                ) {
+                                    Text("Ya verifiqué", fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                             authActionMessage?.let { msg ->
