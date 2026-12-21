@@ -128,4 +128,64 @@ object UpdateNotificationHelper {
             AppLog.w(TAG, "No se pudo mostrar la notificación de actualización", e)
         }
     }
+
+    /** Muestra el progreso de descarga en la barra de estado aunque la app pase a segundo plano. */
+    fun showDownloadProgress(context: Context, updateInfo: UpdateInfo, progress: Int) {
+        val settings = SettingsManager.getInstance(context)
+        if (!settings.notifyUpdates) return
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                return
+            }
+        }
+
+        createNotificationChannel(context)
+        val safeProgress = progress.coerceIn(0, 100)
+        val intent = Intent(context, MainActivity::class.java).apply {
+            action = "ACTION_SHOW_UPDATE"
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("UPDATE_VERSION_NAME", updateInfo.versionName)
+            putExtra("UPDATE_CHANGELOG", updateInfo.changelog)
+            putExtra("UPDATE_DOWNLOAD_URL", updateInfo.downloadUrl)
+            putExtra("UPDATE_FILE_SIZE", updateInfo.fileSizeMb)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            NOTIFICATION_ID,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle("Descargando DaVE Player ${updateInfo.versionName}")
+            .setContentText("$safeProgress% · La descarga continúa en segundo plano")
+            .setProgress(100, safeProgress, safeProgress == 0)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+        } catch (e: SecurityException) {
+            AppLog.w(TAG, "No se pudo mostrar el progreso de descarga", e)
+        }
+    }
+
+    fun cancelNotification(context: Context) {
+        try {
+            NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+        } catch (e: SecurityException) {
+            AppLog.w(TAG, "No se pudo cancelar la notificación de actualización", e)
+        }
+    }
 }

@@ -1,12 +1,14 @@
 rules_version = '2';
 
-// DaVE Player — Reglas de Firestore (v7.1.1)
+// DaVE Player — Reglas de Firestore (v7.1.9)
 // - Cada usuario autenticado lee/escribe su propio documento `users/{uid}` y sus
 //   subcolecciones (favorites, playlists, history), salvo cuando el Creador Oficial
 //   lo inhabilitó (`disabled == true`): en ese caso solo puede leer su documento
 //   para que la app detecte el bloqueo, pero no escribir ni sincronizar.
 // - El Creador Oficial (correo verificado) puede listar todas las cuentas del
-//   directorio y alternar únicamente `disabled` / `disabledAt` / `disabledBy`.
+//   directorio y alternar únicamente `disabled` / `disabledAt` / `disabledBy` /
+//   `disabledReason`. Inhabilitar exige un motivo de 3 a 200 caracteres y nunca
+//   puede aplicarse a su propia cuenta.
 // - Cualquier otra ruta queda denegada por defecto.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -38,7 +40,8 @@ service cloud.firestore {
       allow create: if isOwner(uid)
         && request.resource.data.get('disabled', false) == false
         && request.resource.data.get('disabledAt', null) == null
-        && request.resource.data.get('disabledBy', null) == null;
+        && request.resource.data.get('disabledBy', null) == null
+        && request.resource.data.get('disabledReason', null) == null;
 
       allow update: if
         // Dueño activo: puede actualizar perfil y datos de sync, pero no tocar los
@@ -49,13 +52,22 @@ service cloud.firestore {
           && request.resource.data.get('disabled', false) == resource.data.get('disabled', false)
           && request.resource.data.get('disabledAt', null) == resource.data.get('disabledAt', null)
           && request.resource.data.get('disabledBy', null) == resource.data.get('disabledBy', null)
+          && request.resource.data.get('disabledReason', null) == resource.data.get('disabledReason', null)
         )
         // Creador: solo puede cambiar los campos de inhabilitación y nunca su propia cuenta.
         || (
           isCreator()
           && request.auth.uid != uid
           && request.resource.data.get('disabled', false) is bool
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['disabled', 'disabledAt', 'disabledBy'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['disabled', 'disabledAt', 'disabledBy', 'disabledReason'])
+          && (
+            request.resource.data.get('disabled', false) == false
+            || (
+              request.resource.data.get('disabledReason', '') is string
+              && request.resource.data.get('disabledReason', '').size() >= 3
+              && request.resource.data.get('disabledReason', '').size() <= 200
+            )
+          )
         );
 
       allow delete: if isCreator() && request.auth.uid != uid;

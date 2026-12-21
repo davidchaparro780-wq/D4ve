@@ -14,11 +14,13 @@ import com.auraplayer.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
@@ -66,6 +68,67 @@ fun normalizeSha256(raw: String?): String? {
     val value = raw?.trim()?.removePrefix("sha256:")?.removePrefix("SHA256:")?.trim()
         ?.lowercase() ?: return null
     return value.takeIf { it.length == 64 && it.all { ch -> ch in '0'..'9' || ch in 'a'..'f' } }
+}
+
+/**
+ * Huella SHA-256 del certificado de la keystore permanente de DaVE (app/dave.keystore).
+ * Fijarla en código evita instalar un APK firmado con otra clave incluso si la app
+ * instalada fue modificada o reemplazada.
+ */
+const val RELEASE_SIGNING_CERT_SHA256 =
+    "110cd41e39fd3e3c66f225e8896a335c8945caacc021f14001bc21d4b5018634"
+
+internal const val DOWNLOAD_MAX_ATTEMPTS = 3
+
+/**
+ * Acepta únicamente un APK cuyo certificado firmante coincida con el de la app
+ * instalada y además contenga la huella permanente de DaVE.
+ */
+internal fun isTrustedUpdateApkSignature(
+    apkSigners: Set<String>,
+    installedSigners: Set<String>,
+    pinnedSha256: String = RELEASE_SIGNING_CERT_SHA256
+): Boolean {
+    if (apkSigners.isEmpty() || installedSigners.isEmpty()) return false
+    val normalizedApk = apkSigners.map { it.lowercase() }.toSet()
+    val normalizedInstalled = installedSigners.map { it.lowercase() }.toSet()
+    return normalizedApk == normalizedInstalled && normalizedApk.contains(pinnedSha256.lowercase())
+}
+
+/**
+ * Archivos de actualizaciones anteriores que se pueden borrar sin tocar el APK
+ * objetivo ni su descarga temporal en curso.
+ */
+internal fun oldUpdateFilesToDelete(files: List<File>, keepFiles: Set<File>): List<File> {
+    val keepPaths = keepFiles.map { it.absolutePath }.toSet()
+    return files.filter { file ->
+        file.isFile &&
+            file.name.startsWith("DaVE-update-") &&
+            (file.name.endsWith(".apk") || file.name.endsWith(".apk.tmp")) &&
+            file.absolutePath !in keepPaths
+    }
+}
+
+internal data class ContentRangeInfo(val start: Long, val end: Long, val total: Long?)
+
+/** Parsea `Content-Range: bytes inicio-fin/total` (total puede ser `*`). */
+internal fun parseContentRange(header: String?): ContentRangeInfo? {
+    val match = Regex("""bytes\s+(\d+)-(\d+)/(\d+|\*)""", RegexOption.IGNORE_CASE)
+        .find(header?.trim().orEmpty()) ?: return null
+    val start = match.groupValues[1].toLongOrNull() ?: return null
+    val end = match.groupValues[2].toLongOrNull() ?: return null
+    if (end < start) return null
+    val total = match.groupValues[3].takeIf { it != "*" }?.toLongOrNull()
+    if (total != null && total <= end) return null
+    return ContentRangeInfo(start, end, total)
+}
+
+private class DownloadHttpException(
+    val statusCode: Int,
+    message: String
+) : IOException(message) {
+    val retryable: Boolean
+        get() = statusCode == 408 || statusCode == 429 || statusCode >= 500
 }
 
 fun sha256BytesHex(bytes: ByteArray): String =
@@ -324,6 +387,7 @@ class UpdateManager(private val context: Context) {
                                 versionCode = remoteVersionCode,
                                 sha256 = sha256.orEmpty()
                             )
+                            cleanupOldUpdateApks(updateFilesToKeep(info))
                             com.auraplayer.notification.UpdateNotificationHelper.showUpdateNotification(context, info)
                             return@withContext info
                         }
@@ -392,6 +456,7 @@ class UpdateManager(private val context: Context) {
                             fileSizeMb = Math.round(apkSize / (1024.0 * 1024.0) * 10.0) / 10.0,
                             sha256 = apkSha
                         )
+                        cleanupOldUpdateApks(updateFilesToKeep(info))
                         com.auraplayer.notification.UpdateNotificationHelper.showUpdateNotification(context, info)
                         return@withContext info
                     }
@@ -404,12 +469,35 @@ class UpdateManager(private val context: Context) {
         null
     }
 
+    private fun updateDownloadDir(): File =
+        context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.cacheDir
+
     /**
      * Retorna la ruta al archivo APK descargado para la versión dada.
      */
-    fun getDownloadedApkFile(updateInfo: UpdateInfo): File {
-        val downloadDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.cacheDir
-        return File(downloadDir, "DaVE-update-${updateInfo.versionName}.apk")
+    fun getDownloadedApkFile(updateInfo: UpdateInfo): File =
+        File(updateDownloadDir(), "DaVE-update-${updateInfo.versionName}.apk")
+
+    private fun updateFilesToKeep(updateInfo: UpdateInfo): Set<File> {
+        val target = getDownloadedApkFile(updateInfo)
+        return setOf(target, File(target.parentFile, "${target.name}.tmp"))
+    }
+
+    /**
+     * Elimina APKs de actualizaciones antiguas y descargas temporales huérfanas,
+     * conservando los archivos indicados en [keepFiles].
+     */
+    fun cleanupOldUpdateApks(keepFiles: Set<File> = emptySet()): Int {
+        val dir = updateDownloadDir()
+        val toDelete = oldUpdateFilesToDelete(dir.listFiles()?.toList().orEmpty(), keepFiles)
+        var deleted = 0
+        for (file in toDelete) {
+            if (file.delete()) deleted++
+        }
+        if (deleted > 0) {
+            AppLog.d(tag, "APK(s) de actualización antiguos eliminados: $deleted")
+        }
+        return deleted
     }
 
     @Suppress("DEPRECATION")
@@ -514,9 +602,16 @@ class UpdateManager(private val context: Context) {
             }
             val apkSigners = apkSignerDigests(apkFile, pInfo)
             val installedSigners = signerDigests(installedPackageInfo())
-            val signatureOk = apkSigners.isNotEmpty() && installedSigners.isNotEmpty() && apkSigners == installedSigners
+            val signatureOk = isTrustedUpdateApkSignature(apkSigners, installedSigners)
             if (!signatureOk) {
-                AppLog.w(tag, "APK de actualización rechazado: firma no coincide con DaVE instalada")
+                val reason = when {
+                    apkSigners.isEmpty() -> "no se pudo leer la firma del APK"
+                    installedSigners.isEmpty() -> "no se pudo leer la firma de la app instalada"
+                    apkSigners.none { it.equals(RELEASE_SIGNING_CERT_SHA256, ignoreCase = true) } ->
+                        "el APK no está firmado con la clave oficial permanente de DaVE"
+                    else -> "la firma no coincide con DaVE instalada"
+                }
+                AppLog.w(tag, "APK de actualización rechazado: $reason")
             }
             signatureOk
         } catch (e: Exception) {
@@ -525,8 +620,105 @@ class UpdateManager(private val context: Context) {
         }
     }
 
+    private suspend fun downloadAttempt(
+        updateInfo: UpdateInfo,
+        tempFile: File,
+        onProgress: (Int) -> Unit
+    ) {
+        var currentUrl = updateInfo.downloadUrl
+        var redirects = 0
+        val rangeStart = if (tempFile.exists()) tempFile.length() else 0L
+        if (rangeStart == 0L && tempFile.exists()) tempFile.delete()
+
+        var conn: HttpURLConnection? = null
+        while (true) {
+            val connection = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 25000
+                readTimeout = 45000
+                requestMethod = "GET"
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) DaVE-Updater")
+                setRequestProperty("Accept-Encoding", "identity")
+                if (rangeStart > 0L) setRequestProperty("Range", "bytes=$rangeStart-")
+            }
+            val code = connection.responseCode
+            if (code in 301..308) {
+                val loc = connection.getHeaderField("Location")
+                connection.disconnect()
+                if (loc.isNullOrBlank() || redirects >= 8) {
+                    throw DownloadHttpException(code, "Redirección inválida del servidor")
+                }
+                currentUrl = URL(URL(currentUrl), loc).toString()
+                redirects++
+                continue
+            }
+            conn = connection
+            break
+        }
+
+        val activeConn = conn ?: throw IOException("No se pudo abrir la conexión")
+        try {
+            val code = activeConn.responseCode
+            if (code == 416 && rangeStart > 0L) {
+                // El servidor rechazó el rango: descartar el parcial y reintentar desde cero.
+                tempFile.delete()
+                throw DownloadHttpException(code, "Rango de descarga inválido; se reiniciará")
+            }
+            if (code !in 200..299) {
+                throw DownloadHttpException(code, "El servidor respondió con error $code")
+            }
+
+            val append = code == 206 && rangeStart > 0L
+            val contentRange = if (append) parseContentRange(activeConn.getHeaderField("Content-Range")) else null
+            if (append && contentRange != null && contentRange.start != rangeStart) {
+                tempFile.delete()
+                throw IOException("El servidor devolvió un rango inesperado; se reiniciará la descarga")
+            }
+            val expectedTotal = when {
+                append && contentRange?.total != null -> contentRange.total
+                append && activeConn.contentLengthLong > 0L -> rangeStart + activeConn.contentLengthLong
+                !append && activeConn.contentLengthLong > 0L -> activeConn.contentLengthLong
+                else -> 0L
+            }
+            val startOffset = if (append) rangeStart else 0L
+
+            activeConn.inputStream.use { input ->
+                FileOutputStream(tempFile, append).use { output ->
+                    val buffer = ByteArray(32 * 1024)
+                    var totalDownloaded = startOffset
+                    var lastProgress = -1
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val bytesRead = input.read(buffer)
+                        if (bytesRead == -1) break
+                        if (bytesRead > 0) {
+                            output.write(buffer, 0, bytesRead)
+                            totalDownloaded += bytesRead
+                            if (expectedTotal > 0L) {
+                                val progress = ((totalDownloaded * 100) / expectedTotal).toInt().coerceIn(1, 99)
+                                if (progress != lastProgress) {
+                                    lastProgress = progress
+                                    withContext(Dispatchers.Main) { onProgress(progress) }
+                                }
+                            }
+                        }
+                    }
+                    output.flush()
+                }
+            }
+
+            val finalLength = tempFile.length()
+            if (expectedTotal > 0L && finalLength != expectedTotal) {
+                throw IOException("Descarga incompleta: $finalLength de $expectedTotal bytes")
+            }
+        } finally {
+            activeConn.disconnect()
+        }
+    }
+
     /**
-     * Descarga atómicamente el APK (usando un .tmp temporal) y lanza la instalación al finalizar.
+     * Descarga el APK con reintentos y reanudación (Range), verifica hash/paquete/versión/firma
+     * en segundo plano y lanza el instalador del sistema.
      */
     suspend fun downloadAndInstall(
         updateInfo: UpdateInfo,
@@ -537,118 +729,103 @@ class UpdateManager(private val context: Context) {
         val targetFile = getDownloadedApkFile(updateInfo)
         val tempFile = File(targetFile.parentFile, "${targetFile.name}.tmp")
 
-        try {
-            // Si ya existe un APK válido y más nuevo que el actual, instalar directamente
-            if (isApkValidAndNewer(targetFile, updateInfo.versionCode, updateInfo.sha256)) {
-                targetFile.setReadable(true, false)
-                withContext(Dispatchers.Main) {
-                    onProgress(100)
-                    installApk(targetFile)
+        suspend fun installVerified(file: File) {
+            file.setReadable(true, false)
+            withContext(Dispatchers.Main) {
+                onProgress(100)
+                val launched = launchSystemInstaller(file)
+                if (launched) {
                     onSuccess()
+                } else {
+                    onError("APK descargado y verificado. Si el instalador no se abrió, activa 'Permitir desde esta fuente' y pulsa de nuevo 'Instalar APK'.")
                 }
+            }
+        }
+
+        try {
+            // Limpia versiones antiguas en Download; conserva el APK objetivo y su .tmp.
+            cleanupOldUpdateApks(setOf(targetFile, tempFile))
+
+            // Si ya existe un APK válido y más nuevo que el actual, instalar directamente.
+            if (isApkValidAndNewer(targetFile, updateInfo.versionCode, updateInfo.sha256)) {
+                installVerified(targetFile)
                 return@withContext
             } else if (targetFile.exists()) {
-                // El archivo existente es viejo o corrupto: eliminar para re-descargar
                 targetFile.delete()
             }
 
-            if (tempFile.exists()) {
-                tempFile.delete()
-            }
-
-            var currentUrl = updateInfo.downloadUrl
-            var conn: HttpURLConnection
-            var redirects = 0
-
-            // Seguir redirecciones de CDN (GitHub Releases -> AWS S3)
-            while (true) {
-                conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 25000
-                    readTimeout = 45000
-                    requestMethod = "GET"
-                    instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) DaVE-Updater")
-                    setRequestProperty("Accept-Encoding", "identity") // Evita compresión para Content-Length exacto
+            // Si quedó una descarga temporal válida de un intento anterior, reutilizarla.
+            if (tempFile.exists() && isApkValidAndNewer(tempFile, updateInfo.versionCode, updateInfo.sha256)) {
+                if (targetFile.exists()) targetFile.delete()
+                if (tempFile.renameTo(targetFile)) {
+                    installVerified(targetFile)
+                    return@withContext
                 }
-                val code = conn.responseCode
-                if (code in 301..308 && redirects < 8) {
-                    val loc = conn.getHeaderField("Location")
-                    if (!loc.isNullOrBlank()) {
-                        conn.disconnect()
-                        currentUrl = loc
-                        redirects++
-                        continue
-                    }
-                }
-                break
             }
 
-            if (conn.responseCode !in 200..299) {
-                withContext(Dispatchers.Main) {
-                    onError("El servidor respondió con error ${conn.responseCode}. Intenta descargar desde el navegador.")
-                }
-                return@withContext
-            }
+            var lastError: Exception? = null
+            for (attempt in 1..DOWNLOAD_MAX_ATTEMPTS) {
+                currentCoroutineContext().ensureActive()
+                val resumedFromPartial = tempFile.exists() && tempFile.length() > 0L
+                try {
+                    downloadAttempt(updateInfo, tempFile, onProgress)
 
-            val totalLength = conn.contentLength.let {
-                if (it > 0) it.toLong() else (updateInfo.fileSizeMb * 1024 * 1024).toLong()
-            }
-
-            conn.inputStream.use { input ->
-                FileOutputStream(tempFile).use { output ->
-                    val buffer = ByteArray(32 * 1024)
-                    var bytesRead: Int
-                    var totalDownloaded = 0L
-
-                    while (input.read(buffer).also { bytesRead = it } != -1) {
-                        currentCoroutineContext().ensureActive()
-                        output.write(buffer, 0, bytesRead)
-                        totalDownloaded += bytesRead
-                        if (totalLength > 0L) {
-                            val progress = ((totalDownloaded * 100) / totalLength).toInt().coerceIn(1, 99)
-                            withContext(Dispatchers.Main) {
-                                onProgress(progress)
-                            }
+                    // Validar integralidad, package, versionCode, firma y hash antes de instalar.
+                    tempFile.setReadable(true, false)
+                    if (!isApkValidAndNewer(tempFile, updateInfo.versionCode, updateInfo.sha256)) {
+                        tempFile.delete()
+                        if (resumedFromPartial && attempt < DOWNLOAD_MAX_ATTEMPTS) {
+                            AppLog.w(tag, "El APK reanudado no superó la verificación; se descargará de nuevo desde cero")
+                            continue
                         }
+                        withContext(Dispatchers.Main) {
+                            onError("El archivo de actualización no superó la verificación de seguridad (paquete, versión, firma o hash). Descárgalo manualmente desde el navegador.")
+                        }
+                        return@withContext
                     }
-                    output.flush()
+
+                    // Renombrar atómicamente a targetFile.
+                    if (targetFile.exists()) targetFile.delete()
+                    if (!tempFile.renameTo(targetFile)) {
+                        tempFile.delete()
+                        withContext(Dispatchers.Main) {
+                            onError("No se pudo guardar el archivo de actualización.")
+                        }
+                        return@withContext
+                    }
+                    installVerified(targetFile)
+                    return@withContext
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: DownloadHttpException) {
+                    lastError = e
+                    AppLog.w(tag, "Intento $attempt/$DOWNLOAD_MAX_ATTEMPTS de descarga falló: ${e.message}")
+                    if (e.statusCode == 416) {
+                        if (tempFile.exists()) tempFile.delete()
+                    } else if (!e.retryable) {
+                        break
+                    }
+                } catch (e: IOException) {
+                    lastError = e
+                    AppLog.w(tag, "Intento $attempt/$DOWNLOAD_MAX_ATTEMPTS de descarga interrumpido: ${e.message}")
+                }
+                if (attempt < DOWNLOAD_MAX_ATTEMPTS) {
+                    delay(1000L * attempt)
                 }
             }
 
-            // Validar integralidad, package, versionCode, firma y hash antes de instalar.
-            tempFile.setReadable(true, false)
-            if (!isApkValidAndNewer(tempFile, updateInfo.versionCode, updateInfo.sha256)) {
-                tempFile.delete()
-                withContext(Dispatchers.Main) {
-                    onError("El archivo de actualización no superó la verificación de seguridad (paquete, versión, firma o hash). Descárgalo manualmente desde el navegador.")
-                }
-                return@withContext
+            val code = (lastError as? DownloadHttpException)?.statusCode
+            val message = if (code != null) {
+                "El servidor respondió con error $code. Intenta descargar desde el navegador."
+            } else {
+                "Error de conexión al descargar: ${lastError?.localizedMessage ?: "desconocido"}. Usa el botón 'Navegador' para descargarla directamente."
             }
-
-            // Renombrar atómicamente a targetFile
-            if (targetFile.exists()) targetFile.delete()
-            if (!tempFile.renameTo(targetFile)) {
-                tempFile.delete()
-                withContext(Dispatchers.Main) {
-                    onError("No se pudo guardar el archivo de actualización.")
-                }
-                return@withContext
-            }
-            targetFile.setReadable(true, false)
-
-            // Abrir instalador de Android en hilo principal
-            withContext(Dispatchers.Main) {
-                onProgress(100)
-                installApk(targetFile)
-                onSuccess()
-            }
-
+            withContext(Dispatchers.Main) { onError(message) }
         } catch (e: CancellationException) {
-            if (tempFile.exists()) tempFile.delete()
+            // Se conserva el .tmp parcial para reanudar en el próximo intento.
             throw e
         } catch (e: Exception) {
             AppLog.e(tag, "Error al descargar la actualización: ${e.message}", e)
-            if (tempFile.exists()) tempFile.delete()
             withContext(Dispatchers.Main) {
                 onError("Error de conexión al descargar: ${e.localizedMessage}. Usa el botón 'Navegador' para descargarla directamente.")
             }
@@ -656,15 +833,41 @@ class UpdateManager(private val context: Context) {
     }
 
     /**
-     * Lanza el instalador oficial de Android mediante FileProvider.
+     * Verifica el APK en un hilo de E/S y lanza el instalador oficial de Android mediante FileProvider.
+     * Devuelve true si consiguió abrir el instalador del sistema.
      */
-    fun installApk(apkFile: File) {
-        try {
-            if (!isApkValidAndNewer(apkFile)) {
-                Toast.makeText(context, "El archivo de actualización no es válido o no coincide con la firma de DaVE", Toast.LENGTH_LONG).show()
-                return
+    suspend fun installApk(apkFile: File): Boolean {
+        return try {
+            val valid = withContext(Dispatchers.IO) { isApkValidAndNewer(apkFile) }
+            if (!valid) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        context,
+                        "El archivo de actualización no es válido o no coincide con la firma de DaVE",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                return false
             }
+            apkFile.setReadable(true, false)
+            withContext(Dispatchers.Main) { launchSystemInstaller(apkFile) }
+        } catch (e: Exception) {
+            AppLog.e(tag, "Error al abrir el instalador: ${e.message}", e)
+            withContext(Dispatchers.Main) {
+                Toast.makeText(
+                    context,
+                    "No se pudo abrir el instalador del sistema: ${e.localizedMessage}",
+                    Toast.LENGTH_LONG
+                ).show()
+                openBrowserFallback()
+            }
+            false
+        }
+    }
 
+    /** Debe invocarse en el hilo principal. */
+    private fun launchSystemInstaller(apkFile: File): Boolean {
+        try {
             apkFile.setReadable(true, false)
 
             // Verificación de permiso en Android 8.0+
@@ -680,7 +883,7 @@ class UpdateManager(private val context: Context) {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
                     context.startActivity(manageIntent)
-                    return
+                    return false
                 }
             }
 
@@ -720,7 +923,7 @@ class UpdateManager(private val context: Context) {
             }
 
             context.startActivity(installIntent)
-
+            return true
         } catch (e: Exception) {
             AppLog.e(tag, "Error al abrir el instalador: ${e.message}", e)
             Toast.makeText(
@@ -728,14 +931,17 @@ class UpdateManager(private val context: Context) {
                 "No se pudo abrir el instalador del sistema: ${e.localizedMessage}",
                 Toast.LENGTH_LONG
             ).show()
-
-            // Fallback directo: abrir navegador si falla el instalador nativo
-            try {
-                val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/davidchaparro780-wq/D4ve/releases/latest"))
-                browserIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(browserIntent)
-            } catch (_: Exception) {}
+            openBrowserFallback()
+            return false
         }
+    }
+
+    private fun openBrowserFallback() {
+        try {
+            val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/davidchaparro780-wq/D4ve/releases/latest"))
+            browserIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(browserIntent)
+        } catch (_: Exception) {}
     }
 
     /**

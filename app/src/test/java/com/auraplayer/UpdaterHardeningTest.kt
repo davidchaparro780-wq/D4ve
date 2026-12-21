@@ -1,0 +1,98 @@
+package com.auraplayer
+
+import com.auraplayer.data.repository.RELEASE_SIGNING_CERT_SHA256
+import com.auraplayer.data.repository.isTrustedUpdateApkSignature
+import com.auraplayer.data.repository.oldUpdateFilesToDelete
+import com.auraplayer.data.repository.parseContentRange
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * Endurecimiento del actualizador: huella permanente fijada en código, limpieza de
+ * APKs antiguos y parseo de rangos para descargas reanudables.
+ */
+class UpdaterHardeningTest {
+
+    @Test
+    fun `accepts apk signed with pinned key and matching installed signature`() {
+        assertTrue(
+            isTrustedUpdateApkSignature(
+                setOf(RELEASE_SIGNING_CERT_SHA256),
+                setOf(RELEASE_SIGNING_CERT_SHA256)
+            )
+        )
+        assertTrue(
+            isTrustedUpdateApkSignature(
+                setOf(RELEASE_SIGNING_CERT_SHA256.uppercase()),
+                setOf(RELEASE_SIGNING_CERT_SHA256)
+            )
+        )
+    }
+
+    @Test
+    fun `rejects apk signed with another key even if installed app was modified to match`() {
+        val other = "b6909279" + "0".repeat(56)
+        assertFalse(isTrustedUpdateApkSignature(setOf(other), setOf(other)))
+        assertFalse(isTrustedUpdateApkSignature(setOf(other), setOf(RELEASE_SIGNING_CERT_SHA256)))
+    }
+
+    @Test
+    fun `rejects mismatched or missing signatures`() {
+        val other = "a".repeat(64)
+        assertFalse(isTrustedUpdateApkSignature(emptySet(), setOf(RELEASE_SIGNING_CERT_SHA256)))
+        assertFalse(isTrustedUpdateApkSignature(setOf(RELEASE_SIGNING_CERT_SHA256), emptySet()))
+        assertFalse(
+            isTrustedUpdateApkSignature(
+                setOf(RELEASE_SIGNING_CERT_SHA256),
+                setOf(RELEASE_SIGNING_CERT_SHA256, other)
+            )
+        )
+    }
+
+    @Test
+    fun `old update cleanup deletes only stale apks and tmp files while keeping current ones`() {
+        val dir = File.createTempFile("dave-updates-", "").let { file ->
+            file.delete()
+            file.mkdirs()
+            file
+        }
+        try {
+            val oldApk = File(dir, "DaVE-update-v6.6.1.apk").apply { writeText("old") }
+            val oldTmp = File(dir, "DaVE-update-v7.0.0.apk.tmp").apply { writeText("tmp") }
+            val current = File(dir, "DaVE-update-v7.1.9.apk").apply { writeText("new") }
+            val currentTmp = File(dir, "DaVE-update-v7.1.9.apk.tmp").apply { writeText("new-tmp") }
+            val unrelated = File(dir, "backup.json").apply { writeText("{}") }
+
+            val toDelete = oldUpdateFilesToDelete(
+                files = dir.listFiles()!!.toList(),
+                keepFiles = setOf(current, currentTmp)
+            )
+
+            assertEquals(setOf(oldApk.name, oldTmp.name), toDelete.map { it.name }.toSet())
+            assertFalse(toDelete.any { it.name == unrelated.name })
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `parses content range headers for resumable downloads`() {
+        val complete = parseContentRange("bytes 100-199/500")
+        assertEquals(100L, complete?.start)
+        assertEquals(199L, complete?.end)
+        assertEquals(500L, complete?.total)
+
+        val unknownTotal = parseContentRange("bytes 0-9/*")
+        assertEquals(0L, unknownTotal?.start)
+        assertNull(unknownTotal?.total)
+
+        assertNull(parseContentRange(null))
+        assertNull(parseContentRange("bytes */500"))
+        assertNull(parseContentRange("bytes 200-100/500"))
+        assertNull(parseContentRange("bytes 0-100/100"))
+    }
+}

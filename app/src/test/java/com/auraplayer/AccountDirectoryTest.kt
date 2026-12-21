@@ -5,10 +5,13 @@ import com.auraplayer.data.repository.AccountDirectoryRepository
 import com.auraplayer.data.repository.AccountGateResult
 import com.auraplayer.data.repository.AccountListEvent
 import com.auraplayer.data.repository.AccountProfile
+import com.auraplayer.data.repository.AccountSortOrder
 import com.auraplayer.data.repository.AccountStatusEvent
+import com.auraplayer.data.repository.AccountStatusFilter
 import com.auraplayer.data.repository.AccountSummary
 import com.auraplayer.data.repository.FirestoreAccountDirectoryRemote
 import com.auraplayer.data.repository.LockedAccount
+import com.auraplayer.data.repository.filterAndSortAccounts
 import com.auraplayer.data.repository.isAccountOnline
 import com.auraplayer.data.repository.presenceLabel
 import com.auraplayer.data.repository.resolveAccountLock
@@ -37,6 +40,7 @@ private class FakeAccountRemote(
 ) : AccountDirectoryRemote {
     var lastRegistered: AccountProfile? = null
     var lastDisabledCall: Triple<String, Boolean, String>? = null
+    var lastDisabledReason: String? = null
     var touchUid: String? = null
 
     override suspend fun registerAndCheck(profile: AccountProfile): AccountGateResult {
@@ -57,8 +61,25 @@ private class FakeAccountRemote(
         failSet?.let { throw it }
         lastDisabledCall = Triple(uid, disabled, byUid)
         accounts = accounts.map {
-            if (it.uid == uid) it.copy(disabled = disabled) else it
+            if (it.uid == uid) {
+                it.copy(
+                    disabled = disabled,
+                    disabledReason = if (disabled) lastDisabledReason.orEmpty() else ""
+                )
+            } else {
+                it
+            }
         }.toMutableList()
+    }
+
+    override suspend fun setDisabledWithReason(
+        uid: String,
+        disabled: Boolean,
+        byUid: String,
+        reason: String
+    ) {
+        lastDisabledReason = reason
+        setDisabled(uid, disabled, byUid)
     }
 
     override fun observeAccounts(): Flow<AccountListEvent> = flowOf(*observedEvents.toTypedArray())
@@ -330,7 +351,9 @@ class AccountDirectoryTest {
                         AccountSummary("u1", "b@example.com", "B", true, false, false, 0L, 100L),
                         AccountSummary("u2", "a@example.com", "A", true, false, false, 0L, 200L)
                     ),
-                    fromCache = true
+                    fromCache = true,
+                    rawCount = 50,
+                    nextCursor = "u2"
                 ),
                 AccountListEvent.Error(
                     IllegalStateException("PERMISSION_DENIED: Missing or insufficient permissions.")
@@ -345,6 +368,8 @@ class AccountDirectoryTest {
         val loaded = events[0] as AccountListEvent.Success
         assertEquals(listOf("u2", "u1"), loaded.accounts.map { it.uid })
         assertTrue(loaded.fromCache)
+        assertEquals(50, loaded.rawCount)
+        assertEquals("u2", loaded.nextCursor)
         val failed = events[1] as AccountListEvent.Error
         assertTrue(failed.error.message.orEmpty().contains("reglas", ignoreCase = true))
     }
@@ -377,5 +402,117 @@ class AccountDirectoryTest {
         val old = Instant.parse("2026-12-19T08:05:00Z").toEpochMilli()
         assertEquals("Última vez: 19/12/2026 08:05", presenceLabel(old, now, zone, locale))
         assertEquals("Última vez: desconocida", presenceLabel(0L, now, zone, locale))
+    }
+
+    @Test
+    fun parseSummaryReadsDisabledReason() {
+        val summary = FirestoreAccountDirectoryRemote.parseSummary(
+            "uid-r",
+            mapOf(
+                "email" to "r@example.com",
+                "disabled" to true,
+                "disabledReason" to "  Incumplimiento de normas  "
+            )
+        )
+        assertNotNull(summary)
+        assertTrue(summary!!.disabled)
+        assertEquals("Incumplimiento de normas", summary.disabledReason)
+    }
+
+    @Test
+    fun setDisabledWithReasonForwardsTrimmedReason() = runTest {
+        val remote = FakeAccountRemote(
+            accounts = mutableListOf(
+                AccountSummary("u1", "b@example.com", "B", true, false, false, 0L, 100L)
+            )
+        )
+        val repo = AccountDirectoryRepository(remote)
+
+        val result = repo.setDisabled("u1", true, "creator-uid", "  Spam masivo  ")
+
+        assertTrue(result.isSuccess)
+        assertEquals(Triple("u1", true, "creator-uid"), remote.lastDisabledCall)
+        assertEquals("Spam masivo", remote.lastDisabledReason)
+        assertEquals("Spam masivo", remote.accounts.single().disabledReason)
+    }
+
+    @Test
+    fun setDisabledRejectsCreatorSelfDisableAndBlankReason() = runTest {
+        val remote = FakeAccountRemote(
+            accounts = mutableListOf(
+                AccountSummary("creator-uid", "creator@example.com", "Creador", true, true, false, 0L, 100L)
+            )
+        )
+        val repo = AccountDirectoryRepository(remote)
+
+        val self = repo.setDisabled("creator-uid", true, "creator-uid", "Prueba")
+        assertTrue(self.isFailure)
+        assertTrue(self.exceptionOrNull()?.message.orEmpty().contains("propia cuenta", ignoreCase = true))
+        assertNull(remote.lastDisabledCall)
+
+        val blank = repo.setDisabled("other-uid", true, "creator-uid", "  ")
+        assertTrue(blank.isFailure)
+        assertTrue(blank.exceptionOrNull()?.message.orEmpty().contains("motivo", ignoreCase = true))
+        assertNull(remote.lastDisabledCall)
+
+        val enable = repo.setDisabled("other-uid", false, "creator-uid", "")
+        assertTrue(enable.isSuccess)
+        assertEquals(Triple("other-uid", false, "creator-uid"), remote.lastDisabledCall)
+    }
+
+    @Test
+    fun filterAndSortAccountsFiltersByStatusQueryAndOrder() {
+        val accounts = listOf(
+            AccountSummary("u1", "zeta@example.com", "Zeta", true, false, false, 0L, 300L),
+            AccountSummary("u2", "alfa@example.com", "Alfa", true, false, true, 0L, 100L, "Spam"),
+            AccountSummary("u3", "beta@example.com", "Beta", true, false, false, 0L, 200L)
+        )
+
+        assertEquals(
+            listOf("u1", "u3"),
+            filterAndSortAccounts(accounts, filter = AccountStatusFilter.ACTIVE).map { it.uid }
+        )
+        assertEquals(
+            listOf("u2"),
+            filterAndSortAccounts(accounts, filter = AccountStatusFilter.DISABLED).map { it.uid }
+        )
+        assertEquals(
+            listOf("u2"),
+            filterAndSortAccounts(accounts, query = "alfa@").map { it.uid }
+        )
+        assertEquals(
+            listOf("u2", "u3", "u1"),
+            filterAndSortAccounts(accounts, sort = AccountSortOrder.NAME).map { it.uid }
+        )
+        assertEquals(
+            listOf("u2", "u3", "u1"),
+            filterAndSortAccounts(accounts, sort = AccountSortOrder.EMAIL).map { it.uid }
+        )
+        assertEquals(
+            listOf("u1", "u3", "u2"),
+            filterAndSortAccounts(accounts, sort = AccountSortOrder.RECENT).map { it.uid }
+        )
+    }
+
+    @Test
+    fun loadAccountsPageUsesCursorAndReportsHasMore() = runTest {
+        val remote = FakeAccountRemote(
+            accounts = mutableListOf(
+                AccountSummary("u1", "c@example.com", "C", true, false, false, 0L, 300L),
+                AccountSummary("u2", "a@example.com", "A", true, false, false, 0L, 100L),
+                AccountSummary("u3", "b@example.com", "B", true, false, false, 0L, 200L)
+            )
+        )
+        val repo = AccountDirectoryRepository(remote)
+
+        val first = repo.loadAccountsPage(afterDocumentId = null, limit = 2).getOrThrow()
+        assertEquals(listOf("u1", "u2"), first.accounts.map { it.uid })
+        assertTrue(first.hasMore)
+        assertEquals("u2", first.nextCursor)
+
+        val second = repo.loadAccountsPage(afterDocumentId = first.nextCursor, limit = 2).getOrThrow()
+        assertEquals(listOf("u3"), second.accounts.map { it.uid })
+        assertFalse(second.hasMore)
+        assertEquals("u3", second.nextCursor)
     }
 }

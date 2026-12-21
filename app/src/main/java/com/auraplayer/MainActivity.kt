@@ -1125,12 +1125,36 @@ fun AuraApp(
     val updateManager = remember { UpdateManager(context) }
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     var showUpdateDialog by remember { mutableStateOf(false) }
-    var isDownloadingUpdate by remember { mutableStateOf(false) }
-    var updateProgress by remember { mutableIntStateOf(0) }
-    var updateError by remember { mutableStateOf("") }
 
-    LaunchedEffect(showUpdateDialog) {
-        if (showUpdateDialog) updateError = ""
+    // El actualizador se comprueba antes del return de la pantalla de bloqueo para que
+    // una cuenta inhabilitada también pueda recibir e instalar actualizaciones.
+    LaunchedEffect(Unit) {
+        downloadEngine.onUpdateNeeded = {
+            scope.launch {
+                val info = updateManager.checkForUpdate()
+                if (info != null) {
+                    updateInfo = info.copy(
+                        changelog = "⚡ YouTube actualizó su reproductor. Esta nueva versión de DaVE corrige la descarga:\n" + info.changelog
+                    )
+                    showUpdateDialog = true
+                }
+            }
+        }
+        val info = withContext(Dispatchers.IO) { updateManager.checkForUpdate() }
+        if (info != null) {
+            updateInfo = info
+            showUpdateDialog = true
+        }
+    }
+
+    // Toque en la notificación de actualización (también con la cuenta bloqueada).
+    val pendingUpdate = MainActivity.pendingUpdateInfo
+    LaunchedEffect(pendingUpdate) {
+        if (pendingUpdate != null) {
+            updateInfo = pendingUpdate
+            showUpdateDialog = true
+            MainActivity.pendingUpdateInfo = null
+        }
     }
 
     // Radar Mágico de Enlaces (Smart Clipboard Sniffer: TikTok & Instagram)
@@ -1208,6 +1232,15 @@ fun AuraApp(
                 onDismiss = { showCreatorUnlockDialog = false }
             )
         }
+        if (showUpdateDialog) {
+            updateInfo?.let { info ->
+                com.auraplayer.ui.components.UpdateAvailableDialog(
+                    updateManager = updateManager,
+                    updateInfo = info,
+                    onDismiss = { showUpdateDialog = false }
+                )
+            }
+        }
         return
     }
 
@@ -1280,16 +1313,6 @@ fun AuraApp(
         }
     }
 
-    // Listen to pending update notification click
-    val pendingUpdate = MainActivity.pendingUpdateInfo
-    LaunchedEffect(pendingUpdate) {
-        if (pendingUpdate != null) {
-            updateInfo = pendingUpdate
-            showUpdateDialog = true
-            MainActivity.pendingUpdateInfo = null
-        }
-    }
-
     val applyTagOverride: (MediaModel) -> MediaModel = { s ->
         val override = playlistManager.getTagOverride(s.id)
         if (override != null) {
@@ -1333,30 +1356,6 @@ fun AuraApp(
         }
         com.auraplayer.worker.UpdateWorker.enqueuePeriodicWork(context)
 
-        val currentIntent = (context as? Activity)?.intent
-        if (currentIntent?.action == "ACTION_SHOW_UPDATE") {
-            val vName = currentIntent.getStringExtra("UPDATE_VERSION_NAME") ?: ""
-            val cLog = currentIntent.getStringExtra("UPDATE_CHANGELOG") ?: ""
-            val dUrl = currentIntent.getStringExtra("UPDATE_DOWNLOAD_URL") ?: ""
-            val fSize = currentIntent.getDoubleExtra("UPDATE_FILE_SIZE", 23.0)
-            if (vName.isNotBlank() && dUrl.isNotBlank()) {
-                updateInfo = UpdateInfo(vName, cLog, dUrl, fSize)
-                showUpdateDialog = true
-            }
-        }
-
-        downloadEngine.onUpdateNeeded = {
-            scope.launch {
-                val info = updateManager.checkForUpdate()
-                if (info != null) {
-                    updateInfo = info.copy(
-                        changelog = "⚡ YouTube actualizó su reproductor. Esta nueva versión de DaVE corrige la descarga:\n" + info.changelog
-                    )
-                    showUpdateDialog = true
-                }
-            }
-        }
-
         downloadEngine.onDownloadCompleted = {
             scope.launch(Dispatchers.IO) {
                 try {
@@ -1368,15 +1367,6 @@ fun AuraApp(
                 } catch (e: Exception) {
                     Diagnostics.trail.record(TraceEvent.FAILED)
                     AppLog.w(TAG, "No se pudo actualizar la biblioteca", e)
-                }
-            }
-        }
-        scope.launch(Dispatchers.IO) {
-            val info = updateManager.checkForUpdate()
-            if (info != null) {
-                withContext(Dispatchers.Main) {
-                    updateInfo = info
-                    showUpdateDialog = true
                 }
             }
         }
@@ -4316,100 +4306,14 @@ fun AuraApp(
     }
 
     // In-App Auto Update Dialog (DaVE Updater)
-    if (showUpdateDialog && updateInfo != null) {
-        AlertDialog(
-            onDismissRequest = { if (!isDownloadingUpdate) showUpdateDialog = false },
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("🚀 Nueva versión disponible", fontWeight = FontWeight.Bold)
-                }
-            },
-            text = {
-                Column {
-                    Text(
-                        text = "DaVE ${updateInfo!!.versionName} (${updateInfo!!.fileSizeMb} MB)",
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = updateInfo!!.changelog.ifBlank { "Novedades, optimizaciones de velocidad y nuevas funciones." },
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
-                    if (isDownloadingUpdate) {
-                        Text("Descargando actualización: $updateProgress%", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        LinearProgressIndicator(
-                            progress = { updateProgress / 100f },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    if (updateError.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = updateError,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                if (!isDownloadingUpdate) {
-                    val downloadedApk = updateInfo?.let { updateManager.getDownloadedApkFile(it) }
-                    val alreadyDownloaded = downloadedApk != null && updateManager.isApkValidAndNewer(downloadedApk)
-
-                    Button(
-                        onClick = {
-                            updateError = ""
-                            if (alreadyDownloaded) {
-                                updateManager.installApk(downloadedApk!!)
-                                showUpdateDialog = false
-                            } else {
-                                isDownloadingUpdate = true
-                                scope.launch {
-                                    updateManager.downloadAndInstall(
-                                        updateInfo = updateInfo!!,
-                                        onProgress = { updateProgress = it },
-                                        onSuccess = {
-                                            isDownloadingUpdate = false
-                                            showUpdateDialog = false
-                                        },
-                                        onError = { err ->
-                                            isDownloadingUpdate = false
-                                            updateError = err
-                                            Toast.makeText(context, err, Toast.LENGTH_LONG).show()
-                                        }
-                                    )
-                                }
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                    ) {
-                        Text(if (alreadyDownloaded) "Instalar APK" else "Actualizar Ahora")
-                    }
-                }
-            },
-            dismissButton = {
-                if (!isDownloadingUpdate) {
-                    Row {
-                        TextButton(onClick = {
-                            try {
-                                val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(updateInfo!!.downloadUrl))
-                                context.startActivity(browserIntent)
-                            } catch (e: Exception) { AppLog.w(TAG, "No se pudo abrir el navegador para descargar la actualización", e) }
-                        }) {
-                            Text("Navegador")
-                        }
-                        TextButton(onClick = { showUpdateDialog = false }) {
-                            Text("Más tarde")
-                        }
-                    }
-                }
-            }
-        )
+    if (showUpdateDialog) {
+        updateInfo?.let { info ->
+            com.auraplayer.ui.components.UpdateAvailableDialog(
+                updateManager = updateManager,
+                updateInfo = info,
+                onDismiss = { showUpdateDialog = false }
+            )
+        }
     }
 
     // Ryuk: overlay breve (~400ms) cuando TODAS las fuentes fallan (gated por reduced motion)

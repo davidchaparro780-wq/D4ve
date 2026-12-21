@@ -50,7 +50,10 @@ Pasos para corregirlo (con la cuenta propietaria del proyecto):
 - Cada cuenta autenticada (nunca invitados) escribe su perfil en Firestore
   `users/{uid}` al iniciar sesión y en cada `ON_RESUME`.
 - El creador puede listar todos los `users/{uid}` y alternar únicamente los campos
-  `disabled`, `disabledAt` y `disabledBy` (reglas en `firestore.rules`).
+  `disabled`, `disabledAt`, `disabledBy` y `disabledReason` (reglas en `firestore.rules`).
+  Inhabilitar exige un motivo de 3 a 200 caracteres y el Creador no puede inhabilitar
+  su propia cuenta. Publica las reglas actualizadas para guardar el motivo; con reglas
+  anteriores la app sigue funcionando y guarda el estado sin el motivo.
 - Cuando una cuenta está inhabilitada:
   - La app lee `disabled == true` al iniciar sesión, al arrancar y al volver a primer
     plano, y sustituye toda la interfaz por una pantalla de bloqueo no descartable

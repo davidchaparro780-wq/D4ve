@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,10 +59,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.auraplayer.BuildConfig
+import com.auraplayer.data.repository.ACCOUNT_PAGE_SIZE
 import com.auraplayer.data.repository.AccountDirectoryRepository
 import com.auraplayer.data.repository.AccountListEvent
+import com.auraplayer.data.repository.AccountSortOrder
+import com.auraplayer.data.repository.AccountStatusFilter
 import com.auraplayer.data.repository.AccountSummary
 import com.auraplayer.data.repository.SourceChainConfig
+import com.auraplayer.data.repository.filterAndSortAccounts
 import com.auraplayer.data.repository.isAccountOnline
 import com.auraplayer.data.repository.presenceLabel
 import com.auraplayer.data.repository.UserManager
@@ -105,8 +110,15 @@ fun CreatorPanelScreen(
     var accountsRefreshKey by remember { mutableIntStateOf(0) }
     var accountsFromCache by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    var statusFilter by remember { mutableStateOf(AccountStatusFilter.ALL) }
+    var sortOrder by remember { mutableStateOf(AccountSortOrder.RECENT) }
     var togglingUid by remember { mutableStateOf<String?>(null) }
     var pendingDisable by remember { mutableStateOf<AccountSummary?>(null) }
+    var disableReason by remember { mutableStateOf("") }
+    var hasMoreAccounts by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var loadedExtraPages by remember { mutableStateOf(false) }
+    var nextCursor by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(accountsRefreshKey) {
         accountsLoading = true
@@ -115,7 +127,15 @@ fun CreatorPanelScreen(
             accountDirectory.observeAccounts().collect { event ->
                 when (event) {
                     is AccountListEvent.Success -> {
-                        accounts = event.accounts
+                        if (loadedExtraPages) {
+                            val firstPageIds = event.accounts.map { it.uid }.toSet()
+                            val extras = accounts.filter { it.uid !in firstPageIds }
+                            accounts = filterAndSortAccounts(event.accounts + extras)
+                        } else {
+                            accounts = event.accounts
+                            hasMoreAccounts = event.rawCount >= ACCOUNT_PAGE_SIZE
+                            nextCursor = event.nextCursor
+                        }
                         accountsFromCache = event.fromCache
                         accountsError = null
                         accountsLoading = false
@@ -132,20 +152,50 @@ fun CreatorPanelScreen(
         }
     }
 
-    fun updateAccountDisabled(target: AccountSummary, disable: Boolean) {
+    fun updateAccountDisabled(target: AccountSummary, disable: Boolean, reason: String = "") {
         if (togglingUid != null) return
         togglingUid = target.uid
         scope.launch {
-            val result = accountDirectory.setDisabled(target.uid, disable, user.uid)
+            val result = accountDirectory.setDisabled(target.uid, disable, user.uid, reason)
             togglingUid = null
             result.onSuccess {
                 accounts = accounts.map {
-                    if (it.uid == target.uid) it.copy(disabled = disable) else it
+                    if (it.uid == target.uid) {
+                        it.copy(
+                            disabled = disable,
+                            disabledReason = if (disable) reason.trim() else ""
+                        )
+                    } else {
+                        it
+                    }
                 }
                 accountsError = null
             }.onFailure {
                 accountsError = it.localizedMessage ?: "No se pudo actualizar el usuario"
             }
+        }
+    }
+
+    fun loadMoreAccounts() {
+        if (loadingMore || !hasMoreAccounts) return
+        loadingMore = true
+        accountsError = null
+        scope.launch {
+            accountDirectory.loadAccountsPage(
+                afterDocumentId = nextCursor,
+                limit = ACCOUNT_PAGE_SIZE
+            ).onSuccess { page ->
+                val known = accounts.map { it.uid }.toSet()
+                accounts = filterAndSortAccounts(
+                    accounts + page.accounts.filter { it.uid !in known }
+                )
+                nextCursor = page.nextCursor
+                hasMoreAccounts = page.hasMore
+                loadedExtraPages = true
+            }.onFailure {
+                accountsError = it.localizedMessage ?: "No se pudieron cargar más usuarios"
+            }
+            loadingMore = false
         }
     }
 
@@ -167,17 +217,8 @@ fun CreatorPanelScreen(
     val snapshot = SourceChainConfig.snapshotCooldowns(nowMs)
     val otherCooldowns = snapshot.filterKeys { it != "YouTube" && it != SourceChainConfig.YOUTUBE_SEARCH_KEY && it != SourceChainConfig.YOUTUBE_PLAYER_KEY }
     val activeSources = SourceChainConfig.enabledSources()
-    val filteredAccounts = remember(accounts, searchQuery) {
-        val query = searchQuery.trim().lowercase()
-        if (query.isEmpty()) {
-            accounts
-        } else {
-            accounts.filter { account ->
-                account.displayName.lowercase().contains(query) ||
-                    account.email.lowercase().contains(query) ||
-                    account.uid.lowercase().contains(query)
-            }
-        }
+    val filteredAccounts = remember(accounts, searchQuery, statusFilter, sortOrder) {
+        filterAndSortAccounts(accounts, searchQuery, statusFilter, sortOrder)
     }
 
     // Leer revision mantiene la UI sincronizada con setEnabled, cooldowns y última fuente usada.
@@ -345,7 +386,13 @@ fun CreatorPanelScreen(
                         Spacer(modifier = Modifier.width(4.dp))
                     }
                     IconButton(
-                        onClick = { accountsRefreshKey++ },
+                        onClick = {
+                            accounts = emptyList()
+                            loadedExtraPages = false
+                            hasMoreAccounts = false
+                            nextCursor = null
+                            accountsRefreshKey++
+                        },
                         enabled = !accountsLoading
                     ) {
                         Icon(
@@ -400,6 +447,60 @@ fun CreatorPanelScreen(
                             unfocusedContainerColor = Color(0xFF0B1220)
                         )
                     )
+
+                    Text(
+                        text = "Filtrar por estado",
+                        color = Color(0xFF64748B),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        SelectorChip(
+                            label = "Todas",
+                            selected = statusFilter == AccountStatusFilter.ALL,
+                            onClick = { statusFilter = AccountStatusFilter.ALL }
+                        )
+                        SelectorChip(
+                            label = "Activas (${accounts.count { !it.disabled }})",
+                            selected = statusFilter == AccountStatusFilter.ACTIVE,
+                            onClick = { statusFilter = AccountStatusFilter.ACTIVE }
+                        )
+                        SelectorChip(
+                            label = "Inhabilitadas (${accounts.count { it.disabled }})",
+                            selected = statusFilter == AccountStatusFilter.DISABLED,
+                            onClick = { statusFilter = AccountStatusFilter.DISABLED }
+                        )
+                    }
+
+                    Text(
+                        text = "Ordenar",
+                        color = Color(0xFF64748B),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        SelectorChip(
+                            label = "Recientes",
+                            selected = sortOrder == AccountSortOrder.RECENT,
+                            onClick = { sortOrder = AccountSortOrder.RECENT }
+                        )
+                        SelectorChip(
+                            label = "Nombre",
+                            selected = sortOrder == AccountSortOrder.NAME,
+                            onClick = { sortOrder = AccountSortOrder.NAME }
+                        )
+                        SelectorChip(
+                            label = "Correo",
+                            selected = sortOrder == AccountSortOrder.EMAIL,
+                            onClick = { sortOrder = AccountSortOrder.EMAIL }
+                        )
+                    }
                 }
 
                 when {
@@ -447,7 +548,7 @@ fun CreatorPanelScreen(
                         )
                         if (filteredAccounts.isEmpty()) {
                             Text(
-                                text = "No hay usuarios que coincidan con la búsqueda.",
+                                text = "No hay usuarios que coincidan con la búsqueda o el filtro.",
                                 color = Color(0xFF64748B),
                                 fontSize = 11.sp
                             )
@@ -534,6 +635,14 @@ fun CreatorPanelScreen(
                                         },
                                         fontSize = 9.sp
                                     )
+                                    if (account.disabled && account.disabledReason.isNotBlank()) {
+                                        Text(
+                                            text = "Motivo: ${account.disabledReason}",
+                                            color = Color(0xFFFCA5A5),
+                                            fontSize = 9.sp,
+                                            maxLines = 2
+                                        )
+                                    }
                                 }
                                 if (togglingUid == account.uid) {
                                     CircularProgressIndicator(
@@ -549,6 +658,7 @@ fun CreatorPanelScreen(
                                             if (account.disabled) {
                                                 updateAccountDisabled(account, false)
                                             } else if (!active) {
+                                                disableReason = ""
                                                 pendingDisable = account
                                             }
                                         },
@@ -559,6 +669,26 @@ fun CreatorPanelScreen(
                                             uncheckedTrackColor = Color(0xFF7F1D1D)
                                         )
                                     )
+                                }
+                            }
+                        }
+                        if (hasMoreAccounts || loadingMore) {
+                            OutlinedButton(
+                                onClick = { loadMoreAccounts() },
+                                enabled = !loadingMore,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                if (loadingMore) {
+                                    CircularProgressIndicator(
+                                        color = Color(0xFF38BDF8),
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Cargando más usuarios…", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                } else {
+                                    Text("Cargar más usuarios", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -625,35 +755,114 @@ fun CreatorPanelScreen(
     }
 
     pendingDisable?.let { target ->
+        val cleanReason = disableReason.trim()
         AlertDialog(
-            onDismissRequest = { if (togglingUid == null) pendingDisable = null },
+            onDismissRequest = {
+                if (togglingUid == null) {
+                    pendingDisable = null
+                    disableReason = ""
+                }
+            },
             containerColor = Color(0xFF111111),
             titleContentColor = Color(0xFFE8E0CF),
             textContentColor = Color(0xFFCBD5E1),
             title = { Text("Inhabilitar usuario") },
             text = {
-                Text(
-                    "¿Inhabilitar a ${target.displayName.ifBlank { target.email }}? " +
-                        "La app quedará bloqueada en su dispositivo y no podrá sincronizar hasta que lo vuelvas a habilitar."
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "¿Inhabilitar a ${target.displayName.ifBlank { target.email }}? " +
+                            "La app quedará bloqueada en su dispositivo y no podrá sincronizar hasta que lo vuelvas a habilitar."
+                    )
+                    OutlinedTextField(
+                        value = disableReason,
+                        onValueChange = { if (it.length <= 200) disableReason = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = {
+                            Text("Motivo de la inhabilitación", fontSize = 11.sp)
+                        },
+                        placeholder = {
+                            Text(
+                                "Ej. incumplimiento de las normas",
+                                color = Color(0xFF64748B),
+                                fontSize = 11.sp
+                            )
+                        },
+                        supportingText = {
+                            Text(
+                                "Obligatorio (3-200 caracteres). Se guardará en la cuenta.",
+                                color = Color(0xFF94A3B8),
+                                fontSize = 9.sp
+                            )
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        textStyle = TextStyle(color = Color(0xFFE8E0CF), fontSize = 12.sp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color(0xFFEF4444).copy(alpha = 0.75f),
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
+                            cursorColor = Color(0xFFEF4444),
+                            focusedContainerColor = Color(0xFF0B1220),
+                            unfocusedContainerColor = Color(0xFF0B1220),
+                            focusedLabelColor = Color(0xFFFCA5A5),
+                            unfocusedLabelColor = Color(0xFF94A3B8)
+                        )
+                    )
+                }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
+                        val reason = cleanReason
                         pendingDisable = null
-                        updateAccountDisabled(target, true)
+                        disableReason = ""
+                        updateAccountDisabled(target, true, reason)
                     },
-                    enabled = togglingUid == null
+                    enabled = togglingUid == null && cleanReason.length >= 3
                 ) {
                     Text("Inhabilitar", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDisable = null }) {
+                TextButton(
+                    onClick = {
+                        pendingDisable = null
+                        disableReason = ""
+                    },
+                    enabled = togglingUid == null
+                ) {
                     Text("Cancelar", color = Color(0xFF94A3B8))
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun SelectorChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    if (selected) {
+        Button(
+            onClick = onClick,
+            shape = RoundedCornerShape(8.dp),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFFB31217),
+                contentColor = Color.White
+            )
+        ) {
+            Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            shape = RoundedCornerShape(8.dp),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+        ) {
+            Text(label, color = Color(0xFF94A3B8), fontSize = 10.sp, maxLines = 1)
+        }
     }
 }
 

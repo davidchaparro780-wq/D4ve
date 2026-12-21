@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import com.auraplayer.util.AppLog
 import com.google.android.gms.tasks.Task
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
@@ -47,8 +48,57 @@ data class AccountSummary(
     val isCreator: Boolean,
     val disabled: Boolean,
     val createdAt: Long,
-    val lastSeenAt: Long
+    val lastSeenAt: Long,
+    val disabledReason: String = ""
 )
+
+/** Tamaño de página del directorio: Firestore nunca recibe una consulta de más de 100 documentos. */
+const val ACCOUNT_PAGE_SIZE = 50
+const val ACCOUNT_MAX_QUERY_LIMIT = 100
+
+/** Página de usuarios cargada desde Firestore. `nextCursor` es el último documento crudo consultado. */
+data class AccountPage(
+    val accounts: List<AccountSummary>,
+    val hasMore: Boolean,
+    val nextCursor: String? = null
+)
+
+enum class AccountStatusFilter { ALL, ACTIVE, DISABLED }
+
+enum class AccountSortOrder { RECENT, NAME, EMAIL }
+
+/** Filtra y ordena el directorio en cliente para búsqueda, estado y orden. */
+internal fun filterAndSortAccounts(
+    accounts: List<AccountSummary>,
+    query: String = "",
+    filter: AccountStatusFilter = AccountStatusFilter.ALL,
+    sort: AccountSortOrder = AccountSortOrder.RECENT
+): List<AccountSummary> {
+    val normalizedQuery = query.trim().lowercase()
+    val filtered = accounts.filter { account ->
+        val matchesStatus = when (filter) {
+            AccountStatusFilter.ALL -> true
+            AccountStatusFilter.ACTIVE -> !account.disabled
+            AccountStatusFilter.DISABLED -> account.disabled
+        }
+        val matchesQuery = normalizedQuery.isEmpty() ||
+            account.displayName.lowercase().contains(normalizedQuery) ||
+            account.email.lowercase().contains(normalizedQuery) ||
+            account.uid.lowercase().contains(normalizedQuery)
+        matchesStatus && matchesQuery
+    }
+    val comparator = when (sort) {
+        AccountSortOrder.RECENT -> compareByDescending<AccountSummary> { it.lastSeenAt }
+            .thenBy { it.email.lowercase() }
+            .thenBy { it.uid }
+        AccountSortOrder.NAME -> compareBy<AccountSummary> { it.displayName.lowercase() }
+            .thenBy { it.email.lowercase() }
+            .thenBy { it.uid }
+        AccountSortOrder.EMAIL -> compareBy<AccountSummary> { it.email.lowercase() }
+            .thenBy { it.uid }
+    }
+    return filtered.sortedWith(comparator)
+}
 
 enum class AccountGateResult {
     ALLOWED,
@@ -70,7 +120,12 @@ data class AccountStatusEvent(
 
 /** Evento del listado de usuarios en tiempo real para el Panel del Creador. */
 sealed interface AccountListEvent {
-    data class Success(val accounts: List<AccountSummary>, val fromCache: Boolean) : AccountListEvent
+    data class Success(
+        val accounts: List<AccountSummary>,
+        val fromCache: Boolean,
+        val rawCount: Int = accounts.size,
+        val nextCursor: String? = null
+    ) : AccountListEvent
     data class Error(val error: Throwable) : AccountListEvent
 }
 
@@ -167,6 +222,24 @@ interface AccountDirectoryRemote {
     suspend fun status(uid: String): AccountGateResult
     suspend fun list(): List<AccountSummary>
     suspend fun setDisabled(uid: String, disabled: Boolean, byUid: String)
+    suspend fun setDisabledWithReason(uid: String, disabled: Boolean, byUid: String, reason: String) {
+        setDisabled(uid, disabled, byUid)
+    }
+    suspend fun loadAccountsPage(afterDocumentId: String?, limit: Int): AccountPage {
+        val all = list()
+        val startIndex = if (afterDocumentId.isNullOrBlank()) {
+            0
+        } else {
+            val index = all.indexOfFirst { it.uid == afterDocumentId }
+            if (index >= 0) index + 1 else 0
+        }
+        val page = all.drop(startIndex).take(limit)
+        return AccountPage(
+            accounts = page,
+            hasMore = startIndex + page.size < all.size,
+            nextCursor = page.lastOrNull()?.uid
+        )
+    }
     fun observeStatus(uid: String): Flow<AccountStatusEvent> = emptyFlow()
     fun observeAccounts(): Flow<AccountListEvent> = emptyFlow()
     suspend fun touchPresence(uid: String) = Unit
@@ -196,7 +269,8 @@ class FirestoreAccountDirectoryRemote(
                 isCreator = data["isCreator"] as? Boolean ?: false,
                 disabled = data["disabled"] as? Boolean ?: false,
                 createdAt = toMillis(data["createdAt"]),
-                lastSeenAt = toMillis(data["lastSeenAt"])
+                lastSeenAt = toMillis(data["lastSeenAt"]),
+                disabledReason = (data["disabledReason"] as? String).orEmpty().trim()
             )
         }
 
@@ -281,12 +355,36 @@ class FirestoreAccountDirectoryRemote(
         awaitClose { registration.remove() }
     }
 
+    private suspend fun fetchAccountsPage(afterDocumentId: String?, limit: Int): AccountPage {
+        val safeLimit = limit.coerceIn(1, ACCOUNT_MAX_QUERY_LIMIT)
+        val base = firestoreProvider().collection(COLLECTION)
+            .orderBy(FieldPath.documentId())
+            .limit(safeLimit.toLong())
+        val query = if (afterDocumentId.isNullOrBlank()) base else base.startAfter(afterDocumentId)
+        val snapshot = query.get(Source.SERVER).awaitResult()
+        val rawDocs = snapshot.documents
+        return AccountPage(
+            accounts = rawDocs.mapNotNull { doc -> parseSummary(doc.id, doc.data) },
+            hasMore = rawDocs.size >= safeLimit,
+            nextCursor = rawDocs.lastOrNull()?.id
+        )
+    }
+
     override suspend fun list(): List<AccountSummary> {
         try {
             // Source.SERVER: una consulta offline devolvería una lista vacía de caché y ocultaría
             // que Firestore está inaccesible; forzamos servidor para mostrar el error real.
-            val snapshot = firestoreProvider().collection(COLLECTION).get(Source.SERVER).awaitResult()
-            return snapshot.documents.mapNotNull { doc -> parseSummary(doc.id, doc.data) }
+            // Paginamos con cursor en bloques de máximo 100 documentos.
+            val all = mutableListOf<AccountSummary>()
+            var cursor: String? = null
+            while (true) {
+                val page = fetchAccountsPage(cursor, ACCOUNT_MAX_QUERY_LIMIT)
+                all += page.accounts
+                val next = page.nextCursor
+                if (!page.hasMore || next == null || next == cursor) break
+                cursor = next
+            }
+            return all
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -295,24 +393,41 @@ class FirestoreAccountDirectoryRemote(
         }
     }
 
+    override suspend fun loadAccountsPage(afterDocumentId: String?, limit: Int): AccountPage {
+        try {
+            return fetchAccountsPage(afterDocumentId, limit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo cargar la siguiente página de usuarios (${e.javaClass.simpleName}: ${e.message})")
+            throw e
+        }
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun observeAccounts(): Flow<AccountListEvent> = callbackFlow {
-        val registration = firestoreProvider().collection(COLLECTION).addSnapshotListener { snapshot, error ->
-            if (error != null) {
-                AppLog.w(TAG, "No se pudo observar usuarios (${error.javaClass.simpleName}: ${error.message})")
-                trySend(AccountListEvent.Error(error))
-                return@addSnapshotListener
-            }
-            val accounts = snapshot?.documents
-                ?.mapNotNull { doc -> parseSummary(doc.id, doc.data) }
-                .orEmpty()
-            trySend(
-                AccountListEvent.Success(
-                    accounts = accounts,
-                    fromCache = snapshot?.metadata?.isFromCache ?: true
+        // La escucha en vivo cubre la primera página; el resto se carga bajo demanda.
+        val registration = firestoreProvider().collection(COLLECTION)
+            .orderBy(FieldPath.documentId())
+            .limit(ACCOUNT_PAGE_SIZE.toLong())
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    AppLog.w(TAG, "No se pudo observar usuarios (${error.javaClass.simpleName}: ${error.message})")
+                    trySend(AccountListEvent.Error(error))
+                    return@addSnapshotListener
+                }
+                val accounts = snapshot?.documents
+                    ?.mapNotNull { doc -> parseSummary(doc.id, doc.data) }
+                    .orEmpty()
+                trySend(
+                    AccountListEvent.Success(
+                        accounts = accounts,
+                        fromCache = snapshot?.metadata?.isFromCache ?: true,
+                        rawCount = snapshot?.documents?.size ?: accounts.size,
+                        nextCursor = snapshot?.documents?.lastOrNull()?.id
+                    )
                 )
-            )
-        }
+            }
         awaitClose { registration.remove() }
     }
 
@@ -331,13 +446,46 @@ class FirestoreAccountDirectoryRemote(
     }
 
     override suspend fun setDisabled(uid: String, disabled: Boolean, byUid: String) {
+        setDisabledWithReason(
+            uid = uid,
+            disabled = disabled,
+            byUid = byUid,
+            reason = if (disabled) "Sin motivo especificado" else ""
+        )
+    }
+
+    override suspend fun setDisabledWithReason(uid: String, disabled: Boolean, byUid: String, reason: String) {
         try {
+            val cleanReason = reason.trim().take(200)
             val data = mutableMapOf<String, Any>(
                 "disabled" to disabled,
                 "disabledAt" to if (disabled) FieldValue.serverTimestamp() else FieldValue.delete(),
-                "disabledBy" to if (disabled) byUid else FieldValue.delete()
+                "disabledBy" to if (disabled) byUid else FieldValue.delete(),
+                "disabledReason" to if (disabled) {
+                    cleanReason.ifBlank { "Sin motivo especificado" }
+                } else {
+                    FieldValue.delete()
+                }
             )
-            document(uid).set(data, SetOptions.merge()).awaitResult()
+            try {
+                document(uid).set(data, SetOptions.merge()).awaitResult()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                val permissionDenied = e.message.orEmpty().let { message ->
+                    message.contains("PERMISSION_DENIED", ignoreCase = true) ||
+                        message.contains("Missing or insufficient permissions", ignoreCase = true)
+                }
+                if (!permissionDenied) throw e
+                // Compatibilidad con reglas publicadas anteriores que aún no permiten
+                // `disabledReason`: se guarda el estado igualmente sin el motivo.
+                val legacyData = mutableMapOf<String, Any>(
+                    "disabled" to disabled,
+                    "disabledAt" to if (disabled) FieldValue.serverTimestamp() else FieldValue.delete(),
+                    "disabledBy" to if (disabled) byUid else FieldValue.delete()
+                )
+                document(uid).set(legacyData, SetOptions.merge()).awaitResult()
+                AppLog.w(TAG, "Las reglas de Firestore aún no permiten disabledReason; publica firestore.rules para guardar el motivo")
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -400,8 +548,10 @@ class AccountDirectoryRepository(
     fun observeAccounts(): Flow<AccountListEvent> = remote.observeAccounts().map { event ->
         when (event) {
             is AccountListEvent.Success -> AccountListEvent.Success(
-                accounts = sortAccounts(event.accounts),
-                fromCache = event.fromCache
+                accounts = filterAndSortAccounts(event.accounts),
+                fromCache = event.fromCache,
+                rawCount = event.rawCount,
+                nextCursor = event.nextCursor
             )
             is AccountListEvent.Error -> AccountListEvent.Error(
                 IllegalStateException(friendlyFirestoreError(event.error), event.error)
@@ -411,11 +561,26 @@ class AccountDirectoryRepository(
 
     /** Lista las cuentas para el Panel del Creador (más recientes primero). */
     suspend fun listAccounts(): Result<List<AccountSummary>> = try {
-        Result.success(sortAccounts(remote.list()))
+        Result.success(filterAndSortAccounts(remote.list()))
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         AppLog.w(TAG, "Listado de usuarios no disponible (${e.javaClass.simpleName}: ${e.message})")
+        Result.failure(IllegalStateException(friendlyFirestoreError(e), e))
+    }
+
+    /** Carga una página adicional del directorio (máximo 100 documentos por consulta). */
+    suspend fun loadAccountsPage(
+        afterDocumentId: String?,
+        limit: Int = ACCOUNT_PAGE_SIZE
+    ): Result<AccountPage> = try {
+        val safeLimit = limit.coerceIn(1, ACCOUNT_MAX_QUERY_LIMIT)
+        val page = remote.loadAccountsPage(afterDocumentId, safeLimit)
+        Result.success(page.copy(accounts = filterAndSortAccounts(page.accounts)))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AppLog.w(TAG, "Página de usuarios no disponible (${e.javaClass.simpleName}: ${e.message})")
         Result.failure(IllegalStateException(friendlyFirestoreError(e), e))
     }
 
@@ -431,19 +596,37 @@ class AccountDirectoryRepository(
         }
     }
 
-    private fun sortAccounts(accounts: List<AccountSummary>): List<AccountSummary> =
-        accounts.sortedWith(
-            compareByDescending<AccountSummary> { it.lastSeenAt }
-                .thenBy { it.email.lowercase() }
-        )
+    suspend fun setDisabled(uid: String, disabled: Boolean, byUid: String): Result<Unit> =
+        setDisabled(uid, disabled, byUid, if (disabled) "Sin motivo especificado" else "")
 
-    suspend fun setDisabled(uid: String, disabled: Boolean, byUid: String): Result<Unit> = try {
-        remote.setDisabled(uid, disabled, byUid)
-        Result.success(Unit)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        AppLog.w(TAG, "No se pudo cambiar el estado del usuario (${e.javaClass.simpleName}: ${e.message})")
-        Result.failure(IllegalStateException(friendlyFirestoreError(e), e))
+    /**
+     * Cambia el estado de una cuenta con motivo obligatorio al inhabilitar.
+     * El Creador Oficial nunca puede inhabilitarse a sí mismo (defensa adicional a las reglas).
+     */
+    suspend fun setDisabled(
+        uid: String,
+        disabled: Boolean,
+        byUid: String,
+        reason: String
+    ): Result<Unit> {
+        if (uid.isBlank()) {
+            return Result.failure(IllegalArgumentException("La cuenta indicada no es válida."))
+        }
+        if (disabled && uid == byUid) {
+            return Result.failure(IllegalStateException("El Creador Oficial no puede inhabilitar su propia cuenta."))
+        }
+        val cleanReason = reason.trim().take(200)
+        if (disabled && cleanReason.length < 3) {
+            return Result.failure(IllegalArgumentException("Indica un motivo de al menos 3 caracteres para inhabilitar la cuenta."))
+        }
+        return try {
+            remote.setDisabledWithReason(uid, disabled, byUid, cleanReason)
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo cambiar el estado del usuario (${e.javaClass.simpleName}: ${e.message})")
+            Result.failure(IllegalStateException(friendlyFirestoreError(e), e))
+        }
     }
 }
