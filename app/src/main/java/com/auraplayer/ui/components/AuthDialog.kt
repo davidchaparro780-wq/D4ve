@@ -100,6 +100,7 @@ internal fun authErrorMessage(raw: String?): String {
 @Composable
 fun AuthDialog(
     userManager: UserManager,
+    creatorOnly: Boolean = false,
     onSuccess: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -152,6 +153,17 @@ fun AuthDialog(
     }
 
     fun handleProfileResult(profile: UserProfile, isRegistration: Boolean) {
+        if (creatorOnly) {
+            if (!profile.isGuest && profile.isCreator && profile.isEmailVerified) {
+                finishSuccess(profile)
+            } else {
+                // En un dispositivo bloqueado no se deja una sesión de otra cuenta.
+                userManager.logout()
+                pendingCreatorWelcome = false
+                errorMessage = "Solo el Creador Oficial con correo verificado puede desbloquear este dispositivo."
+            }
+            return
+        }
         if (!profile.isGuest && !profile.isEmailVerified) {
             pendingCreatorWelcome = profile.isCreator
             verificationNotice = if (isRegistration) {
@@ -368,7 +380,11 @@ fun AuthDialog(
 
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = if (isLoginTab) "INICIAR SESIÓN" else "CREAR CUENTA",
+                            text = when {
+                                creatorOnly -> "ACCESO DEL CREADOR"
+                                isLoginTab -> "INICIAR SESIÓN"
+                                else -> "CREAR CUENTA"
+                            },
                             fontFamily = DeathNoteTitleFamily,
                             fontSize = 21.sp,
                             fontWeight = FontWeight.Bold,
@@ -377,10 +393,10 @@ fun AuthDialog(
                         )
                         Spacer(modifier = Modifier.height(3.dp))
                         Text(
-                            text = if (isLoginTab) {
-                                "Sincroniza favoritos, playlists e historial bajo tu identidad."
-                            } else {
-                                "Registra tu identidad para sincronizar en la nube y desbloquear tu sello."
+                            text = when {
+                                creatorOnly -> "Inicia sesión con tu cuenta verificada del Creador Oficial para desbloquear este dispositivo."
+                                isLoginTab -> "Sincroniza favoritos, playlists e historial bajo tu identidad."
+                                else -> "Registra tu identidad para sincronizar en la nube y desbloquear tu sello."
                             },
                             fontFamily = DeathNoteBodyFamily,
                             fontSize = 12.sp,
@@ -389,32 +405,34 @@ fun AuthDialog(
 
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        // Tabs chamferadas con ticks y glitch
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            AuthTab(
-                                label = "Iniciar Sesión",
-                                active = isLoginTab,
-                                accent = accent,
-                                accentSecondary = accentSecondary,
-                                enabled = !isLoading,
-                                modifier = Modifier.weight(1f)
+                        // Tabs chamferadas con ticks y glitch (ocultas en acceso solo del Creador)
+                        if (!creatorOnly) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                isLoginTab = true
-                                errorMessage = null
-                            }
-                            AuthTab(
-                                label = "Crear Cuenta",
-                                active = !isLoginTab,
-                                accent = accent,
-                                accentSecondary = accentSecondary,
-                                enabled = !isLoading,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                isLoginTab = false
-                                errorMessage = null
+                                AuthTab(
+                                    label = "Iniciar Sesión",
+                                    active = isLoginTab,
+                                    accent = accent,
+                                    accentSecondary = accentSecondary,
+                                    enabled = !isLoading,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    isLoginTab = true
+                                    errorMessage = null
+                                }
+                                AuthTab(
+                                    label = "Crear Cuenta",
+                                    active = !isLoginTab,
+                                    accent = accent,
+                                    accentSecondary = accentSecondary,
+                                    enabled = !isLoading,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    isLoginTab = false
+                                    errorMessage = null
+                                }
                             }
                         }
 
@@ -636,36 +654,38 @@ fun AuthDialog(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        if (!creatorOnly) {
+                            Spacer(modifier = Modifier.height(10.dp))
 
-                        DeathNoteChamferButton(
-                            onClick = { submitGuest() },
-                            enabled = !isLoading,
-                            modifier = Modifier.fillMaxWidth(),
-                            lMode = true,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
-                        ) {
-                            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            DeathNoteChamferButton(
+                                onClick = { submitGuest() },
+                                enabled = !isLoading,
+                                modifier = Modifier.fillMaxWidth(),
+                                lMode = true,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                            ) {
+                                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "Continuar como Invitado (anónimo)",
+                                        fontFamily = DeathNoteBodyFamily,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = DeathNoteColors.Bone
+                                    )
+                                }
+                            }
+
+                            if (!kiraAccent) {
+                                Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "Continuar como Invitado (anónimo)",
+                                    text = "// La verificación de correo protege tu sincronización. Los invitados guardan todo solo en este dispositivo.",
                                     fontFamily = DeathNoteBodyFamily,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DeathNoteColors.Bone
+                                    fontSize = 10.5.sp,
+                                    color = DeathNoteColors.Muted,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                             }
-                        }
-
-                        if (!kiraAccent) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "// La verificación de correo protege tu sincronización. Los invitados guardan todo solo en este dispositivo.",
-                                fontFamily = DeathNoteBodyFamily,
-                                fontSize = 10.5.sp,
-                                color = DeathNoteColors.Muted,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
-                            )
                         }
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -675,7 +695,7 @@ fun AuthDialog(
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Text(
-                                text = "Omitir por ahora",
+                                text = if (creatorOnly) "Cancelar" else "Omitir por ahora",
                                 fontFamily = DeathNoteHudFamily,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,

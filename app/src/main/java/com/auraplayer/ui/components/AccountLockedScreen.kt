@@ -1,5 +1,6 @@
 package com.auraplayer.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -41,7 +43,8 @@ fun AccountLockedScreen(
     accountEmail: String,
     checking: Boolean,
     notice: String?,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onCreatorLogin: () -> Unit
 ) {
     Box(
         modifier = Modifier
@@ -133,9 +136,23 @@ fun AccountLockedScreen(
                     Text("Comprobar de nuevo", fontWeight = FontWeight.Bold)
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = onCreatorLogin,
+                enabled = !checking,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, Color(0xFFD4AF37).copy(alpha = 0.65f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD4AF37))
+            ) {
+                Text("Acceso del Creador Oficial", fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(14.dp))
             Text(
-                text = "Si crees que es un error, contacta con el Creador Oficial.",
+                text = "Solo el Creador Oficial puede desbloquear este dispositivo. " +
+                    "Si crees que es un error, contacta con él.",
                 color = Color(0xFF64748B),
                 fontSize = 11.5.sp,
                 textAlign = TextAlign.Center

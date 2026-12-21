@@ -583,6 +583,7 @@ fun AuraApp(
     var accountGateInFlight by remember { mutableStateOf(false) }
     var accountGateSettledUid by remember { mutableStateOf<String?>(null) }
     var accountGateNotice by remember { mutableStateOf<String?>(null) }
+    var showCreatorUnlockDialog by remember { mutableStateOf(false) }
     val sourceChainRevision by com.auraplayer.data.repository.SourceChainConfig.revision
         .collectAsStateWithLifecycle()
     LaunchedEffect(sourceChainRevision) {
@@ -1145,8 +1146,17 @@ fun AuraApp(
                     accountGateInFlight = true
                     accountCheckTick++
                 }
-            }
+            },
+            onCreatorLogin = { showCreatorUnlockDialog = true }
         )
+        if (showCreatorUnlockDialog) {
+            com.auraplayer.ui.components.AuthDialog(
+                userManager = userManager,
+                creatorOnly = true,
+                onSuccess = { showCreatorUnlockDialog = false },
+                onDismiss = { showCreatorUnlockDialog = false }
+            )
+        }
         return
     }
 

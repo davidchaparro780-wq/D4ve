@@ -62,6 +62,9 @@ Pasos para corregirlo (con la cuenta propietaria del proyecto):
     el creador volvió a habilitar la cuenta. El botón "Comprobar de nuevo" (o volver a
     abrir la app) consulta `users/{uid}` y libera la app automáticamente cuando
     `disabled` deja de ser `true`.
+  - La pantalla de bloqueo incluye **"Acceso del Creador Oficial"**: un diálogo
+    restringido (sin crear cuenta, sin invitado y sin omitir) donde solo la cuenta
+    verificada del creador puede iniciar sesión y liberar el dispositivo.
   - Las reglas bloquean sus escrituras en `users/{uid}` y en las subcolecciones
     `favorites`, `playlists` e `history`.
   - `CloudSyncWorker` no reintenta la sincronización.
