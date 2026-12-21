@@ -1,7 +1,8 @@
 {
-    "versionCode": 255,
-    "versionName": "7.0.1",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.0.1/app-release.apk",
-    "changelog": "v7.0.1 Corrección de arranque (Firestore + R8):\n- Se eliminó la exclusión de protolite-well-known-types y se fijó protobuf-javalite 3.25.1 / protolite-well-known-types 18.0.0 para Firestore 25.1.1 (BoM 33.7.0).\n- Nuevas reglas R8/ProGuard para preservar campos generados de protobuf (GeneratedMessageLite), evitando NoSuchFieldException seconds_.\n- Estabilidad de inicio en release.",
-    "fileSizeMb": 9.15
+    "versionCode": 258,
+    "versionName": "7.1.2",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.1.2/app-release.apk",
+    "changelog": "v7.1.2:\n- Directorio de usuarios en Firestore (users/{uid}): cada cuenta registrada guarda su perfil y última actividad.\n- Panel del Creador -> Usuarios: lista las cuentas y permite inhabilitar/habilitar; al inhabilitar se cierra la sesión y se bloquea la sincronización (reglas Firestore).\n- Diagnóstico de Firestore con mensaje claro si falta crear la base de datos o permitir Cloud Firestore en la API key.\n- Sincronización v2 por campos y subcolecciones, conserva perfil/disabled; hardening de descargas, updater y reproducción.",
+    "fileSizeMb": 8.7,
+    "sha256": "de00f2d4c6d17b14fed2ad33c787293fc864d3df19f127420ed30b4c57d85b7b"
 }
