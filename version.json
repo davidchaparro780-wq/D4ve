@@ -1,8 +1,8 @@
 {
-    "versionCode": 263,
-    "versionName": "7.1.7",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.1.7/app-release.apk",
-    "changelog": "v7.1.7:\n- v7.1.7 firma permanente app/dave.keystore para actualizaciones in-place\n- changelog automático y notas de v7.1.6",
+    "versionCode": 264,
+    "versionName": "7.1.8",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.1.8/app-release.apk",
+    "changelog": "v7.1.8:\n- v7.1.8 verificación de firma del APK en el actualizador",
     "fileSizeMb": 8.7,
-    "sha256": "3d86319e9156806b6c1a2fe513feb0bd6c8fff494822397bd3622e4b501e7bbf"
+    "sha256": "ae9789650fbb400fcebd35f61997e7791fb4a7a619420621c3483bc1a2f58a40"
 }
