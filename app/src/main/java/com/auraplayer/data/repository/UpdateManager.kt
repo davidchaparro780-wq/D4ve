@@ -332,6 +332,8 @@ class UpdateManager(private val context: Context) {
 
     private val rawVersionJson = "https://raw.githubusercontent.com/davidchaparro780-wq/D4ve/main/version.json"
     private val rawVersionJsonFallback = "https://raw.githubusercontent.com/davidchaparro780-wq/AuraPlayer/main/version.json"
+    /** Copia de version.json adjunta a cada GitHub Release (respaldo para sideload). */
+    private val releaseVersionJson = "https://github.com/davidchaparro780-wq/D4ve/releases/latest/download/version.json"
     private val repoReleasesApi = "https://api.github.com/repos/davidchaparro780-wq/D4ve/releases/latest"
     private val tag = "UpdateManager"
 
@@ -365,8 +367,8 @@ class UpdateManager(private val context: Context) {
         cleanupStaleUpdateApksKeepingLatest()
         val currentVersion = currentVersionName.removePrefix("v").trim()
 
-        // 1. Consulta directa a version.json
-        val jsonUrls = listOf(rawVersionJson, rawVersionJsonFallback)
+        // 1. Consulta directa a version.json (main, asset del release y repo legado)
+        val jsonUrls = listOf(rawVersionJson, releaseVersionJson, rawVersionJsonFallback)
         for (jsonUrl in jsonUrls) {
             try {
                 val url = URL(jsonUrl)

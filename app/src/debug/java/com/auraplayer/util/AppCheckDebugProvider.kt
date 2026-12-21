@@ -7,6 +7,6 @@ import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 internal fun installDebugAppCheckProvider(appCheck: FirebaseAppCheck) {
     appCheck.installAppCheckProviderFactory(
         DebugAppCheckProviderFactory.getInstance(),
-        /* isTokenAutoRefreshEnabled = */ true
+        /* isTokenAutoRefreshEnabled = */ AppCheckPolicy.TOKEN_AUTO_REFRESH
     )
 }

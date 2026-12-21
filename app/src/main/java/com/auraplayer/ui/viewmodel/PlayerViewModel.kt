@@ -1,6 +1,8 @@
 package com.auraplayer.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
+import com.auraplayer.audio.SleepTimerMode
+import com.auraplayer.audio.SleepTimerState
 import com.auraplayer.data.model.MediaModel
 import com.auraplayer.data.model.RepeatMode
 import com.auraplayer.data.model.TrackMetadata
@@ -119,7 +121,15 @@ data class PlayerUiState(
     /** Hook Phase 3: true al alcanzar/escuchar los primeros 40s de la pista. */
     val fortySecondMarkReached: Boolean = false,
     /** Hook Phase 3: fracción 0f..1f de revelado de carátula, solo avanza escuchando más allá de 40s. */
-    val trackArtRevealFraction: Float = 0f
+    val trackArtRevealFraction: Float = 0f,
+    /** Modo activo del temporizador de sueño "Hora de la Muerte". */
+    val sleepTimerMode: SleepTimerMode = SleepTimerMode.OFF,
+    /** Milisegundos restantes del temporizador (o de la pista en modo fin de pista). */
+    val sleepTimerRemainingMs: Long = 0L,
+    /** True si el temporizador está armado para pausar al final de la pista actual. */
+    val sleepTimerEndOfTrack: Boolean = false,
+    /** True mientras el fade de sueño está activo (últimos 10 s o fade final de pista). */
+    val isSleepFadeActive: Boolean = false
 ) {
     /** Índice actual de la cola (acceso directo). */
     val currentIndex: Int get() = queue.currentIndex
@@ -550,6 +560,35 @@ class PlayerViewModel : ViewModel() {
 
     fun updateBufferedState(bufferedMs: Long) {
         _uiState.update { it.copy(bufferedMs = bufferedMs.coerceAtLeast(0L)) }
+    }
+
+    /** Refleja el estado del temporizador de sueño en [PlayerUiState]. */
+    fun updateSleepTimer(state: SleepTimerState) {
+        _uiState.update {
+            it.copy(
+                sleepTimerMode = state.sleepTimerMode,
+                sleepTimerRemainingMs = state.sleepTimerRemainingMs,
+                sleepTimerEndOfTrack = state.sleepTimerEndOfTrack,
+                isSleepFadeActive = state.isSleepFadeActive
+            )
+        }
+    }
+
+    /** Atajo para actualizar el temporizador de sueño con campos explícitos. */
+    fun updateSleepTimer(
+        mode: SleepTimerMode,
+        remainingMs: Long,
+        endOfTrack: Boolean,
+        isFadeActive: Boolean
+    ) {
+        _uiState.update {
+            it.copy(
+                sleepTimerMode = mode,
+                sleepTimerRemainingMs = remainingMs.coerceAtLeast(0L),
+                sleepTimerEndOfTrack = endOfTrack,
+                isSleepFadeActive = isFadeActive
+            )
+        }
     }
 
     fun updateAudioFx(speed: Float, pitch: Float) {

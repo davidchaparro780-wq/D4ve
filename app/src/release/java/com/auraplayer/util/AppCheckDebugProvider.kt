@@ -10,6 +10,6 @@ import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderF
 internal fun installDebugAppCheckProvider(appCheck: FirebaseAppCheck) {
     appCheck.installAppCheckProviderFactory(
         PlayIntegrityAppCheckProviderFactory.getInstance(),
-        /* isTokenAutoRefreshEnabled = */ true
+        /* isTokenAutoRefreshEnabled = */ AppCheckPolicy.TOKEN_AUTO_REFRESH
     )
 }

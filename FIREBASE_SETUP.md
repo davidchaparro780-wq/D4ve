@@ -205,14 +205,28 @@ firebase deploy --only functions
   la función es la capa adicional para que la cuenta no pueda iniciar sesión en otro
   teléfono tras reinstalar la app.
 
-## Firebase App Check (protección contra abuso)
+## Firebase App Check (modo Supervisión / Monitor)
 
 La app inicializa **Firebase App Check** al arrancar (`AppCheckInitializer` en
 `DaVEApplication`):
 
-- **Release**: proveedor **Play Integrity** (`firebase-appcheck-playintegrity`).
+- **Release**: proveedor **Play Integrity** (`firebase-appcheck-playintegrity`) solo
+  si el dispositivo tiene Google Play Store; si falta (por ejemplo, un APK sideload
+  en un equipo sin Play Store), se omite el proveedor y Firestore/Auth siguen
+  funcionando.
 - **Debug**: proveedor de depuración (`firebase-appcheck-debug`), solo en builds debug.
   En release nunca se instala el proveedor de depuración.
+- **Política fijada en código** (`AppCheckPolicy`): modo **Supervisión (Monitor)**,
+  nunca bloqueo de enforcement; `BLOCKS_SIDELOADED_APKS = false` y
+  `TOKEN_AUTO_REFRESH = true`. El cliente no puede activar enforcement por sí mismo
+  (eso solo se configura en Firebase Console), pero el código deja documentado y
+  probado que la distribución por GitHub Releases depende de que App Check permanezca
+  en modo Supervisión.
+
+> **Importante para sideload (GitHub Releases):** mantén **Cloud Firestore** e
+> **Identity Toolkit (Authentication)** en modo **Supervisión (Monitor)** / *Sin
+> aplicar*. **No cambies a «Aplicar» (Enforce)**: los APK de release instalados fuera
+> de Google Play y los builds debug no deben quedar bloqueados por App Check.
 
 Pasos en Firebase Console (proyecto `daveplayer-51e85`) con la cuenta propietaria:
 
@@ -221,21 +235,23 @@ Pasos en Firebase Console (proyecto `daveplayer-51e85`) con la cuenta propietari
    `110cd41e39fd3e3c66f225e8896a335c8945caacc021f14001bc21d4b5018634`
    (y la SHA-1 ya registrada). Sin esta huella Play Integrity no puede emitir tokens.
 2. **App Check → Apps → `com.auraplayer` → Play Integrity**: elige
-   **Play Integrity** y guarda. Para builds debug, ejecuta la app debug y copia el
-   token que aparece en logcat (`AppCheck` / `DebugAppCheckProviderFactory`); si vas
-   a aplicar enforcement también en debug, regístralo en **App Check → Apps →
-   Administrar tokens de depuración**.
-3. **App Check → APIs**: primero deja **Cloud Firestore** e **Identity Toolkit
-   (Authentication)** en modo *Sin aplicar* / monitoriza las métricas unos días.
-   Cuando el tráfico legítimo tenga tokens válidos, cambia a **Aplicar** para
-   bloquear peticiones sin App Check.
-4. Prueba en el celular: inicia sesión y abre el Panel del Creador; si App Check
-   está mal configurado, Firestore/Auth responderán con error de permisos.
+   **Play Integrity** y guarda. Los tokens de depuración no son obligatorios mientras
+   App Check siga en modo Supervisión; si quieres ver métricas de builds debug,
+   ejecuta la app debug y registra el token que aparece en logcat
+   (`AppCheck` / `DebugAppCheckProviderFactory`) en **App Check → Apps → Administrar
+   tokens de depuración**.
+3. **App Check → APIs**: deja **Cloud Firestore** e **Identity Toolkit
+   (Authentication)** en modo **Supervisión (Monitor)** de forma permanente. Revisa
+   las métricas de vez en cuando, pero no actives «Aplicar» mientras la distribución
+   sea por GitHub Releases + actualizador integrado.
+4. Prueba en el celular: inicia sesión y abre el Panel del Creador; con App Check en
+   Supervisión, Firestore y Auth deben responder con normalidad aunque el APK esté
+   instalado por sideload.
 
 No guardes secretos en el APK: App Check usa atestación del dispositivo y no
 requiere claves en el cliente.
 
-## Eliminar cuenta desde la app (Google Play)
+## Eliminar cuenta desde la app y por correo
 
 En **Perfil → Eliminar cuenta** cualquier usuario (registrado o invitado) puede
 borrar definitivamente su cuenta:

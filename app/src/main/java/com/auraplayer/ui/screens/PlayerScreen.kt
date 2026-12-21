@@ -533,6 +533,7 @@ fun PlayerScreen(
     val playerPlaylistManager = remember { PlaylistManager(context) }
     var currentThemeAccentState by remember { mutableStateOf(playerPlaylistManager.getThemeAccent()) }
     val isMysteriousTheme = com.auraplayer.ui.theme.isMysteriousAccent(currentThemeAccentState)
+    val isLModeActive = com.auraplayer.data.repository.SettingsManager.getInstance(context).lModeEnabled
     val lunarPhase = remember { LunarPhaseManager.getCurrentPhase() }
     var currentArcaneHz by remember { mutableIntStateOf(432) }
     var showArcaneFrequencyDialog by remember { mutableStateOf(false) }
@@ -3436,21 +3437,27 @@ fun PlayerScreen(
                         )
                     }
 
-                    // Synced Lyrics LRC Button
+                    // Página del Cuaderno: letras sincronizadas LRC (Death Note)
                     Box(
                         modifier = Modifier
-                            .shadow(2.5.dp, RoundedCornerShape(12.dp), spotColor = Color.Black.copy(alpha = 0.4f))
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Brush.verticalGradient(if (isMysteriousTheme) listOf(Color(0xFF190E30), Color(0xFF0A0414)) else listOf(Color(0xFF222B42), Color(0xFF131826))))
+                            .clip(com.auraplayer.ui.deathnote.ChamferShape(6.dp, cutTopStart = false, cutBottomEnd = true))
+                            .background(DeathNoteColors.Panel.copy(alpha = 0.94f))
+                            .border(
+                                1.dp,
+                                (if (isLModeActive) DeathNoteColors.ColdTeal else DeathNoteColors.BloodRed).copy(alpha = 0.6f),
+                                com.auraplayer.ui.deathnote.ChamferShape(6.dp, cutTopStart = false, cutBottomEnd = true)
+                            )
                             .clickable { showSyncedLyricsDialog = true }
                             .padding(horizontal = 9.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = "🎤 LRC EN VIVO",
+                            text = "PÁGINA DEL CUADERNO",
                             style = MaterialTheme.typography.labelMedium,
+                            fontFamily = DeathNoteHudFamily,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF38BDF8),
-                            fontSize = 11.sp
+                            color = if (isLModeActive) DeathNoteColors.ColdTeal else DeathNoteColors.BloodRed,
+                            fontSize = 10.sp,
+                            letterSpacing = 0.8.sp
                         )
                     }
 
@@ -5304,14 +5311,15 @@ fun PlayerScreen(
         )
     }
 
-    // Synced Lyrics LRC Dialog
+    // Synced Lyrics LRC Dialog (Página del Cuaderno)
     if (showSyncedLyricsDialog) {
         SyncedLyricsDialog(
             song = currentMedia,
             currentPositionMs = currentPositionMs,
             lyricsManager = syncedLyricsManager,
             onSeekTo = onSeek,
-            onDismiss = { showSyncedLyricsDialog = false }
+            onDismiss = { showSyncedLyricsDialog = false },
+            lMode = isLModeActive
         )
     }
 
@@ -5622,27 +5630,34 @@ fun PlayerScreen(
         )
     }
 
-    // Sueño Etéreo: despedida esotérica — el velo se espesa mientras el volumen se desvanece (últimos 120 s)
+    // Hora de la Muerte: velo sutil durante el fade de sueño (últimos 10 s o fin de pista)
     if (sleepTimerManager != null) {
-        val sleepActive by sleepTimerManager.isTimerActive.collectAsState()
-        val sleepRemaining by sleepTimerManager.remainingSeconds.collectAsState()
-        val veilAlpha = if (sleepActive && sleepRemaining in 1..120) {
-            ((120 - sleepRemaining) / 120f).coerceIn(0f, 1f)
+        val sleepState by sleepTimerManager.state.collectAsState()
+        val veilAlpha = if (sleepState.isSleepFadeActive) {
+            (1f - sleepState.fadeFactor).coerceIn(0f, 1f)
         } else 0f
         if (veilAlpha > 0.01f) {
+            val sleepAccent = if (isLModeActive) DeathNoteColors.ColdTeal else DeathNoteColors.BloodRed
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF05030B).copy(alpha = veilAlpha * 0.72f)),
+                    .background(DeathNoteColors.Void.copy(alpha = veilAlpha * 0.72f)),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "ᛉ  El velo te llama…",
-                    color = Color(0xFFB388FF).copy(alpha = 0.4f + veilAlpha * 0.6f),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 3.sp
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = if (sleepState.sleepTimerEndOfTrack) {
+                            "HORA DE MUERTE // FIN DE PISTA"
+                        } else {
+                            "HORA DE MUERTE // ${com.auraplayer.audio.SleepTimerLogic.formatMmSs(sleepState.sleepTimerRemainingMs)}"
+                        },
+                        color = sleepAccent.copy(alpha = 0.4f + veilAlpha * 0.6f),
+                        fontFamily = DeathNoteHudFamily,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 2.sp
+                    )
+                }
             }
         }
     }

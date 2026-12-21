@@ -57,6 +57,8 @@
         <package android:name="com.android.packageinstaller" />
         <package android:name="com.transsion.installer" />
         <package android:name="com.infinix.packageinstaller" />
+        <package android:name="com.android.vending" />
+        <package android:name="com.google.android.gms" />
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />
         <package android:name="com.facebook.katana" />

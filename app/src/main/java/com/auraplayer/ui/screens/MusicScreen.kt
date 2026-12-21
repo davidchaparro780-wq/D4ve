@@ -261,6 +261,9 @@ fun MusicScreen(
     onRefreshLibrary: () -> Unit = {},
     onShuffleAll: (List<MediaModel>) -> Unit = {},
     onSearchOnline: (String) -> Unit = {},
+    cuadernoInput: com.auraplayer.data.repository.CuadernoReglasInput = com.auraplayer.data.repository.CuadernoReglasInput(),
+    onPlayQueue: (List<MediaModel>, Boolean) -> Unit = { _, _ -> },
+    onFavoritesChanged: () -> Unit = {},
     currentAccent: String = "MYSTIC_OBSIDIAN",
     onAccentChange: (String) -> Unit = {},
     modifier: Modifier = Modifier
@@ -1756,6 +1759,8 @@ fun MusicScreen(
                                                     onClick = {
                                                         AuraHaptic.heavy(view)
                                                         selectedSongs.forEach { favoritesManager.toggleFavorite(it.id) }
+                                                        dnFavoritesRevision++
+                                                        onFavoritesChanged()
                                                         Toast.makeText(context, "${selectedSongs.size} actualizadas en Favoritos ❤️", Toast.LENGTH_SHORT).show()
                                                         isSelectionMode = false
                                                         selectedSongIds = emptySet()
@@ -2062,6 +2067,18 @@ fun MusicScreen(
 
                             when (playlistSubCategory) {
                                 0 -> {
+                                    // Cuaderno de Reglas (smart playlists Death Note)
+                                    CuadernoReglasSection(
+                                        input = cuadernoInput,
+                                        currentMediaId = currentMedia?.id,
+                                        lMode = dnLMode,
+                                        isMysterious = isMysterious,
+                                        onSongClick = onSongClick,
+                                        onPlayQueue = onPlayQueue,
+                                        onSongOptions = { selectedSongForMenu = it },
+                                        modifier = Modifier.padding(bottom = 12.dp)
+                                    )
+
                                     // Custom user playlists
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -2891,11 +2908,13 @@ fun MusicScreen(
             onToggleFavorite = {
                 favoritesManager.toggleFavorite(song.id)
                 dnFavoritesRevision++
+                onFavoritesChanged()
             },
             isJudged = dnFavoritesRevision.let { favoritesManager.isJudged(song.id) },
             onToggleJudged = {
                 favoritesManager.toggleJudged(song.id)
                 dnFavoritesRevision++
+                onFavoritesChanged()
             },
             onShareKiraCard = {
                 com.auraplayer.ui.components.KiraShareCardRenderer.shareKiraCard(

@@ -1,8 +1,8 @@
 {
-    "versionCode": 270,
-    "versionName": "7.2.0",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.2.0/app-release.apk",
-    "changelog": "v7.2.0:\n- v7.2.0 App Check, eliminar cuenta y auditoría del Creador",
+    "versionCode": 271,
+    "versionName": "7.3.0",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.3.0/app-release.apk",
+    "changelog": "v7.3.0:\n- LRC synchronized lyrics, Death Note sleep timer, smart Cuaderno de Reglas playlists",
     "fileSizeMb": 8.8,
-    "sha256": "7d37ad5f106991abad5478dc8a7bd00c1f2882cf716fc9bef622895f3fe5b961"
+    "sha256": "8ceeba01e6d798827d606bc87283eb603182e57b7619f8441750318805e02ac5"
 }

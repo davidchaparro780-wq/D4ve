@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Política de privacidad — DaVE Player</title>
+  <meta name="description" content="Política de privacidad de DaVE Player: Firebase Auth, Firestore, Crashlytics, Analytics, App Check en modo Supervisión y eliminación de cuenta.">
+  <meta name="theme-color" content="#050505">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="index.html" aria-label="DaVE Player, inicio">
+        <span class="brand-mark" aria-hidden="true">D</span>
+        <span class="brand-text">DaVE <em>PLAYER</em></span>
+      </a>
+      <nav class="site-nav" aria-label="Navegación principal">
+        <a href="index.html">Inicio</a>
+        <a href="privacy-policy.html" aria-current="page">Privacidad</a>
+        <a href="account-deletion.html">Eliminar cuenta</a>
+        <a href="https://github.com/davidchaparro780-wq/D4ve" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap legal">
+    <a class="back-link" href="index.html">← Volver al inicio</a>
+    <p class="eyebrow">Documento legal</p>
+    <h1>Política de privacidad</h1>
+    <p><strong>Última actualización:</strong> 21 de diciembre de 2026</p>
+
+    <p>Esta política explica qué datos personales utiliza <strong>DaVE Player</strong> (paquete Android <code>com.auraplayer</code>), cómo se usan, con quién se comparten y cómo puedes eliminarlos. DaVE Player se distribuye gratuitamente mediante GitHub Releases y su actualizador integrado, sin Google Play.</p>
+
+    <h2>1. Responsable y contacto</h2>
+    <p>El responsable de la aplicación y del tratamiento de los datos es <strong>David Chaparro</strong>. Para cualquier consulta, solicitud o reclamación relacionada con la privacidad puedes escribir a <a href="mailto:davidchaparro780@gmail.com">davidchaparro780@gmail.com</a>.</p>
+
+    <h2>2. Datos que se tratan</h2>
+    <h3>a) Cuenta y autenticación (Firebase Authentication)</h3>
+    <ul>
+      <li>Correo electrónico, identificador de usuario (UID), nombre visible y estado de verificación del correo.</li>
+      <li>Método de acceso: correo y contraseña, o sesión de invitado anónimo. La contraseña la gestiona Firebase Authentication; la app no guarda contraseñas en claro.</li>
+      <li>Estado de la cuenta (activa o inhabilitada) y, si aplica, motivo de la inhabilitación.</li>
+    </ul>
+
+    <h3>b) Perfil y sincronización (Cloud Firestore)</h3>
+    <ul>
+      <li>Favoritos, playlists, historial de escucha y ajustes de la app (tema, ecualizador, modo L y preferencias similares).</li>
+      <li>Nombre o apodo, avatar, estado de verificación, tipo de cuenta (registrada o invitado), marca y modelo del teléfono, y última actividad (<code>lastSeenAt</code>).</li>
+      <li>Los invitados anónimos no sincronizan su biblioteca ni ajustes en la nube; solo registran su perfil y presencia en el directorio de cuentas.</li>
+    </ul>
+
+    <h3>c) Diagnóstico y analítica (Firebase Crashlytics y Firebase Analytics)</h3>
+    <ul>
+      <li>Informes de fallos, excepciones, modelo y sistema operativo del dispositivo, versión de la app y eventos agregados de uso.</li>
+      <li>Estos datos se usan para diagnosticar errores, mejorar el rendimiento y entender el uso general de la app.</li>
+    </ul>
+
+    <h3>d) Firebase App Check en modo Supervisión (Monitor)</h3>
+    <ul>
+      <li>La app inicializa App Check con Play Integrity en compilaciones release (cuando hay Google Play disponible) y con el proveedor de depuración en compilaciones debug.</li>
+      <li><strong>App Check permanece en modo Supervisión (Monitor):</strong> se usa únicamente para métricas de observabilidad y prevención de abuso. No aplica bloqueos de enforcement ni impide que Firestore o Authentication funcionen en APKs instalados fuera de Google Play (sideload) ni en builds debug.</li>
+      <li>Si un dispositivo no tiene Google Play Store, la app omite Play Integrity y Firestore/Auth continúan funcionando con normalidad.</li>
+    </ul>
+
+    <h3>e) Datos locales en el dispositivo</h3>
+    <ul>
+      <li>Biblioteca de música y video del dispositivo, carátulas, caché, ajustes y una copia local por cuenta de tus favoritos, playlists e historial.</li>
+      <li>Estos datos se guardan en el almacenamiento de la app y no se comparten salvo la sincronización opcional con Firestore descrita arriba.</li>
+    </ul>
+
+    <h3>f) Actualizaciones y distribución</h3>
+    <ul>
+      <li>La app consulta <code>version.json</code> y la API de GitHub Releases para comprobar si hay una versión nueva, y descarga el APK directamente desde GitHub.</li>
+      <li>La app no envía datos personales a GitHub al actualizarse; GitHub puede registrar la dirección IP y datos técnicos estándar de la conexión según su propia política.</li>
+      <li>No se utilizan servicios de publicidad ni se venden datos personales a terceros.</li>
+    </ul>
+
+    <h2>3. Finalidades del tratamiento</h2>
+    <ul>
+      <li>Prestar el servicio: inicio de sesión, perfil, reproducción local y sincronización opcional entre dispositivos.</li>
+      <li>Mantener la seguridad del servicio: prevención de abuso, verificación de cuentas, moderación y bloqueo de cuentas que incumplan las normas.</li>
+      <li>Diagnosticar fallos y mejorar el rendimiento y la experiencia de uso.</li>
+      <li>Permitir la eliminación de la cuenta y atender solicitudes de derechos.</li>
+    </ul>
+
+    <h2>4. Conservación y eliminación</h2>
+    <ul>
+      <li>Los datos de la cuenta se conservan mientras la cuenta esté activa.</li>
+      <li>Puedes eliminar tu cuenta desde la propia app en <strong>Perfil → Eliminar cuenta</strong>. El proceso borra tu perfil y subcolecciones en Firestore, tu usuario en Firebase Authentication y los datos locales de esa cuenta. Consulta el detalle en <a href="account-deletion.html">Eliminar cuenta</a>.</li>
+      <li>Si no puedes acceder a la app (por ejemplo, una cuenta inhabilitada), puedes solicitar la eliminación escribiendo a <a href="mailto:davidchaparro780@gmail.com">davidchaparro780@gmail.com</a>.</li>
+      <li>Los registros de auditoría del Creador (<code>creator_audit</code>) se conservan para fines de moderación, seguridad y trazabilidad. Incluyen identificador, correo y nombre del usuario afectado, acción (inhabilitar/habilitar), motivo, identificador y correo del Creador y fecha. No contienen contraseñas ni tokens. Puedes solicitar su revisión o eliminación por correo.</li>
+      <li>Los registros técnicos de Crashlytics y Analytics pueden conservarse según los plazos de retención de Google Firebase.</li>
+    </ul>
+
+    <h2>5. Proveedores y compartición</h2>
+    <ul>
+      <li><strong>Google Firebase</strong> (Authentication, Cloud Firestore, Crashlytics, Analytics y App Check) actúa como proveedor de infraestructura para el proyecto <code>daveplayer-51e85</code>.</li>
+      <li><strong>GitHub</strong> aloja el código, las releases y el archivo <code>version.json</code> que consulta el actualizador.</li>
+      <li>No se comparten datos personales con anunciantes ni se venden a terceros. Solo se comunicarán datos cuando exista una obligación legal.</li>
+    </ul>
+
+    <h2>6. Seguridad</h2>
+    <ul>
+      <li>Las comunicaciones con Firebase y GitHub usan HTTPS.</li>
+      <li>Las reglas de Firestore restringen el acceso a cada usuario a su propio documento y reservan las funciones de moderación al Creador Oficial.</li>
+      <li>Los APK de release se firman con una keystore permanente y el actualizador comprueba la firma y el SHA-256 antes de instalar.</li>
+      <li>App Check funciona en modo Supervisión para observar el tráfico sin bloquear instalaciones sideload ni builds debug.</li>
+    </ul>
+
+    <h2>7. Derechos del usuario</h2>
+    <p>Puedes solicitar el acceso, la rectificación, la eliminación, la limitación o la oposición al tratamiento de tus datos, así como retirar tu consentimiento, escribiendo a <a href="mailto:davidchaparro780@gmail.com">davidchaparro780@gmail.com</a>. También puedes eliminar tu cuenta directamente desde la app.</p>
+
+    <h2>8. Menores de edad</h2>
+    <p>DaVE Player no está dirigida a menores de 13 años y no recopila deliberadamente datos personales de niños. Si detectas que un menor ha creado una cuenta, puedes solicitar su eliminación por correo.</p>
+
+    <h2>9. Cambios en esta política</h2>
+    <p>Esta política puede actualizarse para reflejar cambios en la app o en los servicios utilizados. La fecha de la última actualización aparece al inicio de esta página. Los cambios importantes se comunicarán en la página de la app o en las notas de la versión.</p>
+
+    <div class="contact-box">
+      <p><strong>Contacto de privacidad:</strong> <a href="mailto:davidchaparro780@gmail.com">davidchaparro780@gmail.com</a></p>
+      <p>También puedes consultar cómo <a href="account-deletion.html">eliminar tu cuenta</a>.</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p>DaVE Player · Distribución gratuita por GitHub Releases.</p>
+      <p class="footer-links">
+        <a href="index.html">Inicio</a>
+        <a href="privacy-policy.html">Privacidad</a>
+        <a href="account-deletion.html">Eliminar cuenta</a>
+        <a href="mailto:davidchaparro780@gmail.com">davidchaparro780@gmail.com</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

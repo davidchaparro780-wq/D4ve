@@ -21,6 +21,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.auraplayer.MainActivity
 import com.auraplayer.audio.EqualizerManager
+import com.auraplayer.audio.SleepTimerLogic
 import com.auraplayer.audio.SleepTimerManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -71,6 +72,8 @@ class PlaybackService : MediaLibraryService() {
     private var overlapSourceMediaId: String? = null
     @Volatile
     private var currentEffectiveFactor = 1f
+    @Volatile
+    private var appliedPauseAtEndOfMediaItems = false
 
     companion object {
         const val CHANNEL_ID = "aura_playback_channel"
@@ -222,7 +225,31 @@ class PlaybackService : MediaLibraryService() {
         // DJ Crossfade & 8D Spatial Audio Real-time Volume Engine with Battery Saver
         serviceScope.launch {
             while (isActive) {
+                // Hora de la Muerte: deadline por reloj real; pausa aunque la UI no esté viva.
+                val timedDeadlineNow = SleepTimerManager.globalTimedDeadlineMs
+                if (timedDeadlineNow > 0L && System.currentTimeMillis() >= timedDeadlineNow) {
+                    try {
+                        player.pause()
+                    } catch (_: Exception) {
+                    }
+                    SleepTimerManager.globalTimedDeadlineMs = 0L
+                    SleepTimerManager.globalFadeFactor = 1f
+                }
+                // Hora de la Muerte: al final de la pista pausa limpia sin doble avance.
+                val sleepEndActive = SleepTimerManager.globalEndOfTrackActive
+                if (sleepEndActive != appliedPauseAtEndOfMediaItems) {
+                    appliedPauseAtEndOfMediaItems = sleepEndActive
+                    try {
+                        player.setPauseAtEndOfMediaItems(sleepEndActive)
+                    } catch (_: Exception) {
+                    }
+                }
                 if (!player.isPlaying) {
+                    // Restaura volumen si se canceló el temporizador mientras estaba en pausa.
+                    if (!sleepEndActive && SleepTimerManager.globalTimedDeadlineMs == 0L && player.volume < 0.999f) {
+                        player.volume = 1f
+                        currentEffectiveFactor = 1f
+                    }
                     // Battery Saver: When player is paused, rest for 1000ms instead of polling CPU
                     delay(1000)
                     continue
@@ -235,7 +262,7 @@ class PlaybackService : MediaLibraryService() {
 
                 // Smart Silence Trimmer: Outro Skip
                 val st = com.auraplayer.audio.SilenceTrimmerManager.getInstance(this@PlaybackService)
-                if (st.isEnabled && player.duration > 20_000L && st.shouldTrimOutro(player.currentPosition, player.duration)) {
+                if (st.isEnabled && !sleepEndActive && player.duration > 20_000L && st.shouldTrimOutro(player.currentPosition, player.duration)) {
                     if (player.hasNextMediaItem()) {
                         player.seekToNextMediaItem()
                     }
@@ -250,11 +277,23 @@ class PlaybackService : MediaLibraryService() {
                     EqualizerManager.instance.updateSpatial8DDynamics(dynamicStrength)
                     0.93f + 0.07f * kotlin.math.sin(angle).toFloat()
                 } else 1.0f
-                val sleepFade = SleepTimerManager.globalFadeFactor
+                // Fade de sueño: suave por reloj real en los últimos 10 s y fade final de pista (~4 s).
+                val nowMs = System.currentTimeMillis()
+                val timedDeadline = SleepTimerManager.globalTimedDeadlineMs
+                val timedFade = if (timedDeadline > 0L) {
+                    SleepTimerLogic.fadeFactorForRemaining(timedDeadline - nowMs)
+                } else 1f
+                val endFade = if (sleepEndActive && player.duration > 0L) {
+                    SleepTimerLogic.endOfTrackFadeFactor(player.currentPosition, player.duration)
+                } else 1f
+                val sleepFade = (timedFade * endFade).coerceIn(0f, 1f)
+                SleepTimerManager.globalEndOfTrackFadeActive = sleepEndActive && endFade < 1f
+                SleepTimerManager.globalFadeFactor = sleepFade
                 val effectiveFactor = (spatialFactor * sleepFade).coerceIn(0.0f, 1.0f)
                 currentEffectiveFactor = effectiveFactor
 
                 if (crossfadeSec > 0 &&
+                    !sleepEndActive &&
                     player.duration > 15_000L &&
                     player.repeatMode != androidx.media3.common.Player.REPEAT_MODE_ONE &&
                     player.hasNextMediaItem() &&

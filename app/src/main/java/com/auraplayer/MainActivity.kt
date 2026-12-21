@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.lifecycle.LifecycleEventObserver
 import android.os.Build
 import android.os.Bundle
@@ -129,6 +130,10 @@ import com.auraplayer.data.model.MediaModel
 import com.auraplayer.data.model.OnlineTrack
 import com.auraplayer.data.model.RepeatMode
 import com.auraplayer.data.repository.CoverArtManager
+import com.auraplayer.data.repository.CondenadoEntry
+import com.auraplayer.data.repository.CondenadosStore
+import com.auraplayer.data.repository.CuadernoReglasInput
+import com.auraplayer.data.repository.ListeningHistoryItem
 import com.auraplayer.data.repository.DownloadEngine
 import com.auraplayer.data.repository.FavoritesManager
 import com.auraplayer.data.repository.LyricsManager
@@ -461,7 +466,7 @@ fun AuraApp(
     val mediaRepository = remember { MediaRepository(context) }
     val queueStore = remember { QueueStore(context) }
     val favoritesManager = remember { FavoritesManager(context) }
-    val sleepTimerManager = remember { SleepTimerManager() }
+    val sleepTimerManager = remember { SleepTimerManager(context.applicationContext) }
     val lyricsManager = remember { LyricsManager(context) }
     val coverArtManager = remember { CoverArtManager(context) }
     val searchService = remember {
@@ -476,6 +481,12 @@ fun AuraApp(
     LaunchedEffect(downloadEngine) {
         com.auraplayer.data.repository.SoulseekHub.attach(context, downloadEngine)
     }
+    val condenadosStore = remember { CondenadosStore(context.applicationContext) }
+    var condenadosEntries by remember { mutableStateOf(emptyList<CondenadoEntry>()) }
+    LaunchedEffect(condenadosStore) {
+        condenadosEntries = condenadosStore.getAll()
+    }
+    val offlineRecordsMap by downloadEngine.offlineRecords.collectAsStateWithLifecycle()
 
     val appPrefs = remember { context.getSharedPreferences("dave_app_prefs", Context.MODE_PRIVATE) }
     // Para explorar la biblioteca musical solo exigimos el permiso de audio; video,
@@ -535,10 +546,24 @@ fun AuraApp(
     }
     val playerState by (playerViewModel?.uiState ?: fallbackPlayerState)
         .collectAsStateWithLifecycle()
+    LaunchedEffect(sleepTimerManager, playerViewModel) {
+        sleepTimerManager.state.collect { timerState ->
+            playerViewModel?.updateSleepTimer(timerState)
+        }
+    }
     var lastSkipEvent by remember { mutableStateOf<com.auraplayer.ui.viewmodel.PlayerEvent.SkipBeforeFortySeconds?>(null) }
+    val latestMediaForSkip by rememberUpdatedState(currentMedia)
     LaunchedEffect(playerViewModel) {
         playerViewModel?.skipBeforeFortySeconds?.collect { event ->
             lastSkipEvent = event
+            val media = latestMediaForSkip
+            val artist = if (media != null && (
+                    media.title == event.title ||
+                        media.rawTrackId == event.trackId ||
+                        media.id.toString() == event.trackId
+                    )
+            ) media.artist else ""
+            condenadosEntries = condenadosStore.recordSkip(event, artist = artist)
         }
     }
     LaunchedEffect(songs) {
@@ -649,6 +674,15 @@ fun AuraApp(
 
     LaunchedEffect(controller) {
         MainActivity.activeController = controller
+    }
+
+    LaunchedEffect(sleepTimerManager, controller) {
+        val ctrl = controller
+        if (ctrl != null) {
+            sleepTimerManager.setFinishHandler { ctrl.pause() }
+        } else {
+            sleepTimerManager.setFinishHandler(null)
+        }
     }
 
     DisposableEffect(controller, playerViewModel) {
@@ -876,6 +910,45 @@ fun AuraApp(
                     )
                 }
             }
+        )
+    }
+
+    // Snapshot periódico del historial para las smart playlists del Cuaderno de Reglas.
+    var historySnapshot by remember { mutableStateOf(emptyList<ListeningHistoryItem>()) }
+    LaunchedEffect(historyManager) {
+        while (isActive) {
+            historySnapshot = historyManager.getHistory()
+            delay(2000L)
+        }
+    }
+    val cuadernoInput = remember(
+        songs,
+        favoritesTrigger,
+        historySnapshot,
+        offlineRecordsMap,
+        condenadosEntries,
+        playerState.fortySecondMarkReached,
+        playerState.currentMedia?.id,
+        currentMedia?.id
+    ) {
+        val reachedKeys = buildSet {
+            historySnapshot.forEach { item ->
+                if (item.listenedMs >= 40_000L && item.trackId.isNotBlank()) add(item.trackId)
+            }
+            val active = currentMedia ?: playerState.currentMedia
+            if (playerState.fortySecondMarkReached && active != null) {
+                add(active.rawTrackId.ifBlank { active.id.toString() })
+            }
+        }
+        CuadernoReglasInput(
+            songs = songs,
+            favoriteIds = favoritesManager.getFavoriteIds(),
+            judgedIds = favoritesManager.getJudgedIds(),
+            history = historySnapshot,
+            reachedFortyTrackIds = reachedKeys,
+            condenados = condenadosEntries,
+            offlineRecords = offlineRecordsMap.values.toList(),
+            playCountProvider = { id -> playlistManager.getPlayCount(id) }
         )
     }
     val cloudCoordinator = remember {
@@ -1886,11 +1959,27 @@ fun AuraApp(
             mediaCtrl.addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(playing: Boolean) {
                     isPlaying = playing
+                    if (!playing && sleepTimerManager.state.value.sleepTimerEndOfTrack) {
+                        val dur = mediaCtrl.duration
+                        val pos = mediaCtrl.currentPosition
+                        if (dur > 0L && pos >= dur - 600L) {
+                            sleepTimerManager.onTrackEnded()
+                        }
+                    }
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (playbackState == Player.STATE_ENDED) {
                         sleepTimerManager.onTrackEnded()
+                    } else if (playbackState == Player.STATE_READY &&
+                        sleepTimerManager.state.value.sleepTimerEndOfTrack &&
+                        !mediaCtrl.isPlaying
+                    ) {
+                        val endDur = mediaCtrl.duration
+                        val endPos = mediaCtrl.currentPosition
+                        if (endDur > 0L && endPos >= endDur - 600L) {
+                            sleepTimerManager.onTrackEnded()
+                        }
                     }
                     val d = mediaCtrl.duration
                     if (d > 0L) {
@@ -2037,6 +2126,7 @@ fun AuraApp(
                 } else if (durationMs <= 0L) {
                     currentMedia?.duration?.let { if (it > 0L) durationMs = it }
                 }
+                sleepTimerManager.onPlaybackProgress(positionState.value, durationMs)
                 if (positionState.value < 800L && durationMs > 20_000L && silenceTrimmerManager.isEnabled) {
                     val trimStart = silenceTrimmerManager.getTrimmedStartPositionMs(durationMs)
                     if (trimStart > 0L) {
@@ -2162,6 +2252,34 @@ fun AuraApp(
                 play()
             }
             Toast.makeText(context, "🔀 Mezclando ${shuffled.size} canciones", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val handlePlayQueue: (List<MediaModel>, Boolean) -> Unit = { listToPlay, shuffle ->
+        if (listToPlay.isNotEmpty()) {
+            val ordered = if (shuffle) listToPlay.shuffled() else listToPlay
+            currentMedia = ordered.first()
+            controller?.run {
+                val mediaItemList = ordered.map { s ->
+                    MediaItem.Builder()
+                        .setUri(s.uri)
+                        .setMediaId(s.id.toString())
+                        .setMediaMetadata(
+                            MediaMetadata.Builder()
+                                .setTitle(s.title)
+                                .setArtist(s.artist)
+                                .setAlbumTitle(s.album)
+                                .setArtworkUri(s.artworkUri)
+                                .build()
+                        )
+                        .build()
+                }
+                setMediaItems(mediaItemList, 0, 0L)
+                prepare()
+                play()
+            }
+            val msg = if (shuffle) "🔀 Mezclando ${ordered.size} canciones" else "▶ ${ordered.size} canciones en cola"
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -3465,6 +3583,9 @@ fun AuraApp(
                         pendingDiscoverQuery = query
                         selectedNavTab = 1
                     },
+                    cuadernoInput = cuadernoInput,
+                    onPlayQueue = handlePlayQueue,
+                    onFavoritesChanged = { favoritesTrigger++ },
                     currentAccent = currentAccent,
                     onAccentChange = onAccentChange,
                     modifier = Modifier.fillMaxSize()
@@ -3479,6 +3600,10 @@ fun AuraApp(
                 isPlaying = isPlaying,
                 currentAccent = currentAccent,
                 onOpenDownloads = { showDownloadsScreen = true },
+                cuadernoInput = cuadernoInput,
+                currentLocalMediaId = currentMedia?.id,
+                onPlayLocalSong = { song -> handlePlayQueue(listOf(song), false) },
+                onPlayLocalQueue = handlePlayQueue,
                 onPreviewTrack = { onlineTrack ->
                     scope.launch {
                         val offlineRecord = downloadEngine.getOfflineRecord(onlineTrack.id, onlineTrack.rawTrackId)

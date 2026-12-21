@@ -149,6 +149,10 @@ fun DiscoverScreen(
     isPlaying: Boolean = false,
     currentAccent: String = "MYSTIC_OBSIDIAN",
     onAddToQueue: ((OnlineTrack) -> Unit)? = null,
+    cuadernoInput: com.auraplayer.data.repository.CuadernoReglasInput = com.auraplayer.data.repository.CuadernoReglasInput(),
+    currentLocalMediaId: Long? = null,
+    onPlayLocalSong: (com.auraplayer.data.model.MediaModel) -> Unit = {},
+    onPlayLocalQueue: (List<com.auraplayer.data.model.MediaModel>, Boolean) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -523,6 +527,18 @@ fun DiscoverScreen(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
             }
+
+            // Cuaderno de Reglas: smart playlists Death Note también en Discover
+            CuadernoReglasSection(
+                input = cuadernoInput,
+                currentMediaId = currentLocalMediaId,
+                lMode = lMode,
+                isMysterious = isMysterious,
+                onSongClick = onPlayLocalSong,
+                onPlayQueue = onPlayLocalQueue,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
+            Spacer(modifier = Modifier.height(4.dp))
 
             // Nebulosa de constelación arcana (Suite Misteriosa)
             if (isMysterious) {

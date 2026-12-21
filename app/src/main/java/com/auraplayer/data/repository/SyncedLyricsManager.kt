@@ -1,169 +1,613 @@
 package com.auraplayer.data.repository
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.auraplayer.data.model.MediaModel
 import com.auraplayer.util.AppLog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 import java.net.URLEncoder
-import java.util.regex.Pattern
+import java.security.MessageDigest
+import java.text.Normalizer
 
-data class LrcLine(
-    val timeMs: Long,
-    val text: String
-)
+/** Alias de compatibilidad: la fuente de verdad de una línea es [LyricLine]. */
+typealias LrcLine = LyricLine
+
+/** Origen de un documento de letra. */
+enum class LyricsSource {
+    OFFLINE_SIDECAR,
+    CACHE,
+    LRCLIB_GET,
+    LRCLIB_SEARCH,
+    MANUAL
+}
 
 /**
- * Gestor de Letras Sincronizadas LRC en Tiempo Real.
- * Parsea marcas de tiempo [mm:ss.xx], almacena en caché local y descarga automáticamente
- * letras sincronizadas oficiales desde la API abierta de LRCLIB.
+ * Documento de letra listo para la UI.
+ *
+ * - [lines]: líneas sincronizadas ordenadas por tiempo (vacío si solo hay texto plano).
+ * - [plainLines]: texto plano de respaldo cuando no hay marcas LRC válidas.
+ * - [isSynced]: true solo si [lines] contiene marcas de tiempo utilizables.
+ * - [source]: procedencia real de la letra (offline, caché, LRCLIB, manual).
  */
-class SyncedLyricsManager(private val context: Context) {
+data class LyricsDocument(
+    val lines: List<LyricLine> = emptyList(),
+    val plainLines: List<String> = emptyList(),
+    val isSynced: Boolean = false,
+    val source: LyricsSource? = null,
+    val metadata: Map<String, String> = emptyMap(),
+    val offsetMs: Long = 0L,
+    val rawSynced: String? = null
+) {
+    val isEmpty: Boolean get() = lines.isEmpty() && plainLines.isEmpty()
+    val hasTimedLines: Boolean get() = isSynced && lines.isNotEmpty()
 
-    private val TAG = "SyncedLyricsManager"
-    private val lyricsDir: File = File(context.filesDir, "synced_lyrics").apply { mkdirs() }
+    companion object {
+        val EMPTY = LyricsDocument()
+    }
+}
 
-    fun parseLrc(lrcText: String): List<LrcLine> {
-        val lines = mutableListOf<LrcLine>()
-        val timePattern = Pattern.compile("\\[(\\d{1,2}):(\\d{2})(?:\\.(\\d{1,3}))?\\]")
+/** Respuesta cruda de un proveedor remoto de letras. */
+data class RemoteLyrics(
+    val syncedLyrics: String? = null,
+    val plainLyrics: String? = null
+)
 
-        lrcText.lines().forEach { line ->
-            val matcher = timePattern.matcher(line)
-            val timestamps = mutableListOf<Long>()
-            var lastEnd = 0
-            while (matcher.find()) {
-                val min = matcher.group(1)?.toLongOrNull() ?: 0L
-                val sec = matcher.group(2)?.toLongOrNull() ?: 0L
-                val rawMillis = matcher.group(3) ?: "0"
-                val ms = when (rawMillis.length) {
-                    1 -> rawMillis.toLongOrNull()?.times(100) ?: 0L
-                    2 -> rawMillis.toLongOrNull()?.times(10) ?: 0L
-                    else -> rawMillis.take(3).toLongOrNull() ?: 0L
-                }
-                val totalMs = (min * 60 + sec) * 1000 + ms
-                timestamps.add(totalMs)
-                lastEnd = matcher.end()
+/** Contrato mínimo del cliente remoto para poder mockearlo en tests JVM. */
+interface LrcRemoteClient {
+    suspend fun getByTrack(title: String, artist: String, durationSec: Long): RemoteLyrics?
+    suspend fun search(query: String): RemoteLyrics?
+}
+
+/**
+ * Cliente real de LRCLIB (API pública sin key): `/api/get` con duración exacta
+ * y fallback `/api/search`. Timeouts cortos y errores absorbidos limpiamente.
+ */
+class LrclibClient(
+    private val baseUrl: String = "https://lrclib.net",
+    private val connectTimeoutMs: Int = 6000,
+    private val readTimeoutMs: Int = 6000,
+    private val userAgent: String = "DaVEPlayer/7.3 (Android)"
+) : LrcRemoteClient {
+
+    override suspend fun getByTrack(title: String, artist: String, durationSec: Long): RemoteLyrics? =
+        withContext(Dispatchers.IO) {
+            currentCoroutineContext().ensureActive()
+            val cleanTitle = cleanText(title)
+            val cleanArtist = cleanText(artist)
+            if (cleanTitle.isBlank() && cleanArtist.isBlank()) return@withContext null
+            val query = buildString {
+                append("track_name=").append(encode(cleanTitle))
+                append("&artist_name=").append(encode(cleanArtist))
+                if (durationSec > 0L) append("&duration=").append(durationSec)
             }
-            if (timestamps.isNotEmpty()) {
-                val text = line.substring(lastEnd).trim()
-                if (text.isNotBlank()) {
-                    for (t in timestamps) {
-                        lines.add(LrcLine(t, text))
-                    }
-                }
+            val body = httpGetText("$baseUrl/api/get?$query")
+            currentCoroutineContext().ensureActive()
+            if (body.isNullOrBlank()) return@withContext null
+            try {
+                parseRemote(JSONObject(body))
+            } catch (_: Exception) {
+                null
             }
         }
-        return lines.sortedBy { it.timeMs }
+
+    override suspend fun search(query: String): RemoteLyrics? = withContext(Dispatchers.IO) {
+        currentCoroutineContext().ensureActive()
+        val q = query.trim()
+        if (q.isBlank()) return@withContext null
+        val body = httpGetText("$baseUrl/api/search?q=${encode(q)}")
+        currentCoroutineContext().ensureActive()
+        if (body.isNullOrBlank()) return@withContext null
+        try {
+            val array = JSONArray(body)
+            var plainFallback: RemoteLyrics? = null
+            for (i in 0 until array.length()) {
+                val obj = array.optJSONObject(i) ?: continue
+                val parsed = parseRemote(obj) ?: continue
+                if (!parsed.syncedLyrics.isNullOrBlank()) return@withContext parsed
+                if (plainFallback == null && !parsed.plainLyrics.isNullOrBlank()) plainFallback = parsed
+            }
+            plainFallback
+        } catch (_: Exception) {
+            null
+        }
     }
 
-    private fun getCacheFile(songId: Long): File {
-        return File(lyricsDir, "lrc_$songId.lrc")
+    private fun httpGetText(url: String): String? {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = connectTimeoutMs
+                readTimeout = readTimeoutMs
+                requestMethod = "GET"
+                setRequestProperty("User-Agent", userAgent)
+                setRequestProperty("Accept", "application/json")
+            }
+            val code = conn.responseCode
+            if (code in 200..299) {
+                conn.inputStream.bufferedReader().use { it.readText() }
+            } else {
+                null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } finally {
+            try {
+                conn?.disconnect()
+            } catch (_: Exception) {
+            }
+        }
     }
+
+    companion object {
+        private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
+
+        fun cleanText(raw: String): String =
+            raw.replace(Regex("(?i)\\(.*?\\)|\\[.*?\\]"), "").trim()
+
+        fun parseRemote(obj: JSONObject): RemoteLyrics? {
+            val synced = if (obj.has("syncedLyrics") && !obj.isNull("syncedLyrics")) {
+                obj.optString("syncedLyrics", "").takeIf { it.isNotBlank() }
+            } else null
+            val plain = if (obj.has("plainLyrics") && !obj.isNull("plainLyrics")) {
+                obj.optString("plainLyrics", "").takeIf { it.isNotBlank() }
+            } else null
+            return if (synced == null && plain == null) null else RemoteLyrics(synced, plain)
+        }
+    }
+}
+
+/**
+ * Repositorio de letras LRC "Página del Cuaderno".
+ *
+ * Prioridad de resolución:
+ * 1. `.lrc` sidecar junto al audio local (`song.path`) o junto al archivo
+ *    descargado según [OfflineDownloadIndex] (offline primero).
+ * 2. Caché persistente local (legado `lrc_<songId>.lrc` y por
+ *    fingerprint de pista + fuente `lyrics_<fingerprint>_<fuente>.json`).
+ * 3. LRCLIB `/api/get` y fallback `/api/search` (si hay red).
+ * 4. Texto plano de respaldo si no existen líneas sincronizadas válidas.
+ *
+ * Las dependencias de disco/red son inyectables para tests JVM deterministas.
+ */
+class SyncedLyricsManager(
+    private val context: Context,
+    cacheDir: File? = null,
+    private val offlineRecordsProvider: (() -> List<OfflineDownloadRecord>)? = null,
+    private val remoteClient: LrcRemoteClient = LrclibClient(),
+    prefs: SharedPreferences? = null
+) {
+    private val TAG = "SyncedLyricsManager"
+    private val lyricsDir: File = (cacheDir ?: File(context.filesDir, "synced_lyrics")).apply { mkdirs() }
+    private val downloadPrefs: SharedPreferences? = prefs ?: runCatching {
+        context.getSharedPreferences("dave_download_registry", Context.MODE_PRIVATE)
+    }.getOrNull()
+
+    // ---------------------------------------------------------------------
+    // Parseo y API histórica
+    // ---------------------------------------------------------------------
+
+    fun parseLrc(lrcText: String): List<LrcLine> = LrcParser.parse(lrcText).lines
 
     fun getLocalSyncedLyrics(songId: Long): List<LrcLine>? {
-        val file = getCacheFile(songId)
-        if (file.exists() && file.length() > 0) {
-            return parseLrc(file.readText())
+        val file = legacyCacheFile(songId)
+        if (!file.exists() || file.length() <= 0L) return null
+        return try {
+            parseLrc(file.readText()).takeIf { it.isNotEmpty() }
+        } catch (_: Exception) {
+            null
         }
-        return null
     }
 
     fun saveSyncedLyrics(songId: Long, lrcContent: String) {
-        val file = getCacheFile(songId)
-        file.writeText(lrcContent)
-    }
-
-    /**
-     * Busca y descarga letras sincronizadas desde la API gratuita de LRCLIB
-     */
-    suspend fun fetchSyncedLyrics(song: MediaModel): List<LrcLine>? = withContext(Dispatchers.IO) {
-        // 1. Verificar caché local
-        val local = getLocalSyncedLyrics(song.id)
-        if (local != null && local.isNotEmpty()) return@withContext local
-
-        // 1.5. Verificar archivo compañero offline .lrc en la misma carpeta física del audio
         try {
-            if (song.path.isNotBlank()) {
-                val songFile = File(song.path)
-                if (songFile.exists()) {
-                    val companionLrc = File(songFile.parentFile, "${songFile.nameWithoutExtension}.lrc")
-                    if (companionLrc.exists() && companionLrc.length() > 0) {
-                        val parsed = parseLrc(companionLrc.readText())
-                        if (parsed.isNotEmpty()) {
-                            saveSyncedLyrics(song.id, companionLrc.readText())
-                            return@withContext parsed
-                        }
-                    }
-                }
-            }
+            legacyCacheFile(songId).writeText(lrcContent)
         } catch (e: Exception) {
-            AppLog.w(TAG, "No se pudo leer el archivo .lrc compañero offline", e)
+            AppLog.w(TAG, "No se pudo guardar LRC en caché legado", e)
         }
-
-        // 2. Consultar API pública de LRCLIB
-        return@withContext requestLrclib(song.title, song.artist, song.duration / 1000, song.id)
     }
 
-    /**
-     * Busca libremente letras sincronizadas en LRCLIB usando textos introducidos a mano.
-     * Reutiliza exactamente la misma API y el parseo LRC que la búsqueda automática.
-     */
-    suspend fun searchByText(artist: String, title: String): List<LrcLine>? = withContext(Dispatchers.IO) {
-        return@withContext requestLrclib(title, artist, 0L, null)
-    }
-
-    private fun cleanText(raw: String): String {
-        return raw.replace(Regex("(?i)\\(.*?\\)|\\[.*?\\]"), "").trim()
-    }
-
-    private fun requestLrclib(rawTitle: String, rawArtist: String, durSec: Long, songId: Long?): List<LrcLine>? {
-        try {
-            val encTitle = URLEncoder.encode(cleanText(rawTitle), "UTF-8")
-            val encArtist = URLEncoder.encode(cleanText(rawArtist), "UTF-8")
-
-            val urlString = "https://lrclib.net/api/get?track_name=$encTitle&artist_name=$encArtist&duration=$durSec"
-            val url = URL(urlString)
-            var conn: HttpURLConnection? = null
-            try {
-                conn = (url.openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 6000
-                    readTimeout = 6000
-                    setRequestProperty("User-Agent", "DaVEPlayer/3.0 (Android)")
-                }
-
-                if (conn.responseCode == 200) {
-                    val jsonStr = conn.inputStream.bufferedReader().use { it.readText() }
-                    val obj = JSONObject(jsonStr)
-                    if (obj.has("syncedLyrics") && !obj.isNull("syncedLyrics")) {
-                        val syncedText = obj.getString("syncedLyrics")
-                        if (syncedText.isNotBlank()) {
-                            if (songId != null) {
-                                saveSyncedLyrics(songId, syncedText)
-                            }
-                            return parseLrc(syncedText)
-                        }
-                    } else if (obj.has("plainLyrics") && !obj.isNull("plainLyrics")) {
-                        val plain = obj.getString("plainLyrics")
-                        // Convertir texto plano en líneas simples espaciadas si no hay LRC
-                        val pseudoLines = plain.lines().filter { it.isNotBlank() }.mapIndexed { idx, txt ->
-                            LrcLine(idx * 3500L, txt)
-                        }
-                        return pseudoLines
-                    }
-                }
-            } finally {
-                try {
-                    conn?.disconnect()
-                } catch (_: Exception) {}
-            }
-        } catch (_: Exception) {
-            // Error de red ignorado limpiamente
+    /** Compatibilidad con consumidores antiguos: devuelve líneas (sincronizadas o pseudo-plano). */
+    suspend fun fetchSyncedLyrics(song: MediaModel): List<LrcLine>? {
+        val doc = fetchLyricsDocument(song)
+        if (doc.lines.isNotEmpty()) return doc.lines
+        if (doc.plainLines.isNotEmpty()) {
+            return doc.plainLines.mapIndexed { idx, text -> LyricLine(idx * 3500L, text) }
         }
         return null
+    }
+
+    suspend fun searchByText(artist: String, title: String): List<LrcLine>? {
+        val doc = searchLyricsDocument(artist, title)
+        if (doc.lines.isNotEmpty()) return doc.lines
+        if (doc.plainLines.isNotEmpty()) {
+            return doc.plainLines.mapIndexed { idx, text -> LyricLine(idx * 3500L, text) }
+        }
+        return null
+    }
+
+    // ---------------------------------------------------------------------
+    // Resolución principal
+    // ---------------------------------------------------------------------
+
+    /**
+     * Resuelve la letra de [song] respetando la prioridad offline → caché → online.
+     * Con [forceRefresh] se omite la caché (pero nunca el sidecar offline).
+     */
+    suspend fun fetchLyricsDocument(
+        song: MediaModel,
+        forceRefresh: Boolean = false
+    ): LyricsDocument = withContext(Dispatchers.IO) {
+        currentCoroutineContext().ensureActive()
+
+        // 1. Sidecar .lrc junto al audio local directo.
+        readSidecar(song.path)?.let { raw ->
+            val doc = documentFromSynced(raw, null, LyricsSource.OFFLINE_SIDECAR)
+            if (!doc.isEmpty) {
+                persistDocument(song, doc, raw, null)
+                return@withContext doc
+            }
+        }
+
+        // 1.5. Sidecar junto al audio descargado resuelto vía OfflineDownloadIndex.
+        val record = findOfflineRecord(song)
+        if (record != null) {
+            val candidates = listOf(record.localPath, filePathOf(record.localUri), record.localUri)
+                .filterNotNull()
+                .filter { it.isNotBlank() }
+                .distinct()
+            for (candidate in candidates) {
+                readSidecar(candidate)?.let { raw ->
+                    val doc = documentFromSynced(raw, null, LyricsSource.OFFLINE_SIDECAR)
+                    if (!doc.isEmpty) {
+                        persistDocument(song, doc, raw, null)
+                        return@withContext doc
+                    }
+                }
+            }
+        }
+
+        currentCoroutineContext().ensureActive()
+
+        // 2. Caché persistente (legado + fingerprint/fuente).
+        if (!forceRefresh) {
+            getCachedDocument(song)?.let { return@withContext it }
+        }
+
+        // 3. LRCLIB online: /api/get y fallback /api/search.
+        val cleanTitle = LrclibClient.cleanText(song.title)
+        val cleanArtist = LrclibClient.cleanText(song.artist)
+        val durationSec = (song.duration / 1000L).coerceAtLeast(0L)
+        var remoteDoc: LyricsDocument? = null
+        try {
+            val direct = remoteClient.getByTrack(cleanTitle, cleanArtist, durationSec)
+            currentCoroutineContext().ensureActive()
+            if (direct != null) {
+                val doc = documentFromRemote(direct, LyricsSource.LRCLIB_GET)
+                if (!doc.isEmpty) remoteDoc = doc
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Fallo en LRCLIB /api/get; se intentará /api/search", e)
+        }
+        if (remoteDoc == null || !remoteDoc.isSynced) {
+            try {
+                val query = listOf(cleanArtist, cleanTitle)
+                    .filter { it.isNotBlank() }
+                    .joinToString(" ")
+                if (query.isNotBlank()) {
+                    val searched = remoteClient.search(query)
+                    currentCoroutineContext().ensureActive()
+                    if (searched != null) {
+                        val searchDoc = documentFromRemote(searched, LyricsSource.LRCLIB_SEARCH)
+                        if (!searchDoc.isEmpty && (remoteDoc == null || searchDoc.isSynced)) {
+                            remoteDoc = searchDoc
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Fallo en LRCLIB /api/search", e)
+            }
+        }
+
+        val resolved = remoteDoc ?: return@withContext LyricsDocument()
+        val rawSynced = resolved.rawSynced
+        val rawPlain = resolved.plainLines.takeIf { it.isNotEmpty() }?.joinToString("\n")
+        persistDocument(song, resolved, rawSynced, rawPlain)
+        if (resolved.isSynced && rawSynced != null) {
+            writeSidecarIfLocal(song, rawSynced)
+        }
+        resolved
+    }
+
+    /** Búsqueda manual por texto (artista/título) sin tocar la caché automática. */
+    suspend fun searchLyricsDocument(artist: String, title: String): LyricsDocument =
+        withContext(Dispatchers.IO) {
+            currentCoroutineContext().ensureActive()
+            try {
+                val query = listOf(LrclibClient.cleanText(artist), LrclibClient.cleanText(title))
+                    .filter { it.isNotBlank() }
+                    .joinToString(" ")
+                if (query.isBlank()) return@withContext LyricsDocument()
+                val remote = remoteClient.search(query) ?: return@withContext LyricsDocument()
+                currentCoroutineContext().ensureActive()
+                documentFromRemote(remote, LyricsSource.MANUAL)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Fallo en búsqueda manual de letras", e)
+                LyricsDocument()
+            }
+        }
+
+    // ---------------------------------------------------------------------
+    // Caché persistente por fingerprint + fuente
+    // ---------------------------------------------------------------------
+
+    fun fingerprintFor(song: MediaModel): String =
+        fingerprint(song.title, song.artist, song.duration)
+
+    fun fingerprint(title: String, artist: String, durationMs: Long): String {
+        val normalized = "${normalizeKeyPart(title)}|${normalizeKeyPart(artist)}|${(durationMs / 1000L).coerceAtLeast(0L)}"
+        val digest = MessageDigest.getInstance("SHA-256").digest(normalized.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }.take(24)
+    }
+
+    /** Lee la caché persistente para [song] sin tocar red ni sidecars. */
+    fun getCachedDocument(song: MediaModel): LyricsDocument? {
+        // 1. Caché por fingerprint + fuente (conserva la procedencia real).
+        val fp = fingerprintFor(song)
+        val files = lyricsDir.listFiles { file ->
+            file.isFile && file.name.startsWith("lyrics_${fp}_") && file.name.endsWith(".json")
+        }?.toList().orEmpty()
+        if (files.isNotEmpty()) {
+            val candidates = mutableListOf<Pair<Int, LyricsDocument>>()
+            files.forEach { file ->
+                try {
+                    val obj = JSONObject(file.readText())
+                    val synced = obj.optString("syncedLyrics", "").ifBlank { null }
+                    val plain = obj.optString("plainLyrics", "").ifBlank { null }
+                    val sourceName = obj.optString("source", "")
+                    val source = runCatching { LyricsSource.valueOf(sourceName) }.getOrNull() ?: LyricsSource.CACHE
+                    val doc = if (synced != null) {
+                        documentFromSynced(synced, plain, source)
+                    } else {
+                        documentFromPlain(plain, source)
+                    }
+                    if (!doc.isEmpty) {
+                        candidates += sourcePriority(source) to doc
+                    }
+                } catch (_: Exception) {
+                }
+            }
+            val best = candidates
+                .sortedWith(compareBy<Pair<Int, LyricsDocument>> { it.first }.thenByDescending { it.second.isSynced })
+                .firstOrNull { it.second.isSynced }?.second
+                ?: candidates.minByOrNull { it.first }?.second
+            if (best != null) return best
+        }
+        // 2. Legado: lrc_<id>.lrc
+        val legacy = legacyCacheFile(song.id)
+        if (legacy.exists() && legacy.length() > 0L) {
+            try {
+                val raw = legacy.readText()
+                val doc = documentFromSynced(raw, null, LyricsSource.CACHE)
+                if (!doc.isEmpty) return doc
+            } catch (_: Exception) {
+            }
+        }
+        return null
+    }
+
+    private fun persistDocument(
+        song: MediaModel,
+        doc: LyricsDocument,
+        syncedRaw: String?,
+        plainRaw: String?
+    ) {
+        try {
+            lyricsDir.mkdirs()
+            val fp = fingerprintFor(song)
+            val source = doc.source ?: LyricsSource.CACHE
+            val json = JSONObject().apply {
+                put("syncedLyrics", syncedRaw ?: doc.rawSynced ?: "")
+                put("plainLyrics", plainRaw ?: doc.plainLines.joinToString("\n"))
+                put("source", source.name)
+                put("fingerprint", fp)
+                put("title", song.title)
+                put("artist", song.artist)
+                put("offsetMs", doc.offsetMs)
+                put("savedAt", System.currentTimeMillis())
+            }
+            File(lyricsDir, "lyrics_${fp}_${source.name.lowercase()}.json").writeText(json.toString())
+            if (!syncedRaw.isNullOrBlank()) {
+                saveSyncedLyrics(song.id, syncedRaw)
+            }
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo persistir la letra en caché", e)
+        }
+    }
+
+    private fun legacyCacheFile(songId: Long): File = File(lyricsDir, "lrc_$songId.lrc")
+
+    // ---------------------------------------------------------------------
+    // Offline / sidecars
+    // ---------------------------------------------------------------------
+
+    private fun loadOfflineRecords(): List<OfflineDownloadRecord> {
+        try {
+            val indexFile = File(context.filesDir, "offline_library/index.json")
+            if (indexFile.exists() && indexFile.length() > 0L) {
+                val decoded = OfflineIndexCodec.decode(indexFile.readText())
+                if (decoded.isNotEmpty()) return decoded
+            }
+        } catch (_: Exception) {
+        }
+        return try {
+            OfflineIndexCodec.decode(downloadPrefs?.getString("offline_index_v1", null))
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun findOfflineRecord(song: MediaModel): OfflineDownloadRecord? {
+        val records = try {
+            offlineRecordsProvider?.invoke() ?: loadOfflineRecords()
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (records.isEmpty()) return null
+        val raw = song.rawTrackId.trim()
+        val idStr = song.id.toString()
+        val path = song.path.trim()
+        val fileName = path.substringAfterLast('/').substringAfterLast('\\')
+        val normTitle = normalizeKeyPart(song.title)
+        val normArtist = normalizeKeyPart(song.artist)
+        return records.firstOrNull { r ->
+            (raw.isNotBlank() && (r.trackId == raw || r.rawTrackId == raw)) ||
+                (idStr.isNotBlank() && r.trackId == idStr) ||
+                (path.isNotBlank() && (
+                    r.localPath == path ||
+                        r.localUri == path ||
+                        filePathOf(r.localUri) == path ||
+                        (r.localPath.isNotBlank() && r.localPath.substringAfterLast('/') == fileName)
+                    )) ||
+                (fileName.isNotBlank() && r.fileName == fileName)
+        } ?: records.firstOrNull { r ->
+            normTitle.isNotBlank() &&
+                normalizeKeyPart(r.title) == normTitle &&
+                (normArtist.isBlank() || normalizeKeyPart(r.artist) == normArtist)
+        }
+    }
+
+    private fun readSidecar(audioPath: String): String? {
+        val path = filePathOf(audioPath) ?: return null
+        if (path.isBlank()) return null
+        return try {
+            val audio = File(path)
+            if (!audio.isAbsolute) return null
+            val parent = audio.parentFile ?: return null
+            val lrc = File(parent, "${audio.nameWithoutExtension}.lrc")
+            if (lrc.exists() && lrc.isFile && lrc.length() > 0L) lrc.readText() else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun writeSidecarIfLocal(song: MediaModel, lrcContent: String) {
+        try {
+            val path = filePathOf(song.path) ?: return
+            val audio = File(path)
+            if (!audio.isAbsolute || !audio.exists()) return
+            val parent = audio.parentFile ?: return
+            if (!parent.exists() || !parent.canWrite()) return
+            val lrc = File(parent, "${audio.nameWithoutExtension}.lrc")
+            if (!lrc.exists()) {
+                lrc.writeText(lrcContent)
+            }
+        } catch (_: Exception) {
+            // Best-effort: en Android 10+ el audio puede estar en MediaStore sin ruta escribible.
+        }
+    }
+
+    private fun filePathOf(raw: String): String? {
+        val trimmed = raw.trim()
+        if (trimmed.isBlank()) return null
+        return try {
+            if (trimmed.startsWith("file://")) {
+                File(URI(trimmed)).absolutePath
+            } else if (trimmed.startsWith("content://")) {
+                null
+            } else {
+                trimmed
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Conversión a documento
+    // ---------------------------------------------------------------------
+
+    private fun documentFromRemote(remote: RemoteLyrics, source: LyricsSource): LyricsDocument {
+        val synced = remote.syncedLyrics?.takeIf { it.isNotBlank() }
+        val plain = remote.plainLyrics?.takeIf { it.isNotBlank() }
+        return if (synced != null) {
+            documentFromSynced(synced, plain, source)
+        } else {
+            documentFromPlain(plain, source)
+        }
+    }
+
+    private fun documentFromSynced(
+        syncedRaw: String?,
+        plainRaw: String?,
+        source: LyricsSource
+    ): LyricsDocument {
+        val parsed = LrcParser.parse(syncedRaw)
+        if (parsed.lines.isNotEmpty()) {
+            return LyricsDocument(
+                lines = parsed.lines,
+                plainLines = emptyList(),
+                isSynced = true,
+                source = source,
+                metadata = parsed.metadata,
+                offsetMs = parsed.offsetMs,
+                rawSynced = syncedRaw
+            )
+        }
+        val plainLines = when {
+            !plainRaw.isNullOrBlank() -> plainRaw.lines().map { it.trim() }.filter { it.isNotEmpty() }
+            parsed.plainLines.isNotEmpty() -> parsed.plainLines
+            !syncedRaw.isNullOrBlank() -> syncedRaw.lines()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() && !it.startsWith("[") }
+            else -> emptyList()
+        }
+        if (plainLines.isEmpty()) return LyricsDocument()
+        return LyricsDocument(
+            lines = emptyList(),
+            plainLines = plainLines,
+            isSynced = false,
+            source = source,
+            metadata = parsed.metadata,
+            offsetMs = parsed.offsetMs,
+            rawSynced = syncedRaw
+        )
+    }
+
+    private fun documentFromPlain(plainRaw: String?, source: LyricsSource): LyricsDocument {
+        val plainLines = plainRaw.orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (plainLines.isEmpty()) return LyricsDocument()
+        return LyricsDocument(
+            lines = emptyList(),
+            plainLines = plainLines,
+            isSynced = false,
+            source = source
+        )
+    }
+
+    private fun sourcePriority(source: LyricsSource): Int = when (source) {
+        LyricsSource.OFFLINE_SIDECAR -> 0
+        LyricsSource.LRCLIB_GET -> 1
+        LyricsSource.LRCLIB_SEARCH -> 2
+        LyricsSource.MANUAL -> 3
+        LyricsSource.CACHE -> 4
     }
 
     companion object {
@@ -174,6 +618,16 @@ class SyncedLyricsManager(private val context: Context) {
             return instance ?: synchronized(this) {
                 instance ?: SyncedLyricsManager(context.applicationContext).also { instance = it }
             }
+        }
+
+        fun normalizeKeyPart(raw: String): String {
+            val cleaned = LrclibClient.cleanText(raw)
+            val decomposed = Normalizer.normalize(cleaned, Normalizer.Form.NFD)
+            return decomposed
+                .replace(Regex("\\p{M}+"), "")
+                .lowercase()
+                .replace(Regex("\\s+"), " ")
+                .trim()
         }
     }
 }

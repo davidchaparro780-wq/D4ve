@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Eliminar cuenta — DaVE Player</title>
+  <meta name="description" content="Cómo eliminar tu cuenta de DaVE Player desde la app o por correo, y qué datos se eliminan o se conservan.">
+  <meta name="theme-color" content="#050505">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="index.html" aria-label="DaVE Player, inicio">
+        <span class="brand-mark" aria-hidden="true">D</span>
+        <span class="brand-text">DaVE <em>PLAYER</em></span>
+      </a>
+      <nav class="site-nav" aria-label="Navegación principal">
+        <a href="index.html">Inicio</a>
+        <a href="privacy-policy.html">Privacidad</a>
+        <a href="account-deletion.html" aria-current="page">Eliminar cuenta</a>
+        <a href="https://github.com/davidchaparro780-wq/D4ve" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap legal">
+    <a class="back-link" href="index.html">← Volver al inicio</a>
+    <p class="eyebrow">Privacidad y control</p>
+    <h1>Eliminar mi cuenta</h1>
+    <p>DaVE Player permite eliminar la cuenta directamente desde la app, sin necesidad de instalar servicios adicionales. Si no puedes acceder a la app, también puedes solicitarlo por correo.</p>
+
+    <h2>1. Eliminar la cuenta desde la app</h2>
+    <ol class="steps">
+      <li>Abre <strong>DaVE Player</strong> e inicia sesión con la cuenta que quieres eliminar.</li>
+      <li>Toca tu avatar o nombre en la barra superior para abrir <strong>Perfil</strong>.</li>
+      <li>Desplázate hasta la tarjeta <strong>Eliminar cuenta</strong> y pulsa <strong>Eliminar mi cuenta</strong> (o <strong>Eliminar cuenta de invitado</strong> si usas una sesión anónima).</li>
+      <li>Si es una cuenta registrada, escribe tu contraseña actual en el campo <strong>Contraseña actual</strong>. Si eres invitado, no se pide contraseña.</li>
+      <li>Pulsa <strong>Eliminar definitivamente</strong>. La app borrará tus datos, eliminará la cuenta y cerrará la sesión; verás el aviso «Cuenta eliminada correctamente».</li>
+    </ol>
+
+    <div class="callout">
+      <strong>Importante:</strong> cerrar sesión (<strong>Cerrar Sesión</strong>) no elimina la cuenta ni tus datos. La cuenta del <strong>Creador Oficial</strong> está protegida y no puede eliminarse desde la app. Si tu cuenta está inhabilitada y no puedes entrar, usa la opción por correo.
+    </div>
+
+    <h2>2. Eliminar la cuenta por correo (alternativa)</h2>
+    <p>Si no puedes usar la app, envía un correo desde la dirección registrada a <a href="mailto:davidchaparro780@gmail.com?subject=Eliminar%20cuenta%20DaVE">davidchaparro780@gmail.com</a> con el asunto <strong>«Eliminar cuenta DaVE»</strong> e indica el correo de la cuenta (y, si lo conoces, tu UID o el nombre de usuario). Te responderemos para confirmar la solicitud y avisarte cuando se haya completado.</p>
+    <p><a class="btn btn-primary" href="mailto:davidchaparro780@gmail.com?subject=Eliminar%20cuenta%20DaVE&amp;body=Hola%2C%20solicito%20eliminar%20mi%20cuenta%20de%20DaVE%20Player.%0A%0ACorreo%20de%20la%20cuenta%3A%20%0ANombre%20de%20usuario%3A%20">Escribir correo de eliminación</a></p>
+
+    <h2>3. Qué datos se eliminan</h2>
+    <div class="data-grid">
+      <div class="data-card delete">
+        <h3>Se elimina</h3>
+        <ul>
+          <li>El documento de perfil en Firestore <code>users/{uid}</code> y sus subcolecciones <code>favorites</code>, <code>playlists</code> e <code>history</code>.</li>
+          <li>Favoritos, playlists, historial de escucha, ajustes sincronizados, nombre/apodo, avatar, marca/modelo del teléfono y presencia.</li>
+          <li>El usuario en Firebase Authentication (correo, UID y credenciales asociadas).</li>
+          <li>Los metadatos locales de la cuenta y su copia local (snapshot) en el dispositivo.</li>
+        </ul>
+      </div>
+      <div class="data-card retain">
+        <h3>Se conserva</h3>
+        <ul>
+          <li>Los registros de auditoría del Creador en <code>creator_audit</code>: usuario afectado (UID, correo y nombre), acción (inhabilitar o habilitar), motivo, Creador que la realizó y fecha.</li>
+          <li>Estos registros sirven para moderación, seguridad y trazabilidad; no contienen contraseñas ni tokens.</li>
+          <li>Puedes solicitar la revisión o eliminación de estos registros escribiendo a <a href="mailto:davidchaparro780@gmail.com">davidchaparro780@gmail.com</a>.</li>
+          <li>Los registros técnicos agregados de Crashlytics y Analytics pueden conservarse según los plazos de retención de Google Firebase.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2>4. Plazos</h2>
+    <p>La eliminación desde la app es inmediata: Firestore, Firebase Authentication y los datos locales se borran en el momento. Las solicitudes enviadas por correo se atienden lo antes posible y se confirman por la misma vía.</p>
+
+    <h2>5. Más información</h2>
+    <p>Consulta la <a href="privacy-policy.html">política de privacidad</a> para saber qué datos usa la app y con quién se comparten. Para cualquier duda, escríbenos a <a href="mailto:davidchaparro780@gmail.com">davidchaparro780@gmail.com</a>.</p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p>DaVE Player · Distribución gratuita por GitHub Releases.</p>
+      <p class="footer-links">
+        <a href="index.html">Inicio</a>
+        <a href="privacy-policy.html">Privacidad</a>
+        <a href="account-deletion.html">Eliminar cuenta</a>
+        <a href="mailto:davidchaparro780@gmail.com">davidchaparro780@gmail.com</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

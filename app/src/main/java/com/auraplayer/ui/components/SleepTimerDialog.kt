@@ -1,40 +1,37 @@
 package com.auraplayer.ui.components
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.NightsStay
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -44,10 +41,36 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.auraplayer.audio.SleepTimerLogic
 import com.auraplayer.audio.SleepTimerManager
+import com.auraplayer.audio.SleepTimerMode
+import com.auraplayer.audio.SleepTimerState
+import com.auraplayer.audio.SmartSleepSensorManager
+import com.auraplayer.ui.deathnote.ChamferShape
+import com.auraplayer.ui.deathnote.DeathNoteAtmosphereLayer
+import com.auraplayer.ui.deathnote.DeathNoteBodyFamily
+import com.auraplayer.ui.deathnote.DeathNoteChamferButton
+import com.auraplayer.ui.deathnote.DeathNoteColors
+import com.auraplayer.ui.deathnote.DeathNoteHudFamily
+import com.auraplayer.ui.deathnote.deathNoteAccentColor
+import com.auraplayer.ui.deathnote.deathNoteCornerTicks
+import com.auraplayer.ui.motion.MotionGate
+import com.auraplayer.ui.motion.rememberInfiniteTransition
+import com.auraplayer.ui.theme.CursedSerifFamily
+import com.auraplayer.ui.theme.rememberReducedMotion
 
+/**
+ * HUD modal "Hora de la Muerte": temporizador de sueño Death Note.
+ *
+ * - Modos: Off, 5, 15, 30, 45, 60 min y "Al final de la pista".
+ * - Countdown monospace "HORA DE MUERTE // MM:SS" con tick sutil rojo/teal.
+ * - Reduced motion: sin pulso ni glow (estado estático).
+ */
 @Composable
 fun SleepTimerDialog(
     sleepTimerManager: SleepTimerManager,
@@ -56,390 +79,420 @@ fun SleepTimerDialog(
     isMysterious: Boolean = false
 ) {
     val context = LocalContext.current
-    val isTimerActive by sleepTimerManager.isTimerActive.collectAsState()
-    val isEndOfTrackActive by sleepTimerManager.isEndOfTrackActive.collectAsState()
-    val isSmartSensorActive by sleepTimerManager.isSmartSensorActive.collectAsState()
-    val remainingSeconds by sleepTimerManager.remainingSeconds.collectAsState()
+    val state by sleepTimerManager.state.collectAsState()
+    val reduced = rememberReducedMotion()
+    val accent = deathNoteAccentColor(false)
+    val tickColor = if (state.sleepTimerEndOfTrack) DeathNoteColors.ColdTeal else accent
+    val active = state.isTimerActive || state.sleepTimerEndOfTrack
+    val shape = ChamferShape(14.dp, cutTopStart = false, cutBottomEnd = true)
+    val panelShape = ChamferShape(10.dp, cutTopStart = true, cutBottomEnd = true)
 
-    val presets = listOf(5, 10, 15, 20, 30, 45, 60, 90, 120)
-    var customMinutes by remember { mutableIntStateOf(30) }
+    // Tick sutil de reloj (sin pulso/glow con reduced motion).
+    val livePulse = MotionGate.isInfiniteLoopEnabled(reduced)
+    val pulseAlpha = if (active && livePulse) {
+        val transition = rememberInfiniteTransition(label = "sleep_hud_tick")
+        val p by transition.animateFloat(
+            initialValue = 0.55f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1000),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "sleep_tick_alpha"
+        )
+        p
+    } else 1f
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF101422),
-        shape = RoundedCornerShape(26.dp),
-        title = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(DeathNoteColors.InkBlack.copy(alpha = 0.78f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(ChamferShape(0.dp, cutTopStart = false, cutBottomStart = false, cutBottomEnd = false))
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Timer,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = if (isMysterious) "Sueño Etéreo ᛉ" else "Temporizador de Apagado",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Cerrar",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                DeathNoteAtmosphereLayer(
+                    modifier = Modifier.fillMaxSize(),
+                    isPlaying = active,
+                    lMode = false
+                )
             }
-        },
-        text = {
+
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
+                modifier = Modifier
+                    .padding(horizontal = 18.dp)
+                    .widthIn(max = 430.dp)
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .background(DeathNoteColors.Panel.copy(alpha = 0.96f))
+                    .border(1.dp, tickColor.copy(alpha = 0.5f), shape)
+                    .deathNoteCornerTicks(color = tickColor.copy(alpha = 0.8f), length = 8.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
             ) {
-                if (isSmartSensorActive) {
-                    val minutes = remainingSeconds / 60
-                    val seconds = remainingSeconds % 60
-                    val formatted = String.format("%02d:%02d", minutes, seconds)
+                // Cabecera
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "HUD // HORA DE LA MUERTE",
+                            fontFamily = DeathNoteHudFamily,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.4.sp,
+                            color = tickColor.copy(alpha = 0.9f * pulseAlpha)
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = "Temporizador de Sueño",
+                            fontFamily = CursedSerifFamily,
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DeathNoteColors.Bone
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Cerrar temporizador",
+                            tint = DeathNoteColors.Bone,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
 
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .shadow(6.dp, RoundedCornerShape(18.dp), spotColor = Color(0xFF8B5CF6).copy(alpha = 0.35f))
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color(0xFF261840), Color(0xFF130C22))
-                                )
-                            )
-                            .padding(18.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "🌙 Detector de Sueño",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFA78BFA)
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = formatted,
-                                fontSize = 34.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // HUD countdown
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(panelShape)
+                        .background(DeathNoteColors.Void.copy(alpha = 0.92f))
+                        .border(
+                            1.dp,
+                            tickColor.copy(alpha = (if (active) 0.6f else 0.25f) * pulseAlpha),
+                            panelShape
+                        )
+                        .padding(horizontal = 14.dp, vertical = 16.dp)
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = hudTitle(state),
+                            fontFamily = DeathNoteHudFamily,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.6.sp,
+                            color = if (active) DeathNoteColors.Bone else DeathNoteColors.Muted,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = hudSubtitle(state),
+                            fontFamily = DeathNoteHudFamily,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.2.sp,
+                            color = tickColor.copy(alpha = if (active) 0.9f * pulseAlpha else 0.6f),
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        // Barra de progreso/tick sutil
+                        val fraction = progressFraction(state)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .clip(ChamferShape(0.dp))
+                                .background(DeathNoteColors.PanelElevated)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                                    .height(3.dp)
+                                    .background(tickColor.copy(alpha = if (active) pulseAlpha else 0.35f))
                             )
                         }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Button(
-                        onClick = { sleepTimerManager.cancelTimer() },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.85f)),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("Detener Detector de Sueño", color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-
-                } else if (isEndOfTrackActive) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .shadow(6.dp, RoundedCornerShape(18.dp), spotColor = Color(0xFF38BDF8).copy(alpha = 0.35f))
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color(0xFF16273C), Color(0xFF0C1622))
-                                )
-                            )
-                            .padding(20.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "🎵 Al terminar canción",
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF38BDF8)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Button(
-                        onClick = { sleepTimerManager.cancelTimer() },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.8f)),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("Detener Temporizador", color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                } else if (isTimerActive) {
-                    val minutes = remainingSeconds / 60
-                    val seconds = remainingSeconds % 60
-                    val formatted = String.format("%02d:%02d", minutes, seconds)
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
-                            .padding(20.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "La música se apagará en:",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        if (state.sleepTimerEndOfTrack) {
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = formatted,
-                                fontSize = 36.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
+                                text = "FADE 4 S + PAUSA LIMPIA AL TERMINAR",
+                                fontFamily = DeathNoteHudFamily,
+                                fontSize = 8.5.sp,
+                                letterSpacing = 1.0.sp,
+                                color = DeathNoteColors.Muted,
+                                textAlign = TextAlign.Center
+                            )
+                        } else if (state.isTimerActive) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "FADE 10 S AL FINAL · EL RELOJ SIGUE EN PAUSA",
+                                fontFamily = DeathNoteHudFamily,
+                                fontSize = 8.5.sp,
+                                letterSpacing = 1.0.sp,
+                                color = DeathNoteColors.Muted,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
+                }
 
-                    // Botones de extensión rápida
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Acciones de temporizador activo
+                if (state.isTimerActive && state.sleepTimerMode.isTimed) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Button(
+                        DeathNoteChamferButton(
                             onClick = { sleepTimerManager.extendTimer(10) },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF38BDF8)),
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                         ) {
-                            Text("+10 Min", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        }
-                        Button(
-                            onClick = { sleepTimerManager.extendTimer(15) },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B5CF6)),
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text("+15 Min", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Button(
-                        onClick = { sleepTimerManager.cancelTimer() },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.8f)),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("Detener Temporizador", color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                } else {
-                    // Smart Motion Sensor Sleep Button
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .shadow(4.dp, RoundedCornerShape(14.dp), spotColor = Color(0xFF8B5CF6).copy(alpha = 0.3f))
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color(0xFF261D40), Color(0xFF140F24))
-                                )
-                            )
-                            .clickable {
-                                sleepTimerManager.startSmartSensorTimer(context, 15, onFinish)
-                                onDismiss()
-                            }
-                            .padding(12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.NightsStay, contentDescription = null, tint = Color(0xFFA78BFA), modifier = Modifier.size(22.dp))
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = "🌙 Detector de Sueño",
-                                    color = Color(0xFFA78BFA),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "Fade-out en reposo (15 min)",
-                                    color = Color(0xFF94A3B8),
-                                    fontSize = 10.sp
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Smart End of Track Button
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .shadow(4.dp, RoundedCornerShape(14.dp), spotColor = Color(0xFF38BDF8).copy(alpha = 0.3f))
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color(0xFF18283C), Color(0xFF0D1724))
-                                )
-                            )
-                            .clickable {
-                                sleepTimerManager.startEndOfTrackTimer(onFinish)
-                                onDismiss()
-                            }
-                            .padding(12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = "🎵", fontSize = 16.sp)
-                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Apagar al terminar canción actual",
-                                color = Color(0xFF38BDF8),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
+                                text = "+10 MIN",
+                                fontFamily = DeathNoteHudFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                                color = DeathNoteColors.Bone,
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Center
                             )
                         }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Presets Grid
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(3),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth().height(125.dp)
-                    ) {
-                        items(presets) { minutes ->
-                            Box(
-                                modifier = Modifier
-                                    .shadow(2.5.dp, RoundedCornerShape(12.dp))
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(Color(0xFF222B3E), Color(0xFF121724))
-                                        )
-                                    )
-                                    .clickable {
-                                        sleepTimerManager.startTimer(minutes, onFinish)
-                                        onDismiss()
-                                    }
-                                    .padding(vertical = 10.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "$minutes min",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Custom Slider Option
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Tiempo Personalizado", style = MaterialTheme.typography.bodySmall, color = Color.White)
-                        Text("$customMinutes min", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    }
-                    Slider(
-                        value = customMinutes.toFloat(),
-                        onValueChange = { customMinutes = it.toInt() },
-                        valueRange = 1f..180f,
-                        colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary, activeTrackColor = MaterialTheme.colorScheme.primary)
-                    )
-
-                    Button(
-                        onClick = {
-                            sleepTimerManager.startTimer(customMinutes, onFinish)
-                            onDismiss()
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Iniciar $customMinutes min", fontWeight = FontWeight.Bold, color = Color.White)
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Sensor de Cama Inteligente por Acelerómetro
-                    val bedSensorManager = remember { com.auraplayer.audio.SmartSleepSensorManager.getInstance(context) }
-                    var isBedSensorActive by remember { mutableStateOf(bedSensorManager.isBedSensorEnabled) }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color(0xFF131A29))
-                            .padding(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                        DeathNoteChamferButton(
+                            onClick = { sleepTimerManager.extendTimer(15) },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.NightsStay,
-                                    contentDescription = null,
-                                    tint = Color(0xFFA78BFA),
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column {
-                                    Text(
-                                        text = "Sensor de Cama (Acelerómetro)",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp,
-                                        color = Color.White
-                                    )
-                                    Text(
-                                        text = "Apaga con fade-out al notar inmovilidad en la cama",
-                                        fontSize = 10.sp,
-                                        color = Color.White.copy(alpha = 0.65f)
-                                    )
-                                }
-                            }
-                            androidx.compose.material3.Switch(
-                                checked = isBedSensorActive,
-                                onCheckedChange = {
-                                    isBedSensorActive = it
-                                    bedSensorManager.isBedSensorEnabled = it
-                                },
-                                colors = androidx.compose.material3.SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = Color(0xFF8B5CF6)
-                                )
+                            Text(
+                                text = "+15 MIN",
+                                fontFamily = DeathNoteHudFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                                color = DeathNoteColors.Bone,
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Center
                             )
                         }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+
+                if (active) {
+                    DeathNoteChamferButton(
+                        onClick = { sleepTimerManager.cancelTimer() },
+                        modifier = Modifier.fillMaxWidth(),
+                        active = true,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            text = "CANCELAR // RESTAURAR VOLUMEN",
+                            fontFamily = DeathNoteHudFamily,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.0.sp,
+                            color = accent,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
+
+                // Presets
+                Text(
+                    text = "MODOS DEL RELOJ",
+                    fontFamily = DeathNoteHudFamily,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.3.sp,
+                    color = DeathNoteColors.Muted
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(5, 15, 30).forEach { minutes ->
+                        PresetButton(
+                            label = "$minutes MIN",
+                            selected = state.sleepTimerMode == SleepTimerMode.fromMinutes(minutes) && state.isTimerActive,
+                            accent = accent,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                sleepTimerManager.startTimer(minutes, onFinish)
+                            }
+                        )
                     }
                 }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(45, 60).forEach { minutes ->
+                        PresetButton(
+                            label = "$minutes MIN",
+                            selected = state.sleepTimerMode == SleepTimerMode.fromMinutes(minutes) && state.isTimerActive,
+                            accent = accent,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                sleepTimerManager.startTimer(minutes, onFinish)
+                            }
+                        )
+                    }
+                    PresetButton(
+                        label = "OFF",
+                        selected = !active,
+                        accent = DeathNoteColors.ColdTeal,
+                        modifier = Modifier.weight(1f),
+                        onClick = { sleepTimerManager.cancelTimer() }
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                PresetButton(
+                    label = "AL FINAL DE LA PISTA",
+                    selected = state.sleepTimerEndOfTrack,
+                    accent = DeathNoteColors.ColdTeal,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { sleepTimerManager.startEndOfTrackTimer(onFinish) }
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Sensor de cama (compatibilidad)
+                val bedSensorManager = remember { SmartSleepSensorManager.getInstance(context) }
+                var isBedSensorActive by remember { mutableStateOf(bedSensorManager.isBedSensorEnabled) }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(panelShape)
+                        .background(DeathNoteColors.Void.copy(alpha = 0.85f))
+                        .border(1.dp, DeathNoteColors.PanelBorderSoft, panelShape)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "SENSOR DE CAMA",
+                            fontFamily = DeathNoteHudFamily,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.9.sp,
+                            color = DeathNoteColors.Bone
+                        )
+                        Text(
+                            text = "Fade-out al detectar inmovilidad",
+                            fontFamily = DeathNoteBodyFamily,
+                            fontSize = 11.sp,
+                            color = DeathNoteColors.Muted
+                        )
+                    }
+                    Switch(
+                        checked = isBedSensorActive,
+                        onCheckedChange = {
+                            isBedSensorActive = it
+                            bedSensorManager.isBedSensorEnabled = it
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = DeathNoteColors.Bone,
+                            checkedTrackColor = DeathNoteColors.ColdTeal,
+                            uncheckedThumbColor = DeathNoteColors.Muted,
+                            uncheckedTrackColor = DeathNoteColors.PanelElevated
+                        )
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    text = "// REDUCED MOTION: SIN PULSO NI GLOW",
+                    fontFamily = DeathNoteHudFamily,
+                    fontSize = 8.sp,
+                    letterSpacing = 0.8.sp,
+                    color = DeathNoteColors.Muted.copy(alpha = 0.7f),
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center
+                )
             }
-        },
-        confirmButton = {}
-    )
+        }
+    }
+}
+
+@Composable
+private fun PresetButton(
+    label: String,
+    selected: Boolean,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    DeathNoteChamferButton(
+        onClick = onClick,
+        modifier = modifier,
+        active = selected,
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 9.dp)
+    ) {
+        Text(
+            text = label,
+            fontFamily = DeathNoteHudFamily,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.9.sp,
+            color = if (selected) accent else DeathNoteColors.Bone.copy(alpha = 0.85f),
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+private fun hudTitle(state: SleepTimerState): String = when {
+    state.sleepTimerMode.isEndOfTrack -> {
+        if (state.sleepTimerRemainingMs > 0L) {
+            "HORA DE MUERTE // ${SleepTimerLogic.formatMmSs(state.sleepTimerRemainingMs)}"
+        } else {
+            "HORA DE MUERTE // FIN DE PISTA"
+        }
+    }
+    state.sleepTimerMode.isTimed && state.isTimerActive -> {
+        SleepTimerLogic.hudLabel(state.sleepTimerRemainingMs)
+    }
+    else -> "HORA DE MUERTE // APAGADO"
+}
+
+private fun hudSubtitle(state: SleepTimerState): String = when {
+    state.sleepTimerMode.isEndOfTrack -> "AL FINAL DE LA PISTA"
+    state.sleepTimerMode.isTimed && state.isTimerActive -> {
+        val mins = state.sleepTimerMode.minutes
+        if (mins != null) "TEMPORIZADOR $mins MIN" else "TEMPORIZADOR ACTIVO"
+    }
+    state.isSmartSensorActive -> "DETECTOR DE SUEÑO"
+    else -> "SIN TEMPORIZADOR"
+}
+
+private fun progressFraction(state: SleepTimerState): Float {
+    if (state.sleepTimerMode.isTimed && state.isTimerActive) {
+        val totalMs = (state.sleepTimerMode.minutes ?: 0) * 60_000L
+        if (totalMs > 0L) {
+            return (1f - (state.sleepTimerRemainingMs.toFloat() / totalMs.toFloat())).coerceIn(0f, 1f)
+        }
+        return 0f
+    }
+    if (state.sleepTimerEndOfTrack) {
+        return if (state.isSleepFadeActive) state.fadeFactor.coerceIn(0f, 1f) else 0.35f
+    }
+    return 0f
 }

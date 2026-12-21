@@ -89,6 +89,10 @@ jobs:
             echo "::error::Falta app-release.apk firmado con app/dave.keystore."
             exit 1
           }
+          test -f app/build/outputs/bundle/release/app-release.aab || {
+            echo "::error::Falta app-release.aab."
+            exit 1
+          }
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --generate-notes --title "DaVE Player $TAG"
           fi
@@ -207,3 +211,15 @@ jobs:
           done
           echo "::error::No se pudo publicar version.json en main"
           exit 1
+
+      - name: Adjuntar version.json actualizado al GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          test -f version.json || {
+            echo "::error::Falta version.json en main."
+            exit 1
+          }
+          gh release upload "$TAG" version.json --clobber
+          echo "version.json adjuntado al release $TAG"
