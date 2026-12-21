@@ -1,8 +1,8 @@
 {
-    "versionCode": 269,
-    "versionName": "7.1.13",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.1.13/app-release.apk",
-    "changelog": "v7.1.13:\n- v7.1.13 verificación automática, reglas endurecidas, Functions y panel con búsqueda en servidor",
+    "versionCode": 270,
+    "versionName": "7.2.0",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.2.0/app-release.apk",
+    "changelog": "v7.2.0:\n- v7.2.0 App Check, eliminar cuenta y auditoría del Creador",
     "fileSizeMb": 8.8,
-    "sha256": "717a1e4c3a74bf2127ab516b250d2d8ae1df34d7334125673a8578deee769710"
+    "sha256": "7d37ad5f106991abad5478dc8a7bd00c1f2882cf716fc9bef622895f3fe5b961"
 }
