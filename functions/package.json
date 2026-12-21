@@ -1,0 +1,13 @@
+{
+  "name": "d4ve-functions",
+  "description": "Cloud Functions de DaVE Player (sincronización de cuentas inhabilitadas con Firebase Auth)",
+  "engines": {
+    "node": "20"
+  },
+  "main": "index.js",
+  "dependencies": {
+    "firebase-admin": "^12.6.0",
+    "firebase-functions": "^5.1.0"
+  },
+  "private": true
+}

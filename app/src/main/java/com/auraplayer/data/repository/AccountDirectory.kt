@@ -96,14 +96,17 @@ data class AccountPage(
 
 enum class AccountStatusFilter { ALL, ACTIVE, DISABLED }
 
+enum class AccountKindFilter { ALL, GUESTS, REGISTERED }
+
 enum class AccountSortOrder { RECENT, NAME, EMAIL }
 
-/** Filtra y ordena el directorio en cliente para búsqueda, estado y orden. */
+/** Filtra y ordena el directorio en cliente para búsqueda, estado, tipo y orden. */
 internal fun filterAndSortAccounts(
     accounts: List<AccountSummary>,
     query: String = "",
     filter: AccountStatusFilter = AccountStatusFilter.ALL,
-    sort: AccountSortOrder = AccountSortOrder.RECENT
+    sort: AccountSortOrder = AccountSortOrder.RECENT,
+    kind: AccountKindFilter = AccountKindFilter.ALL
 ): List<AccountSummary> {
     val normalizedQuery = query.trim().lowercase()
     val filtered = accounts.filter { account ->
@@ -111,6 +114,11 @@ internal fun filterAndSortAccounts(
             AccountStatusFilter.ALL -> true
             AccountStatusFilter.ACTIVE -> !account.disabled
             AccountStatusFilter.DISABLED -> account.disabled
+        }
+        val matchesKind = when (kind) {
+            AccountKindFilter.ALL -> true
+            AccountKindFilter.GUESTS -> account.isGuest
+            AccountKindFilter.REGISTERED -> !account.isGuest
         }
         val deviceText = deviceInfoLabel(account.deviceBrand, account.deviceModel).lowercase()
         val guestText = if (account.isGuest) "anonimo anónimo invitado guest" else ""
@@ -120,7 +128,7 @@ internal fun filterAndSortAccounts(
             account.uid.lowercase().contains(normalizedQuery) ||
             deviceText.contains(normalizedQuery) ||
             guestText.contains(normalizedQuery)
-        matchesStatus && matchesQuery
+        matchesStatus && matchesKind && matchesQuery
     }
     val comparator = when (sort) {
         AccountSortOrder.RECENT -> compareByDescending<AccountSummary> { it.lastSeenAt }
@@ -626,6 +634,25 @@ class AccountDirectoryRepository(
         throw e
     } catch (e: Exception) {
         AppLog.w(TAG, "Listado de usuarios no disponible (${e.javaClass.simpleName}: ${e.message})")
+        Result.failure(IllegalStateException(friendlyFirestoreError(e), e))
+    }
+
+    /**
+     * Búsqueda en servidor: consulta el directorio completo en Firestore (todas las
+     * páginas) y aplica el filtro de texto, tipo, estado y orden. Así encuentra cuentas
+     * que todavía no se habían cargado en la lista en vivo del panel.
+     */
+    suspend fun searchAccounts(
+        query: String,
+        kind: AccountKindFilter = AccountKindFilter.ALL,
+        status: AccountStatusFilter = AccountStatusFilter.ALL,
+        sort: AccountSortOrder = AccountSortOrder.RECENT
+    ): Result<List<AccountSummary>> = try {
+        Result.success(filterAndSortAccounts(remote.list(), query, status, sort, kind))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AppLog.w(TAG, "Búsqueda de usuarios no disponible (${e.javaClass.simpleName}: ${e.message})")
         Result.failure(IllegalStateException(friendlyFirestoreError(e), e))
     }
 

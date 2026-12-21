@@ -1,12 +1,16 @@
 rules_version = '2';
 
-// DaVE Player — Reglas de Firestore (v7.1.11)
+// DaVE Player — Reglas de Firestore (v7.1.13)
 // - Cada usuario autenticado (incluidos los invitados anónimos de Firebase Auth)
 //   lee/escribe su propio documento `users/{uid}` con su perfil, marca/modelo del
 //   teléfono (`deviceBrand`, `deviceModel`) y `isGuest`, además de sus subcolecciones
 //   (favorites, playlists, history), salvo cuando el Creador Oficial lo inhabilitó
 //   (`disabled == true`): en ese caso solo puede leer su documento para que la app
 //   detecte el bloqueo, pero no escribir ni sincronizar.
+// - El dueño no puede falsear su identidad: `isCreator`, `emailVerified`, `isGuest` y
+//   `email` deben coincidir con los claims reales de Firebase Auth. Tampoco puede
+//   tocar los campos de inhabilitación (`disabled`, `disabledAt`, `disabledBy`,
+//   `disabledReason`).
 // - El Creador Oficial (correo verificado) puede listar todas las cuentas del
 //   directorio y alternar únicamente `disabled` / `disabledAt` / `disabledBy` /
 //   `disabledReason`. Inhabilitar exige un motivo de 3 a 200 caracteres y nunca
@@ -22,10 +26,26 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
+    function tokenEmail() {
+      return request.auth.token.get('email', '');
+    }
+
+    function isCreatorEmailToken() {
+      return tokenEmail().lower() == 'davidchaparro780@gmail.com';
+    }
+
+    function isEmailVerifiedToken() {
+      return request.auth.token.get('email_verified', false) == true;
+    }
+
+    function isAnonymousToken() {
+      return request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+
     function isCreator() {
       return isSignedIn()
-        && request.auth.token.get('email_verified', false) == true
-        && request.auth.token.get('email', '').lower() == 'davidchaparro780@gmail.com';
+        && isEmailVerifiedToken()
+        && isCreatorEmailToken();
     }
 
     function isAccountDisabled(uid) {
@@ -33,24 +53,52 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(uid)).data.get('disabled', false) == true;
     }
 
+    // El perfil escrito por el dueño debe reflejar exactamente los claims de Auth:
+    // evita autoasignarse rango de Creador, verificación o correo ajeno.
+    function ownerProfileMatchesToken() {
+      return request.resource.data.get('isCreator', false) == (isEmailVerifiedToken() && isCreatorEmailToken())
+        && request.resource.data.get('emailVerified', false) == isEmailVerifiedToken()
+        && request.resource.data.get('isGuest', false) == isAnonymousToken()
+        && (
+          (isAnonymousToken() && request.resource.data.get('email', '') == '')
+          || (!isAnonymousToken() && request.resource.data.get('email', '') == tokenEmail())
+        );
+    }
+
+    function validProfileFields() {
+      return request.resource.data.get('displayName', '') is string
+        && request.resource.data.get('displayName', '').size() <= 120
+        && request.resource.data.get('email', '') is string
+        && request.resource.data.get('email', '').size() <= 254
+        && request.resource.data.get('deviceBrand', '') is string
+        && request.resource.data.get('deviceBrand', '').size() <= 60
+        && request.resource.data.get('deviceModel', '') is string
+        && request.resource.data.get('deviceModel', '').size() <= 80;
+    }
+
     match /users/{uid} {
       // El dueño siempre puede leer su documento (incluso inhabilitado, para que la
       // app muestre el bloqueo). El creador lo lee todo para el panel de usuarios.
       allow read: if isOwner(uid) || isCreator();
 
-      // Alta del perfil/sync: el dueño no puede nacer inhabilitado.
+      // Alta del perfil/sync: el dueño no puede nacer inhabilitado y su identidad
+      // debe coincidir con el token de Firebase Auth.
       allow create: if isOwner(uid)
         && request.resource.data.get('disabled', false) == false
         && request.resource.data.get('disabledAt', null) == null
         && request.resource.data.get('disabledBy', null) == null
-        && request.resource.data.get('disabledReason', null) == null;
+        && request.resource.data.get('disabledReason', null) == null
+        && ownerProfileMatchesToken()
+        && validProfileFields();
 
       allow update: if
         // Dueño activo: puede actualizar perfil y datos de sync, pero no tocar los
-        // campos de inhabilitación.
+        // campos de inhabilitación ni falsear su identidad.
         (
           isOwner(uid)
           && !isAccountDisabled(uid)
+          && ownerProfileMatchesToken()
+          && validProfileFields()
           && request.resource.data.get('disabled', false) == resource.data.get('disabled', false)
           && request.resource.data.get('disabledAt', null) == resource.data.get('disabledAt', null)
           && request.resource.data.get('disabledBy', null) == resource.data.get('disabledBy', null)

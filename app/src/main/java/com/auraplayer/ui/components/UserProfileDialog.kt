@@ -27,7 +27,9 @@ import androidx.compose.ui.unit.sp
 import com.auraplayer.data.repository.FavoritesManager
 import com.auraplayer.data.repository.PlaylistManager
 import com.auraplayer.data.repository.UserManager
+import com.auraplayer.data.repository.verificationResendButtonLabel
 import com.auraplayer.util.openEmailInbox
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -48,8 +50,32 @@ fun UserProfileDialog(
     val user = userManager.currentUser ?: return
     var authActionMessage by remember { mutableStateOf<String?>(null) }
     var authActionLoading by remember { mutableStateOf(false) }
+    var verificationClockMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var syncLoading by remember { mutableStateOf(false) }
     var syncMessage by remember { mutableStateOf<String?>(null) }
+
+    val resendRemainingMs = if (!user.isGuest && !user.isEmailVerified) {
+        userManager.verificationResendRemainingMs(verificationClockMs)
+    } else {
+        0L
+    }
+
+    LaunchedEffect(user.isEmailVerified, user.isGuest) {
+        if (user.isGuest || user.isEmailVerified) return@LaunchedEffect
+        while (true) {
+            verificationClockMs = System.currentTimeMillis()
+            delay(1000L)
+        }
+    }
+
+    // Si la verificación se completa mientras el perfil está abierto, se avisa al instante.
+    var wasEmailVerified by remember { mutableStateOf(user.isEmailVerified) }
+    LaunchedEffect(user.isEmailVerified) {
+        if (!user.isGuest && user.isEmailVerified && !wasEmailVerified) {
+            authActionMessage = "Correo verificado correctamente."
+        }
+        wasEmailVerified = user.isEmailVerified
+    }
 
     val favoriteIds = remember { favoritesManager.getFavoriteIds() }
     val playlists = remember { playlistManager.getPlaylists() }
@@ -249,23 +275,32 @@ fun UserProfileDialog(
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(
                                         onClick = {
-                                            if (authActionLoading) return@OutlinedButton
+                                            if (authActionLoading || resendRemainingMs > 0L) return@OutlinedButton
                                             authActionLoading = true
                                             scope.launch {
                                                 val res = userManager.resendVerificationEmail()
                                                 authActionLoading = false
+                                                verificationClockMs = System.currentTimeMillis()
                                                 authActionMessage = res.fold(
                                                     onSuccess = { "Correo reenviado. Revisa Recibidos y Spam o No deseado; si está en Spam, márcalo como «No es spam»." },
                                                     onFailure = { it.localizedMessage ?: "No se pudo reenviar el correo" }
                                                 )
                                             }
                                         },
-                                        enabled = !authActionLoading,
+                                        enabled = !authActionLoading && resendRemainingMs <= 0L,
                                         modifier = Modifier.height(34.dp),
                                         shape = RoundedCornerShape(10.dp),
                                         contentPadding = PaddingValues(horizontal = 10.dp)
                                     ) {
-                                        Text("Reenviar correo", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            text = if (resendRemainingMs > 0L) {
+                                                verificationResendButtonLabel(resendRemainingMs)
+                                            } else {
+                                                "Reenviar correo"
+                                            },
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
                                     }
                                     OutlinedButton(
                                         onClick = {

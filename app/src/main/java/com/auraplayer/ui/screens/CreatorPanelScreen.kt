@@ -2,6 +2,7 @@ package com.auraplayer.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import com.auraplayer.BuildConfig
 import com.auraplayer.data.repository.ACCOUNT_PAGE_SIZE
 import com.auraplayer.data.repository.AccountDirectoryRepository
+import com.auraplayer.data.repository.AccountKindFilter
 import com.auraplayer.data.repository.AccountListEvent
 import com.auraplayer.data.repository.AccountSortOrder
 import com.auraplayer.data.repository.AccountStatusFilter
@@ -112,7 +114,10 @@ fun CreatorPanelScreen(
     var accountsFromCache by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var statusFilter by remember { mutableStateOf(AccountStatusFilter.ALL) }
+    var kindFilter by remember { mutableStateOf(AccountKindFilter.ALL) }
     var sortOrder by remember { mutableStateOf(AccountSortOrder.RECENT) }
+    var searchResults by remember { mutableStateOf<Pair<String, List<AccountSummary>>?>(null) }
+    var searchLoading by remember { mutableStateOf(false) }
     var togglingUid by remember { mutableStateOf<String?>(null) }
     var pendingDisable by remember { mutableStateOf<AccountSummary?>(null) }
     var disableReason by remember { mutableStateOf("") }
@@ -218,8 +223,46 @@ fun CreatorPanelScreen(
     val snapshot = SourceChainConfig.snapshotCooldowns(nowMs)
     val otherCooldowns = snapshot.filterKeys { it != "YouTube" && it != SourceChainConfig.YOUTUBE_SEARCH_KEY && it != SourceChainConfig.YOUTUBE_PLAYER_KEY }
     val activeSources = SourceChainConfig.enabledSources()
-    val filteredAccounts = remember(accounts, searchQuery, statusFilter, sortOrder) {
-        filterAndSortAccounts(accounts, searchQuery, statusFilter, sortOrder)
+    val filteredAccounts = remember(accounts, searchQuery, statusFilter, sortOrder, kindFilter) {
+        filterAndSortAccounts(accounts, searchQuery, statusFilter, sortOrder, kindFilter)
+    }
+    val searchKey = listOf(
+        searchQuery.trim(),
+        kindFilter.name,
+        statusFilter.name,
+        sortOrder.name,
+        accountsRefreshKey.toString()
+    ).joinToString("|")
+    val serverSearchActive = searchQuery.isNotBlank()
+    val visibleAccounts = if (serverSearchActive) {
+        searchResults?.takeIf { it.first == searchKey }?.second ?: filteredAccounts
+    } else {
+        filteredAccounts
+    }
+    val serverSearchSettled = searchResults?.first == searchKey
+
+    // Búsqueda en servidor (Firestore): al escribir consulta el directorio completo,
+    // incluidas las cuentas que aún no se habían cargado con «Cargar más usuarios».
+    LaunchedEffect(searchKey, accountsRefreshKey) {
+        if (searchQuery.isBlank()) {
+            searchResults = null
+            searchLoading = false
+            return@LaunchedEffect
+        }
+        delay(350L)
+        searchLoading = true
+        accountDirectory.searchAccounts(
+            query = searchQuery.trim(),
+            kind = kindFilter,
+            status = statusFilter,
+            sort = sortOrder
+        ).onSuccess { found ->
+            searchResults = searchKey to found
+            accountsError = null
+        }.onFailure { error ->
+            accountsError = error.localizedMessage ?: "No se pudo buscar usuarios en el servidor"
+        }
+        searchLoading = false
     }
 
     // Leer revision mantiene la UI sincronizada con setEnabled, cooldowns y última fuente usada.
@@ -406,6 +449,19 @@ fun CreatorPanelScreen(
                 }
 
                 if (accounts.isNotEmpty()) {
+                    val loadedTotal = accounts.size
+                    val loadedActive = accounts.count { !it.disabled }
+                    val loadedOnline = accounts.count { isAccountOnline(it.lastSeenAt, nowMs) }
+                    val loadedGuests = accounts.count { it.isGuest }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        AccountStatTile("Cargados", loadedTotal, Color(0xFFE8E0CF), Modifier.weight(1f))
+                        AccountStatTile("Activas", loadedActive, Color(0xFF22C55E), Modifier.weight(1f))
+                        AccountStatTile("En línea", loadedOnline, Color(0xFF38BDF8), Modifier.weight(1f))
+                        AccountStatTile("Anónimos", loadedGuests, Color(0xFFA78BFA), Modifier.weight(1f))
+                    }
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
@@ -413,7 +469,7 @@ fun CreatorPanelScreen(
                         singleLine = true,
                         placeholder = {
                             Text(
-                                "Buscar por nombre, correo, UID o teléfono",
+                                "Buscar en el servidor: nombre, correo, UID o teléfono",
                                 color = Color(0xFF64748B),
                                 fontSize = 11.sp
                             )
@@ -456,7 +512,9 @@ fun CreatorPanelScreen(
                         fontWeight = FontWeight.SemiBold
                     )
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         SelectorChip(
@@ -477,13 +535,44 @@ fun CreatorPanelScreen(
                     }
 
                     Text(
+                        text = "Filtrar por tipo",
+                        color = Color(0xFF64748B),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        SelectorChip(
+                            label = "Todos (${accounts.size})",
+                            selected = kindFilter == AccountKindFilter.ALL,
+                            onClick = { kindFilter = AccountKindFilter.ALL }
+                        )
+                        SelectorChip(
+                            label = "Anónimos (${accounts.count { it.isGuest }})",
+                            selected = kindFilter == AccountKindFilter.GUESTS,
+                            onClick = { kindFilter = AccountKindFilter.GUESTS }
+                        )
+                        SelectorChip(
+                            label = "Registrados (${accounts.count { !it.isGuest }})",
+                            selected = kindFilter == AccountKindFilter.REGISTERED,
+                            onClick = { kindFilter = AccountKindFilter.REGISTERED }
+                        )
+                    }
+
+                    Text(
                         text = "Ordenar",
                         color = Color(0xFF64748B),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         SelectorChip(
@@ -538,23 +627,28 @@ fun CreatorPanelScreen(
                             )
                         }
                         Text(
-                            text = if (searchQuery.isBlank()) {
-                                val label = if (accounts.size == 1) "cuenta registrada" else "cuentas registradas"
-                                "${accounts.size} $label · en vivo"
-                            } else {
-                                "${filteredAccounts.size} de ${accounts.size} coincidencias"
+                            text = when {
+                                serverSearchActive && searchLoading -> "Buscando en el servidor…"
+                                serverSearchActive && serverSearchSettled ->
+                                    "${visibleAccounts.size} coincidencias en el servidor"
+                                serverSearchActive ->
+                                    "${visibleAccounts.size} de ${accounts.size} (buscando en el servidor…)"
+                                else -> {
+                                    val label = if (accounts.size == 1) "cuenta registrada" else "cuentas registradas"
+                                    "${accounts.size} $label · en vivo"
+                                }
                             },
                             color = Color(0xFF64748B),
                             fontSize = 9.sp
                         )
-                        if (filteredAccounts.isEmpty()) {
+                        if (visibleAccounts.isEmpty()) {
                             Text(
                                 text = "No hay usuarios que coincidan con la búsqueda o el filtro.",
                                 color = Color(0xFF64748B),
                                 fontSize = 11.sp
                             )
                         }
-                        filteredAccounts.forEach { account ->
+                        visibleAccounts.forEach { account ->
                             val isSelf = account.uid == user.uid
                             val isProtected = isSelf || account.email.equals(CreatorConfig.CREATOR_EMAIL, ignoreCase = true)
                             val online = isAccountOnline(account.lastSeenAt, nowMs)
@@ -696,7 +790,7 @@ fun CreatorPanelScreen(
                                 }
                             }
                         }
-                        if (hasMoreAccounts || loadingMore) {
+                        if (searchQuery.isBlank() && (hasMoreAccounts || loadingMore)) {
                             OutlinedButton(
                                 onClick = { loadMoreAccounts() },
                                 enabled = !loadingMore,
@@ -861,6 +955,26 @@ fun CreatorPanelScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun AccountStatTile(
+    label: String,
+    value: Int,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFF0B1220))
+            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+            .padding(vertical = 7.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(text = value.toString(), color = color, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+        Text(text = label, color = Color(0xFF94A3B8), fontSize = 8.5.sp, maxLines = 1)
     }
 }
 

@@ -185,6 +185,7 @@ class MainActivity : ComponentActivity() {
         var pendingSharedTikTokUrl by mutableStateOf<String?>(null)
         var pendingSharedInstagramUrl by mutableStateOf<String?>(null)
         var pendingUpdateInfo by mutableStateOf<UpdateInfo?>(null)
+        var pendingEmailVerificationCode by mutableStateOf<String?>(null)
     }
 
     private fun handleIncomingIntent(inIntent: Intent?) {
@@ -217,14 +218,19 @@ class MainActivity : ComponentActivity() {
                 val dataUri = inIntent.data
                 if (dataUri != null) {
                     val dataStr = dataUri.toString()
-                    val tiktok = com.auraplayer.data.repository.TikTokDownloader.extractTikTokUrl(dataStr)
-                    val instagram = com.auraplayer.data.repository.InstagramDownloader.extractInstagramUrl(dataStr)
-                    if (tiktok != null) {
-                        pendingSharedTikTokUrl = tiktok
-                    } else if (instagram != null) {
-                        pendingSharedInstagramUrl = instagram
+                    val verificationCode = com.auraplayer.util.extractEmailVerificationCode(dataStr)
+                    if (verificationCode != null) {
+                        pendingEmailVerificationCode = verificationCode
                     } else {
-                        pendingSharedUri = dataUri
+                        val tiktok = com.auraplayer.data.repository.TikTokDownloader.extractTikTokUrl(dataStr)
+                        val instagram = com.auraplayer.data.repository.InstagramDownloader.extractInstagramUrl(dataStr)
+                        if (tiktok != null) {
+                            pendingSharedTikTokUrl = tiktok
+                        } else if (instagram != null) {
+                            pendingSharedInstagramUrl = instagram
+                        } else {
+                            pendingSharedUri = dataUri
+                        }
                     }
                 }
             }
@@ -1207,11 +1213,49 @@ fun AuraApp(
                 hasPermission = hasAudioLibraryPermission()
                 checkClipboardForMediaLinks()
                 accountCheckTick++
+                // Al volver del correo/browser, refresca el estado de verificación solo.
+                val current = userManager.currentUser
+                if (current != null && !current.isGuest && !current.isEmailVerified) {
+                    scope.launch {
+                        val result = userManager.refreshUser()
+                        val verified = result.getOrNull()?.isEmailVerified == true
+                        if (verified && !showAuthDialog) {
+                            Toast.makeText(
+                                context,
+                                "Correo verificado correctamente.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                }
             }
         }
         componentActivity?.lifecycle?.addObserver(observer)
         onDispose {
             componentActivity?.lifecycle?.removeObserver(observer)
+        }
+    }
+
+    // Enlace del correo de verificación abierto directamente en la app (App Links):
+    // aplica el oobCode con Firebase y actualiza la sesión sin pasos manuales.
+    val pendingVerificationCode = MainActivity.pendingEmailVerificationCode
+    LaunchedEffect(pendingVerificationCode) {
+        val code = pendingVerificationCode ?: return@LaunchedEffect
+        MainActivity.pendingEmailVerificationCode = null
+        val result = userManager.applyEmailVerificationCode(code)
+        result.onSuccess { profile ->
+            val message = if (profile != null && profile.isEmailVerified) {
+                "Correo verificado correctamente."
+            } else {
+                "Correo verificado. Inicia sesión para continuar."
+            }
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }.onFailure { error ->
+            Toast.makeText(
+                context,
+                error.localizedMessage ?: "No se pudo verificar el correo.",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 

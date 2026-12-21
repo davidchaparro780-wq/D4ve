@@ -44,7 +44,11 @@ Pasos para corregirlo (con la cuenta propietaria del proyecto):
    - Ahí aparecen las cuentas que hayan iniciado sesión, incluidas las sesiones
      anónimas (marcadas como **ANÓNIMO**), con nombre, correo/ID, marca y modelo del
      teléfono, verificación, última actividad y el interruptor para **inhabilitar / habilitar**.
-     La búsqueda también encuentra usuarios por marca o modelo del teléfono.
+     La búsqueda también encuentra usuarios por marca o modelo del teléfono; escribe
+     en el buscador y tras una pausa consulta el directorio completo en Firestore
+     (búsqueda en servidor), no solo la primera página cargada. Los chips
+     **Todos / Anónimos / Registrados** filtran por tipo y las tarjetas superiores
+     resumen cargados, activas, en línea y anónimos.
    - Diagnóstico → **Proyecto Firebase** debe mostrar `daveplayer-51e85`.
 
 ## Cómo funciona la inhabilitación de usuarios
@@ -83,15 +87,19 @@ Pasos para corregirlo (con la cuenta propietaria del proyecto):
     cuando la vuelve a habilitar (solo con confirmación del servidor, nunca desde caché).
   - Las reglas bloquean sus escrituras en `users/{uid}` y en las subcolecciones
     `favorites`, `playlists` e `history`.
+  - Las reglas también validan que el dueño no pueda falsear `isCreator`,
+    `emailVerified`, `isGuest` ni `email`: esos campos deben coincidir con los claims
+    reales de Firebase Auth (`email_verified`, `sign_in_provider`, `email`). Publica
+    `firestore.rules` para activar esta protección.
   - `CloudSyncWorker` no reintenta la sincronización.
 - La cuenta del Creador Oficial nunca se bloquea.
 - El bloqueo es a nivel de la app + Firestore en el dispositivo. Si el usuario borra
   los datos de la app o la reinstala, podría volver a abrir la app como invitado o con
   otra cuenta; su cuenta inhabilitada seguirá sin poder sincronizar. Para bloquear
   también el inicio de sesión de esa cuenta en Firebase Authentication
-  (`disabled: true` en Auth) hace falta Admin SDK (por ejemplo una Cloud Function con
-  `admin.auth().updateUser(uid, { disabled })`), que no se incluye porque necesita el
-  plan Blaze y credenciales de administrador.
+  (`disabled: true` en Auth) se incluye la Cloud Function de ejemplo en `functions/`
+  (`syncDisabledToAuth`): copia `users/{uid}.disabled` a Auth con Admin SDK. Requiere
+  plan Blaze y credenciales de administrador; pasos al final de este documento.
 
 ## Correos de verificación y Spam
 
@@ -124,3 +132,71 @@ Para mejorar la entrega en Recibidos, entra a **Firebase Console → proyecto
 
 Después de cambiar la plantilla en la consola, las nuevas verificaciones y
 reenvíos usarán el remitente y el texto actualizados.
+
+### Verificación automática y cooldown en la app
+
+- Al volver a DaVE desde la app de correo o el navegador (`ON_RESUME`), si la sesión
+  tiene el correo pendiente, la app recarga el usuario y su ID token (`reload()` +
+  `getIdToken(true)`) y detecta la verificación sin pulsar «Ya verifiqué mi correo».
+  El aviso de registro se cierra solo y el perfil pasa a «Correo verificado».
+- Si el enlace de Firebase (`https://daveplayer-51e85.firebaseapp.com/__/auth/action?...`)
+  se abre directamente en la app, `MainActivity` extrae `mode=verifyEmail` y `oobCode`,
+  aplica el código con `applyActionCode` y recarga la sesión. El manifest declara el
+  intent filter correspondiente; para que Android lo enrute sin preguntar hace falta
+  verificar el dominio (App Links con `assetlinks.json`). Con el dominio por defecto
+  `firebaseapp.com` ese archivo no existe, así que el flujo normal es: el navegador
+  verifica el correo, vuelves a DaVE y la app lo detecta automáticamente al reanudar.
+- El botón **Reenviar correo** tiene un cooldown de 60 segundos con cuenta atrás
+  (`verificationResendButtonLabel`) para evitar envíos repetidos que empeoran la
+  reputación del remitente.
+
+### SMTP propio con dominio autenticado (plan Blaze)
+
+La opción **Authentication → Templates → Configuración del SMTP** de Firebase Console
+permite usar tu propio servidor SMTP para los correos de Auth (si no aparece activa,
+requiere actualizar al plan Blaze/Identity Platform). Pasos recomendados:
+
+1. Consigue un dominio propio (por ejemplo `daveplayer.app`) y verifícalo en un
+   proveedor transaccional como Resend, SendGrid o Mailgun.
+2. Configura en el DNS del dominio:
+   - **SPF**: `TXT @  v=spf1 include:<proveedor> ~all` (usa el include exacto que
+     indique el proveedor).
+   - **DKIM**: los registros `CNAME`/`TXT` que entregue el proveedor (firma de correo).
+   - **DMARC**: `TXT _dmarc  v=DMARC1; p=quarantine; rua=mailto:dmarc@tudominio.com`
+     (empieza con `p=none` si quieres observar antes de cuarentena).
+3. En Firebase Console → Authentication → Templates → Configuración del SMTP, activa
+   el SMTP personalizado con host, puerto, usuario, contraseña y remitente
+   `no-reply@tudominio.com` (por ejemplo `DaVE Player <no-reply@daveplayer.app>`).
+   Esas credenciales viven solo en la consola, nunca en el APK.
+4. En **Authentication → Templates → Email address verification**, pulsa el lápiz de
+   la URL de acción y cambia el dominio del enlace a tu dominio personalizado cuando
+   esté autorizado en Firebase Hosting/dominios autorizados. Si usas dominio propio,
+   publica `https://tudominio.com/.well-known/assetlinks.json` con el SHA-256 de
+   `app/dave.keystore` (`110cd41e39fd3e3c66f225e8896a335c8945caacc021f14001bc21d4b5018634`)
+   y añade un intent filter con ese host en `AndroidManifest.xml` para abrir el enlace
+   directo en la app.
+5. Envía una verificación de prueba y revisa las cabeceras (`Authentication-Results`,
+   `SPF`, `DKIM`, `DMARC`) en Gmail para confirmar que pasa los tres controles.
+
+### Bloquear también el inicio de sesión en Firebase Auth (Cloud Function)
+
+El archivo `functions/index.js` incluye `syncDisabledToAuth`, que escucha
+`users/{uid}` y ejecuta `getAuth().updateUser(uid, { disabled })` cuando el Creador
+cambia `disabled`. Pasos (requieren plan Blaze y Firebase CLI con sesión iniciada):
+
+```bash
+firebase login
+cd functions
+npm install
+cd ..
+firebase deploy --only functions
+```
+
+- La función ignora al Creador Oficial (`isCreator == true`) y los documentos sin
+  cambios en `disabled`.
+- Si una cuenta está inhabilitada en Auth, `signInWithEmail` devuelve
+  `ERROR_USER_DISABLED` y la app muestra «Esta cuenta está deshabilitada». Al volver a
+  habilitarla en el Panel del Creador, la función reactiva el usuario en Auth.
+- La protección inmediata en el dispositivo sigue siendo Firestore + bloqueo local;
+  la función es la capa adicional para que la cuenta no pueda iniciar sesión en otro
+  teléfono tras reinstalar la app.

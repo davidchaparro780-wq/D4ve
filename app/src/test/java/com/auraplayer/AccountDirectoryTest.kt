@@ -3,6 +3,7 @@ package com.auraplayer
 import com.auraplayer.data.repository.AccountDirectoryRemote
 import com.auraplayer.data.repository.AccountDirectoryRepository
 import com.auraplayer.data.repository.AccountGateResult
+import com.auraplayer.data.repository.AccountKindFilter
 import com.auraplayer.data.repository.AccountListEvent
 import com.auraplayer.data.repository.AccountProfile
 import com.auraplayer.data.repository.AccountSortOrder
@@ -573,6 +574,49 @@ class AccountDirectoryTest {
             listOf("u1", "u3", "u2"),
             filterAndSortAccounts(accounts, sort = AccountSortOrder.RECENT).map { it.uid }
         )
+    }
+
+    @Test
+    fun filterAndSortAccountsFiltersByKindGuestsAndRegistered() = runTest {
+        val accounts = listOf(
+            AccountSummary("u1", "zeta@example.com", "Zeta", true, false, false, 0L, 300L),
+            AccountSummary("u2", "", "Invitado anónimo", false, false, false, 0L, 200L, isGuest = true),
+            AccountSummary("u3", "beta@example.com", "Beta", false, false, false, 0L, 100L)
+        )
+
+        assertEquals(
+            listOf("u2"),
+            filterAndSortAccounts(accounts, kind = AccountKindFilter.GUESTS).map { it.uid }
+        )
+        assertEquals(
+            listOf("u1", "u3"),
+            filterAndSortAccounts(accounts, kind = AccountKindFilter.REGISTERED).map { it.uid }
+        )
+        assertEquals(
+            listOf("u1", "u2", "u3"),
+            filterAndSortAccounts(accounts, kind = AccountKindFilter.ALL).map { it.uid }
+        )
+        assertEquals(
+            listOf("u2"),
+            filterAndSortAccounts(accounts, query = "invitado", kind = AccountKindFilter.GUESTS).map { it.uid }
+        )
+    }
+
+    @Test
+    fun searchAccountsQueriesWholeDirectoryOnServer() = runTest {
+        val remote = FakeAccountRemote(
+            accounts = mutableListOf(
+                AccountSummary("u1", "uno@example.com", "Uno", true, false, false, 0L, 300L),
+                AccountSummary("u2", "dos@example.com", "Dos", false, false, false, 0L, 200L, isGuest = true)
+            )
+        )
+        val repo = AccountDirectoryRepository(remote)
+
+        val found = repo.searchAccounts("dos@").getOrThrow()
+        assertEquals(listOf("u2"), found.map { it.uid })
+
+        val guests = repo.searchAccounts("", kind = AccountKindFilter.GUESTS).getOrThrow()
+        assertEquals(listOf("u2"), guests.map { it.uid })
     }
 
     @Test

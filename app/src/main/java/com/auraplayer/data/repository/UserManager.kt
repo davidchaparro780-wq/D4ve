@@ -55,6 +55,26 @@ interface AuthGateway {
     suspend fun sendPasswordResetEmail(email: String)
     suspend fun updateDisplayName(name: String)
     suspend fun reloadCurrentUser(): AuthUser?
+    /** Aplica un código de acción de Firebase (por ejemplo verifyEmail desde un enlace). */
+    suspend fun applyActionCode(code: String): Boolean = false
+}
+
+/** Tiempo mínimo entre reenvíos de correo de verificación desde la interfaz. */
+internal const val EMAIL_VERIFICATION_RESEND_COOLDOWN_MS = 60_000L
+
+/** Milisegundos que faltan para poder reenviar el correo de verificación. */
+internal fun verificationResendCooldownRemainingMs(lastSentAtMs: Long, nowMs: Long): Long {
+    if (lastSentAtMs <= 0L) return 0L
+    val elapsed = nowMs - lastSentAtMs
+    if (elapsed < 0L) return EMAIL_VERIFICATION_RESEND_COOLDOWN_MS
+    return (EMAIL_VERIFICATION_RESEND_COOLDOWN_MS - elapsed).coerceAtLeast(0L)
+}
+
+/** Texto del botón de reenvío con cuenta atrás cuando el cooldown sigue activo. */
+internal fun verificationResendButtonLabel(remainingMs: Long): String {
+    if (remainingMs <= 0L) return "Reenviar correo"
+    val seconds = (remainingMs + 999L) / 1000L
+    return "Reenviar en ${seconds}s"
 }
 
 /** Implementación real de autenticación con Firebase Auth. */
@@ -111,7 +131,15 @@ class FirebaseAuthGateway(
     override suspend fun reloadCurrentUser(): AuthUser? {
         val user = auth.currentUser ?: return null
         user.reload().awaitTask()
+        // Fuerza un ID token nuevo para que los claims (email_verified) que validan
+        // las reglas de Firestore reflejen la verificación de inmediato.
+        runCatching { user.getIdToken(true).awaitTask() }
         return auth.currentUser?.toAuthUser()
+    }
+
+    override suspend fun applyActionCode(code: String): Boolean {
+        auth.applyActionCode(code).awaitTask()
+        return true
     }
 
     private fun FirebaseUser.toAuthUser(): AuthUser = AuthUser(
@@ -200,6 +228,10 @@ class UserManager(
                 code == "ERROR_TOO_MANY_REQUESTS" -> "Demasiados intentos. Espera un momento e inténtalo de nuevo"
                 code == "ERROR_NETWORK_REQUEST_FAILED" -> "Sin conexión. Verifica tu internet e inténtalo de nuevo"
                 code == "ERROR_USER_DISABLED" -> "Esta cuenta está deshabilitada"
+                code == "ERROR_EXPIRED_ACTION_CODE" ->
+                    "El enlace del correo ya venció. Pide un correo nuevo."
+                code == "ERROR_INVALID_ACTION_CODE" ->
+                    "El enlace del correo no es válido o ya fue usado."
                 code == "ERROR_OPERATION_NOT_ALLOWED" -> "El método de acceso no está habilitado en Firebase Console"
                 code == "ERROR_CONFIGURATION_NOT_FOUND" ||
                     rawMessage.contains("CONFIGURATION_NOT_FOUND", ignoreCase = true) ||
@@ -224,8 +256,23 @@ class UserManager(
     var currentUser by mutableStateOf<UserProfile?>(null)
         private set
 
+    private var lastVerificationSentUid: String? = null
+    private var lastVerificationSentAtMs: Long = 0L
+
     val isLoggedIn: Boolean
         get() = currentUser != null
+
+    /** Tiempo restante del cooldown de reenvío de verificación para la sesión actual. */
+    fun verificationResendRemainingMs(nowMs: Long = System.currentTimeMillis()): Long {
+        val uid = currentUser?.uid ?: return 0L
+        if (uid != lastVerificationSentUid) return 0L
+        return verificationResendCooldownRemainingMs(lastVerificationSentAtMs, nowMs)
+    }
+
+    private fun markVerificationEmailSent() {
+        lastVerificationSentUid = currentUser?.uid
+        lastVerificationSentAtMs = System.currentTimeMillis()
+    }
 
     init {
         // Limpia cualquier rastro del esquema anterior (contraseñas en texto plano).
@@ -331,11 +378,12 @@ class UserManager(
             val key = accountKey(created.uid, created.email)
             store.putString("emoji_$key", emoji)
             store.putString("since_$key", formatCurrentMonth())
-            runCatching { auth.sendEmailVerification() }
+            val verificationSent = runCatching { auth.sendEmailVerification() }.isSuccess
             val refreshed = runCatching { auth.reloadCurrentUser() }.getOrNull()
                 ?: auth.currentUser
                 ?: created.copy(displayName = cleanName)
             applyAuthUser(refreshed)
+            if (verificationSent) markVerificationEmailSent()
             Result.success(currentUser ?: error("No se pudo cargar el perfil"))
         } catch (e: CancellationException) {
             throw e
@@ -382,12 +430,39 @@ class UserManager(
         if (user.isEmailVerified) return Result.success(Unit)
         return try {
             auth.sendEmailVerification()
+            markVerificationEmailSent()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             val message = friendlyAuthError(e)
             runCatching { AppLog.w(TAG, "Fallo al reenviar verificación (${e.javaClass.simpleName})") }
+            Result.failure(IllegalStateException(message))
+        }
+    }
+
+    /**
+     * Aplica un código de acción de Firebase recibido desde el enlace del correo
+     * (por ejemplo `mode=verifyEmail&oobCode=...`) y recarga la sesión si existe.
+     */
+    suspend fun applyEmailVerificationCode(code: String): Result<UserProfile?> {
+        val cleanCode = code.trim()
+        if (cleanCode.isBlank()) {
+            return Result.failure(IllegalArgumentException("El enlace de verificación no es válido."))
+        }
+        return try {
+            val applied = auth.applyActionCode(cleanCode)
+            if (!applied) {
+                return Result.failure(IllegalStateException("El enlace de verificación no es válido o ya fue usado."))
+            }
+            val refreshed = runCatching { auth.reloadCurrentUser() }.getOrNull()
+            if (refreshed != null) applyAuthUser(refreshed)
+            Result.success(currentUser)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val message = friendlyAuthError(e)
+            runCatching { AppLog.w(TAG, "Fallo al aplicar código de verificación (${e.javaClass.simpleName})") }
             Result.failure(IllegalStateException(message))
         }
     }

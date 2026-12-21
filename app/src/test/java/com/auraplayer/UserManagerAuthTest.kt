@@ -110,6 +110,15 @@ private class FakeAuthGateway : AuthGateway {
 
     override suspend fun reloadCurrentUser(): AuthUser? = active
 
+    var applyActionCodeCalls = 0
+
+    override suspend fun applyActionCode(code: String): Boolean {
+        applyActionCodeCalls++
+        if (code == "invalid") return false
+        markActiveEmailVerified()
+        return true
+    }
+
     /** Simula un proveedor comprometido que inyecta un displayName de creador en la sesión activa. */
     fun spoofActiveDisplayName(spoofName: String) {
         val current = active ?: return
@@ -281,5 +290,40 @@ class UserManagerAuthTest {
         manager.register("Fan", "fan@example.com", "secret123").getOrThrow()
         assertTrue(manager.resendVerificationEmail().isSuccess)
         assertTrue(auth.verificationsSent >= 2)
+    }
+
+    @Test
+    fun verificationResendCooldownStartsAfterRegisterAndResend() = runBlocking {
+        val auth = FakeAuthGateway()
+        val manager = UserManager(store = InMemoryUserStore(), auth = auth)
+
+        manager.register("Fan", "fan@example.com", "secret123").getOrThrow()
+        val now = System.currentTimeMillis()
+        assertTrue(manager.verificationResendRemainingMs(now) > 0L)
+        assertEquals(0L, manager.verificationResendRemainingMs(now + 60_001L))
+
+        manager.logout()
+        assertEquals(0L, manager.verificationResendRemainingMs(now))
+    }
+
+    @Test
+    fun applyEmailVerificationCodeVerifiesSessionAndHandlesLoggedOut() = runBlocking {
+        val auth = FakeAuthGateway()
+        val manager = UserManager(store = InMemoryUserStore(), auth = auth)
+
+        manager.register("Fan", "fan@example.com", "secret123").getOrThrow()
+        assertFalse(manager.currentUser!!.isEmailVerified)
+
+        val invalid = manager.applyEmailVerificationCode("invalid")
+        assertTrue(invalid.isFailure)
+        assertTrue(invalid.exceptionOrNull()?.message.orEmpty().contains("no es válido", ignoreCase = true))
+
+        val verified = manager.applyEmailVerificationCode("good-code").getOrThrow()
+        assertTrue(verified!!.isEmailVerified)
+        assertTrue(manager.currentUser!!.isEmailVerified)
+
+        manager.logout()
+        val loggedOut = manager.applyEmailVerificationCode("good-code").getOrThrow()
+        assertNull(loggedOut)
     }
 }

@@ -33,7 +33,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,6 +64,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.auraplayer.data.repository.UserProfile
 import com.auraplayer.data.repository.UserManager
+import com.auraplayer.data.repository.verificationResendButtonLabel
 import com.auraplayer.ui.deathnote.ChamferShape
 import com.auraplayer.ui.deathnote.DeathNoteBodyFamily
 import com.auraplayer.ui.deathnote.DeathNoteChamferButton
@@ -77,6 +80,7 @@ import com.auraplayer.ui.theme.rememberIsAppInForeground
 import com.auraplayer.ui.theme.rememberReducedMotion
 import com.auraplayer.util.CreatorConfig
 import com.auraplayer.util.openEmailInbox
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val KiraGold = Color(0xFFD4AF37)
@@ -134,6 +138,7 @@ fun AuthDialog(
     var resendingVerification by remember { mutableStateOf(false) }
     var verificationNotice by remember { mutableStateOf<String?>(null) }
     var pendingCreatorWelcome by remember { mutableStateOf(false) }
+    var verificationClockMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     val creatorIdentity = CreatorConfig.isCreator(email.trim())
     val creatorProfile = userManager.currentUser?.isCreator == true
@@ -272,11 +277,14 @@ fun AuthDialog(
 
     fun resendVerification() {
         if (isLoading || resendingVerification) return
+        val now = System.currentTimeMillis()
+        if (userManager.verificationResendRemainingMs(now) > 0L) return
         resendingVerification = true
         errorMessage = null
         scope.launch {
             val res = userManager.resendVerificationEmail()
             resendingVerification = false
+            verificationClockMs = System.currentTimeMillis()
             res.onSuccess {
                 verificationNotice = VERIFICATION_RESENT_NOTICE
             }.onFailure {
@@ -293,6 +301,30 @@ fun AuthDialog(
                 Toast.LENGTH_LONG
             ).show()
         }
+    }
+
+    // Si el usuario vuelve del correo con la cuenta ya verificada, la app lo detecta
+    // automáticamente y cierra el aviso sin exigir pulsar «Ya verifiqué mi correo».
+    val observedUser = userManager.currentUser
+    LaunchedEffect(observedUser?.isEmailVerified, verificationNotice != null) {
+        val profile = observedUser
+        if (verificationNotice != null && profile != null && !profile.isGuest && profile.isEmailVerified) {
+            finishSuccess(profile)
+        }
+    }
+
+    LaunchedEffect(verificationNotice != null) {
+        if (verificationNotice == null) return@LaunchedEffect
+        while (true) {
+            verificationClockMs = System.currentTimeMillis()
+            delay(1000L)
+        }
+    }
+
+    val resendRemainingMs = if (verificationNotice != null) {
+        userManager.verificationResendRemainingMs(verificationClockMs)
+    } else {
+        0L
     }
 
     Dialog(
@@ -558,12 +590,17 @@ fun AuthDialog(
                                         }
                                         DeathNoteChamferButton(
                                             onClick = { resendVerification() },
-                                            enabled = !isLoading && !resendingVerification,
+                                            enabled = !isLoading && !resendingVerification && resendRemainingMs <= 0L,
                                             lMode = !kiraAccent,
                                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                                         ) {
                                             Text(
-                                                text = if (resendingVerification) "ENVIANDO…" else "REENVIAR CORREO",
+                                                text = when {
+                                                    resendingVerification -> "ENVIANDO…"
+                                                    resendRemainingMs > 0L ->
+                                                        verificationResendButtonLabel(resendRemainingMs).uppercase()
+                                                    else -> "REENVIAR CORREO"
+                                                },
                                                 fontFamily = DeathNoteHudFamily,
                                                 fontSize = 9.5.sp,
                                                 fontWeight = FontWeight.Bold,
