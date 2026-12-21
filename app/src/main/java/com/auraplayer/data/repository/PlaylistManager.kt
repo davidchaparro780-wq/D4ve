@@ -66,6 +66,36 @@ class PlaylistManager(context: Context) {
         }
     }
 
+    /** Todos los contadores de reproducción persistidos (para copias de seguridad). */
+    fun getAllPlayCounts(): Map<Long, Int> {
+        val result = mutableMapOf<Long, Int>()
+        prefs.all.forEach { (key, value) ->
+            if (key.startsWith("count_") && value is Int && value > 0) {
+                val id = key.removePrefix("count_").toLongOrNull()
+                if (id != null && id > 0L) result[id] = value
+            }
+        }
+        return result
+    }
+
+    /** Restaura historial reciente y contadores desde una copia (fusión segura). */
+    fun restoreHistory(history: List<Long>, playCounts: Map<Long, Int>) {
+        val editor = prefs.edit()
+        playCounts.forEach { (id, count) ->
+            if (id > 0L && count > 0) {
+                val current = prefs.getInt("count_$id", 0)
+                editor.putInt("count_$id", maxOf(current, count))
+            }
+        }
+        if (history.isNotEmpty()) {
+            val merged = (history.filter { it > 0L } + getRecentlyPlayedIds())
+                .distinct()
+                .take(50)
+            editor.putString("recent_history", JSONArray(merged).toString())
+        }
+        editor.apply()
+    }
+
     /**
      * Smart Playlist: Detects the user's most listened to songs based on play counts.
      * Returns the tracks ordered by play count descending.
@@ -315,7 +345,10 @@ class PlaylistManager(context: Context) {
                 editor.putString("theme_accent", root.getString("theme_accent"))
             }
             if (root.has("crossfade_sec")) {
-                editor.putInt("audio_crossfade_sec", root.getInt("crossfade_sec"))
+                editor.putInt(
+                    "audio_crossfade_sec",
+                    com.auraplayer.audio.PlaybackPolishLogic.normalizeCrossfadeSeconds(root.getInt("crossfade_sec"))
+                )
             }
             editor.apply()
             true
@@ -328,11 +361,14 @@ class PlaylistManager(context: Context) {
     // --- DJ CROSSFADE SETTINGS (Poweramp Style) ---
 
     fun getCrossfadeSeconds(): Int {
-        return prefs.getInt("audio_crossfade_sec", 0) // 0 means off
+        return com.auraplayer.audio.PlaybackPolishLogic.normalizeCrossfadeSeconds(
+            prefs.getInt("audio_crossfade_sec", com.auraplayer.audio.PlaybackPolishLogic.DEFAULT_CROSSFADE_SECONDS)
+        )
     }
 
     fun setCrossfadeSeconds(sec: Int) {
-        prefs.edit().putInt("audio_crossfade_sec", sec).apply()
+        val normalized = com.auraplayer.audio.PlaybackPolishLogic.normalizeCrossfadeSeconds(sec)
+        prefs.edit().putInt("audio_crossfade_sec", normalized).apply()
     }
 
     // --- CYBER THEME ACCENT (BlackPlayer Style) ---

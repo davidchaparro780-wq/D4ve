@@ -34,6 +34,8 @@ object SourceChainConfig {
     private val enabledMap = ConcurrentHashMap<String, Boolean>().apply {
         ORDERED_SOURCES.forEach { put(it, true) }
     }
+    /** Fuentes bloqueadas por el Creador desde la configuración remota (override sobre toggles manuales). */
+    private val remoteDisabledSources = ConcurrentHashMap.newKeySet<String>()
     private val cooldownUntilMap = ConcurrentHashMap<String, Long>()
     private val cooldownReasonMap = ConcurrentHashMap<String, String>()
     private val _revision = MutableStateFlow(0)
@@ -56,7 +58,74 @@ object SourceChainConfig {
         _revision.value++
     }
 
-    fun isEnabled(source: String): Boolean = enabledMap[source] ?: true
+    /** Estado efectivo: activo manualmente Y no deshabilitado remotamente por el Creador. */
+    fun isEnabled(source: String): Boolean {
+        val canonical = canonicalSourceName(source) ?: source
+        return (enabledMap[canonical] ?: true) && canonical !in remoteDisabledSources
+    }
+
+    /** Preferencia manual del usuario/creador (sin override remoto). */
+    fun isManuallyEnabled(source: String): Boolean = enabledMap[source] ?: true
+
+    fun isRemotelyDisabled(source: String): Boolean {
+        val canonical = canonicalSourceName(source) ?: source
+        return canonical in remoteDisabledSources
+    }
+
+    fun remoteDisabledSources(): Set<String> = remoteDisabledSources.toSet()
+
+    /**
+     * Aplica la lista `disabledSources` de la configuración remota. Tiene prioridad
+     * sobre los toggles manuales: si el Creador desactiva una fuente, deja de usarse
+     * aunque el interruptor local siga encendido.
+     */
+    fun setRemoteDisabledSources(sources: Collection<String>) {
+        val normalized = GlobalConfigLogic.normalizeDisabledSources(sources).toSet()
+        if (remoteDisabledSources == normalized) return
+        remoteDisabledSources.clear()
+        remoteDisabledSources.addAll(normalized)
+        _revision.value++
+    }
+
+    fun clearRemoteDisabledSources() {
+        if (remoteDisabledSources.isEmpty()) return
+        remoteDisabledSources.clear()
+        _revision.value++
+    }
+
+    private fun canonicalSourceName(raw: String): String? {
+        val clean = raw.trim()
+        if (clean.isBlank()) return null
+        return ORDERED_SOURCES.firstOrNull { it.equals(clean, ignoreCase = true) }
+            ?: when (clean.lowercase()) {
+                "youtube music" -> "YouTube"
+                "internet archive", "archive.org" -> "Archive"
+                "deezer preview", "deezer-preview" -> "Deezer"
+                "soulseek p2p", "slsk" -> "Soulseek"
+                "ccmixter" -> "ccMixter"
+                else -> null
+            }
+    }
+
+    /**
+     * Comprueba si la fuente de una pista (OnlineTrack/MediaModel) está habilitada.
+     * Fuentes locales/desconocidas no se bloquean nunca por la cadena online.
+     */
+    fun isTrackSourceEnabled(source: String, url: String = ""): Boolean {
+        val detected = when {
+            source.contains("local", true) || source.contains("dispositivo", true) ||
+                source.contains("música local", true) || source.contains("musica local", true) -> return true
+            source.contains("youtube", true) -> "YouTube"
+            source.contains("audius", true) -> "Audius"
+            source.contains("archive", true) -> "Archive"
+            source.contains("jamendo", true) -> "Jamendo"
+            source.contains("soulseek", true) || source.contains("slsk", true) -> "Soulseek"
+            source.contains("ccmixter", true) -> "ccMixter"
+            source.contains("deezer", true) || source.contains("tiktok", true) -> "Deezer"
+            else -> detectSourceForUrl(url, "—").takeIf { it != "—" } ?: return true
+        }
+        return isEnabled(detected)
+    }
 
     fun setEnabled(source: String, enabled: Boolean) {
         if (source !in ORDERED_SOURCES) return

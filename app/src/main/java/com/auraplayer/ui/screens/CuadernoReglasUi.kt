@@ -31,7 +31,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,6 +53,8 @@ import com.auraplayer.data.repository.CUADERNO_EMPTY_LABEL
 import com.auraplayer.data.repository.CuadernoRegla
 import com.auraplayer.data.repository.CuadernoReglasInput
 import com.auraplayer.data.repository.CuadernoReglasLogic
+import com.auraplayer.data.repository.GlobalConfigLogic
+import kotlinx.coroutines.delay
 import com.auraplayer.ui.deathnote.ChamferShape
 import com.auraplayer.ui.deathnote.DeathNoteAtmosphereLayer
 import com.auraplayer.ui.deathnote.DeathNoteBodyFamily
@@ -80,6 +84,7 @@ fun CuadernoRegla.descripcion(): String = when (this) {
 @Composable
 fun CuadernoReglasSection(
     input: CuadernoReglasInput,
+    remoteRules: List<String> = emptyList(),
     currentMediaId: Long?,
     lMode: Boolean,
     isMysterious: Boolean,
@@ -92,6 +97,21 @@ fun CuadernoReglasSection(
     val reduced = rememberReducedMotion()
     val accent = deathNoteAccentColor(lMode)
     var openRule by remember { mutableStateOf<CuadernoRegla?>(null) }
+
+    // Reglas remotas del Creador: rotación determinista y segura con reduced motion.
+    val cleanRemoteRules = remember(remoteRules) {
+        GlobalConfigLogic.normalizeNotebookRules(remoteRules)
+    }
+    var remoteRuleTick by remember(cleanRemoteRules) { mutableIntStateOf(0) }
+    LaunchedEffect(cleanRemoteRules, reduced) {
+        if (!reduced && cleanRemoteRules.size > 1) {
+            while (true) {
+                delay(GlobalConfigLogic.RULE_ROTATION_INTERVAL_MS)
+                remoteRuleTick = GlobalConfigLogic.nextRuleTick(cleanRemoteRules, remoteRuleTick)
+            }
+        }
+    }
+    val activeRemoteRule = GlobalConfigLogic.rotatingRule(cleanRemoteRules, remoteRuleTick)
 
     val live = MotionGate.isInfiniteLoopEnabled(reduced)
     val borderPulse = if (live) {
@@ -129,6 +149,37 @@ fun CuadernoReglasSection(
                 letterSpacing = 0.8.sp,
                 color = DeathNoteColors.Muted
             )
+        }
+        if (activeRemoteRule != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(ChamferShape(6.dp, cutTopStart = false, cutBottomEnd = true))
+                    .background(DeathNoteColors.Panel.copy(alpha = 0.9f))
+                    .border(1.dp, accent.copy(alpha = 0.4f), ChamferShape(6.dp, cutTopStart = false, cutBottomEnd = true))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "REGLA REMOTA //",
+                    fontFamily = DeathNoteHudFamily,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.9.sp,
+                    color = accent
+                )
+                Text(
+                    text = activeRemoteRule,
+                    fontFamily = DeathNoteBodyFamily,
+                    fontSize = 11.sp,
+                    color = DeathNoteColors.Bone,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
         Spacer(modifier = Modifier.height(8.dp))
         Row(

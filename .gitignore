@@ -37,3 +37,6 @@ Thumbs.db
 desktop/src/music/
 firma_*.txt
 .tmp_*
+
+# Vault local generado en tests/ejecución
+.dave_vault/

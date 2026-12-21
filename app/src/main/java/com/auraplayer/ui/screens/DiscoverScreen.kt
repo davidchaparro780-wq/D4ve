@@ -150,6 +150,8 @@ fun DiscoverScreen(
     currentAccent: String = "MYSTIC_OBSIDIAN",
     onAddToQueue: ((OnlineTrack) -> Unit)? = null,
     cuadernoInput: com.auraplayer.data.repository.CuadernoReglasInput = com.auraplayer.data.repository.CuadernoReglasInput(),
+    remoteNotebookRules: List<String> = emptyList(),
+    localSongs: List<com.auraplayer.data.model.MediaModel> = emptyList(),
     currentLocalMediaId: Long? = null,
     onPlayLocalSong: (com.auraplayer.data.model.MediaModel) -> Unit = {},
     onPlayLocalQueue: (List<com.auraplayer.data.model.MediaModel>, Boolean) -> Unit = { _, _ -> },
@@ -234,7 +236,8 @@ fun DiscoverScreen(
         "Archive" to "Archive",
         "Deezer" to "Deezer",
         "ccMixter" to "ccMixter",
-        "Soulseek" to "Soulseek P2P"
+        "Soulseek" to "Soulseek P2P",
+        "Local" to "Local"
     )
 
     val genres = listOf(
@@ -253,6 +256,12 @@ fun DiscoverScreen(
     val searchHistory = remember { com.auraplayer.data.repository.SearchHistoryManager.getInstance(context) }
 
     fun runSearch() {
+        if (selectedSource == "Local") {
+            trackList = emptyList()
+            searchError = null
+            isLoading = false
+            return
+        }
         Diagnostics.trail.record(TraceEvent.SEARCH)
         searchJob?.cancel()
         searchJob = scope.launch {
@@ -311,6 +320,12 @@ fun DiscoverScreen(
 
     // Load initial trending tracks
     LaunchedEffect(selectedGenre, selectedSource) {
+        if (selectedSource == "Local") {
+            trackList = emptyList()
+            searchError = null
+            isLoading = false
+            return@LaunchedEffect
+        }
         if (searchQuery.isBlank()) {
             searchError = null
             isLoading = true
@@ -531,6 +546,7 @@ fun DiscoverScreen(
             // Cuaderno de Reglas: smart playlists Death Note también en Discover
             CuadernoReglasSection(
                 input = cuadernoInput,
+                remoteRules = remoteNotebookRules,
                 currentMediaId = currentLocalMediaId,
                 lMode = lMode,
                 isMysterious = isMysterious,
@@ -792,7 +808,7 @@ fun DiscoverScreen(
                             .clickable {
                                 AuraHaptic.tick(view)
                                 selectedSource = sourceKey
-                                if (searchQuery.isNotBlank()) {
+                                if (searchQuery.isNotBlank() && sourceKey != "Local") {
                                     executeSearch()
                                 }
                             }
@@ -1112,7 +1128,79 @@ fun DiscoverScreen(
             }
 
             // Results List / Loading State
-            if (isLoading) {
+            if (selectedSource == "Local") {
+                val localQuery = searchQuery.trim()
+                val localFiltered = if (localQuery.isBlank()) localSongs else localSongs.filter { song ->
+                    song.title.contains(localQuery, ignoreCase = true) ||
+                        song.artist.contains(localQuery, ignoreCase = true) ||
+                        song.album.contains(localQuery, ignoreCase = true)
+                }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 130.dp, top = 4.dp)
+                ) {
+                    item(key = "local_header") {
+                        Text(
+                            text = "MÚSICA LOCAL // ${localFiltered.size} PISTAS",
+                            fontFamily = DeathNoteHudFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            letterSpacing = 0.9.sp,
+                            color = if (lMode) DeathNoteColors.ColdTeal else DeathNoteColors.BloodRed
+                        )
+                    }
+                    if (localFiltered.isEmpty()) {
+                        item(key = "local_empty") {
+                            Text(
+                                text = if (localQuery.isBlank()) {
+                                    "No hay pistas locales. Concede el permiso de audio o añade archivos mp3/flac/m4a/ogg/wav desde Ajustes → Añadir música local (SAF)."
+                                } else {
+                                    "Sin resultados locales para \"$localQuery\"."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = DeathNoteColors.Bone.copy(alpha = 0.72f)
+                            )
+                        }
+                    }
+                    items(localFiltered, key = { it.id }) { song ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF101626))
+                                .border(0.7.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                                .clickable { onPlayLocalSong(song) }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = song.title,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${song.artist} · ${song.album}",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Text(
+                                text = song.audioFormatBadge.ifBlank { "LOCAL" },
+                                color = Color(0xFF38BDF8),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            } else if (isLoading) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),

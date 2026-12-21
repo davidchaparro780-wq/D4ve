@@ -7,22 +7,26 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.ImageDecoder
 import android.net.Uri
-import android.os.Build
-import android.provider.MediaStore
+import android.view.View
 import android.widget.RemoteViews
 import androidx.media3.common.Player
 import com.auraplayer.MainActivity
 import com.auraplayer.R
+import com.auraplayer.audio.SleepTimerManager
 import com.auraplayer.data.model.MediaModel
 import com.auraplayer.data.repository.FavoritesManager
 import com.auraplayer.service.PlaybackService
 
 /**
- * Proveedor de Widget de Escritorio para DaVE Player (Material 3 Cyberpunk).
- * Permite controlar la reproducción, ver la carátula y el título desde la pantalla de inicio.
+ * Widget de escritorio Death Note HUD para DaVE Player.
+ *
+ * - Fondo #050505/#0E0E10, tipografía bone #E6DFD3 y acento blood red #B31217.
+ * - Muestra título + artista, carátula (placeholder seguro si no hay), controles
+ *   play/pausa, siguiente y favorito, y countdown `HORA DE MUERTE // MM:SS`
+ *   cuando el temporizador de sueño está activo.
+ * - Estado vacío: `// SIN REPRODUCCIÓN`.
+ * - Al tocar el widget abre la app directamente en Now Playing.
  */
 class DaVEAppWidgetProvider : AppWidgetProvider() {
 
@@ -44,7 +48,7 @@ class DaVEAppWidgetProvider : AppWidgetProvider() {
                     try {
                         val launchIntent = Intent(context, MainActivity::class.java).apply {
                             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                            putExtra("EXTRA_AUTO_PLAY", true)
+                            putExtra(EXTRA_OPEN_NOW_PLAYING, true)
                         }
                         context.startActivity(launchIntent)
                     } catch (_: Exception) {}
@@ -71,6 +75,7 @@ class DaVEAppWidgetProvider : AppWidgetProvider() {
         const val ACTION_NEXT = "com.auraplayer.widget.ACTION_NEXT"
         const val ACTION_PREV = "com.auraplayer.widget.ACTION_PREV"
         const val ACTION_FAVORITE = "com.auraplayer.widget.ACTION_FAVORITE"
+        const val EXTRA_OPEN_NOW_PLAYING = "com.auraplayer.widget.EXTRA_OPEN_NOW_PLAYING"
 
         private var currentSongCached: MediaModel? = null
         private var isPlayingCached: Boolean = false
@@ -81,21 +86,25 @@ class DaVEAppWidgetProvider : AppWidgetProvider() {
             if (player == null) return
             val mediaItem = player.currentMediaItem
             val metadata = mediaItem?.mediaMetadata
-            val title = metadata?.title?.toString() ?: "DaVE Player"
-            val artist = metadata?.artist?.toString() ?: ""
+            val title = metadata?.title?.toString()?.trim().orEmpty()
+            val artist = metadata?.artist?.toString()?.trim().orEmpty()
             val artworkUri = metadata?.artworkUri
             val isPlaying = player.isPlaying
-            val song = MediaModel(
-                id = mediaItem?.mediaId?.toLongOrNull() ?: 0L,
-                title = title,
-                artist = artist,
-                album = metadata?.albumTitle?.toString() ?: "",
-                duration = player.duration.coerceAtLeast(0L),
-                path = "",
-                uri = Uri.EMPTY,
-                artworkUri = artworkUri
-            )
-            currentPositionCached = player.currentPosition
+            val song = if (title.isBlank() && mediaItem == null) {
+                null
+            } else {
+                MediaModel(
+                    id = mediaItem?.mediaId?.toLongOrNull() ?: 0L,
+                    title = title.ifBlank { "// SIN REPRODUCCIÓN" },
+                    artist = artist,
+                    album = metadata?.albumTitle?.toString() ?: "",
+                    duration = player.duration.coerceAtLeast(0L),
+                    path = "",
+                    uri = Uri.EMPTY,
+                    artworkUri = artworkUri
+                )
+            }
+            currentPositionCached = player.currentPosition.coerceAtLeast(0L)
             val songId = mediaItem?.mediaId?.toLongOrNull()
             val isFav = songId?.let { FavoritesManager(context).isFavorite(it) } == true
             updateAllWidgets(context, song, isPlaying, isFav)
@@ -125,51 +134,59 @@ class DaVEAppWidgetProvider : AppWidgetProvider() {
         ) {
             val views = RemoteViews(context.packageName, R.layout.widget_dave_compact)
 
-            val accentKey = try {
-                com.auraplayer.data.repository.PlaylistManager(context).getThemeAccent()
-            } catch (_: Exception) { "MYSTIC_OBSIDIAN" }
-            val isMyst = com.auraplayer.ui.theme.isMysteriousAccent(accentKey)
-
-            // Título y artista
-            if (song != null) {
-                views.setTextViewText(R.id.widget_song_title, if (isMyst) "ᛟ ${song.title}" else song.title)
-                views.setTextViewText(R.id.widget_song_artist, song.artist)
-            } else {
-                views.setTextViewText(R.id.widget_song_title, if (isMyst) "ᛟ DaVE Player" else "DaVE Player")
-                views.setTextViewText(R.id.widget_song_artist, "Toca para abrir")
-            }
-
-            // Icono Play / Pause
-            views.setImageViewResource(
-                R.id.widget_btn_play_pause,
-                if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play
+            val timedDeadline = SleepTimerManager.globalTimedDeadlineMs
+            val endOfTrack = SleepTimerManager.globalEndOfTrackActive
+            val state = WidgetStateMapper.map(
+                songTitle = song?.title,
+                songArtist = song?.artist,
+                isPlaying = isPlaying,
+                timedDeadlineMs = timedDeadline,
+                endOfTrackActive = endOfTrack
             )
 
-            // Cargar carátula si existe
-            if (song?.artworkUri != null) {
+            views.setTextViewText(R.id.widget_song_title, state.title)
+            views.setTextViewText(R.id.widget_song_artist, state.artist)
+
+            if (state.showCountdown && state.countdownLabel != null) {
+                views.setViewVisibility(R.id.widget_sleep_countdown, View.VISIBLE)
+                views.setTextViewText(R.id.widget_sleep_countdown, state.countdownLabel)
+            } else {
+                views.setViewVisibility(R.id.widget_sleep_countdown, View.GONE)
+            }
+
+            views.setImageViewResource(
+                R.id.widget_btn_play_pause,
+                if (state.playPauseIcon == WidgetPlayPauseIcon.PAUSE) R.drawable.ic_widget_pause else R.drawable.ic_widget_play
+            )
+
+            // Carátula con placeholder seguro (nunca lanza excepción hacia el launcher).
+            val placeholder = R.drawable.ic_widget_music
+            if (song?.artworkUri != null && !state.isEmpty) {
                 try {
                     val bmp = loadThumbnailBitmap(context, song.artworkUri)
                     if (bmp != null) {
                         views.setImageViewBitmap(R.id.widget_album_art, bmp)
                     } else {
-                        views.setImageViewResource(R.id.widget_album_art, R.drawable.ic_widget_music)
+                        views.setImageViewResource(R.id.widget_album_art, placeholder)
                     }
                 } catch (_: Exception) {
-                    views.setImageViewResource(R.id.widget_album_art, R.drawable.ic_widget_music)
+                    views.setImageViewResource(R.id.widget_album_art, placeholder)
                 }
             } else {
-                views.setImageViewResource(R.id.widget_album_art, R.drawable.ic_widget_music)
+                views.setImageViewResource(R.id.widget_album_art, placeholder)
             }
 
-            // PendingIntent para abrir la aplicación al tocar el widget
-            val openAppIntent = Intent(context, MainActivity::class.java)
+            // Tap en el widget: abrir la app directamente en Now Playing.
+            val openAppIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra(EXTRA_OPEN_NOW_PLAYING, true)
+            }
             val openAppPending = PendingIntent.getActivity(
                 context, 0, openAppIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.widget_root, openAppPending)
 
-            // PendingIntent para botones de control
             views.setOnClickPendingIntent(
                 R.id.widget_btn_play_pause,
                 getBroadcastPendingIntent(context, ACTION_PLAY_PAUSE, 1)
@@ -188,7 +205,7 @@ class DaVEAppWidgetProvider : AppWidgetProvider() {
             )
 
             val maxProgress = song?.duration?.takeIf { it > 0 }?.toInt() ?: 100
-            val progress = if (song == null) 0 else currentPositionCached.toInt().coerceIn(0, maxProgress)
+            val progress = if (song == null || state.isEmpty) 0 else currentPositionCached.toInt().coerceIn(0, maxProgress)
             views.setProgressBar(R.id.widget_progress, maxProgress, progress, false)
 
             views.setImageViewResource(
@@ -196,7 +213,11 @@ class DaVEAppWidgetProvider : AppWidgetProvider() {
                 if (isFavorite) R.drawable.ic_widget_favorite else R.drawable.ic_widget_favorite_border
             )
 
-            appWidgetManager.updateAppWidget(appWidgetId, views)
+            try {
+                appWidgetManager.updateAppWidget(appWidgetId, views)
+            } catch (_: Exception) {
+                // El launcher puede rechazar actualizaciones durante el apagado; se ignora.
+            }
         }
 
         private fun getBroadcastPendingIntent(context: Context, action: String, requestCode: Int): PendingIntent {
@@ -211,7 +232,7 @@ class DaVEAppWidgetProvider : AppWidgetProvider() {
 
         private fun loadThumbnailBitmap(context: Context, uri: Uri): Bitmap? {
             val src = com.auraplayer.util.AudioArtworkResolver.resolveBitmap(context, uri, targetSize = 256) ?: return null
-            return getRoundedCornerBitmap(src, 14f, context)
+            return getRoundedCornerBitmap(src, 6f, context)
         }
 
         private fun getRoundedCornerBitmap(bitmap: Bitmap, cornerRadiusDp: Float, context: Context): Bitmap {

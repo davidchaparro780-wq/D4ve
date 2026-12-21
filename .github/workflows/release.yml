@@ -185,18 +185,22 @@ jobs:
           data["changelog"] = changelog
           data["fileSizeMb"] = size_mb
           data["sha256"] = sha256
-          path.write_text(json.dumps(data, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
-          print(f"version.json actualizado: v{version_name} (código {version_code}), {size_mb} MB, sha256={sha256}")
+          encoded = json.dumps(data, ensure_ascii=False, indent=4) + "\n"
+          path.write_text(encoded, encoding="utf-8")
+          docs_path = Path("docs/version.json")
+          docs_path.parent.mkdir(parents=True, exist_ok=True)
+          docs_path.write_text(encoded, encoding="utf-8")
+          print(f"version.json + docs/version.json actualizados: v{version_name} (código {version_code}), {size_mb} MB, sha256={sha256}")
           PY
 
-          if git diff --quiet -- version.json; then
+          if git diff --quiet -- version.json docs/version.json && git ls-files --error-unmatch docs/version.json >/dev/null 2>&1; then
             echo "version.json ya está actualizado para $TAG"
             exit 0
           fi
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add version.json
+          git add version.json docs/version.json
           git commit -m "chore: version.json ${TAG} con APK publicado y SHA-256 [skip ci]"
 
           for attempt in 1 2 3; do

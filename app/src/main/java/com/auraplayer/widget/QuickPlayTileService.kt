@@ -6,53 +6,99 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import androidx.media3.common.Player
 import com.auraplayer.MainActivity
 import com.auraplayer.R
-import com.auraplayer.service.PlaybackService
+import com.auraplayer.audio.SleepTimerManager
+import com.auraplayer.util.AppLog
 
+/**
+ * Quick Settings Tile "Hora de Muerte".
+ *
+ * Toggle útil y documentado: un toque inicia el Sleep Timer de 15 minutos
+ * (o lo cancela si ya hay un temporizador activo). Nunca lanza excepciones si
+ * el tile está bloqueado por el sistema, sin permisos o sin sesión de medios:
+ * en ese caso abre la app o degrada silenciosamente.
+ */
 class QuickPlayTileService : TileService() {
-
-    private fun activePlayer(): Player? = MainActivity.activeController ?: PlaybackService.activePlayer
 
     override fun onStartListening() {
         super.onStartListening()
-        updateTile()
+        safeUpdateTile()
     }
 
     override fun onClick() {
         super.onClick()
-        val player = activePlayer()
-        if (player == null || player.mediaItemCount == 0) {
-            val intent = Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                val pending = PendingIntent.getActivity(
-                    this, 0, intent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                startActivityAndCollapse(pending)
-            } else {
-                @Suppress("DEPRECATION")
-                startActivityAndCollapse(intent)
+        try {
+            val action = TileStateMapper.map(
+                timedDeadlineMs = SleepTimerManager.globalTimedDeadlineMs,
+                endOfTrackActive = SleepTimerManager.globalEndOfTrackActive
+            ).action
+            val runToggle = Runnable {
+                try {
+                    if (action == TileAction.CANCEL_SLEEP) {
+                        val manager = SleepTimerManager(applicationContext)
+                        manager.cancelTimer()
+                    } else {
+                        val manager = SleepTimerManager(applicationContext)
+                        manager.startTimer(15) { }
+                    }
+                } catch (e: Exception) {
+                    AppLog.w(TAG, "No se pudo alternar el temporizador desde el tile", e)
+                }
+                safeUpdateTile()
             }
-            return
+            if (isLocked) {
+                unlockAndRun(runToggle)
+            } else {
+                runToggle.run()
+            }
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Tile bloqueado o no autorizado; abriendo DaVE", e)
+            try {
+                openApp()
+            } catch (_: Exception) {
+            }
         }
-        if (player.isPlaying) player.pause() else player.play()
-        updateTile()
     }
 
-    private fun updateTile() {
-        val tile = qsTile ?: return
-        val player = activePlayer()
-        val hasTrack = (player?.mediaItemCount ?: 0) > 0
-        val playing = player?.isPlaying == true && hasTrack
-        tile.state = if (playing) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.label = if (playing) "Pausar" else if (hasTrack) "Reproducir" else getString(R.string.app_name)
-        tile.icon = Icon.createWithResource(
-            this,
-            if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play
-        )
-        tile.updateTile()
+    private fun safeUpdateTile() {
+        try {
+            val tile = qsTile ?: return
+            val state = TileStateMapper.map(
+                timedDeadlineMs = SleepTimerManager.globalTimedDeadlineMs,
+                endOfTrackActive = SleepTimerManager.globalEndOfTrackActive
+            )
+            tile.state = if (state.active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            tile.label = state.label
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                tile.subtitle = state.subtitle
+            }
+            tile.icon = Icon.createWithResource(
+                this,
+                if (state.active) R.drawable.ic_tile_sleep_active else R.drawable.ic_tile_sleep
+            )
+            tile.updateTile()
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo actualizar el tile", e)
+        }
+    }
+
+    private fun openApp() {
+        val intent = Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val pending = PendingIntent.getActivity(
+                this, 0, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            startActivityAndCollapse(pending)
+        } else {
+            @Suppress("DEPRECATION")
+            startActivityAndCollapse(intent)
+        }
+    }
+
+    companion object {
+        private const val TAG = "QuickPlayTileService"
     }
 }

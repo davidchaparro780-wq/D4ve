@@ -1261,12 +1261,12 @@ fun EqualizerScreen(
                     Slider(
                         value = crossfadeSeconds.toFloat(),
                         onValueChange = {
-                            val sec = it.toInt()
+                            val sec = com.auraplayer.audio.PlaybackPolishLogic.normalizeCrossfadeSeconds(it.toInt())
                             crossfadeSeconds = sec
                             playlistManager.setCrossfadeSeconds(sec)
                         },
-                        valueRange = 0f..12f,
-                        steps = 11,
+                        valueRange = 0f..3f,
+                        steps = 2,
                         modifier = Modifier.semantics {
                             contentDescription = "Duración del fundido cruzado"
                             stateDescription = if (crossfadeSeconds == 0) "Desactivado" else "${crossfadeSeconds} segundos"
@@ -1299,6 +1299,7 @@ fun EqualizerScreen(
                             onCheckedChange = {
                                 isReplayGain = it
                                 playlistManager.setReplayGainEnabled(it)
+                                com.auraplayer.audio.EqualizerManager.instance.setReplayGainEnabled(it)
                             },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = MaterialTheme.colorScheme.primary,

@@ -1,6 +1,10 @@
 rules_version = '2';
 
-// DaVE Player — Reglas de Firestore (v7.2.0)
+// DaVE Player — Reglas de Firestore (v7.4.0)
+// - Configuración remota `app_config/{docId}`: lectura para cualquier usuario
+//   autenticado (incluidos invitados anónimos) y escritura EXCLUSIVA del Creador
+//   Oficial con correo verificado (`isSignedIn() && isEmailVerifiedToken() &&
+//   isCreatorEmailToken()`).
 // - Cada usuario autenticado (incluidos los invitados anónimos de Firebase Auth)
 //   lee/escribe su propio documento `users/{uid}` con su perfil, marca/modelo del
 //   teléfono (`deviceBrand`, `deviceModel`) y `isGuest`, además de sus subcolecciones
@@ -169,6 +173,13 @@ service cloud.firestore {
           || request.resource.data.get('reason', '').size() >= 3
         );
       allow update, delete: if false;
+    }
+
+    // Configuración remota (interruptores del Creador): lectura autenticada,
+    // escritura solo para el Creador Oficial con correo verificado.
+    match /app_config/{docId} {
+      allow read: if request.auth != null;
+      allow write: if isSignedIn() && isEmailVerifiedToken() && isCreatorEmailToken();
     }
 
     match /{document=**} {

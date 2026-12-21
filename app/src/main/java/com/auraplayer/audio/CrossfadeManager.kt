@@ -23,8 +23,13 @@ class CrossfadeManager(context: Context) {
         set(value) = prefs.edit().putBoolean("crossfade_enabled", value).apply()
 
     var crossfadeSeconds: Int
-        get() = prefs.getInt("crossfade_seconds", 3).coerceIn(1, 10)
-        set(value) = prefs.edit().putInt("crossfade_seconds", value.coerceIn(1, 10)).apply()
+        get() = PlaybackPolishLogic.normalizeCrossfadeSeconds(
+            prefs.getInt("crossfade_seconds", PlaybackPolishLogic.DEFAULT_CROSSFADE_SECONDS)
+        )
+        set(value) = prefs.edit().putInt(
+            "crossfade_seconds",
+            PlaybackPolishLogic.normalizeCrossfadeSeconds(value)
+        ).apply()
 
     var isDuckingEnabled: Boolean
         get() = prefs.getBoolean("audio_ducking_enabled", true)

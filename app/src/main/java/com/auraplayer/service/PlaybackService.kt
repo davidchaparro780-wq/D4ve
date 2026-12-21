@@ -11,6 +11,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.LibraryResult
@@ -21,6 +22,8 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.auraplayer.MainActivity
 import com.auraplayer.audio.EqualizerManager
+import com.auraplayer.audio.PlaybackPolishLogic
+import com.auraplayer.audio.ReplayGainTags
 import com.auraplayer.audio.SleepTimerLogic
 import com.auraplayer.audio.SleepTimerManager
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +33,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.google.common.util.concurrent.SettableFuture
 
 class PlaybackService : MediaLibraryService() {
@@ -74,6 +78,57 @@ class PlaybackService : MediaLibraryService() {
     private var currentEffectiveFactor = 1f
     @Volatile
     private var appliedPauseAtEndOfMediaItems = false
+    @Volatile
+    private var replayGainDb: Float? = null
+    @Volatile
+    private var replayGainFactor: Float = 1f
+    private var replayGainJob: Job? = null
+    private lateinit var appPlaylistManager: com.auraplayer.data.repository.PlaylistManager
+
+    private fun refreshReplayGainForCurrentItem(p: Player) {
+        replayGainJob?.cancel()
+        val extras = p.currentMediaItem?.mediaMetadata?.extras
+        val tags = mutableMapOf<String, String>()
+        if (extras != null) {
+            for (key in listOf(
+                "replaygain_track_gain", "REPLAYGAIN_TRACK_GAIN",
+                "replaygain_album_gain", "REPLAYGAIN_ALBUM_GAIN"
+            )) {
+                extras.getString(key)?.let { tags[key] = it }
+            }
+        }
+        replayGainDb = PlaybackPolishLogic.replayGainDbFromTags(tags)
+        val enabled = if (::appPlaylistManager.isInitialized) appPlaylistManager.isReplayGainEnabled() else true
+        replayGainFactor = PlaybackPolishLogic.replayGainLinearGain(replayGainDb, enabled = enabled)
+            .coerceIn(0f, 1f)
+
+        // Si el MediaItem no trae extras ReplayGain, leer etiquetas del archivo local en segundo plano.
+        if (replayGainDb == null) {
+            val item = p.currentMediaItem
+            val uri = item?.localConfiguration?.uri
+            val mediaId = item?.mediaId
+            if (uri != null) {
+                replayGainJob = serviceScope.launch(Dispatchers.IO) {
+                    val fileTags = try {
+                        contentResolver.openInputStream(uri)?.use { ReplayGainTags.readFromStream(it) } ?: emptyMap()
+                    } catch (_: Exception) {
+                        emptyMap()
+                    }
+                    val db = PlaybackPolishLogic.replayGainDbFromTags(fileTags) ?: return@launch
+                    withContext(Dispatchers.Main) {
+                        if (player.currentMediaItem?.mediaId == mediaId) {
+                            replayGainDb = db
+                            val enabledNow = if (::appPlaylistManager.isInitialized) {
+                                appPlaylistManager.isReplayGainEnabled()
+                            } else true
+                            replayGainFactor = PlaybackPolishLogic.replayGainLinearGain(db, enabled = enabledNow)
+                                .coerceIn(0f, 1f)
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     companion object {
         const val CHANNEL_ID = "aura_playback_channel"
@@ -158,6 +213,7 @@ class PlaybackService : MediaLibraryService() {
         com.auraplayer.audio.RealtimeVisualizerManager.instance.attachToAudioSession(player.audioSessionId)
 
         val playlistManager = com.auraplayer.data.repository.PlaylistManager(this)
+        appPlaylistManager = playlistManager
         EqualizerManager.instance.setReplayGainEnabled(playlistManager.isReplayGainEnabled())
         com.auraplayer.audio.LoudnessNormalizerManager.getInstance(this).applyLoudness()
 
@@ -187,6 +243,7 @@ class PlaybackService : MediaLibraryService() {
                 }
                 isPerformingCrossfadeHandoff = false
                 EqualizerManager.instance.setReplayGainEnabled(playlistManager.isReplayGainEnabled())
+                refreshReplayGainForCurrentItem(player)
                 com.auraplayer.audio.LoudnessNormalizerManager.getInstance(this@PlaybackService).applyLoudness()
                 val st = com.auraplayer.audio.SilenceTrimmerManager.getInstance(this@PlaybackService)
                 player.skipSilenceEnabled = st.isEnabled
@@ -234,6 +291,7 @@ class PlaybackService : MediaLibraryService() {
                     }
                     SleepTimerManager.globalTimedDeadlineMs = 0L
                     SleepTimerManager.globalFadeFactor = 1f
+                    com.auraplayer.widget.DaVEAppWidgetProvider.updateWidgetFromPlayer(this@PlaybackService, player)
                 }
                 // Hora de la Muerte: al final de la pista pausa limpia sin doble avance.
                 val sleepEndActive = SleepTimerManager.globalEndOfTrackActive
@@ -250,8 +308,17 @@ class PlaybackService : MediaLibraryService() {
                         player.volume = 1f
                         currentEffectiveFactor = 1f
                     }
-                    // Battery Saver: When player is paused, rest for 1000ms instead of polling CPU
-                    delay(1000)
+                    // Mantiene el countdown del widget actualizado en pausa mientras Hora de Muerte esté activo.
+                    val sleepActiveWhilePaused = sleepEndActive || SleepTimerManager.globalTimedDeadlineMs > 0L
+                    if (sleepActiveWhilePaused) {
+                        val nowPaused = System.currentTimeMillis()
+                        if (nowPaused - lastWidgetUpdateMs >= 1000L) {
+                            lastWidgetUpdateMs = nowPaused
+                            com.auraplayer.widget.DaVEAppWidgetProvider.updateWidgetFromPlayer(this@PlaybackService, player)
+                        }
+                    }
+                    // Battery Saver: When player is paused, rest instead of polling CPU
+                    delay(if (sleepActiveWhilePaused) 250 else 1000)
                     continue
                 }
 
@@ -289,15 +356,26 @@ class PlaybackService : MediaLibraryService() {
                 val sleepFade = (timedFade * endFade).coerceIn(0f, 1f)
                 SleepTimerManager.globalEndOfTrackFadeActive = sleepEndActive && endFade < 1f
                 SleepTimerManager.globalFadeFactor = sleepFade
-                val effectiveFactor = (spatialFactor * sleepFade).coerceIn(0.0f, 1.0f)
+                replayGainFactor = PlaybackPolishLogic.replayGainLinearGain(
+                    replayGainDb,
+                    enabled = playlistManager.isReplayGainEnabled()
+                ).coerceIn(0f, 1f)
+                val effectiveFactor = PlaybackPolishLogic.effectiveVolumeFactor(
+                    spatialFactor = spatialFactor,
+                    sleepFade = sleepFade,
+                    replayGainFactor = replayGainFactor,
+                    manuallyPaused = false
+                )
                 currentEffectiveFactor = effectiveFactor
 
-                if (crossfadeSec > 0 &&
-                    !sleepEndActive &&
-                    player.duration > 15_000L &&
-                    player.repeatMode != androidx.media3.common.Player.REPEAT_MODE_ONE &&
-                    player.hasNextMediaItem() &&
-                    player.nextMediaItemIndex != player.currentMediaItemIndex
+                if (PlaybackPolishLogic.shouldApplyCrossfade(
+                        crossfadeSeconds = crossfadeSec,
+                        durationMs = player.duration,
+                        repeatOne = player.repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE,
+                        hasNext = player.hasNextMediaItem(),
+                        nextIndexDiffers = player.nextMediaItemIndex != player.currentMediaItemIndex,
+                        sleepEndOfTrackActive = sleepEndActive
+                    )
                 ) {
                     val crossfadeMs = crossfadeSec * 1000L
                     val remainingMs = (player.duration - player.currentPosition).coerceAtLeast(0L)

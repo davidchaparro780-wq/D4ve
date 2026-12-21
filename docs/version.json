@@ -1,0 +1,8 @@
+{
+    "versionCode": 272,
+    "versionName": "7.4.0",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.4.0/app-release.apk",
+    "changelog": "v7.4.0:\\n- Interruptores remotos solo-creador (banner HUD, version gate, fuentes desactivadas, reglas, mantenimiento)\\n- Widget y Quick Settings Tile Death Note con cuenta atrás del Sleep Timer\\n- Música local (MediaStore + SAF) integrada en Biblioteca, Discover y Cuaderno de Reglas\\n- Pulido de reproducción: crossfade 0-3 s, gapless y ReplayGain seguro\\n- Enriquecimiento de carátulas con iTunes/Deezer/MusicBrainz y caché local\\n- Backup/restore JSON/ZIP/M3U con importación parcial segura\\n- QR para compartir pista/playlist/descarga y mirror GitHub Pages del actualizador",
+    "fileSizeMb": 9.0,
+    "sha256": ""
+}

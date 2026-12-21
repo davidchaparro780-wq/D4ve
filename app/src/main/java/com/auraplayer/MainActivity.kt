@@ -142,6 +142,9 @@ import com.auraplayer.data.repository.OnlineMusicRepository
 import com.auraplayer.data.repository.PlaylistManager
 import com.auraplayer.data.repository.QueueStore
 import com.auraplayer.data.repository.SavedQueueEntry
+import com.auraplayer.data.repository.GlobalConfigLogic
+import com.auraplayer.data.repository.GlobalConfigRepository
+import com.auraplayer.data.repository.GlobalConfigStore
 import com.auraplayer.data.repository.GlobalSearchService
 import com.auraplayer.data.repository.SpotifyMetadataService
 import com.auraplayer.data.repository.UpdateManager
@@ -191,10 +194,16 @@ class MainActivity : ComponentActivity() {
         var pendingSharedInstagramUrl by mutableStateOf<String?>(null)
         var pendingUpdateInfo by mutableStateOf<UpdateInfo?>(null)
         var pendingEmailVerificationCode by mutableStateOf<String?>(null)
+        var pendingOpenNowPlaying by mutableStateOf(false)
+        var pendingDeepLinkTrackId by mutableStateOf<Long?>(null)
+        var pendingDeepLinkPlaylistId by mutableStateOf<String?>(null)
     }
 
     private fun handleIncomingIntent(inIntent: Intent?) {
         if (inIntent == null) return
+        if (inIntent.getBooleanExtra("com.auraplayer.widget.EXTRA_OPEN_NOW_PLAYING", false)) {
+            pendingOpenNowPlaying = true
+        }
         when (inIntent.action) {
             Intent.ACTION_SEND -> {
                 val streamUri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -224,8 +233,13 @@ class MainActivity : ComponentActivity() {
                 if (dataUri != null) {
                     val dataStr = dataUri.toString()
                     val verificationCode = com.auraplayer.util.extractEmailVerificationCode(dataStr)
+                    val deepLink = com.auraplayer.data.repository.QrPayloads.parse(dataStr)
                     if (verificationCode != null) {
                         pendingEmailVerificationCode = verificationCode
+                    } else if (deepLink is com.auraplayer.data.repository.QrDeepLink.Track) {
+                        pendingDeepLinkTrackId = deepLink.trackId
+                    } else if (deepLink is com.auraplayer.data.repository.QrDeepLink.Playlist) {
+                        pendingDeepLinkPlaylistId = deepLink.playlistId
                     } else {
                         val tiktok = com.auraplayer.data.repository.TikTokDownloader.extractTikTokUrl(dataStr)
                         val instagram = com.auraplayer.data.repository.InstagramDownloader.extractInstagramUrl(dataStr)
@@ -513,6 +527,39 @@ fun AuraApp(
         }
     }
 
+    val localMusicRepository = remember {
+        com.auraplayer.data.repository.LocalMusicRepository(context.applicationContext)
+    }
+    var safRevision by remember { mutableIntStateOf(0) }
+    var safOnlyMode by remember { mutableStateOf(localMusicRepository.hasSafUris()) }
+    val safLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            val added = localMusicRepository.addSafUris(uris.map { it.toString() })
+            safOnlyMode = true
+            safRevision++
+            Toast.makeText(
+                context,
+                if (added > 0) "Añadidas $added pistas locales" else "Las pistas seleccionadas ya estaban añadidas",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+    val launchLocalSafPicker: () -> Unit = {
+        try {
+            safLauncher.launch(
+                arrayOf(
+                    "audio/mpeg", "audio/flac", "audio/mp4", "audio/m4a",
+                    "audio/ogg", "audio/wav", "audio/x-wav", "audio/*"
+                )
+            )
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo abrir el selector SAF de música local", e)
+            Toast.makeText(context, "No hay selector de archivos disponible", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     var songs by remember { mutableStateOf<List<MediaModel>>(emptyList()) }
     var videos by remember { mutableStateOf<List<MediaModel>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
@@ -586,6 +633,25 @@ fun AuraApp(
     }
 
     var showPlayerScreen by remember { mutableStateOf(false) }
+    val pendingOpenPlayer = MainActivity.pendingOpenNowPlaying
+    LaunchedEffect(pendingOpenPlayer) {
+        if (pendingOpenPlayer) {
+            showPlayerScreen = true
+            MainActivity.pendingOpenNowPlaying = false
+        }
+    }
+    val pendingDeepPlaylist = MainActivity.pendingDeepLinkPlaylistId
+    LaunchedEffect(pendingDeepPlaylist) {
+        if (pendingDeepPlaylist == null) return@LaunchedEffect
+        MainActivity.pendingDeepLinkPlaylistId = null
+        selectedNavTab = 0
+        val playlist = playlistManager.getPlaylists().firstOrNull { it.id == pendingDeepPlaylist }
+        Toast.makeText(
+            context,
+            if (playlist != null) "Playlist compartida: ${playlist.name}" else "Playlist compartida no encontrada en este dispositivo",
+            Toast.LENGTH_LONG
+        ).show()
+    }
     var showCarModeScreen by remember { mutableStateOf(false) }
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var showWrappedDialog by remember { mutableStateOf(false) }
@@ -604,6 +670,19 @@ fun AuraApp(
     var showBatchCleanerDialog by remember { mutableStateOf(false) }
     var showHeadphonesDialog by remember { mutableStateOf(false) }
     val userManager = remember { com.auraplayer.data.repository.UserManager(context) }
+    val globalConfigRepository = remember { GlobalConfigRepository(context.applicationContext) }
+    val globalConfig by GlobalConfigStore.config.collectAsStateWithLifecycle()
+    var globalConfigRefreshTick by remember { mutableIntStateOf(0) }
+    var dismissedBannerSig by remember {
+        mutableStateOf(appPrefs.getString("dismissed_global_banner", null))
+    }
+    val isVerifiedCreator = GlobalConfigLogic.isVerifiedCreator(
+        userManager.currentUser?.email,
+        userManager.currentUser?.isEmailVerified == true
+    )
+    LaunchedEffect(globalConfigRefreshTick) {
+        withContext(Dispatchers.IO) { globalConfigRepository.refresh() }
+    }
     val accountDirectory = remember { com.auraplayer.data.repository.AccountDirectoryRepository() }
     val accountLockStore = remember {
         com.auraplayer.data.repository.AccountLockStore(context.applicationContext)
@@ -674,6 +753,39 @@ fun AuraApp(
 
     LaunchedEffect(controller) {
         MainActivity.activeController = controller
+    }
+
+    // Deep links QR: dave://track/<id> abre y reproduce la pista local.
+    val pendingDeepTrack = MainActivity.pendingDeepLinkTrackId
+    LaunchedEffect(pendingDeepTrack, songs, controller) {
+        if (pendingDeepTrack == null) return@LaunchedEffect
+        val ctrl = controller ?: return@LaunchedEffect
+        val song = songs.firstOrNull { it.id == pendingDeepTrack }
+        MainActivity.pendingDeepLinkTrackId = null
+        if (song != null) {
+            currentMedia = song
+            val songIndex = songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
+            val mediaItemList = songs.map { s ->
+                MediaItem.Builder()
+                    .setUri(s.uri)
+                    .setMediaId(s.id.toString())
+                    .setMediaMetadata(
+                        MediaMetadata.Builder()
+                            .setTitle(s.title)
+                            .setArtist(s.artist)
+                            .setAlbumTitle(s.album)
+                            .setArtworkUri(s.artworkUri)
+                            .build()
+                    )
+                    .build()
+            }
+            ctrl.setMediaItems(mediaItemList, songIndex, 0L)
+            ctrl.prepare()
+            ctrl.play()
+            showPlayerScreen = true
+        } else {
+            Toast.makeText(context, "La pista del enlace QR no está en tu biblioteca local", Toast.LENGTH_LONG).show()
+        }
     }
 
     LaunchedEffect(sleepTimerManager, controller) {
@@ -906,7 +1018,10 @@ fun AuraApp(
                         title = s.title,
                         artist = s.artist,
                         album = s.album,
-                        durationMs = s.duration
+                        durationMs = s.duration,
+                        source = s.realSourceName.ifBlank { s.source }.ifBlank {
+                            if (com.auraplayer.data.repository.LocalMusicMapper.isLocalTrack(s)) "local" else ""
+                        }
                     )
                 }
             }
@@ -1216,6 +1331,7 @@ fun AuraApp(
     // El actualizador se comprueba antes del return de la pantalla de bloqueo para que
     // una cuenta inhabilitada también pueda recibir e instalar actualizaciones.
     LaunchedEffect(Unit) {
+        globalConfigRefreshTick++
         downloadEngine.onUpdateNeeded = {
             scope.launch {
                 val info = updateManager.checkForUpdate()
@@ -1286,6 +1402,7 @@ fun AuraApp(
                 hasPermission = hasAudioLibraryPermission()
                 checkClipboardForMediaLinks()
                 accountCheckTick++
+                globalConfigRefreshTick++
                 // Al volver del correo/browser, refresca el estado de verificación solo.
                 val current = userManager.currentUser
                 if (current != null && !current.isGuest && !current.isEmailVerified) {
@@ -2150,9 +2267,9 @@ fun AuraApp(
         }
     }
 
-    // Load media files once permission is granted and auto-fetch cover art
-    LaunchedEffect(hasPermission) {
-        if (hasPermission) {
+    // Load media files once permission is granted (or SAF tracks exist) and auto-fetch cover art
+    LaunchedEffect(hasPermission, safOnlyMode, safRevision) {
+        if (hasPermission || safOnlyMode || localMusicRepository.hasSafUris()) {
             isLoading = true
             val (mappedSongs, mappedVideos) = withContext(Dispatchers.IO) {
                 val rawSongs = mediaRepository.loadAudioFiles()
@@ -2193,9 +2310,9 @@ fun AuraApp(
     }
 
     // Auto-rescan download folders when app returns to foreground (e.g. after downloading songs with Snaptube or browser)
-    DisposableEffect(hasPermission) {
+    DisposableEffect(hasPermission, safOnlyMode, safRevision) {
         MainActivity.onResumeCallback = {
-            if (hasPermission) {
+            if (hasPermission || safOnlyMode || localMusicRepository.hasSafUris()) {
                 scope.launch(Dispatchers.IO) {
                     mediaRepository.rescanDownloadDirectories()
                     val freshSongs = mediaRepository.loadAudioFiles()
@@ -2283,13 +2400,58 @@ fun AuraApp(
         }
     }
 
-    if (!hasPermission) {
+    val releasesUrl = "https://github.com/davidchaparro780-wq/D4ve/releases/latest"
+    val openReleasesPage: () -> Unit = {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(releasesUrl)))
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo abrir la página de releases", e)
+        }
+    }
+    val runUpdateFromGate: () -> Unit = {
+        scope.launch {
+            val info = withContext(Dispatchers.IO) { updateManager.checkForUpdate() }
+            if (info != null) {
+                updateInfo = info
+                showUpdateDialog = true
+            } else {
+                openReleasesPage()
+            }
+        }
+    }
+
+    val versionGateBlocked = GlobalConfigLogic.isVersionBlocked(globalConfig, BuildConfig.VERSION_CODE)
+    val maintenanceBlocked = GlobalConfigLogic.isMaintenanceBlocked(globalConfig, isVerifiedCreator)
+    if (versionGateBlocked) {
+        com.auraplayer.ui.components.GlobalVersionGateDialog(
+            config = globalConfig,
+            currentVersionCode = BuildConfig.VERSION_CODE,
+            onUpdateNow = runUpdateFromGate,
+            onOpenReleases = openReleasesPage
+        )
+    } else if (maintenanceBlocked) {
+        com.auraplayer.ui.components.GlobalMaintenanceDialog(
+            config = globalConfig,
+            onRetry = { globalConfigRefreshTick++ }
+        )
+    }
+
+    val localLibraryAvailable = hasPermission || safOnlyMode || localMusicRepository.hasSafUris()
+    if (!localLibraryAvailable) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.compose.foundation.layout.Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(24.dp)
+            ) {
                 Text(
-                    text = "DaVE necesita permiso para explorar tu música.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(24.dp)
+                    text = "DaVE necesita permiso para explorar tu música local.",
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Text(
+                    text = "El permiso de audio solo se usa para leer título, artista, álbum, duración y carátula de tus archivos mp3, flac, m4a, ogg y wav. Si prefieres no concederlo, puedes seleccionar archivos concretos con el selector del sistema (SAF).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 18.dp)
                 )
                 Button(
                     onClick = {
@@ -2298,6 +2460,13 @@ fun AuraApp(
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) {
                     Text("Conceder Acceso", color = Color.White)
+                }
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(10.dp))
+                Button(
+                    onClick = { launchLocalSafPicker() },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
+                ) {
+                    Text("Añadir archivos locales (SAF)", color = Color.White)
                 }
             }
         }
@@ -2839,6 +3008,33 @@ fun AuraApp(
 
     // Main Container with Animated Fullscreen Player & Update Dialog
     Box(modifier = Modifier.fillMaxSize()) {
+        val activeBanner = GlobalConfigLogic.activeBannerText(globalConfig, dismissedBannerSig)
+        if (activeBanner != null && !showAppIntro) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                com.auraplayer.ui.components.GlobalBannerHud(
+                    text = activeBanner,
+                    severity = globalConfig.bannerSeverity,
+                    dismissible = GlobalConfigLogic.isBannerDismissible(globalConfig),
+                    onDismiss = {
+                        val signature = GlobalConfigLogic.bannerSignature(globalConfig)
+                        dismissedBannerSig = signature
+                        appPrefs.edit().putString("dismissed_global_banner", signature).apply()
+                    }
+                )
+                if (globalConfig.maintenanceMode && isVerifiedCreator) {
+                    com.auraplayer.ui.components.CreatorMaintenanceBypassHud()
+                }
+            }
+        } else if (globalConfig.maintenanceMode && isVerifiedCreator && !showAppIntro) {
+            Box(modifier = Modifier.align(Alignment.TopCenter)) {
+                com.auraplayer.ui.components.CreatorMaintenanceBypassHud()
+            }
+        }
         Scaffold(
         bottomBar = {
             androidx.compose.foundation.layout.Column {
@@ -3584,6 +3780,7 @@ fun AuraApp(
                         selectedNavTab = 1
                     },
                     cuadernoInput = cuadernoInput,
+                    remoteNotebookRules = globalConfig.notebookRules,
                     onPlayQueue = handlePlayQueue,
                     onFavoritesChanged = { favoritesTrigger++ },
                     currentAccent = currentAccent,
@@ -3601,6 +3798,8 @@ fun AuraApp(
                 currentAccent = currentAccent,
                 onOpenDownloads = { showDownloadsScreen = true },
                 cuadernoInput = cuadernoInput,
+                remoteNotebookRules = globalConfig.notebookRules,
+                localSongs = songs,
                 currentLocalMediaId = currentMedia?.id,
                 onPlayLocalSong = { song -> handlePlayQueue(listOf(song), false) },
                 onPlayLocalQueue = handlePlayQueue,
@@ -4355,11 +4554,12 @@ fun AuraApp(
             onDismiss = { showSettingsScreen = false },
             onRescanLibrary = {
                 scope.launch {
-                    val reloaded = mediaRepository.loadAudioFiles()
+                    val reloaded = mediaRepository.loadAudioFiles().map(applyTagOverride)
                     songs = reloaded
                     Toast.makeText(context, "Biblioteca re-escaneada: ${reloaded.size} canciones encontradas", Toast.LENGTH_SHORT).show()
                 }
             },
+            onAddLocalMusic = { launchLocalSafPicker() },
             onCheckUpdate = {
                 scope.launch {
                     isCheckingUpdate = true

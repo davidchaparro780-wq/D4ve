@@ -25,6 +25,69 @@ class CoverArtManager(private val context: Context) {
         if (!exists()) mkdirs()
     }
 
+    private val enrichmentRepository: TrackEnrichmentRepository by lazy {
+        TrackEnrichmentRepository(context)
+    }
+
+    private fun isNetworkOnline(): Boolean = try {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+        val network = cm?.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun isDataSaverActive(): Boolean = try {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+        cm?.restrictBackgroundStatus == android.net.ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+    } catch (_: Exception) {
+        false
+    }
+
+    /**
+     * Enriquecimiento vía APIs públicas (iTunes/Deezer/MusicBrainz) con caché por fingerprint.
+     * Respeta offline/Data Saver y nunca lanza excepciones hacia la reproducción.
+     */
+    private suspend fun enrichFromPublicApis(media: MediaModel): Uri? {
+        return try {
+            if (!TrackEnrichmentLogic.needsEnrichment(
+                    title = media.title,
+                    artist = media.artist,
+                    album = media.album,
+                    artworkUri = media.artworkUri?.toString(),
+                    source = media.source,
+                    realSourceName = media.realSourceName
+                )
+            ) return null
+            val entry = enrichmentRepository.enrich(
+                title = media.title,
+                artist = media.artist,
+                album = media.album,
+                online = isNetworkOnline(),
+                dataSaver = isDataSaverActive()
+            ) ?: return null
+            if (entry.negative) return null
+            val cachedFile = enrichmentRepository.cachedArtworkFile(entry.fingerprint)
+            val targetFile = File(coversDir, "${media.id}.jpg")
+            if (cachedFile != null && cachedFile.exists() && cachedFile.length() > 0L) {
+                if (!targetFile.exists() || targetFile.length() == 0L) {
+                    cachedFile.copyTo(targetFile, overwrite = true)
+                }
+                val cleanKey = sanitize("${media.artist}_${media.title}")
+                val namedFile = File(coversDir, "$cleanKey.jpg")
+                if (!namedFile.exists()) {
+                    cachedFile.copyTo(namedFile, overwrite = true)
+                }
+                try { coil.Coil.imageLoader(context).memoryCache?.clear() } catch (_: Throwable) {}
+                return Uri.parse("file://${targetFile.absolutePath}?t=${System.currentTimeMillis()}")
+            }
+            null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     // Fast in-memory caches to avoid blocking the main UI thread with repeated disk and SharedPreferences access
     private val localCoverCache = java.util.concurrent.ConcurrentHashMap<String, Uri>()
     private val knownCoverFiles = java.util.Collections.synchronizedSet(HashSet<String>())
@@ -261,7 +324,11 @@ class CoverArtManager(private val context: Context) {
         val embeddedSaved = extractAndSaveEmbeddedArt(media)
         if (embeddedSaved != null) return@withContext embeddedSaved
 
-        // 2. Try fetching from online iTunes Search API / Deezer
+        // 2. Enriquecimiento con APIs públicas y caché por fingerprint (fuentes elegibles)
+        val enrichedSaved = enrichFromPublicApis(media)
+        if (enrichedSaved != null) return@withContext enrichedSaved
+
+        // 3. Fallback: búsqueda online directa iTunes / Deezer
         val onlineSaved = fetchFromOnlineApi(media.title, media.artist, media.id)
         if (onlineSaved != null) return@withContext onlineSaved
 

@@ -262,6 +262,7 @@ fun MusicScreen(
     onShuffleAll: (List<MediaModel>) -> Unit = {},
     onSearchOnline: (String) -> Unit = {},
     cuadernoInput: com.auraplayer.data.repository.CuadernoReglasInput = com.auraplayer.data.repository.CuadernoReglasInput(),
+    remoteNotebookRules: List<String> = emptyList(),
     onPlayQueue: (List<MediaModel>, Boolean) -> Unit = { _, _ -> },
     onFavoritesChanged: () -> Unit = {},
     currentAccent: String = "MYSTIC_OBSIDIAN",
@@ -316,6 +317,7 @@ fun MusicScreen(
     var selectedSongForMenu by remember { mutableStateOf<MediaModel?>(null) }
     var songToDelete by remember { mutableStateOf<MediaModel?>(null) }
     var songForQrShare by remember { mutableStateOf<MediaModel?>(null) }
+    var playlistForQrShare by remember { mutableStateOf<Pair<String, String>?>(null) }
     var songForDetails by remember { mutableStateOf<MediaModel?>(null) }
     var selectedSongForTagEdit by remember { mutableStateOf<MediaModel?>(null) }
     var songToAddToPlaylist by remember { mutableStateOf<MediaModel?>(null) }
@@ -454,6 +456,7 @@ fun MusicScreen(
             5 -> list.filter { playlistManager.getPlayCount(it.id) == 0 } // Joyas Olvidadas
             6 -> list.filter { it.duration in 1..150000L } // < 2.5 min
             7 -> list.filter { it.duration >= 240000L } // > 4 min
+            8 -> list.filter { com.auraplayer.data.repository.LocalMusicMapper.isLocalTrack(it) } // Locales
             else -> list
         }
 
@@ -1103,7 +1106,7 @@ fun MusicScreen(
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                val filters = listOf("Todas", "📥 Descargas", "🕒 Recientes", "🔥 Más Escuchadas", "💎 Lossless", "⏳ Olvidadas", "⚡ Cortas", "☕ Largas")
+                val filters = listOf("Todas", "📥 Descargas", "🕒 Recientes", "🔥 Más Escuchadas", "💎 Lossless", "⏳ Olvidadas", "⚡ Cortas", "☕ Largas", "💾 Locales")
                 itemsIndexed(filters) { index, label ->
                     val isSelected = selectedFilterIndex == index
                     val chipScale by animateFloatAsState(
@@ -1992,6 +1995,9 @@ fun MusicScreen(
                                     Text(text = pl.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                                     Text(text = "${plSongs.size} canciones", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
+                                IconButton(onClick = { playlistForQrShare = pl.id to pl.name }) {
+                                    Icon(Icons.Filled.QrCode2, contentDescription = "Compartir playlist con QR")
+                                }
                                 if (plSongs.isNotEmpty()) {
                                     IconButton(onClick = {
                                         exportPlaylistId = pl.id
@@ -2070,6 +2076,7 @@ fun MusicScreen(
                                     // Cuaderno de Reglas (smart playlists Death Note)
                                     CuadernoReglasSection(
                                         input = cuadernoInput,
+                                        remoteRules = remoteNotebookRules,
                                         currentMediaId = currentMedia?.id,
                                         lMode = dnLMode,
                                         isMysterious = isMysterious,
@@ -2890,6 +2897,13 @@ fun MusicScreen(
         QrShareDialog(
             song = songForQrShare!!,
             onDismiss = { songForQrShare = null }
+        )
+    }
+    if (playlistForQrShare != null) {
+        com.auraplayer.ui.components.QrPlaylistShareDialog(
+            playlistId = playlistForQrShare!!.first,
+            playlistName = playlistForQrShare!!.second,
+            onDismiss = { playlistForQrShare = null }
         )
     }
 

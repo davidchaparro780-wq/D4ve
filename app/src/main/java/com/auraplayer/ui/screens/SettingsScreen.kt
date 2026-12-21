@@ -46,8 +46,10 @@ import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ScreenLockPortrait
 import androidx.compose.material.icons.filled.ScreenRotation
@@ -98,7 +100,8 @@ fun SettingsScreen(
     onRescanLibrary: () -> Unit,
     onCheckUpdate: () -> Unit,
     isCheckingUpdate: Boolean = false,
-    appVersion: String = "2.6.0"
+    appVersion: String = "2.6.0",
+    onAddLocalMusic: () -> Unit = {}
 ) {
     var showReports by remember { mutableStateOf(false) }
     if (showReports) com.auraplayer.diagnostics.Reports { showReports = false }
@@ -118,6 +121,7 @@ fun SettingsScreen(
     var showSensitivityDialog by remember { mutableStateOf(false) }
     val backupManager = remember { BackupManager(context) }
     var showBackupDialog by remember { mutableStateOf(false) }
+    var showAppQrDialog by remember { mutableStateOf(false) }
     var showSoulseekDialog by remember { mutableStateOf(false) }
     val loudnessNormalizer = remember { com.auraplayer.audio.LoudnessNormalizerManager.getInstance(context) }
     var isLoudnessEnabled by remember { mutableStateOf(loudnessNormalizer.isEnabled) }
@@ -136,7 +140,7 @@ fun SettingsScreen(
     }
 
     BackHandler(
-        enabled = !showShortAudioDialog && !showSensitivityDialog && !showCrossfadeDialog && !showBackupDialog && !showSoulseekDialog
+        enabled = !showShortAudioDialog && !showSensitivityDialog && !showCrossfadeDialog && !showBackupDialog && !showSoulseekDialog && !showAppQrDialog
     ) {
         onDismiss()
     }
@@ -280,6 +284,8 @@ fun SettingsScreen(
                                 AuraHaptic.click(view)
                                 isLoudnessEnabled = it
                                 loudnessNormalizer.isEnabled = it
+                                playlistManager.setReplayGainEnabled(it)
+                                com.auraplayer.audio.EqualizerManager.instance.setReplayGainEnabled(it)
                             }
                         )
                         SettingsDivider()
@@ -416,13 +422,35 @@ fun SettingsScreen(
                         )
                         SettingsDivider()
                         SettingsActionRow(
+                            title = "Añadir música local (SAF)",
+                            subtitle = "Selecciona archivos mp3, flac, m4a, ogg o wav sin conceder permiso global",
+                            icon = Icons.Default.LibraryMusic,
+                            actionText = "Añadir",
+                            onClick = {
+                                AuraHaptic.click(view)
+                                onAddLocalMusic()
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsActionRow(
                             title = "Copia de Seguridad y Restauración",
-                            subtitle = "Exporta o restaura listas, favoritos, cola y ajustes en un archivo .json",
+                            subtitle = "Exporta o restaura favoritos, listas, historial y ajustes en JSON, ZIP o M3U",
                             icon = Icons.Default.Backup,
                             actionText = "Gestionar",
                             onClick = {
                                 AuraHaptic.click(view)
                                 showBackupDialog = true
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsActionRow(
+                            title = "Descargar / Actualizar app con QR",
+                            subtitle = "Comparte el enlace de GitHub Releases con un código QR",
+                            icon = Icons.Default.QrCode2,
+                            actionText = "Ver QR",
+                            onClick = {
+                                AuraHaptic.click(view)
+                                showAppQrDialog = true
                             }
                         )
                     }
@@ -825,12 +853,10 @@ fun SettingsScreen(
     // Modal para seleccionar tiempo de Crossfade (Fundido Cruzado)
     if (showCrossfadeDialog) {
         val crossfadeOptions = listOf(
-            0 to "🚫 Desactivado (Reproducción directa)",
-            2 to "🎵 2 segundos (Transición suave)",
-            4 to "✨ 4 segundos (Recomendado)",
-            6 to "🔥 6 segundos (Estilo DJ)",
-            8 to "🌊 8 segundos (Fundido profundo)",
-            10 to "🎧 10 segundos (Máxima transición)"
+            0 to "🚫 Desactivado (Gapless activo)",
+            1 to "🎵 1 segundo (Recomendado)",
+            2 to "✨ 2 segundos (Transición suave)",
+            3 to "🌊 3 segundos (Fundido máximo)"
         )
 
         AlertDialog(
@@ -861,7 +887,7 @@ fun SettingsScreen(
                                     AuraHaptic.click(view)
                                     currentCrossfadeSec = seconds
                                     playlistManager.setCrossfadeSeconds(seconds)
-                                    crossfadeManager.crossfadeSeconds = seconds.coerceIn(1, 10)
+                                    crossfadeManager.crossfadeSeconds = seconds
                                     crossfadeManager.isCrossfadeEnabled = seconds > 0
                                     showCrossfadeDialog = false
                                 }
@@ -907,6 +933,12 @@ fun SettingsScreen(
     if (showSoulseekDialog) {
         SoulseekConfigDialog(
             onDismiss = { showSoulseekDialog = false }
+        )
+    }
+
+    if (showAppQrDialog) {
+        com.auraplayer.ui.components.AppUpdateQrDialog(
+            onDismiss = { showAppQrDialog = false }
         )
     }
 }

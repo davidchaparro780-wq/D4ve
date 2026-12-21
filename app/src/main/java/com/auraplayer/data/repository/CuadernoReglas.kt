@@ -218,7 +218,9 @@ object CuadernoReglasLogic {
         songs: List<MediaModel>,
         records: List<OfflineDownloadRecord>
     ): List<MediaModel> {
-        if (songs.isEmpty() || records.isEmpty()) return emptyList()
+        if (songs.isEmpty()) return emptyList()
+        val localTracks = songs.filter { LocalMusicMapper.isLocalTrack(it) }
+        if (records.isEmpty() && localTracks.isEmpty()) return emptyList()
         val matched = mutableListOf<Pair<MediaModel, OfflineDownloadRecord>>()
         records.forEach { record ->
             songs.forEach { song ->
@@ -233,13 +235,23 @@ object CuadernoReglasLogic {
                 bestByKey[key] = pair
             }
         }
-        return bestByKey.values
+        val downloaded = bestByKey.values
             .sortedWith(
                 compareByDescending<Pair<MediaModel, OfflineDownloadRecord>> { it.second.downloadedAt }
                     .thenBy { normalizeText(it.first.title) }
                     .thenBy { normalizeText(it.first.artist) }
             )
             .map { it.first }
+        if (localTracks.isEmpty()) return downloaded
+        val downloadedKeys = downloaded.map { stableTrackKey(it) }.toSet()
+        val locals = dedupe(localTracks)
+            .filter { stableTrackKey(it) !in downloadedKeys }
+            .sortedWith(
+                compareByDescending<MediaModel> { it.dateAdded }
+                    .thenBy { normalizeText(it.title) }
+                    .thenBy { normalizeText(it.artist) }
+            )
+        return downloaded + locals
     }
 
     // ---------------------------------------------------------------------

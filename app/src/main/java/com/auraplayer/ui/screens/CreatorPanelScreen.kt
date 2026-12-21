@@ -69,6 +69,10 @@ import com.auraplayer.data.repository.AccountStatusFilter
 import com.auraplayer.data.repository.AccountSummary
 import com.auraplayer.data.repository.CreatorAuditAction
 import com.auraplayer.data.repository.CreatorAuditEntry
+import com.auraplayer.data.repository.GlobalConfig
+import com.auraplayer.data.repository.GlobalConfigLogic
+import com.auraplayer.data.repository.GlobalConfigRepository
+import com.auraplayer.data.repository.GlobalConfigStore
 import com.auraplayer.data.repository.SourceChainConfig
 import com.auraplayer.data.repository.auditTargetLabel
 import com.auraplayer.data.repository.deviceInfoLabel
@@ -108,6 +112,27 @@ fun CreatorPanelScreen(
     val user = userManager.currentUser
     // Defensa en profundidad: el panel jamás se muestra a una cuenta no creadora.
     if (user?.isCreator != true) return
+    // Los interruptores remotos exigen además correo verificado y correo canónico.
+    if (!user.isEmailVerified || !CreatorConfig.isCreator(user.email)) return
+
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val globalConfigRepository = remember { GlobalConfigRepository(context) }
+    var remoteDraft by remember { mutableStateOf(GlobalConfigStore.current()) }
+    var remoteConfigStatus by remember { mutableStateOf<String?>(null) }
+    var syncingRemoteConfig by remember { mutableStateOf(false) }
+    var publishingRemoteConfig by remember { mutableStateOf(false) }
+    var newNotebookRule by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        syncingRemoteConfig = true
+        globalConfigRepository.refresh().onSuccess { fetched ->
+            remoteDraft = fetched
+            remoteConfigStatus = null
+        }.onFailure {
+            remoteConfigStatus = "Sin conexión: mostrando la última configuración guardada."
+        }
+        syncingRemoteConfig = false
+    }
 
     val scope = rememberCoroutineScope()
     var accounts by remember { mutableStateOf<List<AccountSummary>>(emptyList()) }
@@ -949,6 +974,317 @@ fun CreatorPanelScreen(
                 }
             }
 
+            // Interruptores Remotos (Solo Creador)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF111111))
+                    .border(1.dp, Color(0xFFB31217).copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Interruptores Remotos (Solo Creador)",
+                            color = Color(0xFFE8E0CF),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                        Text(
+                            "Se publican en Firestore app_config/global y se aplican a todos los usuarios.",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 10.sp
+                        )
+                    }
+                    if (syncingRemoteConfig) {
+                        CircularProgressIndicator(
+                            color = Color(0xFFB31217),
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            scope.launch {
+                                syncingRemoteConfig = true
+                                globalConfigRepository.refresh().onSuccess { fetched ->
+                                    remoteDraft = fetched
+                                    remoteConfigStatus = "Configuración remota actualizada."
+                                }.onFailure {
+                                    remoteConfigStatus = "No se pudo leer la configuración remota."
+                                }
+                                syncingRemoteConfig = false
+                            }
+                        },
+                        enabled = !syncingRemoteConfig && !publishingRemoteConfig
+                    ) {
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = "Recargar configuración remota",
+                            tint = Color(0xFF94A3B8),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                // Banner global
+                RemoteConfigSwitchRow(
+                    label = "Banner global",
+                    description = "Aviso HUD Death Note en el arranque y al volver a la app (descartable salvo crítico).",
+                    checked = remoteDraft.bannerEnabled,
+                    onCheckedChange = { remoteDraft = remoteDraft.copy(bannerEnabled = it) }
+                )
+                if (remoteDraft.bannerEnabled) {
+                    OutlinedTextField(
+                        value = remoteDraft.bannerText,
+                        onValueChange = { if (it.length <= 300) remoteDraft = remoteDraft.copy(bannerText = it) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Texto del banner", fontSize = 11.sp) },
+                        textStyle = TextStyle(color = Color(0xFFE8E0CF), fontSize = 12.sp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color(0xFFB31217),
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
+                            cursorColor = Color(0xFFB31217),
+                            focusedContainerColor = Color(0xFF0B1220),
+                            unfocusedContainerColor = Color(0xFF0B1220),
+                            focusedLabelColor = Color(0xFFE8E0CF),
+                            unfocusedLabelColor = Color(0xFF94A3B8)
+                        )
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("info" to "Info", "warning" to "Aviso", "critical" to "Crítico").forEach { (key, label) ->
+                            SelectorChip(
+                                label = label,
+                                selected = remoteDraft.bannerSeverity == key,
+                                onClick = { remoteDraft = remoteDraft.copy(bannerSeverity = key) }
+                            )
+                        }
+                    }
+                }
+
+                // Actualización mínima / forzada
+                RemoteConfigSwitchRow(
+                    label = "Forzar actualización",
+                    description = "Bloquea la app con la puerta de versión si minVersionCode > 0.",
+                    checked = remoteDraft.forceUpdate,
+                    onCheckedChange = { remoteDraft = remoteDraft.copy(forceUpdate = it) }
+                )
+                OutlinedTextField(
+                    value = if (remoteDraft.minVersionCode == 0) "" else remoteDraft.minVersionCode.toString(),
+                    onValueChange = { raw ->
+                        val digits = raw.filter { it.isDigit() }.take(9)
+                        remoteDraft = remoteDraft.copy(minVersionCode = digits.toIntOrNull() ?: 0)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("versionCode mínimo (0 = sin bloqueo)", fontSize = 11.sp) },
+                    textStyle = TextStyle(color = Color(0xFFE8E0CF), fontSize = 12.sp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color(0xFFB31217),
+                        unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
+                        cursorColor = Color(0xFFB31217),
+                        focusedContainerColor = Color(0xFF0B1220),
+                        unfocusedContainerColor = Color(0xFF0B1220),
+                        focusedLabelColor = Color(0xFFE8E0CF),
+                        unfocusedLabelColor = Color(0xFF94A3B8)
+                    )
+                )
+                OutlinedTextField(
+                    value = remoteDraft.updateMessage,
+                    onValueChange = { if (it.length <= 500) remoteDraft = remoteDraft.copy(updateMessage = it) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Mensaje de actualización", fontSize = 11.sp) },
+                    textStyle = TextStyle(color = Color(0xFFE8E0CF), fontSize = 12.sp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color(0xFFB31217),
+                        unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
+                        cursorColor = Color(0xFFB31217),
+                        focusedContainerColor = Color(0xFF0B1220),
+                        unfocusedContainerColor = Color(0xFF0B1220),
+                        focusedLabelColor = Color(0xFFE8E0CF),
+                        unfocusedLabelColor = Color(0xFF94A3B8)
+                    )
+                )
+
+                // Mantenimiento
+                RemoteConfigSwitchRow(
+                    label = "Modo mantenimiento",
+                    description = "Bloquea a usuarios normales; el creador verificado conserva el bypass.",
+                    checked = remoteDraft.maintenanceMode,
+                    onCheckedChange = { remoteDraft = remoteDraft.copy(maintenanceMode = it) }
+                )
+                if (remoteDraft.maintenanceMode) {
+                    OutlinedTextField(
+                        value = remoteDraft.maintenanceMessage,
+                        onValueChange = { if (it.length <= 500) remoteDraft = remoteDraft.copy(maintenanceMessage = it) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Mensaje de mantenimiento", fontSize = 11.sp) },
+                        textStyle = TextStyle(color = Color(0xFFE8E0CF), fontSize = 12.sp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color(0xFFB31217),
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
+                            cursorColor = Color(0xFFB31217),
+                            focusedContainerColor = Color(0xFF0B1220),
+                            unfocusedContainerColor = Color(0xFF0B1220),
+                            focusedLabelColor = Color(0xFFE8E0CF),
+                            unfocusedLabelColor = Color(0xFF94A3B8)
+                        )
+                    )
+                }
+
+                // Fuentes deshabilitadas remotamente
+                Text(
+                    "Fuentes desactivadas remotamente",
+                    color = Color(0xFFE8E0CF),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    "Override remoto sobre los interruptores manuales de la cadena de fuentes.",
+                    color = Color(0xFF94A3B8),
+                    fontSize = 9.5.sp
+                )
+                SourceChainConfig.ORDERED_SOURCES.forEach { source ->
+                    val remotelyOff = remoteDraft.disabledSources.contains(source)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(sourceDisplayName(source), color = Color(0xFFE8E0CF), fontSize = 12.sp)
+                        Switch(
+                            checked = remotelyOff,
+                            onCheckedChange = { disabled ->
+                                val next = remoteDraft.disabledSources.toMutableList()
+                                if (disabled) {
+                                    if (source !in next) next += source
+                                } else {
+                                    next.remove(source)
+                                }
+                                remoteDraft = remoteDraft.copy(disabledSources = next)
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color(0xFFE8E0CF),
+                                checkedTrackColor = Color(0xFFB31217)
+                            )
+                        )
+                    }
+                }
+
+                // Reglas del cuaderno remotas
+                Text(
+                    "Reglas del Cuaderno (rotación de tips)",
+                    color = Color(0xFFE8E0CF),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                remoteDraft.notebookRules.forEachIndexed { index, rule ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "• $rule",
+                            color = Color(0xFFCBD5E1),
+                            fontSize = 11.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = {
+                                val next = remoteDraft.notebookRules.toMutableList()
+                                if (index in next.indices) next.removeAt(index)
+                                remoteDraft = remoteDraft.copy(notebookRules = next)
+                            },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = "Quitar regla", tint = Color(0xFF94A3B8), modifier = Modifier.size(14.dp))
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = newNotebookRule,
+                        onValueChange = { if (it.length <= GlobalConfigLogic.MAX_RULE_CHARS) newNotebookRule = it },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        placeholder = { Text("Nueva regla/tip para el Cuaderno", color = Color(0xFF64748B), fontSize = 11.sp) },
+                        textStyle = TextStyle(color = Color(0xFFE8E0CF), fontSize = 12.sp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color(0xFFB31217),
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
+                            cursorColor = Color(0xFFB31217),
+                            focusedContainerColor = Color(0xFF0B1220),
+                            unfocusedContainerColor = Color(0xFF0B1220)
+                        )
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val clean = newNotebookRule.trim()
+                            if (clean.isNotBlank() && remoteDraft.notebookRules.size < GlobalConfigLogic.MAX_RULES) {
+                                remoteDraft = remoteDraft.copy(notebookRules = remoteDraft.notebookRules + clean)
+                                newNotebookRule = ""
+                            }
+                        },
+                        enabled = newNotebookRule.trim().isNotBlank(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("Añadir", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                remoteConfigStatus?.let { status ->
+                    Text(status, color = Color(0xFF94A3B8), fontSize = 10.5.sp)
+                }
+
+                Button(
+                    onClick = {
+                        if (!GlobalConfigLogic.canWriteRemoteConfig(user.email, user.isEmailVerified)) {
+                            remoteConfigStatus = "Solo el Creador Oficial verificado puede publicar cambios."
+                            return@Button
+                        }
+                        scope.launch {
+                            publishingRemoteConfig = true
+                            remoteConfigStatus = null
+                            globalConfigRepository.publish(
+                                config = remoteDraft,
+                                actorEmail = user.email,
+                                actorEmailVerified = user.isEmailVerified
+                            ).onSuccess { saved ->
+                                remoteDraft = saved
+                                remoteConfigStatus = "Cambios publicados en app_config/global."
+                            }.onFailure { error ->
+                                remoteConfigStatus = error.localizedMessage ?: "No se pudo publicar la configuración."
+                            }
+                            publishingRemoteConfig = false
+                        }
+                    },
+                    enabled = !publishingRemoteConfig && !syncingRemoteConfig,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB31217), contentColor = Color.White)
+                ) {
+                    if (publishingRemoteConfig) {
+                        CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+                    Text("Publicar interruptores remotos", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
             Text(
                 text = "El sello Creador Oficial solo se concede a la cuenta verificada configurada en CreatorConfig.",
                 color = Color(0xFF64748B),
@@ -1159,6 +1495,34 @@ private fun SelectorChip(
         ) {
             Text(label, color = Color(0xFF94A3B8), fontSize = 10.sp, maxLines = 1)
         }
+    }
+}
+
+@Composable
+private fun RemoteConfigSwitchRow(
+    label: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label, color = Color(0xFFE8E0CF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(description, color = Color(0xFF94A3B8), fontSize = 9.5.sp)
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color(0xFFE8E0CF),
+                checkedTrackColor = Color(0xFFB31217)
+            )
+        )
     }
 }
 

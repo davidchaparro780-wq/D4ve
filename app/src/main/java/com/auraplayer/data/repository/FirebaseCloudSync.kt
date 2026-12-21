@@ -145,7 +145,8 @@ class FirestoreCloudSyncRemote(
                             "title" to t.title,
                             "artist" to t.artist,
                             "album" to t.album,
-                            "durationMs" to t.durationMs
+                            "durationMs" to t.durationMs,
+                            "source" to t.source
                         )
                     },
                     "updatedAt" to pl.updatedAt,
@@ -258,7 +259,8 @@ class FirestoreCloudSyncRemote(
                 title = t["title"] as? String ?: "",
                 artist = t["artist"] as? String ?: "",
                 album = t["album"] as? String ?: "",
-                durationMs = t["durationMs"].asLong(0L)
+                durationMs = t["durationMs"].asLong(0L),
+                source = t["source"] as? String ?: ""
             )
         } ?: emptyList()
         return SyncPlaylist(

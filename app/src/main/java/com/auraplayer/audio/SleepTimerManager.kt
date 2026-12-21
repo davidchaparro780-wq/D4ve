@@ -75,8 +75,8 @@ class SleepTimerManager(
     companion object {
         private const val TAG = "SleepTimerManager"
         const val PREFS_NAME = "dave_sleep_timer"
-        private const val KEY_MODE = "mode"
-        private const val KEY_DEADLINE = "deadline_ms"
+        const val KEY_MODE = "mode"
+        const val KEY_DEADLINE = "deadline_ms"
 
         /** Factor combinado publicado para consumidores legados. */
         @Volatile

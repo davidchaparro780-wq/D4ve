@@ -427,9 +427,21 @@ class DownloadEngine(
 
     // --- Cola de descargas con pausa / reanudar / cancelar / reintentar ---
 
+    private fun disabledSourceMessage(track: OnlineTrack): String? {
+        if (SourceChainConfig.isTrackSourceEnabled(track.source, track.audioUrl.ifBlank { track.streamUrl })) {
+            return null
+        }
+        val label = track.source.ifBlank { "seleccionada" }
+        return "La fuente $label está desactivada desde el Panel del Creador."
+    }
+
     fun enqueueDownload(track: OnlineTrack): Boolean {
         if (!track.isDownloadable) {
             updateState(track.id, DownloadStatus.Error("El creador no permitió descargar esta pista. Puedes escucharla en streaming."))
+            return false
+        }
+        disabledSourceMessage(track)?.let { message ->
+            updateState(track.id, DownloadStatus.Error(message))
             return false
         }
         synchronized(jobLock) {
@@ -618,6 +630,12 @@ class DownloadEngine(
             _trackRegistry.value = _trackRegistry.value + (track.id to track)
             updateState(track.id, DownloadStatus.Error(restrictedMsg))
             withContext(Dispatchers.Main) { onError?.invoke(restrictedMsg) }
+            return@withContext
+        }
+        disabledSourceMessage(track)?.let { disabledMsg ->
+            _trackRegistry.value = _trackRegistry.value + (track.id to track)
+            updateState(track.id, DownloadStatus.Error(disabledMsg))
+            withContext(Dispatchers.Main) { onError?.invoke(disabledMsg) }
             return@withContext
         }
         if (track.audioUrl.startsWith("slsk://")) {

@@ -55,6 +55,28 @@ fun BackupLocalDialog(
 
     val isBusy = isExporting || isImporting
 
+    fun writeExportedFile(uri: Uri, result: Result<java.io.File>, label: String) {
+        if (result.isSuccess) {
+            val file = result.getOrNull()
+            if (file == null) {
+                errorText = "El archivo de copia no está disponible"
+            } else {
+                try {
+                    context.contentResolver.openOutputStream(uri)?.use { output ->
+                        file.inputStream().use { input -> input.copyTo(output) }
+                    }
+                    lastExportPath = file.absolutePath
+                    Toast.makeText(context, "$label guardada en ${file.name}", Toast.LENGTH_LONG).show()
+                } catch (e: Exception) {
+                    errorText = "No se pudo escribir el archivo en el destino elegido"
+                }
+            }
+        } else {
+            errorText = result.exceptionOrNull()?.message ?: "No se pudo crear la copia de seguridad"
+        }
+        isExporting = false
+    }
+
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri: Uri? ->
@@ -62,33 +84,31 @@ fun BackupLocalDialog(
             errorText = null
             isExporting = true
             scope.launch {
-                val result = backupManager.exportBackup()
-                if (result.isSuccess) {
-                    val file = result.getOrNull()
-                    if (file == null) {
-                        errorText = "El archivo de copia no está disponible"
-                    } else {
-                        try {
-                            context.contentResolver.openOutputStream(uri)?.use { output ->
-                                file.inputStream().use { input ->
-                                    input.copyTo(output)
-                                }
-                            }
-                            lastExportPath = file.absolutePath
-                            Toast.makeText(
-                                context,
-                                "Copia guardada en ${file.absolutePath}",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        } catch (e: Exception) {
-                            errorText = "No se pudo escribir el archivo en el destino elegido"
-                        }
-                    }
-                } else {
-                    val error = result.exceptionOrNull()
-                    errorText = error?.message ?: "No se pudo crear la copia de seguridad"
-                }
-                isExporting = false
+                writeExportedFile(uri, backupManager.exportBackup(), "Copia JSON")
+            }
+        }
+    }
+
+    val exportZipLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            errorText = null
+            isExporting = true
+            scope.launch {
+                writeExportedFile(uri, backupManager.exportBackupZip(), "Copia ZIP")
+            }
+        }
+    }
+
+    val exportM3uLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("audio/x-mpegurl")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            errorText = null
+            isExporting = true
+            scope.launch {
+                writeExportedFile(uri, backupManager.exportM3u8(), "Lista M3U")
             }
         }
     }
@@ -110,8 +130,7 @@ fun BackupLocalDialog(
                         Toast.makeText(context, summary.toMessage(), Toast.LENGTH_LONG).show()
                     }
                 } else {
-                    val error = result.exceptionOrNull()
-                    errorText = error?.message ?: "No se pudo restaurar la copia de seguridad"
+                    errorText = result.exceptionOrNull()?.message ?: "No se pudo restaurar la copia de seguridad"
                 }
                 isImporting = false
             }
@@ -141,7 +160,7 @@ fun BackupLocalDialog(
                     .padding(20.dp)
             ) {
                 Text(
-                    text = "Guarda o restaura tus listas, favoritos y ajustes en un archivo de tu teléfono.",
+                    text = "Guarda o restaura tus listas, favoritos, historial y ajustes (L mode, Shinigami Eyes, EQ, Sleep Timer) en JSON o ZIP, o exporta/importa listas .m3u.",
                     color = Color(0xFFB8C4D9),
                     fontSize = 14.sp
                 )
@@ -178,9 +197,63 @@ fun BackupLocalDialog(
                         )
                     } else {
                         Text(
-                            text = "Exportar copia",
+                            text = "Exportar copia JSON",
                             color = Color.White,
                             fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            if (!isBusy) {
+                                errorText = null
+                                val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+                                exportZipLauncher.launch("aura_backup_$stamp.zip")
+                            }
+                        },
+                        enabled = !isBusy,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF1F3A5F),
+                            disabledContainerColor = Color(0xFF1A2036)
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = "Exportar ZIP",
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            if (!isBusy) {
+                                errorText = null
+                                val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+                                exportM3uLauncher.launch("aura_playlists_$stamp.m3u8")
+                            }
+                        },
+                        enabled = !isBusy,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF1F3A5F),
+                            disabledContainerColor = Color(0xFF1A2036)
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = "Exportar M3U",
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp
                         )
                     }
                 }
@@ -191,7 +264,17 @@ fun BackupLocalDialog(
                     onClick = {
                         if (!isBusy) {
                             errorText = null
-                            importLauncher.launch(arrayOf("application/json"))
+                            importLauncher.launch(
+                                arrayOf(
+                                    "application/json",
+                                    "application/zip",
+                                    "application/x-zip-compressed",
+                                    "audio/x-mpegurl",
+                                    "audio/mpegurl",
+                                    "application/x-mpegurl",
+                                    "*/*"
+                                )
+                            )
                         }
                     },
                     enabled = !isBusy,
@@ -216,7 +299,7 @@ fun BackupLocalDialog(
                         )
                     } else {
                         Text(
-                            text = "Importar copia",
+                            text = "Importar JSON / ZIP / M3U",
                             color = Color.White,
                             fontWeight = FontWeight.SemiBold
                         )

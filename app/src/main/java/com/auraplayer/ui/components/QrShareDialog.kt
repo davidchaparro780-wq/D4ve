@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.auraplayer.data.model.MediaModel
+import com.auraplayer.data.repository.QrPayloads
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 
@@ -59,27 +60,13 @@ fun QrShareDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val payload = remember(song) {
+        QrPayloads.trackQrPayload(song.id, song.title, song.artist, song.album)
+    }
     val shareContent = remember(song) {
-        "🎵 DaVE Player: ${song.title} - ${song.artist}\nÁlbum: ${song.album}"
+        QrPayloads.trackShareText(song.id, song.title, song.artist, song.album)
     }
-
-    val qrBitmap = remember(shareContent) {
-        try {
-            val writer = QRCodeWriter()
-            val bitMatrix = writer.encode(shareContent, BarcodeFormat.QR_CODE, 512, 512)
-            val width = bitMatrix.width
-            val height = bitMatrix.height
-            val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
-            for (x in 0 until width) {
-                for (y in 0 until height) {
-                    bmp.setPixel(x, y, if (bitMatrix.get(x, y)) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
-                }
-            }
-            bmp
-        } catch (e: Exception) {
-            null
-        }
-    }
+    val qrBitmap = remember(payload) { QrGenerator.generate(payload) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -129,7 +116,7 @@ fun QrShareDialog(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Escanea este código desde otro celular para transferir o identificar esta canción sin internet:",
+                    text = "Escanea este código para abrir o identificar esta canción en DaVE (enlace dave://track):",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFF94A3B8),
                     textAlign = TextAlign.Center
@@ -217,6 +204,127 @@ fun QrShareDialog(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
+                        Text("Enviar", color = Color.White, fontSize = 12.sp)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cerrar", color = Color(0xFF06B6D4), fontWeight = FontWeight.Bold)
+            }
+        }
+    )
+}
+
+
+/** QR para compartir una playlist con enlace profundo `dave://playlist/<id>`. */
+@Composable
+fun QrPlaylistShareDialog(
+    playlistId: String,
+    playlistName: String,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val payload = remember(playlistId, playlistName) {
+        QrPayloads.playlistQrPayload(playlistId, playlistName)
+    }
+    val shareContent = remember(playlistId, playlistName) {
+        QrPayloads.playlistShareText(playlistId, playlistName)
+    }
+    val qrBitmap = remember(payload) { QrGenerator.generate(payload) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF101422),
+        shape = RoundedCornerShape(24.dp),
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Compartir playlist con QR",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Cerrar",
+                        tint = Color(0xFF94A3B8)
+                    )
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "Escanea este código para compartir la playlist en DaVE (enlace dave://playlist):",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF94A3B8),
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                if (qrBitmap != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(210.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.White)
+                            .padding(12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            bitmap = qrBitmap.asImageBitmap(),
+                            contentDescription = "Código QR Playlist",
+                            modifier = Modifier.size(186.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = playlistName,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Playlist DaVE", shareContent))
+                            Toast.makeText(context, "Copiado al portapapeles", Toast.LENGTH_SHORT).show()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B)),
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Copiar", color = Color.White, fontSize = 12.sp)
+                    }
+                    Button(
+                        onClick = {
+                            val sendIntent = Intent().apply {
+                                action = Intent.ACTION_SEND
+                                putExtra(Intent.EXTRA_TEXT, shareContent)
+                                type = "text/plain"
+                            }
+                            context.startActivity(Intent.createChooser(sendIntent, "Compartir Playlist"))
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF06B6D4)),
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
                         Text("Enviar", color = Color.White, fontSize = 12.sp)
                     }
                 }

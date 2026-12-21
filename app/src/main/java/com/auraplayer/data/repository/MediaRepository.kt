@@ -41,6 +41,7 @@ class MediaRepository(private val context: Context) {
 
         val sortOrder = "${MediaStore.Audio.Media.DATE_ADDED} DESC"
         val vaultManager = VaultManager(context)
+        val localMusicRepository = LocalMusicRepository(context)
 
         val parseCursor: (android.database.Cursor) -> Unit = { cursor ->
             val idCol = cursor.getColumnIndex(MediaStore.Audio.Media._ID)
@@ -157,9 +158,11 @@ class MediaRepository(private val context: Context) {
                 // 1. Verificar carátula local persistente guardada previamente en disco
                 val localCoverUri = coverArtManager.getLocalCoverUri(id, finalArtist, finalTitle, data)
                     ?: coverArtManager.getLocalCoverUri(id, rawArtist, rawTitle, data)
-                    ?: mediaStoreArtUri
 
+                // 2. Carátula de MediaStore o, si falta, arte embebido en el archivo.
                 val finalArtworkUri = localCoverUri
+                    ?: mediaStoreArtUri
+                    ?: localMusicRepository.extractEmbeddedArtUri(id, contentUri.toString())
 
                 val folderName = try {
                     if (data.isNotBlank()) File(data).parentFile?.name ?: "Música" else "Música"
@@ -179,7 +182,14 @@ class MediaRepository(private val context: Context) {
                     folderName = folderName,
                     path = data,
                     size = size,
-                    dateAdded = dateAdded
+                    dateAdded = dateAdded,
+                    source = LocalMusicMapper.SOURCE_LABEL,
+                    realSourceName = LocalMusicMapper.REAL_SOURCE,
+                    bitrateKbps = LocalMusicMapper.estimatedBitrateKbps(size, duration),
+                    audioFormat = LocalMusicMapper.extensionOf(data),
+                    isPreview = false,
+                    isDownloadable = true,
+                    streamUrl = contentUri.toString()
                 )
 
                 audioList.add(mediaModel)
@@ -205,6 +215,20 @@ class MediaRepository(private val context: Context) {
             } catch (e: Exception) {
                 AppLog.e(TAG, "Fallo en la consulta de audio sin filtro (fallback)", e)
             }
+        }
+
+        // 3. Pistas locales añadidas vía SAF (persistidas en preferencias).
+        try {
+            localMusicRepository.loadSafTracks().forEach { info ->
+                val uri = Uri.parse(info.uriString)
+                val artUri = info.artworkUriString?.let { Uri.parse(it) }
+                val model = LocalMusicMapper.toMediaModel(info, uri, artUri)
+                if (audioList.none { it.path == model.path || it.id == model.id }) {
+                    audioList.add(model)
+                }
+            }
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudieron cargar las pistas locales SAF (${e.javaClass.simpleName})")
         }
 
         audioList.distinctBy { it.path }

@@ -22,7 +22,9 @@ data class SyncTrackMeta(
     val title: String = "",
     val artist: String = "",
     val album: String = "",
-    val durationMs: Long = 0L
+    val durationMs: Long = 0L,
+    /** Fuente de la pista ("" si desconocida). Las pistas locales se marcan "local". */
+    val source: String = ""
 )
 
 data class SyncPlaylist(
@@ -100,6 +102,7 @@ object CloudSyncJson {
                                 put("artist", t.artist)
                                 put("album", t.album)
                                 put("durationMs", t.durationMs)
+                                if (t.source.isNotBlank()) put("source", t.source)
                             })
                         }
                     })
@@ -171,7 +174,8 @@ object CloudSyncJson {
                                             title = t.optString("title", ""),
                                             artist = t.optString("artist", ""),
                                             album = t.optString("album", ""),
-                                            durationMs = t.optLong("durationMs", 0L)
+                                            durationMs = t.optLong("durationMs", 0L),
+                                            source = t.optString("source", "")
                                         )
                                     )
                                 }
