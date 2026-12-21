@@ -52,12 +52,24 @@ Pasos para corregirlo (con la cuenta propietaria del proyecto):
 - El creador puede listar todos los `users/{uid}` y alternar únicamente los campos
   `disabled`, `disabledAt` y `disabledBy` (reglas en `firestore.rules`).
 - Cuando una cuenta está inhabilitada:
-  - La app lee `disabled == true` al iniciar sesión/volver a primer plano, cierra su
-    sesión y muestra "Cuenta inhabilitada".
+  - La app lee `disabled == true` al iniciar sesión, al arrancar y al volver a primer
+    plano, y sustituye toda la interfaz por una pantalla de bloqueo no descartable
+    ("Cuenta inhabilitada"): no se puede omitir, entrar como invitado ni seguir usando
+    la app en ese dispositivo.
+  - El bloqueo se guarda localmente en el dispositivo (`AccountLockStore`), por lo que
+    sobrevive reinicios y falta de conexión. Al bloquear se pausa la reproducción.
+  - Se conserva la sesión de Firebase Auth solo para poder comprobar en Firestore si
+    el creador volvió a habilitar la cuenta. El botón "Comprobar de nuevo" (o volver a
+    abrir la app) consulta `users/{uid}` y libera la app automáticamente cuando
+    `disabled` deja de ser `true`.
   - Las reglas bloquean sus escrituras en `users/{uid}` y en las subcolecciones
     `favorites`, `playlists` e `history`.
   - `CloudSyncWorker` no reintenta la sincronización.
-- El bloqueo es a nivel de la app + Firestore. Bloquear el inicio de sesión en
-  Firebase Authentication (`disabled: true` en Auth) requiere Admin SDK (por ejemplo
-  una Cloud Function con `admin.auth().updateUser(uid, { disabled })`), que no se
-  incluye porque necesita el plan Blaze y credenciales de administrador.
+- La cuenta del Creador Oficial nunca se bloquea.
+- El bloqueo es a nivel de la app + Firestore en el dispositivo. Si el usuario borra
+  los datos de la app o la reinstala, podría volver a abrir la app como invitado o con
+  otra cuenta; su cuenta inhabilitada seguirá sin poder sincronizar. Para bloquear
+  también el inicio de sesión de esa cuenta en Firebase Authentication
+  (`disabled: true` en Auth) hace falta Admin SDK (por ejemplo una Cloud Function con
+  `admin.auth().updateUser(uid, { disabled })`), que no se incluye porque necesita el
+  plan Blaze y credenciales de administrador.

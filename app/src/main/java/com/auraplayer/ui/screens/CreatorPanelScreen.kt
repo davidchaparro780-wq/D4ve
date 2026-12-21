@@ -302,7 +302,7 @@ fun CreatorPanelScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Usuarios", color = Color(0xFFE8E0CF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Text(
-                            "Cuentas registradas. Inhabilitar cierra su sesión y bloquea la sincronización.",
+                            "Cuentas registradas. Inhabilitar bloquea el acceso a la app en su dispositivo y la sincronización.",
                             color = Color(0xFF94A3B8),
                             fontSize = 10.sp
                         )
@@ -529,7 +529,7 @@ fun CreatorPanelScreen(
             text = {
                 Text(
                     "¿Inhabilitar a ${target.displayName.ifBlank { target.email }}? " +
-                        "Su sesión se cerrará y no podrá sincronizar hasta que lo vuelvas a habilitar."
+                        "La app quedará bloqueada en su dispositivo y no podrá sincronizar hasta que lo vuelvas a habilitar."
                 )
             },
             confirmButton = {

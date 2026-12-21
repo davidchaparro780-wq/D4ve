@@ -1,5 +1,7 @@
 package com.auraplayer.data.repository
 
+import android.content.Context
+import android.content.SharedPreferences
 import com.auraplayer.util.AppLog
 import com.google.android.gms.tasks.Task
 import com.google.firebase.Timestamp
@@ -42,6 +44,47 @@ enum class AccountGateResult {
     ALLOWED,
     DISABLED,
     UNAVAILABLE
+}
+
+/** Cuenta inhabilitada que mantiene bloqueada la app en este dispositivo. */
+data class LockedAccount(
+    val uid: String,
+    val email: String
+)
+
+/**
+ * Guarda en el dispositivo el bloqueo de una cuenta inhabilitada por el Creador Oficial.
+ *
+ * El bloqueo sobrevive reinicios y falta de conexión. Solo se borra cuando Firestore
+ * confirma que la cuenta volvió a ser habilitada (o si la sesión es del Creador Oficial).
+ */
+class AccountLockStore(context: Context) {
+    private val prefs: SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun lockedAccount(): LockedAccount? {
+        val uid = prefs.getString(KEY_UID, null)?.takeIf { it.isNotBlank() } ?: return null
+        val email = prefs.getString(KEY_EMAIL, null).orEmpty()
+        return LockedAccount(uid = uid, email = email)
+    }
+
+    fun lock(uid: String, email: String) {
+        if (uid.isBlank()) return
+        prefs.edit()
+            .putString(KEY_UID, uid)
+            .putString(KEY_EMAIL, email)
+            .apply()
+    }
+
+    fun clear() {
+        prefs.edit().remove(KEY_UID).remove(KEY_EMAIL).apply()
+    }
+
+    private companion object {
+        const val PREFS_NAME = "dave_account_lock"
+        const val KEY_UID = "locked_uid"
+        const val KEY_EMAIL = "locked_email"
+    }
 }
 
 interface AccountDirectoryRemote {

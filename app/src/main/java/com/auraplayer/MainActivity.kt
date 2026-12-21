@@ -573,8 +573,16 @@ fun AuraApp(
     var showHeadphonesDialog by remember { mutableStateOf(false) }
     val userManager = remember { com.auraplayer.data.repository.UserManager(context) }
     val accountDirectory = remember { com.auraplayer.data.repository.AccountDirectoryRepository() }
+    val accountLockStore = remember {
+        com.auraplayer.data.repository.AccountLockStore(context.applicationContext)
+    }
     var accountCheckTick by remember { mutableIntStateOf(0) }
-    var blockedAccountMessage by remember { mutableStateOf<String?>(null) }
+    var lockedAccount by remember {
+        mutableStateOf<com.auraplayer.data.repository.LockedAccount?>(accountLockStore.lockedAccount())
+    }
+    var accountGateInFlight by remember { mutableStateOf(false) }
+    var accountGateSettledUid by remember { mutableStateOf<String?>(null) }
+    var accountGateNotice by remember { mutableStateOf<String?>(null) }
     val sourceChainRevision by com.auraplayer.data.repository.SourceChainConfig.revision
         .collectAsStateWithLifecycle()
     LaunchedEffect(sourceChainRevision) {
@@ -813,6 +821,22 @@ fun AuraApp(
     }
 
     var activeVideo by remember { mutableStateOf<MediaModel?>(null) }
+    // Al bloquear la cuenta se detiene cualquier reproducción activa y se descartan
+    // contenidos compartidos pendientes para que no se reproduzcan al desbloquear.
+    LaunchedEffect(lockedAccount) {
+        if (lockedAccount != null) {
+            controller?.pause()
+            MainActivity.activeController?.pause()
+            context.stopService(
+                android.content.Intent(context, com.auraplayer.service.PlaybackService::class.java)
+            )
+            activeVideo = null
+            MainActivity.pendingSharedUri = null
+            MainActivity.pendingSharedTikTokUrl = null
+            MainActivity.pendingSharedInstagramUrl = null
+            MainActivity.pendingUpdateInfo = null
+        }
+    }
     var showVaultScreen by remember { mutableStateOf(false) }
     val vaultManager = remember { VaultManager(context) }
     val settingsManager = remember { SettingsManager.getInstance(context) }
@@ -861,33 +885,82 @@ fun AuraApp(
     var lastHistoryKey by remember { mutableStateOf<String?>(null) }
     var readyScope by remember { mutableStateOf<String?>(null) }
     val observedProfile = userManager.currentUser
-    // Registro en el directorio de usuarios (Firestore) y bloqueo si el creador inhabilitó la cuenta.
+    // Registro en el directorio de usuarios (Firestore) y bloqueo persistente si el
+    // Creador Oficial inhabilitó la cuenta. No se cierra la sesión: se conserva solo
+    // para poder comprobar en Firestore si la cuenta fue habilitada de nuevo.
     LaunchedEffect(
         observedProfile?.uid,
         observedProfile?.isGuest,
         observedProfile?.isEmailVerified,
         accountCheckTick
     ) {
-        val profile = observedProfile ?: return@LaunchedEffect
-        if (profile.isGuest || profile.uid.isBlank()) return@LaunchedEffect
-        val gate = withContext(Dispatchers.IO) {
-            accountDirectory.checkAndRegister(
-                com.auraplayer.data.repository.AccountProfile(
-                    uid = profile.uid,
-                    email = profile.email,
-                    displayName = profile.name,
-                    emailVerified = profile.isEmailVerified,
-                    isCreator = profile.isCreator
+        val profile = observedProfile
+        val activeLock = lockedAccount
+        if (profile == null || profile.isGuest || profile.uid.isBlank()) {
+            accountGateInFlight = false
+            if (activeLock != null) {
+                accountGateNotice = "Inicia sesión con la cuenta inhabilitada para comprobar si ya fue habilitada."
+            }
+            return@LaunchedEffect
+        }
+        if (profile.isCreator) {
+            if (activeLock != null) {
+                accountLockStore.clear()
+                lockedAccount = null
+            }
+            accountGateInFlight = false
+            accountGateNotice = null
+            accountGateSettledUid = profile.uid
+            return@LaunchedEffect
+        }
+        if (activeLock != null && activeLock.uid != profile.uid) {
+            accountGateInFlight = false
+            accountGateNotice = "La sesión actual no coincide con la cuenta inhabilitada. " +
+                "Vuelve a iniciar sesión con esa cuenta para comprobar su estado."
+            return@LaunchedEffect
+        }
+
+        accountGateInFlight = true
+        val gate = try {
+            withContext(Dispatchers.IO) {
+                accountDirectory.checkAndRegister(
+                    com.auraplayer.data.repository.AccountProfile(
+                        uid = profile.uid,
+                        email = profile.email,
+                        displayName = profile.name,
+                        emailVerified = profile.isEmailVerified,
+                        isCreator = profile.isCreator
+                    )
                 )
-            )
+            }
+        } finally {
+            accountGateInFlight = false
         }
-        if (gate == com.auraplayer.data.repository.AccountGateResult.DISABLED &&
-            userManager.currentUser?.uid == profile.uid
-        ) {
-            userManager.logout()
-            blockedAccountMessage = "Tu cuenta fue inhabilitada por el Creador Oficial. " +
-                "Si crees que es un error, contacta con el creador."
+        if (userManager.currentUser?.uid != profile.uid) return@LaunchedEffect
+        when (gate) {
+            com.auraplayer.data.repository.AccountGateResult.DISABLED -> {
+                val wasLocked = lockedAccount?.uid == profile.uid
+                accountLockStore.lock(profile.uid, profile.email)
+                lockedAccount = com.auraplayer.data.repository.LockedAccount(profile.uid, profile.email)
+                accountGateNotice = if (wasLocked) "La cuenta sigue inhabilitada." else null
+                showAuthDialog = false
+                showProfileDialog = false
+                showCreatorPanel = false
+            }
+            com.auraplayer.data.repository.AccountGateResult.ALLOWED -> {
+                if (lockedAccount?.uid == profile.uid) {
+                    accountLockStore.clear()
+                    lockedAccount = null
+                }
+                accountGateNotice = null
+            }
+            com.auraplayer.data.repository.AccountGateResult.UNAVAILABLE -> {
+                if (lockedAccount?.uid == profile.uid) {
+                    accountGateNotice = "No se pudo comprobar el estado. Revisa tu conexión e inténtalo de nuevo."
+                }
+            }
         }
+        accountGateSettledUid = profile.uid
     }
     val currentScope = com.auraplayer.data.repository.LocalAccountDataVault.scopeKey(
         uid = observedProfile?.uid.orEmpty(),
@@ -916,7 +989,8 @@ fun AuraApp(
             cloudSyncRequest++
         }
     }
-    LaunchedEffect(cloudTick, cloudSyncRequest, readyScope, currentScope) {
+    LaunchedEffect(cloudTick, cloudSyncRequest, readyScope, currentScope, lockedAccount?.uid) {
+        if (lockedAccount != null) return@LaunchedEffect
         val profile = userManager.currentUser ?: return@LaunchedEffect
         // Invitado anónimo: nunca toca Firestore, todo queda local.
         if (profile.isGuest || profile.uid.isBlank()) return@LaunchedEffect
@@ -946,6 +1020,7 @@ fun AuraApp(
 
     // Historial por pista (fuente, playedAt, listenedMs) para Firestore y la partida Kira vs L.
     LaunchedEffect(currentMedia, isPlaying) {
+        if (lockedAccount != null) return@LaunchedEffect
         val media = currentMedia ?: return@LaunchedEffect
         if (!isPlaying) return@LaunchedEffect
         val trackId = media.rawTrackId.ifBlank {
@@ -1054,6 +1129,40 @@ fun AuraApp(
         onDispose {
             componentActivity?.lifecycle?.removeObserver(observer)
         }
+    }
+
+    // Cuenta inhabilitada: pantalla de bloqueo no descartable que sustituye toda la
+    // interfaz. Solo se libera cuando Firestore confirma que fue habilitada de nuevo.
+    val activeLock = lockedAccount
+    if (activeLock != null) {
+        com.auraplayer.ui.components.AccountLockedScreen(
+            accountEmail = activeLock.email.ifBlank { userManager.currentUser?.email.orEmpty() },
+            checking = accountGateInFlight,
+            notice = accountGateNotice,
+            onRetry = {
+                if (!accountGateInFlight) {
+                    accountGateNotice = null
+                    accountGateInFlight = true
+                    accountCheckTick++
+                }
+            }
+        )
+        return
+    }
+
+    // Primera comprobación de la sesión: evita mostrar la app antes de saber si la
+    // cuenta fue inhabilitada. Si el diálogo de autenticación está abierto se respeta
+    // su flujo (verificación de correo) y el bloqueo se aplica en cuanto se cierra.
+    val activeProfile = observedProfile
+    val verifyingAccount = activeProfile != null &&
+        !activeProfile.isGuest &&
+        !activeProfile.isCreator &&
+        activeProfile.uid.isNotBlank() &&
+        !showAuthDialog &&
+        accountGateSettledUid != activeProfile.uid
+    if (verifyingAccount) {
+        com.auraplayer.ui.components.AccountVerifyingScreen()
+        return
     }
 
     // Play audio/video files shared or opened from other apps
@@ -2193,20 +2302,6 @@ fun AuraApp(
             userManager = userManager,
             onSuccess = { showAuthDialog = false },
             onDismiss = { showAuthDialog = false }
-        )
-    }
-
-    // Aviso de cuenta inhabilitada por el Creador Oficial
-    blockedAccountMessage?.let { message ->
-        AlertDialog(
-            onDismissRequest = { blockedAccountMessage = null },
-            title = { Text("Cuenta inhabilitada") },
-            text = { Text(message) },
-            confirmButton = {
-                TextButton(onClick = { blockedAccountMessage = null }) {
-                    Text("Entendido")
-                }
-            }
         )
     }
 
