@@ -45,12 +45,12 @@
 
     <!-- Explorar -->
     <string name="discover_title">Explorar y Descargar</string>
-    <string name="discover_subtitle">Top TikTok, Pop y MP3 HD</string>
+    <string name="discover_subtitle">Tendencias · fuentes abiertas · descargas</string>
     <string name="discover_search_hint">Buscar canción, artista o pegar enlace...</string>
-    <string name="discover_social">📥 Redes</string>
-    <string name="discover_source_all">🌐 Todas (Completas)</string>
-    <string name="discover_source_youtube">🔴 YouTube (RYT)</string>
-    <string name="discover_source_jamendo">⚡ Jamendo (Full)</string>
+    <string name="discover_social">Redes</string>
+    <string name="discover_source_all">Todas</string>
+    <string name="discover_source_youtube">YouTube</string>
+    <string name="discover_source_jamendo">Jamendo</string>
 
     <!-- Permisos -->
     <string name="permission_required">Se requieren permisos para explorar tu biblioteca de música y videos.</string>

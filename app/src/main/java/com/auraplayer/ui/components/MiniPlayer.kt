@@ -1,6 +1,8 @@
 package com.auraplayer.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -43,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -52,6 +56,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -77,6 +83,7 @@ import com.auraplayer.ui.theme.notebookButtonScale
 import com.auraplayer.ui.theme.notebookHardShadow
 import com.auraplayer.ui.theme.notebookReveal
 import com.auraplayer.ui.theme.rememberReducedMotion
+import com.auraplayer.ui.screens.DiscoverHudLogic
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -102,14 +109,19 @@ fun MiniPlayer(
     val coroutineScope = rememberCoroutineScope()
     val dragOffsetX = remember { Animatable(0f) }
     var accumulatedDragY by remember { mutableFloatStateOf(0f) }
+    val reducedMotion = rememberReducedMotion()
 
     AnimatedVisibility(
         visible = currentMedia != null,
-        enter = slideInVertically(animationSpec = tween(150, easing = FastOutSlowInEasing)) { it },
-        exit = slideOutVertically(animationSpec = tween(130, easing = FastOutSlowInEasing)) { it },
+        enter = if (reducedMotion) EnterTransition.None
+        else slideInVertically(animationSpec = tween(150, easing = FastOutSlowInEasing)) { it },
+        exit = if (reducedMotion) ExitTransition.None
+        else slideOutVertically(animationSpec = tween(130, easing = FastOutSlowInEasing)) { it },
         modifier = modifier
     ) {
         if (currentMedia != null) {
+            var artworkFailed by remember(currentMedia.id, currentMedia.artworkUri) { mutableStateOf(false) }
+            val hasUsableArtwork = DiscoverHudLogic.miniArtworkHasUsableUri(currentMedia.artworkUri?.toString()) && !artworkFailed
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -177,10 +189,9 @@ fun MiniPlayer(
                     label = "miniPlayTint"
                 )
 
-                val miniReducedMotion = rememberReducedMotion()
                 val miniIconRot = remember { Animatable(0f) }
-                androidx.compose.runtime.LaunchedEffect(isPlaying, miniReducedMotion) {
-                    if (miniReducedMotion) miniIconRot.snapTo(0f)
+                androidx.compose.runtime.LaunchedEffect(isPlaying, reducedMotion) {
+                    if (reducedMotion) miniIconRot.snapTo(0f)
                     else {
                         miniIconRot.snapTo(-90f)
                         miniIconRot.animateTo(0f, tween(140, easing = FastOutSlowInEasing))
@@ -188,7 +199,7 @@ fun MiniPlayer(
                 }
                 val miniLinearProgress by androidx.compose.animation.core.animateFloatAsState(
                     targetValue = progress.coerceIn(0f, 1f),
-                    animationSpec = tween(durationMillis = if (miniReducedMotion) 0 else 120, easing = androidx.compose.animation.core.LinearEasing),
+                    animationSpec = tween(durationMillis = if (reducedMotion) 0 else 120, easing = androidx.compose.animation.core.LinearEasing),
                     label = "mini_progress_linear"
                 )
 
@@ -267,21 +278,17 @@ fun MiniPlayer(
                                     .background(CursedNotebookColors.Void),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (currentMedia.artworkUri != null) {
+                                if (hasUsableArtwork) {
                                     AsyncImage(
                                         model = currentMedia.artworkUri,
                                         contentDescription = "Artwork",
                                         contentScale = ContentScale.Crop,
                                         colorFilter = GrayscaleHighContrastFilter,
-                                        modifier = Modifier.size(44.dp)
+                                        onError = { artworkFailed = true },
+                                        modifier = Modifier.size(44.dp).clip(CursedCutShape)
                                     )
                                 } else {
-                                    Icon(
-                                        imageVector = Icons.Default.MusicNote,
-                                        contentDescription = null,
-                                        tint = CursedNotebookColors.Bone,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                    MiniPlayerArtworkPlaceholder(modifier = Modifier.size(44.dp))
                                 }
                             }
 
@@ -305,28 +312,34 @@ fun MiniPlayer(
                                         letterSpacing = 0.3.sp,
                                         color = CursedNotebookColors.Bone,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
                                     )
                                 }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Text(
-                                        text = currentMedia.artist,
+                                        text = currentMedia.artist.ifBlank { "Artista desconocido" },
                                         fontFamily = CursedCondensedFamily,
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         letterSpacing = 0.4.sp,
                                         color = CursedNotebookColors.Ash,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
                                     )
                                     if (currentMedia.folderName.isNotBlank()) {
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
                                             text = "[${currentMedia.folderName.uppercase()}]",
                                             fontFamily = CursedCondensedFamily,
-                                            fontSize = 9.5.sp,
+                                            fontSize = 9.sp,
                                             letterSpacing = 0.5.sp,
                                             color = CursedNotebookColors.Crimson,
-                                            maxLines = 1
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -427,5 +440,63 @@ fun MiniPlayer(
                 }
             }
         }
+    }
+}
+
+
+/**
+ * Placeholder HUD Death Note para el mini-reproductor cuando falta la carátula
+ * o falla su carga: ojo de Shinigami + alas de cuervo + nota musical.
+ */
+@Composable
+private fun MiniPlayerArtworkPlaceholder(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.background(CursedNotebookColors.Void),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val eye = Path().apply {
+                moveTo(w * 0.14f, h * 0.50f)
+                quadraticTo(w * 0.50f, h * 0.10f, w * 0.86f, h * 0.50f)
+                quadraticTo(w * 0.50f, h * 0.90f, w * 0.14f, h * 0.50f)
+                close()
+            }
+            drawPath(
+                path = eye,
+                color = CursedNotebookColors.Crimson.copy(alpha = 0.36f),
+                style = Stroke(width = 1.2.dp.toPx())
+            )
+            drawCircle(
+                color = CursedNotebookColors.Crimson.copy(alpha = 0.30f),
+                radius = w * 0.16f,
+                center = Offset(w * 0.50f, h * 0.50f),
+                style = Stroke(width = 1.dp.toPx())
+            )
+            drawCircle(
+                color = CursedNotebookColors.Bone.copy(alpha = 0.22f),
+                radius = w * 0.05f,
+                center = Offset(w * 0.50f, h * 0.50f)
+            )
+            drawLine(
+                color = CursedNotebookColors.Bone.copy(alpha = 0.20f),
+                start = Offset(w * 0.08f, h * 0.16f),
+                end = Offset(w * 0.26f, h * 0.08f),
+                strokeWidth = 1.dp.toPx()
+            )
+            drawLine(
+                color = CursedNotebookColors.Bone.copy(alpha = 0.20f),
+                start = Offset(w * 0.92f, h * 0.16f),
+                end = Offset(w * 0.74f, h * 0.08f),
+                strokeWidth = 1.dp.toPx()
+            )
+        }
+        Icon(
+            imageVector = Icons.Default.MusicNote,
+            contentDescription = null,
+            tint = CursedNotebookColors.Bone.copy(alpha = 0.88f),
+            modifier = Modifier.size(16.dp)
+        )
     }
 }
