@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -83,6 +84,151 @@ fun sha256FileHex(file: File): String? = try {
     digest.digest().joinToString("") { "%02x".format(it) }
 } catch (_: Exception) {
     null
+}
+
+private const val APK_SIG_BLOCK_MAGIC = "APK Sig Block 42"
+private const val APK_SIG_SCHEME_V2_ID = 0x7109871aL
+private const val APK_SIG_SCHEME_V3_ID = 0xf05368c0L
+private const val APK_SIG_SCHEME_V31_ID = 0x1b93ad61L
+private const val ZIP_EOCD_SIGNATURE = 0x06054b50L
+private const val ZIP_EOCD_MIN_SIZE = 22
+private const val ZIP_EOCD_MAX_SEARCH = 65_535 + ZIP_EOCD_MIN_SIZE
+
+private fun readU16LE(bytes: ByteArray, offset: Int): Int =
+    (bytes[offset].toInt() and 0xff) or ((bytes[offset + 1].toInt() and 0xff) shl 8)
+
+private fun readU32LE(bytes: ByteArray, offset: Int): Long =
+    (bytes[offset].toLong() and 0xff) or
+        ((bytes[offset + 1].toLong() and 0xff) shl 8) or
+        ((bytes[offset + 2].toLong() and 0xff) shl 16) or
+        ((bytes[offset + 3].toLong() and 0xff) shl 24)
+
+/** Lee un uint64 LE. Devuelve -1 si excede Long.MAX_VALUE. */
+private fun readU64LE(bytes: ByteArray, offset: Int): Long {
+    val low = readU32LE(bytes, offset)
+    val high = readU32LE(bytes, offset + 4)
+    if (high > 0x7fffffffL) return -1L
+    return (high shl 32) or low
+}
+
+/** Devuelve el SHA-256 del primer certificado X.509 del signedData de un firmante. */
+private fun firstCertificateDigest(bytes: ByteArray, dataStart: Int, dataEnd: Int): String? {
+    var pos = dataStart
+    if (pos + 4 > dataEnd) return null
+    val digestsLen = readU32LE(bytes, pos)
+    if (digestsLen < 0 || digestsLen > (dataEnd - pos - 4).toLong()) return null
+    pos += 4 + digestsLen.toInt()
+    if (pos + 4 > dataEnd) return null
+    val certsLen = readU32LE(bytes, pos)
+    if (certsLen < 4 || certsLen > (dataEnd - pos - 4).toLong()) return null
+    pos += 4
+    val certsEnd = pos + certsLen.toInt()
+    val certLen = readU32LE(bytes, pos)
+    if (certLen <= 0 || certLen > (certsEnd - pos - 4).toLong()) return null
+    val certStart = pos + 4
+    val certEnd = certStart + certLen.toInt()
+    return sha256BytesHex(bytes.copyOfRange(certStart, certEnd))
+}
+
+/**
+ * Extrae los SHA-256 de los certificados firmantes de un bloque APK Signature Scheme v2/v3.
+ * Se usa como respaldo cuando PackageManager.getPackageArchiveInfo no rellena signingInfo
+ * ni signatures para el APK en almacenamiento externo (ocurre en algunos dispositivos).
+ */
+private fun parseSignerDigestsFromSchemeBlock(
+    bytes: ByteArray,
+    blockStart: Int,
+    blockLength: Int
+): Set<String> {
+    val blockEnd = blockStart + blockLength
+    if (blockStart < 0 || blockLength < 4 || blockEnd > bytes.size) return emptySet()
+    val signersLen = readU32LE(bytes, blockStart)
+    if (signersLen < 0 || signersLen > (blockEnd - blockStart - 4).toLong()) return emptySet()
+    val signersEnd = blockStart + 4 + signersLen.toInt()
+    val digests = mutableSetOf<String>()
+    var pos = blockStart + 4
+    while (pos + 4 <= signersEnd) {
+        val signerLen = readU32LE(bytes, pos)
+        pos += 4
+        if (signerLen < 4 || signerLen > (signersEnd - pos).toLong()) break
+        val signerEnd = pos + signerLen.toInt()
+        val signedDataLen = readU32LE(bytes, pos)
+        val signedDataStart = pos + 4
+        if (signedDataLen > 0 && signedDataLen <= (signerEnd - signedDataStart).toLong()) {
+            firstCertificateDigest(bytes, signedDataStart, signedDataStart + signedDataLen.toInt())
+                ?.let { digests += it }
+        }
+        pos = signerEnd
+    }
+    return digests
+}
+
+/** SHA-256 de los certificados firmantes leídos directamente del APK Signing Block. */
+internal fun extractApkSignerCertDigests(apkFile: File): Set<String> = try {
+    RandomAccessFile(apkFile, "r").use { raf ->
+        val fileLength = raf.length()
+        if (fileLength < 32L) emptySet() else {
+            val searchLen = minOf(fileLength, ZIP_EOCD_MAX_SEARCH.toLong()).toInt()
+            val tail = ByteArray(searchLen)
+            raf.seek(fileLength - searchLen)
+            raf.readFully(tail)
+            var eocd = -1
+            var i = searchLen - ZIP_EOCD_MIN_SIZE
+            while (i >= 0) {
+                if (readU32LE(tail, i) == ZIP_EOCD_SIGNATURE) {
+                    val commentLen = readU16LE(tail, i + 20)
+                    if (i + ZIP_EOCD_MIN_SIZE + commentLen == searchLen) {
+                        eocd = i
+                        break
+                    }
+                }
+                i--
+            }
+            if (eocd < 0) emptySet() else {
+                val cdOffset = readU32LE(tail, eocd + 16)
+                if (cdOffset < 32L || cdOffset > fileLength) emptySet() else {
+                    val footer = ByteArray(24)
+                    raf.seek(cdOffset - 24)
+                    raf.readFully(footer)
+                    val magic = String(footer, 8, 16, Charsets.US_ASCII)
+                    val footerSize = readU64LE(footer, 0)
+                    if (magic != APK_SIG_BLOCK_MAGIC || footerSize < 24L || footerSize > cdOffset - 8L) {
+                        emptySet()
+                    } else {
+                        val totalSize = footerSize + 8L
+                        val blockStart = cdOffset - totalSize
+                        val header = ByteArray(8)
+                        raf.seek(blockStart)
+                        raf.readFully(header)
+                        if (readU64LE(header, 0) != footerSize) emptySet() else {
+                            val pairsLen = (totalSize - 32L).toInt()
+                            if (pairsLen < 12 || pairsLen > 64 * 1024 * 1024) emptySet() else {
+                                val pairs = ByteArray(pairsLen)
+                                raf.seek(blockStart + 8)
+                                raf.readFully(pairs)
+                                var pos = 0
+                                val digests = mutableSetOf<String>()
+                                while (pos + 12 <= pairs.size) {
+                                    val pairSize = readU64LE(pairs, pos)
+                                    if (pairSize < 4L || pairSize > (pairs.size - pos - 8).toLong()) break
+                                    val id = readU32LE(pairs, pos + 8)
+                                    val valueStart = pos + 12
+                                    val valueLen = (pairSize - 4L).toInt()
+                                    if (id == APK_SIG_SCHEME_V2_ID || id == APK_SIG_SCHEME_V3_ID || id == APK_SIG_SCHEME_V31_ID) {
+                                        digests += parseSignerDigestsFromSchemeBlock(pairs, valueStart, valueLen)
+                                    }
+                                    pos = valueStart + valueLen
+                                }
+                                digests
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+} catch (_: Exception) {
+    emptySet()
 }
 
 /**
@@ -266,35 +412,54 @@ class UpdateManager(private val context: Context) {
         return File(downloadDir, "DaVE-update-${updateInfo.versionName}.apk")
     }
 
+    @Suppress("DEPRECATION")
     private fun archivePackageInfo(apkFile: File): PackageInfo? {
+        // Pedimos ambos flags: en algunos Android getPackageArchiveInfo solo rellena
+        // signatures (legacy) y deja signingInfo en null.
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            PackageManager.GET_SIGNING_CERTIFICATES
+            PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
         } else {
-            @Suppress("DEPRECATION")
             PackageManager.GET_SIGNATURES
         }
-        return context.packageManager.getPackageArchiveInfo(apkFile.absolutePath, flags)
+        return try {
+            context.packageManager.getPackageArchiveInfo(apkFile.absolutePath, flags)
+        } catch (e: Exception) {
+            AppLog.w(tag, "No se pudo leer el APK de actualización: ${e.message}", e)
+            null
+        }
     }
 
+    @Suppress("DEPRECATION")
     private fun signerDigests(info: PackageInfo?): Set<String> {
         if (info == null) return emptySet()
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val signers = info.signingInfo?.apkContentsSigners ?: return emptySet()
-                signers.mapNotNull { sig -> sig?.toByteArray()?.let { sha256BytesHex(it) } }.toSet()
-            } else {
-                @Suppress("DEPRECATION")
-                val sigs = info.signatures ?: return emptySet()
-                sigs.mapNotNull { sig -> sig?.toByteArray()?.let { sha256BytesHex(it) } }.toSet()
+                val signers = info.signingInfo?.apkContentsSigners
+                val digests = signers?.mapNotNull { sig ->
+                    sig?.toByteArray()?.let { sha256BytesHex(it) }
+                }?.toSet().orEmpty()
+                if (digests.isNotEmpty()) return digests
             }
+            // Respaldo legacy: también cubre APKs donde signingInfo viene null.
+            info.signatures?.mapNotNull { sig ->
+                sig?.toByteArray()?.let { sha256BytesHex(it) }
+            }?.toSet().orEmpty()
         } catch (_: Exception) {
             emptySet()
         }
     }
 
+    private fun apkSignerDigests(apkFile: File, info: PackageInfo?): Set<String> {
+        val fromPackageManager = signerDigests(info)
+        if (fromPackageManager.isNotEmpty()) return fromPackageManager
+        // Último respaldo: leer el APK Signing Block (v2/v3) directamente.
+        return extractApkSignerCertDigests(apkFile)
+    }
+
+    @Suppress("DEPRECATION")
     private fun installedPackageInfo(): PackageInfo? = try {
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            PackageManager.GET_SIGNING_CERTIFICATES
+            PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
         } else {
             @Suppress("DEPRECATION")
             PackageManager.GET_SIGNATURES
@@ -319,22 +484,43 @@ class UpdateManager(private val context: Context) {
             val expectedHash = normalizeSha256(expectedSha256)
             if (expectedHash != null) {
                 val actualHash = sha256FileHex(apkFile) ?: return false
-                if (!actualHash.equals(expectedHash, ignoreCase = true)) return false
+                if (!actualHash.equals(expectedHash, ignoreCase = true)) {
+                    AppLog.w(tag, "APK de actualización rechazado: SHA-256 no coincide")
+                    return false
+                }
             }
-            val pInfo = archivePackageInfo(apkFile) ?: return false
-            if (pInfo.packageName != context.packageName) return false
+            val pInfo = archivePackageInfo(apkFile)
+            if (pInfo == null) {
+                AppLog.w(tag, "APK de actualización rechazado: no se pudo leer el paquete")
+                return false
+            }
+            if (pInfo.packageName != context.packageName) {
+                AppLog.w(tag, "APK de actualización rechazado: paquete ${pInfo.packageName}")
+                return false
+            }
             val apkVerCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 pInfo.longVersionCode
             } else {
                 @Suppress("DEPRECATION")
                 pInfo.versionCode.toLong()
             }
-            if (expectedVersionCode > 0L && apkVerCode != expectedVersionCode) return false
-            if (apkVerCode <= currentVersionCode) return false
-            val apkSigners = signerDigests(pInfo)
+            if (expectedVersionCode > 0L && apkVerCode != expectedVersionCode) {
+                AppLog.w(tag, "APK de actualización rechazado: versión $apkVerCode != $expectedVersionCode")
+                return false
+            }
+            if (apkVerCode <= currentVersionCode) {
+                AppLog.w(tag, "APK de actualización rechazado: versión $apkVerCode no supera la instalada $currentVersionCode")
+                return false
+            }
+            val apkSigners = apkSignerDigests(apkFile, pInfo)
             val installedSigners = signerDigests(installedPackageInfo())
-            apkSigners.isNotEmpty() && installedSigners.isNotEmpty() && apkSigners == installedSigners
-        } catch (_: Exception) {
+            val signatureOk = apkSigners.isNotEmpty() && installedSigners.isNotEmpty() && apkSigners == installedSigners
+            if (!signatureOk) {
+                AppLog.w(tag, "APK de actualización rechazado: firma no coincide con DaVE instalada")
+            }
+            signatureOk
+        } catch (e: Exception) {
+            AppLog.w(tag, "APK de actualización rechazado: ${e.message}", e)
             false
         }
     }
