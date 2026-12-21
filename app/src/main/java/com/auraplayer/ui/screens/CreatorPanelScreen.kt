@@ -67,7 +67,10 @@ import com.auraplayer.data.repository.AccountListEvent
 import com.auraplayer.data.repository.AccountSortOrder
 import com.auraplayer.data.repository.AccountStatusFilter
 import com.auraplayer.data.repository.AccountSummary
+import com.auraplayer.data.repository.CreatorAuditAction
+import com.auraplayer.data.repository.CreatorAuditEntry
 import com.auraplayer.data.repository.SourceChainConfig
+import com.auraplayer.data.repository.auditTargetLabel
 import com.auraplayer.data.repository.deviceInfoLabel
 import com.auraplayer.data.repository.filterAndSortAccounts
 import com.auraplayer.data.repository.isAccountOnline
@@ -125,6 +128,24 @@ fun CreatorPanelScreen(
     var loadingMore by remember { mutableStateOf(false) }
     var loadedExtraPages by remember { mutableStateOf(false) }
     var nextCursor by remember { mutableStateOf<String?>(null) }
+    var auditEntries by remember { mutableStateOf<List<CreatorAuditEntry>>(emptyList()) }
+    var auditLoading by remember { mutableStateOf(true) }
+    var auditError by remember { mutableStateOf<String?>(null) }
+    var auditRefreshKey by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(auditRefreshKey) {
+        auditLoading = true
+        auditError = null
+        accountDirectory.listAudit(50)
+            .onSuccess { entries ->
+                auditEntries = entries
+                auditError = null
+            }
+            .onFailure { error ->
+                auditError = error.localizedMessage ?: "No se pudo cargar la auditoría"
+            }
+        auditLoading = false
+    }
 
     LaunchedEffect(accountsRefreshKey) {
         accountsLoading = true
@@ -176,6 +197,7 @@ fun CreatorPanelScreen(
                     }
                 }
                 accountsError = null
+                auditRefreshKey++
             }.onFailure {
                 accountsError = it.localizedMessage ?: "No se pudo actualizar el usuario"
             }
@@ -814,6 +836,70 @@ fun CreatorPanelScreen(
                 }
             }
 
+            // Auditoría del Creador: inhabilitaciones y habilitaciones recientes.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF111111))
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Auditoría del Creador", color = Color(0xFFE8E0CF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(
+                            "Inhabilitaciones y habilitaciones recientes (quién, a quién, cuándo y motivo).",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 10.sp
+                        )
+                    }
+                    IconButton(
+                        onClick = { auditRefreshKey++ },
+                        enabled = !auditLoading
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Actualizar auditoría",
+                            tint = Color(0xFF38BDF8)
+                        )
+                    }
+                }
+                if (auditLoading && auditEntries.isEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(
+                            color = Color(0xFF38BDF8),
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Cargando auditoría…", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                    }
+                }
+                auditError?.let { message ->
+                    Text(
+                        text = message,
+                        color = Color(0xFFFCA5A5),
+                        fontSize = 10.sp
+                    )
+                }
+                if (!auditLoading && auditError == null && auditEntries.isEmpty()) {
+                    Text(
+                        "Aún no hay acciones registradas.",
+                        color = Color(0xFF64748B),
+                        fontSize = 10.sp
+                    )
+                }
+                auditEntries.forEach { entry ->
+                    AuditEntryRow(entry)
+                }
+            }
+
             // Fuentes activas
             Column(
                 modifier = Modifier
@@ -954,6 +1040,75 @@ fun CreatorPanelScreen(
                     Text("Cancelar", color = Color(0xFF94A3B8))
                 }
             }
+        )
+    }
+}
+
+private fun auditTimestampLabel(ms: Long): String {
+    if (ms <= 0L) return "fecha desconocida"
+    return java.text.SimpleDateFormat("d MMM yyyy, HH:mm", java.util.Locale("es", "ES"))
+        .format(java.util.Date(ms))
+}
+
+@Composable
+private fun AuditEntryRow(entry: CreatorAuditEntry) {
+    val isDisable = entry.action == CreatorAuditAction.DISABLE
+    val accent = if (isDisable) Color(0xFFEF4444) else Color(0xFF22C55E)
+    val target = auditTargetLabel(entry)
+    val targetDetail = when {
+        entry.targetIsGuest -> "Invitado anónimo · ID ${entry.targetUid.take(8)}"
+        entry.targetEmail.isNotBlank() -> entry.targetEmail
+        else -> "ID ${entry.targetUid.take(8)}"
+    }
+    val actor = entry.byEmail.ifBlank { entry.byUid.take(12).ifBlank { "Creador" } }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFF0B1220))
+            .border(1.dp, accent.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "${entry.action.label} a $target",
+                color = Color(0xFFE8E0CF),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = auditTimestampLabel(entry.createdAt),
+                color = Color(0xFF94A3B8),
+                fontSize = 9.sp
+            )
+        }
+        Text(
+            text = targetDetail,
+            color = Color(0xFF94A3B8),
+            fontSize = 9.5.sp,
+            maxLines = 1
+        )
+        if (isDisable && entry.reason.isNotBlank()) {
+            Text(
+                text = "Motivo: ${entry.reason}",
+                color = Color(0xFFFCA5A5),
+                fontSize = 9.5.sp,
+                maxLines = 2
+            )
+        }
+        Text(
+            text = "Por: $actor",
+            color = accent,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1
         )
     }
 }

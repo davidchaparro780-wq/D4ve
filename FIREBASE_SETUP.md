@@ -31,6 +31,10 @@ Pasos para corregirlo (con la cuenta propietaria del proyecto):
 3. **Publicar las reglas de Firestore**
    - Opción consola: Firestore Database → **Reglas** → pegar el contenido de
      `firestore.rules` → **Publicar**.
+   - Las reglas v7.2.0 añaden `creator_audit` (auditoría del Creador) y la
+     eliminación de la propia cuenta por el dueño (`users/{uid}` y subcolecciones).
+     Sin publicarlas, el Panel del Creador no podrá cargar la auditoría y la app no
+     podrá borrar cuentas en Firestore.
    - Opción CLI (con `firebase-tools` instalado y sesión iniciada):
      ```bash
      firebase deploy --only firestore:rules
@@ -200,3 +204,88 @@ firebase deploy --only functions
 - La protección inmediata en el dispositivo sigue siendo Firestore + bloqueo local;
   la función es la capa adicional para que la cuenta no pueda iniciar sesión en otro
   teléfono tras reinstalar la app.
+
+## Firebase App Check (protección contra abuso)
+
+La app inicializa **Firebase App Check** al arrancar (`AppCheckInitializer` en
+`DaVEApplication`):
+
+- **Release**: proveedor **Play Integrity** (`firebase-appcheck-playintegrity`).
+- **Debug**: proveedor de depuración (`firebase-appcheck-debug`), solo en builds debug.
+  En release nunca se instala el proveedor de depuración.
+
+Pasos en Firebase Console (proyecto `daveplayer-51e85`) con la cuenta propietaria:
+
+1. **Configuración del proyecto → Aplicaciones → app Android `com.auraplayer`**:
+   añade la huella SHA-256 de la keystore de release
+   `110cd41e39fd3e3c66f225e8896a335c8945caacc021f14001bc21d4b5018634`
+   (y la SHA-1 ya registrada). Sin esta huella Play Integrity no puede emitir tokens.
+2. **App Check → Apps → `com.auraplayer` → Play Integrity**: elige
+   **Play Integrity** y guarda. Para builds debug, ejecuta la app debug y copia el
+   token que aparece en logcat (`AppCheck` / `DebugAppCheckProviderFactory`); si vas
+   a aplicar enforcement también en debug, regístralo en **App Check → Apps →
+   Administrar tokens de depuración**.
+3. **App Check → APIs**: primero deja **Cloud Firestore** e **Identity Toolkit
+   (Authentication)** en modo *Sin aplicar* / monitoriza las métricas unos días.
+   Cuando el tráfico legítimo tenga tokens válidos, cambia a **Aplicar** para
+   bloquear peticiones sin App Check.
+4. Prueba en el celular: inicia sesión y abre el Panel del Creador; si App Check
+   está mal configurado, Firestore/Auth responderán con error de permisos.
+
+No guardes secretos en el APK: App Check usa atestación del dispositivo y no
+requiere claves en el cliente.
+
+## Eliminar cuenta desde la app (Google Play)
+
+En **Perfil → Eliminar cuenta** cualquier usuario (registrado o invitado) puede
+borrar definitivamente su cuenta:
+
+- **Registrados**: deben confirmar su contraseña actual; la app reautentica con
+  Firebase Auth (`reauthenticate`) antes de borrar.
+- **Invitados**: no tienen contraseña; se borra su usuario anónimo de Auth y sus
+  datos locales.
+- La eliminación borra en orden: perfil y subcolecciones `favorites`, `playlists`,
+  `history` en Firestore (`users/{uid}`), luego el usuario en Firebase
+  Authentication (`delete()`), y finalmente limpia metadatos locales y el snapshot
+  del ámbito en `LocalAccountDataVault`. El Creador Oficial no puede eliminar su
+  cuenta desde la app.
+- Requiere publicar las reglas de `firestore.rules` v7.2.0: el dueño tiene
+  `allow delete` sobre `users/{uid}` y sus subcolecciones (aunque estuviera
+  inhabilitado). Si las reglas antiguas siguen publicadas, la app muestra
+  «Firestore rechazó la operación. Publica las reglas actualizadas de
+  firestore.rules.» y no borra la cuenta de Auth.
+- **Requisito de Google Play**: además de la eliminación dentro de la app, debes
+  ofrecer una vía web para solicitar la eliminación sin instalar la app. Puedes usar
+  un enlace `mailto:` en la ficha de Play, por ejemplo
+  `mailto:davidchaparro780@gmail.com?subject=Eliminar%20cuenta%20DaVE` indicando que
+  se borrarán perfil, datos sincronizados y cuenta de Auth en un plazo razonable.
+
+## Auditoría del Creador
+
+Cada vez que el Creador inhabilita o habilita una cuenta desde el panel, la app
+registra una entrada inmutable en la colección `creator_audit/{id}`:
+
+```json
+{
+  "targetUid": "uid-del-usuario",
+  "targetEmail": "usuario@example.com",
+  "targetName": "Nombre",
+  "targetIsGuest": false,
+  "action": "disable",            // o "enable"
+  "reason": "Incumplimiento de normas",
+  "byUid": "uid-del-creador",
+  "byEmail": "correo-del-creador",
+  "createdAt": "<serverTimestamp>"
+}
+```
+
+- Las reglas solo permiten **leer** y **crear** al Creador verificado, validan que
+  `byUid`/`byEmail` coincidan con el token, que `targetUid` no sea el propio Creador,
+  que `action` sea `disable` o `enable`, que inhabilitar tenga motivo de 3 a 200
+  caracteres y que `createdAt` sea la hora del servidor. Nadie puede modificar ni
+  borrar entradas desde el cliente.
+- El **Panel del Creador** muestra la tarjeta **Auditoría del Creador** con las
+  últimas 50 acciones (quién, a quién, cuándo y motivo) y un botón para refrescar.
+- La escritura de la auditoría es *best-effort*: si las reglas aún no incluyen
+  `creator_audit`, la inhabilitación se guarda igualmente y el panel muestra el error
+  de la auditoría hasta publicar `firestore.rules`.

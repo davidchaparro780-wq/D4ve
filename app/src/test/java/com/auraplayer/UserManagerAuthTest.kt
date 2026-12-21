@@ -1,5 +1,6 @@
 package com.auraplayer
 
+import com.auraplayer.data.repository.AccountDeletionGateway
 import com.auraplayer.data.repository.AuthGateway
 import com.auraplayer.data.repository.AuthUser
 import com.auraplayer.data.repository.UserManager
@@ -119,6 +120,23 @@ private class FakeAuthGateway : AuthGateway {
         return true
     }
 
+    var reauthCalls = 0
+    var deleteCalls = 0
+    var deleteShouldFail = false
+
+    override suspend fun reauthenticateWithPassword(password: String): Boolean {
+        reauthCalls++
+        if (password != "secret123") throw IllegalStateException("Correo o contraseña incorrectos")
+        return true
+    }
+
+    override suspend fun deleteCurrentUser(): Boolean {
+        deleteCalls++
+        if (deleteShouldFail) throw IllegalStateException("ERROR_NETWORK_REQUEST_FAILED")
+        publish(null)
+        return true
+    }
+
     /** Simula un proveedor comprometido que inyecta un displayName de creador en la sesión activa. */
     fun spoofActiveDisplayName(spoofName: String) {
         val current = active ?: return
@@ -133,6 +151,16 @@ private class FakeAuthGateway : AuthGateway {
         val updated = current.copy(isEmailVerified = true)
         active = updated
         accounts[normalize(current.email ?: "")]?.user = updated
+    }
+}
+
+private class FakeAccountDeletion : AccountDeletionGateway {
+    var deletedUid: String? = null
+    var failure: Exception? = null
+
+    override suspend fun deleteAccountData(uid: String) {
+        failure?.let { throw it }
+        deletedUid = uid
     }
 }
 
@@ -325,5 +353,106 @@ class UserManagerAuthTest {
         manager.logout()
         val loggedOut = manager.applyEmailVerificationCode("good-code").getOrThrow()
         assertNull(loggedOut)
+    }
+
+    @Test
+    fun deleteAccountRequiresPasswordReauthenticatesAndCleansEverything() = runBlocking {
+        val auth = FakeAuthGateway()
+        val deletion = FakeAccountDeletion()
+        val store = InMemoryUserStore()
+        val manager = UserManager(store = store, auth = auth, accountDeletion = deletion)
+        manager.register("Fan", "fan@example.com", "secret123").getOrThrow()
+        val uid = manager.currentUser!!.uid
+
+        val noPassword = manager.deleteAccount()
+        assertTrue(noPassword.isFailure)
+        assertNull(deletion.deletedUid)
+        assertEquals(0, auth.deleteCalls)
+        assertNotNull(manager.currentUser)
+
+        val wrongPassword = manager.deleteAccount("incorrecta")
+        assertTrue(wrongPassword.isFailure)
+        assertTrue(wrongPassword.exceptionOrNull()?.message.orEmpty().contains("incorrectos", ignoreCase = true))
+        assertNull(deletion.deletedUid)
+        assertEquals(0, auth.deleteCalls)
+        assertNotNull(manager.currentUser)
+
+        val ok = manager.deleteAccount("secret123")
+        assertTrue(ok.isSuccess)
+        assertEquals(uid, deletion.deletedUid)
+        assertEquals(1, auth.deleteCalls)
+        assertNull(manager.currentUser)
+        assertFalse(manager.isLoggedIn)
+        assertNull(store.getString("since_$uid"))
+        assertNull(store.getString("emoji_$uid"))
+    }
+
+    @Test
+    fun deleteGuestAccountNeedsNoPasswordAndRemovesCloudData() = runBlocking {
+        val auth = FakeAuthGateway()
+        val deletion = FakeAccountDeletion()
+        val manager = UserManager(store = InMemoryUserStore(), auth = auth, accountDeletion = deletion)
+        val guest = manager.guestLogin().getOrThrow()
+
+        val result = manager.deleteAccount()
+
+        assertTrue(result.isSuccess)
+        assertEquals(guest.uid, deletion.deletedUid)
+        assertEquals(0, auth.reauthCalls)
+        assertEquals(1, auth.deleteCalls)
+        assertNull(manager.currentUser)
+    }
+
+    @Test
+    fun creatorAccountCannotBeDeletedFromTheApp() = runBlocking {
+        val auth = FakeAuthGateway()
+        val deletion = FakeAccountDeletion()
+        val manager = UserManager(store = InMemoryUserStore(), auth = auth, accountDeletion = deletion)
+        manager.register("Creador Oficial", CreatorConfig.CREATOR_EMAIL, "secret123").getOrThrow()
+        auth.markActiveEmailVerified()
+        manager.refreshUser().getOrThrow()
+        assertTrue(manager.currentUser!!.isCreator)
+
+        val result = manager.deleteAccount("secret123")
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("Creador", ignoreCase = true))
+        assertNull(deletion.deletedUid)
+        assertEquals(0, auth.reauthCalls)
+        assertEquals(0, auth.deleteCalls)
+        assertNotNull(manager.currentUser)
+    }
+
+    @Test
+    fun deleteAccountStopsBeforeAuthWhenCloudDeletionFails() = runBlocking {
+        val auth = FakeAuthGateway()
+        val deletion = FakeAccountDeletion().apply {
+            failure = IllegalStateException("Firestore rechazó la operación. Publica las reglas actualizadas de firestore.rules.")
+        }
+        val manager = UserManager(store = InMemoryUserStore(), auth = auth, accountDeletion = deletion)
+        manager.register("Fan", "fan@example.com", "secret123").getOrThrow()
+
+        val result = manager.deleteAccount("secret123")
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("reglas", ignoreCase = true))
+        assertEquals(0, auth.deleteCalls)
+        assertNotNull(manager.currentUser)
+    }
+
+    @Test
+    fun deleteAccountReportsAuthFailureAfterCloudDataWasDeleted() = runBlocking {
+        val auth = FakeAuthGateway().apply { deleteShouldFail = true }
+        val deletion = FakeAccountDeletion()
+        val manager = UserManager(store = InMemoryUserStore(), auth = auth, accountDeletion = deletion)
+        manager.register("Fan", "fan@example.com", "secret123").getOrThrow()
+        val uid = manager.currentUser!!.uid
+
+        val result = manager.deleteAccount("secret123")
+
+        assertTrue(result.isFailure)
+        assertEquals(uid, deletion.deletedUid)
+        assertEquals(1, auth.deleteCalls)
+        assertNotNull(manager.currentUser)
     }
 }

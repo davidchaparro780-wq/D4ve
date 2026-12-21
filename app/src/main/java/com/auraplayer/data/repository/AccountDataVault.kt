@@ -56,4 +56,21 @@ class LocalAccountDataVault(
         localStore.applyMerged(targetSnapshot)
         true
     }
+
+    /**
+     * Borra el snapshot local de una cuenta eliminada y, si es el ámbito activo,
+     * limpia también los datos locales actuales. El siguiente inicio de sesión
+     * arranca sin datos de la cuenta borrada.
+     */
+    suspend fun deleteScope(scope: String) = CloudSyncGate.mutex.withLock {
+        val current = prefs.getString(KEY_ACTIVE_SCOPE, null)
+        val editor = prefs.edit().remove(snapshotKey(scope))
+        if (current == null || current == scope) {
+            localStore.applyMerged(CloudSyncMerge.emptySnapshotForAccount())
+            if (current == null) {
+                editor.putString(KEY_ACTIVE_SCOPE, scope)
+            }
+        }
+        editor.commit()
+    }
 }

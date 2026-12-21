@@ -10,8 +10,12 @@ import com.auraplayer.data.repository.AccountSortOrder
 import com.auraplayer.data.repository.AccountStatusEvent
 import com.auraplayer.data.repository.AccountStatusFilter
 import com.auraplayer.data.repository.AccountSummary
+import com.auraplayer.data.repository.CreatorAuditAction
+import com.auraplayer.data.repository.CreatorAuditEntry
+import com.auraplayer.data.repository.FirestoreAccountDeletionGateway
 import com.auraplayer.data.repository.FirestoreAccountDirectoryRemote
 import com.auraplayer.data.repository.LockedAccount
+import com.auraplayer.data.repository.auditTargetLabel
 import com.auraplayer.data.repository.deviceInfoLabel
 import com.auraplayer.data.repository.filterAndSortAccounts
 import com.auraplayer.data.repository.isAccountOnline
@@ -38,13 +42,17 @@ private class FakeAccountRemote(
     var failList: Exception? = null,
     var failSet: Exception? = null,
     var observedEvents: List<AccountListEvent> = emptyList(),
-    var touchError: Exception? = null
+    var touchError: Exception? = null,
+    var auditEntries: MutableList<CreatorAuditEntry> = mutableListOf(),
+    var failAudit: Exception? = null,
+    var deleteFailure: Exception? = null
 ) : AccountDirectoryRemote {
     var lastRegistered: AccountProfile? = null
     var lastDisabledCall: Triple<String, Boolean, String>? = null
     var lastDisabledReason: String? = null
     var touchUid: String? = null
     var lastTouchDevice: Triple<String, String, String>? = null
+    var deletedUid: String? = null
 
     override suspend fun registerAndCheck(profile: AccountProfile): AccountGateResult {
         lastRegistered = profile
@@ -95,6 +103,16 @@ private class FakeAccountRemote(
         touchError?.let { throw it }
         touchUid = uid
         lastTouchDevice = Triple(uid, deviceBrand, deviceModel)
+    }
+
+    override suspend fun listAudit(limit: Int): List<CreatorAuditEntry> {
+        failAudit?.let { throw it }
+        return auditEntries.take(limit)
+    }
+
+    override suspend fun deleteAccountData(uid: String) {
+        deleteFailure?.let { throw it }
+        deletedUid = uid
     }
 }
 
@@ -639,5 +657,89 @@ class AccountDirectoryTest {
         assertEquals(listOf("u3"), second.accounts.map { it.uid })
         assertFalse(second.hasMore)
         assertEquals("u3", second.nextCursor)
+    }
+
+    @Test
+    fun parseAuditReadsEntryAndIgnoresInvalidDocuments() {
+        val entry = FirestoreAccountDirectoryRemote.parseAudit(
+            "audit-1",
+            mapOf(
+                "targetUid" to "u1",
+                "targetEmail" to "u1@example.com",
+                "targetName" to "Usuario Uno",
+                "targetIsGuest" to false,
+                "action" to "disable",
+                "reason" to "  Spam masivo  ",
+                "byUid" to "creator-uid",
+                "byEmail" to "creator@example.com",
+                "createdAt" to 1_700_000_000_000L
+            )
+        )
+        assertNotNull(entry)
+        assertEquals("audit-1", entry!!.id)
+        assertEquals("u1", entry.targetUid)
+        assertEquals("Usuario Uno", entry.targetName)
+        assertEquals(CreatorAuditAction.DISABLE, entry.action)
+        assertEquals("Spam masivo", entry.reason)
+        assertEquals("creator-uid", entry.byUid)
+        assertEquals("creator@example.com", entry.byEmail)
+        assertEquals(1_700_000_000_000L, entry.createdAt)
+
+        val enable = FirestoreAccountDirectoryRemote.parseAudit(
+            "audit-2",
+            mapOf("targetUid" to "g1", "action" to "enable", "targetIsGuest" to true)
+        )
+        assertNotNull(enable)
+        assertEquals(CreatorAuditAction.ENABLE, enable!!.action)
+        assertTrue(enable.targetIsGuest)
+        assertEquals("Invitado anónimo", auditTargetLabel(enable))
+
+        assertNull(FirestoreAccountDirectoryRemote.parseAudit("x1", mapOf("action" to "disable")))
+        assertNull(FirestoreAccountDirectoryRemote.parseAudit("x2", mapOf("targetUid" to "u1", "action" to "otra")))
+        assertNull(FirestoreAccountDirectoryRemote.parseAudit("x3", null))
+    }
+
+    @Test
+    fun listAuditReturnsEntriesAndMapsErrorsToFriendlyMessage() = runTest {
+        val remote = FakeAccountRemote(
+            auditEntries = mutableListOf(
+                CreatorAuditEntry(
+                    id = "a1",
+                    targetUid = "u1",
+                    targetEmail = "u1@example.com",
+                    targetName = "Uno",
+                    targetIsGuest = false,
+                    action = CreatorAuditAction.DISABLE,
+                    reason = "Spam",
+                    byUid = "creator-uid",
+                    byEmail = "creator@example.com",
+                    createdAt = 200L
+                )
+            )
+        )
+        val repo = AccountDirectoryRepository(remote)
+
+        val entries = repo.listAudit().getOrThrow()
+        assertEquals(listOf("a1"), entries.map { it.id })
+        assertEquals("Uno", auditTargetLabel(entries.single()))
+
+        remote.failAudit = IllegalStateException("PERMISSION_DENIED: Missing or insufficient permissions.")
+        val failed = repo.listAudit()
+        assertTrue(failed.isFailure)
+        assertTrue(failed.exceptionOrNull()?.message.orEmpty().contains("reglas", ignoreCase = true))
+    }
+
+    @Test
+    fun deletionGatewayDelegatesAndMapsFirestoreErrors() = runTest {
+        val remote = FakeAccountRemote()
+        val gateway = FirestoreAccountDeletionGateway(remote)
+
+        gateway.deleteAccountData("u1")
+        assertEquals("u1", remote.deletedUid)
+
+        remote.deleteFailure = IllegalStateException("PERMISSION_DENIED: Missing or insufficient permissions.")
+        val failed = runCatching { gateway.deleteAccountData("u2") }
+        assertTrue(failed.isFailure)
+        assertTrue(failed.exceptionOrNull()?.message.orEmpty().contains("reglas", ignoreCase = true))
     }
 }

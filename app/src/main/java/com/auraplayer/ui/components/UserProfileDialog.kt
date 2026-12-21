@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
@@ -21,6 +22,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,6 +47,7 @@ fun UserProfileDialog(
     totalPlaysCount: Int = 0,
     onOpenCreatorPanel: (() -> Unit)? = null,
     onSyncNow: (suspend () -> com.auraplayer.data.repository.CloudSyncResult)? = null,
+    onDeleteAccount: (suspend (String) -> Result<Unit>)? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -53,6 +58,10 @@ fun UserProfileDialog(
     var verificationClockMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var syncLoading by remember { mutableStateOf(false) }
     var syncMessage by remember { mutableStateOf<String?>(null) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    var deletePassword by remember { mutableStateOf("") }
+    var deleteLoading by remember { mutableStateOf(false) }
+    var deleteError by remember { mutableStateOf<String?>(null) }
 
     val resendRemainingMs = if (!user.isGuest && !user.isEmailVerified) {
         userManager.verificationResendRemainingMs(verificationClockMs)
@@ -459,6 +468,71 @@ fun UserProfileDialog(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                // 3. Eliminar cuenta (obligatorio para Google Play y privacidad)
+                if (user.isCreator) {
+                    Text(
+                        text = "La cuenta del Creador Oficial está protegida y no puede eliminarse desde la app.",
+                        fontSize = 10.sp,
+                        color = Color(0xFF64748B),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFF151C33))
+                            .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                            .padding(12.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = null,
+                                    tint = Color(0xFFEF4444),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Eliminar cuenta",
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    fontSize = 12.sp
+                                )
+                            }
+                            Text(
+                                text = "Borra tu perfil, tus datos sincronizados en la nube y tu cuenta de Firebase. Esta acción es permanente.",
+                                fontSize = 10.sp,
+                                color = Color(0xFF94A3B8)
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    deletePassword = ""
+                                    deleteError = null
+                                    showDeleteDialog = true
+                                },
+                                enabled = !authActionLoading && !syncLoading,
+                                modifier = Modifier.fillMaxWidth().height(36.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFEF4444)),
+                                border = ButtonDefaults.outlinedButtonBorder(enabled = true).copy(
+                                    brush = Brush.horizontalGradient(listOf(Color(0xFFEF4444), Color(0xFFB91C1C)))
+                                )
+                            ) {
+                                Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (user.isGuest) "Eliminar cuenta de invitado" else "Eliminar mi cuenta",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -489,6 +563,140 @@ fun UserProfileDialog(
             }
         }
     )
+
+    if (showDeleteDialog) {
+        val canConfirmDelete = !deleteLoading && (user.isGuest || deletePassword.isNotBlank())
+        AlertDialog(
+            onDismissRequest = {
+                if (!deleteLoading) {
+                    showDeleteDialog = false
+                    deletePassword = ""
+                    deleteError = null
+                }
+            },
+            containerColor = Color(0xFF0C101D),
+            shape = RoundedCornerShape(24.dp),
+            title = {
+                Text(
+                    text = "Eliminar cuenta",
+                    color = Color(0xFFEF4444),
+                    fontWeight = FontWeight.ExtraBold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Esta acción es permanente y no se puede deshacer. Se borrarán tu perfil, favoritos, playlists, historial y ajustes guardados en la nube, y tu cuenta de Firebase Authentication.",
+                        color = Color(0xFFCBD5E1),
+                        fontSize = 12.sp
+                    )
+                    if (user.isGuest) {
+                        Text(
+                            text = "Como invitado, también se borrarán tus favoritos, listas y ajustes guardados en este dispositivo.",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 11.sp
+                        )
+                    } else {
+                        OutlinedTextField(
+                            value = deletePassword,
+                            onValueChange = { deletePassword = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            enabled = !deleteLoading,
+                            label = { Text("Contraseña actual", fontSize = 11.sp) },
+                            supportingText = {
+                                Text(
+                                    "Confirma tu contraseña para eliminar la cuenta.",
+                                    fontSize = 9.sp
+                                )
+                            },
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Password,
+                                imeAction = ImeAction.Done
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color(0xFFEF4444).copy(alpha = 0.75f),
+                                unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
+                                cursorColor = Color(0xFFEF4444),
+                                focusedLabelColor = Color(0xFFFCA5A5),
+                                unfocusedLabelColor = Color(0xFF94A3B8)
+                            )
+                        )
+                    }
+                    deleteError?.let { message ->
+                        Text(
+                            text = message,
+                            color = Color(0xFFFCA5A5),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (!canConfirmDelete) return@Button
+                        deleteLoading = true
+                        deleteError = null
+                        scope.launch {
+                            val action: suspend (String) -> Result<Unit> = onDeleteAccount
+                                ?: { pwd -> userManager.deleteAccount(pwd) }
+                            val result = action(deletePassword)
+                            deleteLoading = false
+                            result.onSuccess {
+                                showDeleteDialog = false
+                                deletePassword = ""
+                                Toast.makeText(
+                                    context,
+                                    "Cuenta eliminada correctamente",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                onDismiss()
+                            }.onFailure { error ->
+                                deleteError = error.localizedMessage
+                                    ?: "No se pudo eliminar la cuenta. Inténtalo de nuevo."
+                            }
+                        }
+                    },
+                    enabled = canConfirmDelete,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFDC2626),
+                        contentColor = Color.White
+                    )
+                ) {
+                    if (deleteLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(15.dp),
+                            strokeWidth = 2.dp,
+                            color = Color.White
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+                    Text(
+                        text = if (deleteLoading) "Eliminando…" else "Eliminar definitivamente",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteDialog = false
+                        deletePassword = ""
+                        deleteError = null
+                    },
+                    enabled = !deleteLoading
+                ) {
+                    Text("Cancelar", color = Color(0xFF94A3B8))
+                }
+            }
+        )
+    }
 }
 
 @Composable

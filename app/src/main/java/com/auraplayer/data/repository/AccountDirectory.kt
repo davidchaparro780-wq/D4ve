@@ -5,9 +5,11 @@ import android.content.SharedPreferences
 import com.auraplayer.util.AppLog
 import com.google.android.gms.tasks.Task
 import com.google.firebase.Timestamp
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import kotlinx.coroutines.CancellationException
@@ -141,6 +143,39 @@ internal fun filterAndSortAccounts(
             .thenBy { it.uid }
     }
     return filtered.sortedWith(comparator)
+}
+
+/** Acción administrativa registrada en la auditoría del Creador. */
+enum class CreatorAuditAction(val wire: String, val label: String) {
+    DISABLE("disable", "Inhabilitada"),
+    ENABLE("enable", "Habilitada");
+
+    companion object {
+        fun fromWire(value: String?): CreatorAuditAction? =
+            entries.firstOrNull { it.wire.equals(value?.trim(), ignoreCase = true) }
+    }
+}
+
+/** Entrada de auditoría de una inhabilitación/habilitación hecha por el Creador. */
+data class CreatorAuditEntry(
+    val id: String,
+    val targetUid: String,
+    val targetEmail: String,
+    val targetName: String,
+    val targetIsGuest: Boolean,
+    val action: CreatorAuditAction,
+    val reason: String,
+    val byUid: String,
+    val byEmail: String,
+    val createdAt: Long
+)
+
+/** Etiqueta legible del objetivo de una entrada de auditoría. */
+internal fun auditTargetLabel(entry: CreatorAuditEntry): String = when {
+    entry.targetName.isNotBlank() -> entry.targetName
+    entry.targetEmail.isNotBlank() -> entry.targetEmail
+    entry.targetIsGuest -> "Invitado anónimo"
+    else -> entry.targetUid.take(12)
 }
 
 enum class AccountGateResult {
@@ -289,6 +324,12 @@ interface AccountDirectoryRemote {
     suspend fun touchPresence(uid: String, deviceBrand: String, deviceModel: String) {
         touchPresence(uid)
     }
+    /** Historial de auditoría más reciente (solo el Creador puede leerlo por reglas). */
+    suspend fun listAudit(limit: Int = 50): List<CreatorAuditEntry> = emptyList()
+    /** Borra el documento del usuario y sus subcolecciones (lo invoca el propio dueño). */
+    suspend fun deleteAccountData(uid: String) {
+        throw IllegalStateException("Eliminación de cuenta no disponible")
+    }
 }
 
 class FirestoreAccountDirectoryRemote(
@@ -298,6 +339,10 @@ class FirestoreAccountDirectoryRemote(
     companion object {
         private const val TAG = "AccountDirectory"
         const val COLLECTION = "users"
+        const val AUDIT_COLLECTION = "creator_audit"
+        const val MAX_AUDIT_QUERY = 100
+        private val SYNC_SUBCOLLECTIONS = listOf("favorites", "playlists", "history")
+        private const val DELETE_BATCH_SIZE = 400
 
         /** Convierte el documento Firestore en un resumen; ignora documentos sin perfil. */
         internal fun parseSummary(uid: String, data: Map<String, Any?>?): AccountSummary? {
@@ -333,6 +378,26 @@ class FirestoreAccountDirectoryRemote(
             is Timestamp -> value.toDate().time
             is Number -> value.toLong()
             else -> 0L
+        }
+
+        /** Convierte un documento de `creator_audit` en una entrada; ignora documentos inválidos. */
+        internal fun parseAudit(id: String, data: Map<String, Any?>?): CreatorAuditEntry? {
+            if (data == null) return null
+            val targetUid = (data["targetUid"] as? String).orEmpty().trim()
+            val action = CreatorAuditAction.fromWire(data["action"] as? String) ?: return null
+            if (targetUid.isBlank()) return null
+            return CreatorAuditEntry(
+                id = id,
+                targetUid = targetUid,
+                targetEmail = (data["targetEmail"] as? String).orEmpty().trim(),
+                targetName = (data["targetName"] as? String).orEmpty().trim(),
+                targetIsGuest = data["targetIsGuest"] as? Boolean ?: false,
+                action = action,
+                reason = (data["reason"] as? String).orEmpty().trim(),
+                byUid = (data["byUid"] as? String).orEmpty().trim(),
+                byEmail = (data["byEmail"] as? String).orEmpty().trim(),
+                createdAt = toMillis(data["createdAt"])
+            )
         }
     }
 
@@ -524,6 +589,15 @@ class FirestoreAccountDirectoryRemote(
 
     override suspend fun setDisabledWithReason(uid: String, disabled: Boolean, byUid: String, reason: String) {
         try {
+            val docRef = document(uid)
+            val targetData = try {
+                docRef.get(Source.SERVER).awaitResult().data
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "No se pudo leer el perfil antes de auditar (${e.javaClass.simpleName})")
+                null
+            }
             val cleanReason = reason.trim().take(200)
             val data = mutableMapOf<String, Any>(
                 "disabled" to disabled,
@@ -536,7 +610,7 @@ class FirestoreAccountDirectoryRemote(
                 }
             )
             try {
-                document(uid).set(data, SetOptions.merge()).awaitResult()
+                docRef.set(data, SetOptions.merge()).awaitResult()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 val permissionDenied = e.message.orEmpty().let { message ->
@@ -551,14 +625,107 @@ class FirestoreAccountDirectoryRemote(
                     "disabledAt" to if (disabled) FieldValue.serverTimestamp() else FieldValue.delete(),
                     "disabledBy" to if (disabled) byUid else FieldValue.delete()
                 )
-                document(uid).set(legacyData, SetOptions.merge()).awaitResult()
+                docRef.set(legacyData, SetOptions.merge()).awaitResult()
                 AppLog.w(TAG, "Las reglas de Firestore aún no permiten disabledReason; publica firestore.rules para guardar el motivo")
+            }
+            // La auditoría es best-effort: si las reglas aún no incluyen creator_audit,
+            // la inhabilitación ya quedó guardada y no se rompe el flujo del panel.
+            try {
+                recordAudit(uid, targetData, disabled, byUid, cleanReason)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "No se pudo guardar la auditoría (${e.javaClass.simpleName}: ${e.message})")
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             AppLog.w(TAG, "No se pudo actualizar el estado del usuario (${e.javaClass.simpleName}: ${e.message})")
             throw e
+        }
+    }
+
+    private suspend fun recordAudit(
+        targetUid: String,
+        targetData: Map<String, Any?>?,
+        disabled: Boolean,
+        byUid: String,
+        reason: String
+    ) {
+        val actorEmail = runCatching { FirebaseAuth.getInstance().currentUser?.email.orEmpty() }
+            .getOrDefault("")
+            .trim()
+        val payload = mutableMapOf<String, Any>(
+            "targetUid" to targetUid,
+            "targetEmail" to (targetData?.get("email") as? String).orEmpty().trim().take(254),
+            "targetName" to (targetData?.get("displayName") as? String).orEmpty().trim().take(120),
+            "targetIsGuest" to (targetData?.get("isGuest") as? Boolean ?: false),
+            "action" to if (disabled) CreatorAuditAction.DISABLE.wire else CreatorAuditAction.ENABLE.wire,
+            "reason" to if (disabled) reason.trim().take(200).ifBlank { "Sin motivo especificado" } else "",
+            "byUid" to byUid,
+            "byEmail" to actorEmail,
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+        firestoreProvider().collection(AUDIT_COLLECTION).document().set(payload).awaitResult()
+    }
+
+    override suspend fun listAudit(limit: Int): List<CreatorAuditEntry> {
+        val safeLimit = limit.coerceIn(1, MAX_AUDIT_QUERY)
+        return try {
+            val snapshot = firestoreProvider().collection(AUDIT_COLLECTION)
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .limit(safeLimit.toLong())
+                .get(Source.SERVER)
+                .awaitResult()
+            snapshot.documents.mapNotNull { doc -> parseAudit(doc.id, doc.data) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo cargar la auditoría (${e.javaClass.simpleName}: ${e.message})")
+            throw e
+        }
+    }
+
+    override suspend fun deleteAccountData(uid: String) {
+        try {
+            val firestore = firestoreProvider()
+            val docRef = document(uid)
+            // Subcolecciones de sincronización (v2). Se borran en lotes de 400.
+            for (subcollection in SYNC_SUBCOLLECTIONS) {
+                while (true) {
+                    val snapshot = docRef.collection(subcollection)
+                        .limit(DELETE_BATCH_SIZE.toLong())
+                        .get(Source.SERVER)
+                        .awaitResult()
+                    if (snapshot.documents.isEmpty()) break
+                    val batch = firestore.batch()
+                    snapshot.documents.forEach { doc -> batch.delete(doc.reference) }
+                    batch.commit().awaitResult()
+                    if (snapshot.documents.size < DELETE_BATCH_SIZE) break
+                }
+            }
+            // El documento principal guarda perfil, ajustes y (legacy v1) arrays de datos.
+            docRef.delete().awaitResult()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudieron borrar los datos de la cuenta (${e.javaClass.simpleName}: ${e.message})")
+            throw e
+        }
+    }
+}
+
+/** Gateway de borrado en Firestore con mensajes de error legibles para la UI. */
+class FirestoreAccountDeletionGateway(
+    private val remote: AccountDirectoryRemote = FirestoreAccountDirectoryRemote()
+) : AccountDeletionGateway {
+    override suspend fun deleteAccountData(uid: String) {
+        try {
+            remote.deleteAccountData(uid)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw IllegalStateException(AccountDirectoryRepository.friendlyFirestoreError(e), e)
         }
     }
 }
@@ -668,6 +835,16 @@ class AccountDirectoryRepository(
         throw e
     } catch (e: Exception) {
         AppLog.w(TAG, "Página de usuarios no disponible (${e.javaClass.simpleName}: ${e.message})")
+        Result.failure(IllegalStateException(friendlyFirestoreError(e), e))
+    }
+
+    /** Carga las últimas entradas de la auditoría del Creador (inhabilitaciones/habilitaciones). */
+    suspend fun listAudit(limit: Int = 50): Result<List<CreatorAuditEntry>> = try {
+        Result.success(remote.listAudit(limit))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AppLog.w(TAG, "Auditoría no disponible (${e.javaClass.simpleName}: ${e.message})")
         Result.failure(IllegalStateException(friendlyFirestoreError(e), e))
     }
 

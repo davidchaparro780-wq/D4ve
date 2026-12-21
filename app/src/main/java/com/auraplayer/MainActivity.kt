@@ -2449,6 +2449,23 @@ fun AuraApp(
                     }
                 }
             },
+            onDeleteAccount = { password ->
+                val profile = userManager.currentUser
+                if (profile == null) {
+                    Result.failure(IllegalStateException("No hay sesión activa"))
+                } else {
+                    val deletedScope = com.auraplayer.data.repository.LocalAccountDataVault.scopeKey(
+                        profile.uid,
+                        profile.isGuest
+                    )
+                    val result = userManager.deleteAccount(password)
+                    if (result.isSuccess) {
+                        runCatching { accountVault.deleteScope(deletedScope) }
+                        lastSyncedUid = null
+                    }
+                    result
+                }
+            },
             onDismiss = { showProfileDialog = false }
         )
     }

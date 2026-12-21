@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// DaVE Player — Reglas de Firestore (v7.1.13)
+// DaVE Player — Reglas de Firestore (v7.2.0)
 // - Cada usuario autenticado (incluidos los invitados anónimos de Firebase Auth)
 //   lee/escribe su propio documento `users/{uid}` con su perfil, marca/modelo del
 //   teléfono (`deviceBrand`, `deviceModel`) y `isGuest`, además de sus subcolecciones
@@ -15,6 +15,11 @@ rules_version = '2';
 //   directorio y alternar únicamente `disabled` / `disabledAt` / `disabledBy` /
 //   `disabledReason`. Inhabilitar exige un motivo de 3 a 200 caracteres y nunca
 //   puede aplicarse a su propia cuenta.
+// - El dueño puede eliminar su propia cuenta (`users/{uid}` y subcolecciones) para
+//   cumplir con la eliminación de cuenta desde la app; el Creador también puede
+//   eliminar cuentas ajenas.
+// - Cada inhabilitación/habilitación del Creador se registra en `creator_audit/{id}`
+//   (solo el Creador puede leer y crear; nunca modificar ni borrar).
 // - Cualquier otra ruta queda denegada por defecto.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -120,18 +125,50 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if isCreator() && request.auth.uid != uid;
+      // El dueño puede eliminar su propia cuenta; el Creador puede eliminar cuentas ajenas.
+      allow delete: if isOwner(uid) || (isCreator() && request.auth.uid != uid);
 
-      // Subcolecciones de sincronización: solo el dueño activo.
+      // Subcolecciones de sincronización: solo el dueño activo. El dueño siempre
+      // puede borrarlas al eliminar su cuenta, incluso si estaba inhabilitado.
       match /favorites/{favoriteId} {
-        allow read, write: if isOwner(uid) && !isAccountDisabled(uid);
+        allow read, create, update: if isOwner(uid) && !isAccountDisabled(uid);
+        allow delete: if isOwner(uid);
       }
       match /playlists/{playlistId} {
-        allow read, write: if isOwner(uid) && !isAccountDisabled(uid);
+        allow read, create, update: if isOwner(uid) && !isAccountDisabled(uid);
+        allow delete: if isOwner(uid);
       }
       match /history/{historyId} {
-        allow read, write: if isOwner(uid) && !isAccountDisabled(uid);
+        allow read, create, update: if isOwner(uid) && !isAccountDisabled(uid);
+        allow delete: if isOwner(uid);
       }
+    }
+
+    // Auditoría del Creador: cada inhabilitación/habilitación queda registrada con
+    // quién la hizo, a quién, cuándo y el motivo. Solo el Creador lee y crea;
+    // las entradas son inmutables (sin update ni delete desde el cliente).
+    match /creator_audit/{entryId} {
+      allow read: if isCreator();
+      allow create: if isCreator()
+        && request.resource.data.byUid == request.auth.uid
+        && request.resource.data.get('byEmail', '').lower() == tokenEmail().lower()
+        && request.resource.data.action in ['disable', 'enable']
+        && request.resource.data.targetUid is string
+        && request.resource.data.targetUid.size() > 0
+        && request.resource.data.targetUid != request.auth.uid
+        && request.resource.data.get('targetEmail', '') is string
+        && request.resource.data.get('targetEmail', '').size() <= 254
+        && request.resource.data.get('targetName', '') is string
+        && request.resource.data.get('targetName', '').size() <= 120
+        && request.resource.data.get('targetIsGuest', false) is bool
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.get('reason', '') is string
+        && request.resource.data.get('reason', '').size() <= 200
+        && (
+          request.resource.data.action == 'enable'
+          || request.resource.data.get('reason', '').size() >= 3
+        );
+      allow update, delete: if false;
     }
 
     match /{document=**} {

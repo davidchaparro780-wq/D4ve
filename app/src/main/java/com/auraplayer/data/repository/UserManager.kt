@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import com.auraplayer.util.AppLog
 import com.auraplayer.util.CreatorConfig
 import com.google.firebase.FirebaseException
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseUser
@@ -57,6 +58,15 @@ interface AuthGateway {
     suspend fun reloadCurrentUser(): AuthUser?
     /** Aplica un código de acción de Firebase (por ejemplo verifyEmail desde un enlace). */
     suspend fun applyActionCode(code: String): Boolean = false
+    /** Reautentica con correo/contraseña antes de una operación sensible (eliminar cuenta). */
+    suspend fun reauthenticateWithPassword(password: String): Boolean = false
+    /** Elimina la cuenta actual de Firebase Authentication. */
+    suspend fun deleteCurrentUser(): Boolean = false
+}
+
+/** Elimina los datos del usuario en la nube (perfil, subcolecciones) antes de borrar la cuenta de Auth. */
+fun interface AccountDeletionGateway {
+    suspend fun deleteAccountData(uid: String)
 }
 
 /** Tiempo mínimo entre reenvíos de correo de verificación desde la interfaz. */
@@ -142,6 +152,23 @@ class FirebaseAuthGateway(
         return true
     }
 
+    override suspend fun reauthenticateWithPassword(password: String): Boolean {
+        val user = auth.currentUser ?: throw IllegalStateException("No hay sesión activa")
+        val email = user.email?.trim().orEmpty()
+        if (email.isBlank()) {
+            throw IllegalStateException("La cuenta no tiene correo para confirmar la contraseña")
+        }
+        val credential = EmailAuthProvider.getCredential(email, password)
+        user.reauthenticate(credential).awaitTask()
+        return true
+    }
+
+    override suspend fun deleteCurrentUser(): Boolean {
+        val user = auth.currentUser ?: throw IllegalStateException("No hay sesión activa")
+        user.delete().awaitTask()
+        return true
+    }
+
     private fun FirebaseUser.toAuthUser(): AuthUser = AuthUser(
         uid = uid,
         email = email,
@@ -208,7 +235,10 @@ class SharedPrefsUserStore(context: Context) : UserStore {
 
 class UserManager(
     private val store: UserStore,
-    private val auth: AuthGateway
+    private val auth: AuthGateway,
+    private val accountDeletion: AccountDeletionGateway = AccountDeletionGateway { _ ->
+        throw IllegalStateException("Eliminación de cuenta no disponible")
+    }
 ) {
     companion object {
         private const val TAG = "UserManager"
@@ -232,6 +262,8 @@ class UserManager(
                     "El enlace del correo ya venció. Pide un correo nuevo."
                 code == "ERROR_INVALID_ACTION_CODE" ->
                     "El enlace del correo no es válido o ya fue usado."
+                code == "ERROR_REQUIRES_RECENT_LOGIN" ->
+                    "Por seguridad, confirma tu contraseña de nuevo para continuar."
                 code == "ERROR_OPERATION_NOT_ALLOWED" -> "El método de acceso no está habilitado en Firebase Console"
                 code == "ERROR_CONFIGURATION_NOT_FOUND" ||
                     rawMessage.contains("CONFIGURATION_NOT_FOUND", ignoreCase = true) ||
@@ -250,7 +282,8 @@ class UserManager(
 
     constructor(context: Context) : this(
         store = SharedPrefsUserStore(context.applicationContext),
-        auth = FirebaseAuthGateway()
+        auth = FirebaseAuthGateway(),
+        accountDeletion = FirestoreAccountDeletionGateway()
     )
 
     var currentUser by mutableStateOf<UserProfile?>(null)
@@ -493,6 +526,62 @@ class UserManager(
             runCatching { auth.updateDisplayName(name.trim()) }
         }
         return refreshUser()
+    }
+
+    /**
+     * Elimina definitivamente la cuenta actual:
+     * 1) Reautentica con contraseña (cuentas registradas) para confirmar identidad.
+     * 2) Borra el perfil, subcolecciones y datos sincronizados en Firestore.
+     * 3) Elimina el usuario de Firebase Authentication.
+     * 4) Limpia los metadatos locales y cierra la sesión.
+     *
+     * El Creador Oficial no puede eliminar su cuenta desde la app.
+     */
+    suspend fun deleteAccount(password: String = ""): Result<Unit> {
+        val user = currentUser ?: return Result.failure(IllegalStateException("No hay sesión activa"))
+        if (user.isCreator) {
+            return Result.failure(IllegalStateException("La cuenta del Creador Oficial no se puede eliminar desde la app."))
+        }
+        if (!user.isGuest && password.isBlank()) {
+            return Result.failure(IllegalArgumentException("Ingresa tu contraseña para confirmar la eliminación."))
+        }
+        return try {
+            if (!user.isGuest) {
+                val reauthenticated = auth.reauthenticateWithPassword(password)
+                if (!reauthenticated) {
+                    return Result.failure(IllegalStateException("No se pudo confirmar tu contraseña. Inténtalo de nuevo."))
+                }
+            }
+            accountDeletion.deleteAccountData(user.uid)
+            val deleted = auth.deleteCurrentUser()
+            if (!deleted) {
+                return Result.failure(IllegalStateException("No se pudo eliminar la cuenta en Firebase Authentication."))
+            }
+            clearLocalProfile(user)
+            currentUser = null
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val message = when {
+                e is FirebaseAuthException || e.message.orEmpty().startsWith("ERROR_") -> friendlyAuthError(e)
+                e.localizedMessage?.isNotBlank() == true -> e.localizedMessage!!
+                else -> "No se pudo eliminar la cuenta. Inténtalo de nuevo."
+            }
+            runCatching { AppLog.w(TAG, "Fallo al eliminar cuenta (${e.javaClass.simpleName})") }
+            Result.failure(IllegalStateException(message))
+        }
+    }
+
+    private fun clearLocalProfile(user: UserProfile) {
+        val key = accountKey(user.uid, user.email)
+        store.remove("since_$key")
+        store.remove("emoji_$key")
+        store.remove("sync_time_$key")
+        if (lastVerificationSentUid == user.uid) {
+            lastVerificationSentUid = null
+            lastVerificationSentAtMs = 0L
+        }
     }
 
     fun logout() {

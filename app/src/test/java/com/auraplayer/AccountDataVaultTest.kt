@@ -128,4 +128,34 @@ class AccountDataVaultTest {
         assertEquals(1, local.snapshot.favorites.size)
         assertEquals(CloudSyncMerge.emptySnapshotForAccount(), CloudSyncMerge.emptySnapshotForAccount())
     }
+
+    @Test
+    fun `deleteScope clears active data and removes saved snapshot`() = runTest {
+        val local = VaultFakeLocal(
+            CloudSyncSnapshot(
+                favorites = listOf(SyncFavorite(1L, true, true, 100L)),
+                settings = SyncSettings(lMode = true, updatedAt = 100L),
+                updatedAt = 100L
+            )
+        )
+        val vault = LocalAccountDataVault(VaultTestContext(), local)
+
+        assertFalse(vault.switchTo("uid:accountA"))
+        assertTrue(vault.switchTo("uid:accountB"))
+        assertTrue(local.snapshot.favorites.isEmpty())
+
+        // Borrar el snapshot de A: al volver a A no debe recuperar sus datos.
+        vault.deleteScope("uid:accountA")
+        assertTrue(vault.switchTo("uid:accountA"))
+        assertTrue(local.snapshot.favorites.isEmpty())
+        assertFalse(local.snapshot.settings?.lMode ?: false)
+
+        // Borrar el ámbito activo limpia de inmediato los datos locales actuales.
+        local.snapshot = CloudSyncSnapshot(
+            favorites = listOf(SyncFavorite(2L, true, true, 200L)),
+            updatedAt = 200L
+        )
+        vault.deleteScope("uid:accountA")
+        assertTrue(local.snapshot.favorites.isEmpty())
+    }
 }
