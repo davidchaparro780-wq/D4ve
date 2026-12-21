@@ -181,6 +181,10 @@ fun AuthDialog(
         focusManager.clearFocus()
         errorMessage = null
         verificationNotice = null
+        if (creatorOnly && !CreatorConfig.isCreator(email.trim())) {
+            errorMessage = "Solo el Creador Oficial puede desbloquear este dispositivo."
+            return
+        }
         isLoading = true
         scope.launch {
             if (isLoginTab) {
@@ -203,6 +207,10 @@ fun AuthDialog(
         errorMessage = null
         if (email.isBlank()) {
             errorMessage = "Escribe tu correo electrónico para enviarte el enlace de recuperación."
+            return
+        }
+        if (creatorOnly && !CreatorConfig.isCreator(email.trim())) {
+            errorMessage = "Escribe el correo del Creador Oficial para recuperar su contraseña."
             return
         }
         isLoading = true

@@ -4,8 +4,13 @@ import com.auraplayer.data.repository.AccountDirectoryRemote
 import com.auraplayer.data.repository.AccountDirectoryRepository
 import com.auraplayer.data.repository.AccountGateResult
 import com.auraplayer.data.repository.AccountProfile
+import com.auraplayer.data.repository.AccountStatusEvent
 import com.auraplayer.data.repository.AccountSummary
 import com.auraplayer.data.repository.FirestoreAccountDirectoryRemote
+import com.auraplayer.data.repository.LockedAccount
+import com.auraplayer.data.repository.resolveAccountLock
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -239,5 +244,63 @@ class AccountDirectoryTest {
 
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("reglas", ignoreCase = true))
+    }
+
+    @Test
+    fun resolveAccountLockLocksOnDisabledEvenFromCache() {
+        val profile = AccountProfile("u1", "a@b.com", "A", true, false)
+
+        val locked = resolveAccountLock(null, profile, AccountGateResult.DISABLED, fromCache = true)
+
+        assertNotNull(locked)
+        assertEquals("u1", locked!!.uid)
+        assertEquals("a@b.com", locked.email)
+    }
+
+    @Test
+    fun resolveAccountLockKeepsLockWhenAllowedComesOnlyFromCache() {
+        val profile = AccountProfile("u1", "a@b.com", "A", true, false)
+        val current = LockedAccount("u1", "a@b.com")
+
+        val result = resolveAccountLock(current, profile, AccountGateResult.ALLOWED, fromCache = true)
+
+        assertEquals(current, result)
+    }
+
+    @Test
+    fun resolveAccountLockClearsOnlyWithFreshAllowedForSameUid() {
+        val profile = AccountProfile("u1", "a@b.com", "A", true, false)
+        val current = LockedAccount("u1", "a@b.com")
+
+        assertNull(resolveAccountLock(current, profile, AccountGateResult.ALLOWED, fromCache = false))
+        assertEquals(
+            current,
+            resolveAccountLock(current, profile.copy(uid = "u2"), AccountGateResult.ALLOWED, fromCache = false)
+        )
+    }
+
+    @Test
+    fun resolveAccountLockNeverLocksCreatorAndKeepsLockOnUnavailable() {
+        val creator = AccountProfile("c1", "c@b.com", "C", true, true)
+        assertNull(resolveAccountLock(LockedAccount("c1", "c@b.com"), creator, AccountGateResult.DISABLED))
+
+        val current = LockedAccount("u1", "a@b.com")
+        val profile = AccountProfile("u1", "a@b.com", "A", true, false)
+        assertEquals(current, resolveAccountLock(current, profile, AccountGateResult.UNAVAILABLE))
+    }
+
+    @Test
+    fun observeStatusForwardsRemoteEvents() = runTest {
+        val event = AccountStatusEvent(AccountGateResult.DISABLED, fromCache = false)
+        val remote = object : AccountDirectoryRemote {
+            override suspend fun registerAndCheck(profile: AccountProfile): AccountGateResult = AccountGateResult.ALLOWED
+            override suspend fun status(uid: String): AccountGateResult = AccountGateResult.ALLOWED
+            override suspend fun list(): List<AccountSummary> = emptyList()
+            override suspend fun setDisabled(uid: String, disabled: Boolean, byUid: String) = Unit
+            override fun observeStatus(uid: String) = flowOf(event)
+        }
+        val repo = AccountDirectoryRepository(remote)
+
+        assertEquals(listOf(event), repo.observeStatus("u1").toList())
     }
 }

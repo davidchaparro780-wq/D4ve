@@ -10,6 +10,11 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -52,6 +57,32 @@ data class LockedAccount(
     val email: String
 )
 
+/** Evento de estado de la cuenta; `fromCache` evita desbloquear con datos locales obsoletos. */
+data class AccountStatusEvent(
+    val result: AccountGateResult,
+    val fromCache: Boolean
+)
+
+/**
+ * Calcula el bloqueo local tras una comprobación de Firestore.
+ *
+ * - Una cuenta inhabilitada (aunque el dato venga de caché) bloquea de inmediato.
+ * - Solo un ALLOWED confirmado por el servidor (`fromCache == false`) libera el bloqueo.
+ * - El Creador Oficial nunca queda bloqueado.
+ */
+internal fun resolveAccountLock(
+    current: LockedAccount?,
+    profile: AccountProfile,
+    gate: AccountGateResult,
+    fromCache: Boolean = false
+): LockedAccount? = when {
+    profile.isCreator -> null
+    profile.uid.isBlank() -> current
+    gate == AccountGateResult.DISABLED -> LockedAccount(uid = profile.uid, email = profile.email)
+    gate == AccountGateResult.ALLOWED && !fromCache && current?.uid == profile.uid -> null
+    else -> current
+}
+
 /**
  * Guarda en el dispositivo el bloqueo de una cuenta inhabilitada por el Creador Oficial.
  *
@@ -92,6 +123,7 @@ interface AccountDirectoryRemote {
     suspend fun status(uid: String): AccountGateResult
     suspend fun list(): List<AccountSummary>
     suspend fun setDisabled(uid: String, disabled: Boolean, byUid: String)
+    fun observeStatus(uid: String): Flow<AccountStatusEvent> = emptyFlow()
 }
 
 class FirestoreAccountDirectoryRemote(
@@ -184,6 +216,25 @@ class FirestoreAccountDirectoryRemote(
         }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeStatus(uid: String): Flow<AccountStatusEvent> = callbackFlow {
+        val registration = document(uid).addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                AppLog.w(TAG, "No se pudo observar el estado de la cuenta (${error.javaClass.simpleName}: ${error.message})")
+                trySend(AccountStatusEvent(AccountGateResult.UNAVAILABLE, fromCache = false))
+                return@addSnapshotListener
+            }
+            val disabled = snapshot?.data?.get("disabled") == true
+            trySend(
+                AccountStatusEvent(
+                    result = if (disabled) AccountGateResult.DISABLED else AccountGateResult.ALLOWED,
+                    fromCache = snapshot?.metadata?.isFromCache ?: true
+                )
+            )
+        }
+        awaitClose { registration.remove() }
+    }
+
     override suspend fun list(): List<AccountSummary> {
         try {
             // Source.SERVER: una consulta offline devolvería una lista vacía de caché y ocultaría
@@ -260,6 +311,9 @@ class AccountDirectoryRepository(
     } catch (e: Exception) {
         AccountGateResult.UNAVAILABLE
     }
+
+    /** Escucha cambios del estado de la cuenta en tiempo real (bloqueo/desbloqueo inmediato). */
+    fun observeStatus(uid: String): Flow<AccountStatusEvent> = remote.observeStatus(uid)
 
     /** Lista las cuentas para el Panel del Creador (más recientes primero). */
     suspend fun listAccounts(): Result<List<AccountSummary>> = try {

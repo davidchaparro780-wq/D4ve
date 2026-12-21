@@ -886,6 +886,45 @@ fun AuraApp(
     var lastHistoryKey by remember { mutableStateOf<String?>(null) }
     var readyScope by remember { mutableStateOf<String?>(null) }
     val observedProfile = userManager.currentUser
+
+    fun applyAccountGate(
+        profile: com.auraplayer.data.repository.UserProfile,
+        gate: com.auraplayer.data.repository.AccountGateResult,
+        fromCache: Boolean = false
+    ) {
+        if (userManager.currentUser?.uid != profile.uid) return
+        val accountProfile = com.auraplayer.data.repository.AccountProfile(
+            uid = profile.uid,
+            email = profile.email,
+            displayName = profile.name,
+            emailVerified = profile.isEmailVerified,
+            isCreator = profile.isCreator
+        )
+        val previous = lockedAccount
+        val next = com.auraplayer.data.repository.resolveAccountLock(previous, accountProfile, gate, fromCache)
+        if (next == null && previous != null) {
+            accountLockStore.clear()
+        } else if (next != null && previous?.uid != next.uid) {
+            accountLockStore.lock(next.uid, next.email)
+        }
+        lockedAccount = next
+        when {
+            gate == com.auraplayer.data.repository.AccountGateResult.DISABLED -> {
+                accountGateNotice = if (previous?.uid == profile.uid) "La cuenta sigue inhabilitada." else null
+                showAuthDialog = false
+                showProfileDialog = false
+                showCreatorPanel = false
+            }
+            gate == com.auraplayer.data.repository.AccountGateResult.ALLOWED && !fromCache -> {
+                accountGateNotice = null
+                accountGateSettledUid = profile.uid
+            }
+            gate == com.auraplayer.data.repository.AccountGateResult.UNAVAILABLE && next?.uid == profile.uid -> {
+                accountGateNotice = "No se pudo comprobar el estado. Revisa tu conexión e inténtalo de nuevo."
+            }
+        }
+    }
+
     // Registro en el directorio de usuarios (Firestore) y bloqueo persistente si el
     // Creador Oficial inhabilitó la cuenta. No se cierra la sesión: se conserva solo
     // para poder comprobar en Firestore si la cuenta fue habilitada de nuevo.
@@ -938,30 +977,19 @@ fun AuraApp(
             accountGateInFlight = false
         }
         if (userManager.currentUser?.uid != profile.uid) return@LaunchedEffect
-        when (gate) {
-            com.auraplayer.data.repository.AccountGateResult.DISABLED -> {
-                val wasLocked = lockedAccount?.uid == profile.uid
-                accountLockStore.lock(profile.uid, profile.email)
-                lockedAccount = com.auraplayer.data.repository.LockedAccount(profile.uid, profile.email)
-                accountGateNotice = if (wasLocked) "La cuenta sigue inhabilitada." else null
-                showAuthDialog = false
-                showProfileDialog = false
-                showCreatorPanel = false
-            }
-            com.auraplayer.data.repository.AccountGateResult.ALLOWED -> {
-                if (lockedAccount?.uid == profile.uid) {
-                    accountLockStore.clear()
-                    lockedAccount = null
-                }
-                accountGateNotice = null
-            }
-            com.auraplayer.data.repository.AccountGateResult.UNAVAILABLE -> {
-                if (lockedAccount?.uid == profile.uid) {
-                    accountGateNotice = "No se pudo comprobar el estado. Revisa tu conexión e inténtalo de nuevo."
-                }
-            }
-        }
+        applyAccountGate(profile, gate)
         accountGateSettledUid = profile.uid
+    }
+
+    // Escucha en tiempo real users/{uid}: si el Creador inhabilita la cuenta con la
+    // app abierta, el bloqueo se aplica de inmediato; si la vuelve a habilitar, la
+    // pantalla de bloqueo se libera automáticamente al recibir confirmación del servidor.
+    LaunchedEffect(observedProfile?.uid, observedProfile?.isGuest, observedProfile?.isCreator) {
+        val profile = observedProfile ?: return@LaunchedEffect
+        if (profile.isGuest || profile.isCreator || profile.uid.isBlank()) return@LaunchedEffect
+        accountDirectory.observeStatus(profile.uid).collect { event ->
+            applyAccountGate(profile, event.result, event.fromCache)
+        }
     }
     val currentScope = com.auraplayer.data.repository.LocalAccountDataVault.scopeKey(
         uid = observedProfile?.uid.orEmpty(),
