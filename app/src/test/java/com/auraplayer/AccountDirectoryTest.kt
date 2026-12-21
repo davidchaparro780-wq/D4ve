@@ -1,0 +1,195 @@
+package com.auraplayer
+
+import com.auraplayer.data.repository.AccountDirectoryRemote
+import com.auraplayer.data.repository.AccountDirectoryRepository
+import com.auraplayer.data.repository.AccountGateResult
+import com.auraplayer.data.repository.AccountProfile
+import com.auraplayer.data.repository.AccountSummary
+import com.auraplayer.data.repository.FirestoreAccountDirectoryRemote
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private class FakeAccountRemote(
+    var registerResult: AccountGateResult = AccountGateResult.ALLOWED,
+    var statusResult: AccountGateResult = AccountGateResult.ALLOWED,
+    var accounts: MutableList<AccountSummary> = mutableListOf(),
+    var failList: Exception? = null,
+    var failSet: Exception? = null
+) : AccountDirectoryRemote {
+    var lastRegistered: AccountProfile? = null
+    var lastDisabledCall: Triple<String, Boolean, String>? = null
+
+    override suspend fun registerAndCheck(profile: AccountProfile): AccountGateResult {
+        lastRegistered = profile
+        if (registerResult == AccountGateResult.DISABLED) return AccountGateResult.DISABLED
+        if (registerResult == AccountGateResult.UNAVAILABLE) throw IllegalStateException("offline")
+        return AccountGateResult.ALLOWED
+    }
+
+    override suspend fun status(uid: String): AccountGateResult = statusResult
+
+    override suspend fun list(): List<AccountSummary> {
+        failList?.let { throw it }
+        return accounts.toList()
+    }
+
+    override suspend fun setDisabled(uid: String, disabled: Boolean, byUid: String) {
+        failSet?.let { throw it }
+        lastDisabledCall = Triple(uid, disabled, byUid)
+        accounts = accounts.map {
+            if (it.uid == uid) it.copy(disabled = disabled) else it
+        }.toMutableList()
+    }
+}
+
+class AccountDirectoryTest {
+
+    @Test
+    fun parseSummaryReadsProfileAndDisabledFlag() {
+        val summary = FirestoreAccountDirectoryRemote.parseSummary(
+            "uid-1",
+            mapOf(
+                "email" to "nuevo@example.com",
+                "displayName" to "Nuevo Usuario",
+                "emailVerified" to true,
+                "isCreator" to false,
+                "disabled" to true,
+                "createdAt" to 1_700_000_000_000L,
+                "lastSeenAt" to 1_700_000_100_000L
+            )
+        )
+        assertNotNull(summary)
+        assertEquals("uid-1", summary!!.uid)
+        assertEquals("nuevo@example.com", summary.email)
+        assertEquals("Nuevo Usuario", summary.displayName)
+        assertTrue(summary.emailVerified)
+        assertTrue(summary.disabled)
+        assertEquals(1_700_000_000_000L, summary.createdAt)
+        assertEquals(1_700_000_100_000L, summary.lastSeenAt)
+    }
+
+    @Test
+    fun parseSummaryFallsBackToEmailPrefixAndDefaultsDisabledFalse() {
+        val summary = FirestoreAccountDirectoryRemote.parseSummary(
+            "uid-2",
+            mapOf("email" to "melomano@example.com", "lastSeenAt" to 42L)
+        )
+        assertNotNull(summary)
+        assertEquals("melomano", summary!!.displayName)
+        assertFalse(summary.disabled)
+        assertFalse(summary.emailVerified)
+        assertEquals(0L, summary.createdAt)
+    }
+
+    @Test
+    fun parseSummaryIgnoresLegacySyncOnlyDocuments() {
+        val summary = FirestoreAccountDirectoryRemote.parseSummary(
+            "uid-3",
+            mapOf("schemaVersion" to 2, "updatedAt" to 10L, "settings" to emptyMap<String, Any>())
+        )
+        assertNull(summary)
+        assertNull(FirestoreAccountDirectoryRemote.parseSummary("uid-4", null))
+    }
+
+    @Test
+    fun checkAndRegisterReturnsDisabledWhenAccountIsBlocked() = runTest {
+        val remote = FakeAccountRemote(registerResult = AccountGateResult.DISABLED)
+        val repo = AccountDirectoryRepository(remote)
+        val profile = AccountProfile("uid-1", "a@b.com", "A", true, false)
+
+        val result = repo.checkAndRegister(profile)
+
+        assertEquals(AccountGateResult.DISABLED, result)
+        assertEquals("uid-1", remote.lastRegistered?.uid)
+    }
+
+    @Test
+    fun checkAndRegisterReturnsUnavailableOnNetworkError() = runTest {
+        val remote = FakeAccountRemote(registerResult = AccountGateResult.UNAVAILABLE)
+        val repo = AccountDirectoryRepository(remote)
+
+        val result = repo.checkAndRegister(AccountProfile("uid-1", "a@b.com", "A", true, false))
+
+        assertEquals(AccountGateResult.UNAVAILABLE, result)
+    }
+
+    @Test
+    fun listAccountsSortsByLastSeenDescendingThenEmail() = runTest {
+        val remote = FakeAccountRemote(
+            accounts = mutableListOf(
+                AccountSummary("u1", "b@example.com", "B", true, false, false, 0L, 100L),
+                AccountSummary("u2", "a@example.com", "A", true, false, false, 0L, 200L),
+                AccountSummary("u3", "a2@example.com", "A2", true, false, true, 0L, 100L)
+            )
+        )
+        val repo = AccountDirectoryRepository(remote)
+
+        val result = repo.listAccounts()
+
+        assertTrue(result.isSuccess)
+        val accounts = result.getOrThrow()
+        assertEquals(listOf("u2", "u3", "u1"), accounts.map { it.uid })
+    }
+
+    @Test
+    fun listAccountsMapsServicePermissionDeniedToActionableMessage() = runTest {
+        val remote = FakeAccountRemote(
+            failList = IllegalStateException("PERMISSION_DENIED: Permission denied on the service.")
+        )
+        val repo = AccountDirectoryRepository(remote)
+
+        val result = repo.listAccounts()
+
+        assertTrue(result.isFailure)
+        val message = result.exceptionOrNull()?.message.orEmpty()
+        assertTrue(message.contains("Firestore no está habilitado", ignoreCase = true))
+        assertTrue(message.contains("API key", ignoreCase = true))
+    }
+
+    @Test
+    fun listAccountsMapsMissingRulesToActionableMessage() = runTest {
+        val remote = FakeAccountRemote(
+            failList = IllegalStateException("PERMISSION_DENIED: Missing or insufficient permissions.")
+        )
+        val repo = AccountDirectoryRepository(remote)
+
+        val result = repo.listAccounts()
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("reglas", ignoreCase = true))
+    }
+
+    @Test
+    fun setDisabledDelegatesToRemote() = runTest {
+        val remote = FakeAccountRemote(
+            accounts = mutableListOf(
+                AccountSummary("u1", "b@example.com", "B", true, false, false, 0L, 100L)
+            )
+        )
+        val repo = AccountDirectoryRepository(remote)
+
+        val result = repo.setDisabled("u1", true, "creator-uid")
+
+        assertTrue(result.isSuccess)
+        assertEquals(Triple("u1", true, "creator-uid"), remote.lastDisabledCall)
+        assertTrue(remote.accounts.single().disabled)
+    }
+
+    @Test
+    fun setDisabledReturnsFailureWhenFirestoreRejectsUpdate() = runTest {
+        val remote = FakeAccountRemote(
+            failSet = IllegalStateException("PERMISSION_DENIED: Missing or insufficient permissions.")
+        )
+        val repo = AccountDirectoryRepository(remote)
+
+        val result = repo.setDisabled("u1", true, "creator-uid")
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("reglas", ignoreCase = true))
+    }
+}

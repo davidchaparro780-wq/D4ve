@@ -1,0 +1,236 @@
+package com.auraplayer.data.repository
+
+import com.auraplayer.util.AppLog
+import com.google.android.gms.tasks.Task
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/**
+ * Directorio de cuentas registradas en la app.
+ *
+ * Cada usuario autenticado (nunca invitados) escribe su perfil en `users/{uid}`
+ * y el Creador Oficial puede listar todas las cuentas y alternar el campo `disabled`.
+ * Las reglas de Firestore impiden que el propio usuario modifique `disabled`.
+ */
+data class AccountProfile(
+    val uid: String,
+    val email: String,
+    val displayName: String,
+    val emailVerified: Boolean,
+    val isCreator: Boolean
+)
+
+data class AccountSummary(
+    val uid: String,
+    val email: String,
+    val displayName: String,
+    val emailVerified: Boolean,
+    val isCreator: Boolean,
+    val disabled: Boolean,
+    val createdAt: Long,
+    val lastSeenAt: Long
+)
+
+enum class AccountGateResult {
+    ALLOWED,
+    DISABLED,
+    UNAVAILABLE
+}
+
+interface AccountDirectoryRemote {
+    suspend fun registerAndCheck(profile: AccountProfile): AccountGateResult
+    suspend fun status(uid: String): AccountGateResult
+    suspend fun list(): List<AccountSummary>
+    suspend fun setDisabled(uid: String, disabled: Boolean, byUid: String)
+}
+
+class FirestoreAccountDirectoryRemote(
+    private val firestoreProvider: () -> FirebaseFirestore = { FirebaseFirestore.getInstance() }
+) : AccountDirectoryRemote {
+
+    companion object {
+        private const val TAG = "AccountDirectory"
+        const val COLLECTION = "users"
+
+        /** Convierte el documento Firestore en un resumen; ignora documentos sin perfil. */
+        internal fun parseSummary(uid: String, data: Map<String, Any?>?): AccountSummary? {
+            if (data == null) return null
+            val email = (data["email"] as? String).orEmpty().trim()
+            val displayName = (data["displayName"] as? String).orEmpty().trim()
+                .ifBlank { email.substringBefore("@").trim() }
+            // Documentos antiguos solo de sync (sin email ni nombre) no son cuentas del directorio.
+            if (email.isBlank() && displayName.isBlank()) return null
+            return AccountSummary(
+                uid = uid,
+                email = email,
+                displayName = displayName.ifBlank { "Usuario" },
+                emailVerified = data["emailVerified"] as? Boolean ?: false,
+                isCreator = data["isCreator"] as? Boolean ?: false,
+                disabled = data["disabled"] as? Boolean ?: false,
+                createdAt = toMillis(data["createdAt"]),
+                lastSeenAt = toMillis(data["lastSeenAt"])
+            )
+        }
+
+        private fun toMillis(value: Any?): Long = when (value) {
+            null -> 0L
+            is Timestamp -> value.toDate().time
+            is Number -> value.toLong()
+            else -> 0L
+        }
+    }
+
+    private suspend fun <T> Task<T>.awaitResult(): T = suspendCancellableCoroutine { cont ->
+        addOnCompleteListener { task ->
+            if (!cont.isActive) return@addOnCompleteListener
+            if (task.isSuccessful) {
+                cont.resume(task.result)
+            } else {
+                cont.resumeWithException(task.exception ?: IllegalStateException("Error de Firestore"))
+            }
+        }
+    }
+
+    private fun document(uid: String) =
+        firestoreProvider().collection(COLLECTION).document(uid)
+
+    override suspend fun registerAndCheck(profile: AccountProfile): AccountGateResult {
+        try {
+            val docRef = document(profile.uid)
+            val snapshot = docRef.get().awaitResult()
+            if (snapshot.data?.get("disabled") == true) return AccountGateResult.DISABLED
+
+            val data = mutableMapOf<String, Any>(
+                "email" to profile.email,
+                "displayName" to profile.displayName,
+                "emailVerified" to profile.emailVerified,
+                "isCreator" to profile.isCreator,
+                "lastSeenAt" to FieldValue.serverTimestamp()
+            )
+            if (!snapshot.exists()) {
+                data["createdAt"] = FieldValue.serverTimestamp()
+            }
+            // merge: no pisa settings/sync ni el flag disabled controlado por el creador.
+            docRef.set(data, SetOptions.merge()).awaitResult()
+            return AccountGateResult.ALLOWED
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo registrar la cuenta (${e.javaClass.simpleName}: ${e.message})")
+            throw e
+        }
+    }
+
+    override suspend fun status(uid: String): AccountGateResult {
+        return try {
+            val snapshot = document(uid).get().awaitResult()
+            if (snapshot.data?.get("disabled") == true) AccountGateResult.DISABLED else AccountGateResult.ALLOWED
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo consultar el estado de la cuenta (${e.javaClass.simpleName}: ${e.message})")
+            throw e
+        }
+    }
+
+    override suspend fun list(): List<AccountSummary> {
+        try {
+            val snapshot = firestoreProvider().collection(COLLECTION).get().awaitResult()
+            return snapshot.documents.mapNotNull { doc -> parseSummary(doc.id, doc.data) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo listar usuarios (${e.javaClass.simpleName}: ${e.message})")
+            throw e
+        }
+    }
+
+    override suspend fun setDisabled(uid: String, disabled: Boolean, byUid: String) {
+        try {
+            val data = mutableMapOf<String, Any>(
+                "disabled" to disabled,
+                "disabledAt" to if (disabled) FieldValue.serverTimestamp() else FieldValue.delete(),
+                "disabledBy" to if (disabled) byUid else FieldValue.delete()
+            )
+            document(uid).set(data, SetOptions.merge()).awaitResult()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo actualizar el estado del usuario (${e.javaClass.simpleName}: ${e.message})")
+            throw e
+        }
+    }
+}
+
+class AccountDirectoryRepository(
+    private val remote: AccountDirectoryRemote = FirestoreAccountDirectoryRemote()
+) {
+    companion object {
+        private const val TAG = "AccountDirectory"
+
+        internal fun friendlyFirestoreError(error: Throwable): String {
+            val raw = error.message.orEmpty()
+            return when {
+                raw.contains("Permission denied on the service", ignoreCase = true) ->
+                    "Firestore no está habilitado o la API key no permite Cloud Firestore. Crea la base de datos en Firebase Console y revisa las restricciones de la API key en Google Cloud."
+                raw.contains("PERMISSION_DENIED", ignoreCase = true) ||
+                    raw.contains("Missing or insufficient permissions", ignoreCase = true) ->
+                    "Firestore rechazó la operación. Publica las reglas actualizadas de firestore.rules."
+                raw.contains("UNAVAILABLE", ignoreCase = true) ||
+                    raw.contains("network", ignoreCase = true) ||
+                    raw.contains("timeout", ignoreCase = true) ->
+                    "Sin conexión con Firestore. Revisa tu internet e inténtalo de nuevo."
+                else ->
+                    "No se pudo consultar Firestore (${raw.ifBlank { error.javaClass.simpleName }})."
+            }
+        }
+    }
+
+    /** Registra/actualiza el perfil del usuario y comprueba si está inhabilitado. */
+    suspend fun checkAndRegister(profile: AccountProfile): AccountGateResult = try {
+        remote.registerAndCheck(profile)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AccountGateResult.UNAVAILABLE
+    }
+
+    /** Consulta el estado sin escribir (para reintentos y segundo plano). */
+    suspend fun status(uid: String): AccountGateResult = try {
+        remote.status(uid)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AccountGateResult.UNAVAILABLE
+    }
+
+    /** Lista las cuentas para el Panel del Creador (más recientes primero). */
+    suspend fun listAccounts(): Result<List<AccountSummary>> = try {
+        val accounts = remote.list().sortedWith(
+            compareByDescending<AccountSummary> { it.lastSeenAt }
+                .thenBy { it.email.lowercase() }
+        )
+        Result.success(accounts)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AppLog.w(TAG, "Listado de usuarios no disponible (${e.javaClass.simpleName}: ${e.message})")
+        Result.failure(IllegalStateException(friendlyFirestoreError(e), e))
+    }
+
+    suspend fun setDisabled(uid: String, disabled: Boolean, byUid: String): Result<Unit> = try {
+        remote.setDisabled(uid, disabled, byUid)
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AppLog.w(TAG, "No se pudo cambiar el estado del usuario (${e.javaClass.simpleName}: ${e.message})")
+        Result.failure(IllegalStateException(friendlyFirestoreError(e), e))
+    }
+}

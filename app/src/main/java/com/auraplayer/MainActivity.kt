@@ -572,6 +572,9 @@ fun AuraApp(
     var showBatchCleanerDialog by remember { mutableStateOf(false) }
     var showHeadphonesDialog by remember { mutableStateOf(false) }
     val userManager = remember { com.auraplayer.data.repository.UserManager(context) }
+    val accountDirectory = remember { com.auraplayer.data.repository.AccountDirectoryRepository() }
+    var accountCheckTick by remember { mutableIntStateOf(0) }
+    var blockedAccountMessage by remember { mutableStateOf<String?>(null) }
     val sourceChainRevision by com.auraplayer.data.repository.SourceChainConfig.revision
         .collectAsStateWithLifecycle()
     LaunchedEffect(sourceChainRevision) {
@@ -858,6 +861,34 @@ fun AuraApp(
     var lastHistoryKey by remember { mutableStateOf<String?>(null) }
     var readyScope by remember { mutableStateOf<String?>(null) }
     val observedProfile = userManager.currentUser
+    // Registro en el directorio de usuarios (Firestore) y bloqueo si el creador inhabilitó la cuenta.
+    LaunchedEffect(
+        observedProfile?.uid,
+        observedProfile?.isGuest,
+        observedProfile?.isEmailVerified,
+        accountCheckTick
+    ) {
+        val profile = observedProfile ?: return@LaunchedEffect
+        if (profile.isGuest || profile.uid.isBlank()) return@LaunchedEffect
+        val gate = withContext(Dispatchers.IO) {
+            accountDirectory.checkAndRegister(
+                com.auraplayer.data.repository.AccountProfile(
+                    uid = profile.uid,
+                    email = profile.email,
+                    displayName = profile.name,
+                    emailVerified = profile.isEmailVerified,
+                    isCreator = profile.isCreator
+                )
+            )
+        }
+        if (gate == com.auraplayer.data.repository.AccountGateResult.DISABLED &&
+            userManager.currentUser?.uid == profile.uid
+        ) {
+            userManager.logout()
+            blockedAccountMessage = "Tu cuenta fue inhabilitada por el Creador Oficial. " +
+                "Si crees que es un error, contacta con el creador."
+        }
+    }
     val currentScope = com.auraplayer.data.repository.LocalAccountDataVault.scopeKey(
         uid = observedProfile?.uid.orEmpty(),
         isGuest = observedProfile?.isGuest ?: true
@@ -1016,6 +1047,7 @@ fun AuraApp(
             if (event == Lifecycle.Event.ON_RESUME) {
                 hasPermission = hasAudioLibraryPermission()
                 checkClipboardForMediaLinks()
+                accountCheckTick++
             }
         }
         componentActivity?.lifecycle?.addObserver(observer)
@@ -2164,6 +2196,20 @@ fun AuraApp(
         )
     }
 
+    // Aviso de cuenta inhabilitada por el Creador Oficial
+    blockedAccountMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { blockedAccountMessage = null },
+            title = { Text("Cuenta inhabilitada") },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = { blockedAccountMessage = null }) {
+                    Text("Entendido")
+                }
+            }
+        )
+    }
+
     // Perfil de Usuario DaVE VIP Dialog
     if (showProfileDialog) {
         com.auraplayer.ui.components.UserProfileDialog(
@@ -2217,6 +2263,7 @@ fun AuraApp(
         ) {
             com.auraplayer.ui.screens.CreatorPanelScreen(
                 userManager = userManager,
+                accountDirectory = accountDirectory,
                 onDismiss = { showCreatorPanel = false },
                 onToggleSource = { source, enabled ->
                     if (playerViewModel != null) playerViewModel.setSourceEnabled(source, enabled)

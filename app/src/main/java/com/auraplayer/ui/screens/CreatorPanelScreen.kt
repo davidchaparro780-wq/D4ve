@@ -22,8 +22,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -31,12 +33,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,9 +53,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.auraplayer.BuildConfig
+import com.auraplayer.data.repository.AccountDirectoryRepository
+import com.auraplayer.data.repository.AccountSummary
 import com.auraplayer.data.repository.SourceChainConfig
 import com.auraplayer.data.repository.UserManager
+import com.auraplayer.util.CreatorConfig
+import com.google.firebase.FirebaseApp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private fun formatRemaining(ms: Long): String {
     if (ms <= 0L) return "00:00"
@@ -65,9 +79,15 @@ private fun sourceDisplayName(source: String): String = when (source) {
     else -> source
 }
 
+private fun formatLastSeen(ms: Long): String {
+    if (ms <= 0L) return "Desconocida"
+    return SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(ms))
+}
+
 @Composable
 fun CreatorPanelScreen(
     userManager: UserManager,
+    accountDirectory: AccountDirectoryRepository,
     onDismiss: () -> Unit,
     onToggleSource: ((String, Boolean) -> Unit)? = null,
     onClearYouTubeCooldown: (() -> Unit)? = null,
@@ -77,6 +97,40 @@ fun CreatorPanelScreen(
     val user = userManager.currentUser
     // Defensa en profundidad: el panel jamás se muestra a una cuenta no creadora.
     if (user?.isCreator != true) return
+
+    val scope = rememberCoroutineScope()
+    var accounts by remember { mutableStateOf<List<AccountSummary>>(emptyList()) }
+    var accountsLoading by remember { mutableStateOf(true) }
+    var accountsError by remember { mutableStateOf<String?>(null) }
+    var accountsRefreshKey by remember { mutableIntStateOf(0) }
+    var togglingUid by remember { mutableStateOf<String?>(null) }
+    var pendingDisable by remember { mutableStateOf<AccountSummary?>(null) }
+
+    LaunchedEffect(accountsRefreshKey) {
+        accountsLoading = true
+        accountsError = null
+        accountDirectory.listAccounts()
+            .onSuccess { accounts = it }
+            .onFailure { accountsError = it.localizedMessage ?: "No se pudieron cargar los usuarios" }
+        accountsLoading = false
+    }
+
+    fun updateAccountDisabled(target: AccountSummary, disable: Boolean) {
+        if (togglingUid != null) return
+        togglingUid = target.uid
+        scope.launch {
+            val result = accountDirectory.setDisabled(target.uid, disable, user.uid)
+            togglingUid = null
+            result.onSuccess {
+                accounts = accounts.map {
+                    if (it.uid == target.uid) it.copy(disabled = disable) else it
+                }
+                accountsRefreshKey++
+            }.onFailure {
+                accountsError = it.localizedMessage ?: "No se pudo actualizar el usuario"
+            }
+        }
+    }
 
     val revision by SourceChainConfig.revision.collectAsState()
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -128,7 +182,7 @@ fun CreatorPanelScreen(
                         fontWeight = FontWeight.ExtraBold
                     )
                     Text(
-                        text = "Control de fuentes, cooldowns y diagnóstico",
+                        text = "Control de fuentes, usuarios, cooldowns y diagnóstico",
                         color = Color(0xFF94A3B8),
                         fontSize = 11.sp
                     )
@@ -161,6 +215,10 @@ fun CreatorPanelScreen(
             ) {
                 Text("Diagnóstico", color = Color(0xFFE8E0CF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 DebugRow("Versión", "${BuildConfig.VERSION_NAME} (código ${BuildConfig.VERSION_CODE})")
+                DebugRow(
+                    "Proyecto Firebase",
+                    runCatching { FirebaseApp.getInstance().options.projectId }.getOrNull() ?: "No inicializado"
+                )
                 DebugRow("Última fuente usada", SourceChainConfig.lastSourceUsed)
                 DebugRow("Fuentes activas", activeSources.joinToString(", ") { sourceDisplayName(it) }.ifBlank { "Ninguna" })
                 DebugRow(
@@ -227,6 +285,182 @@ fun CreatorPanelScreen(
                 }
             }
 
+            // Usuarios registrados (directorio Firestore)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF111111))
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Usuarios", color = Color(0xFFE8E0CF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(
+                            "Cuentas registradas. Inhabilitar cierra su sesión y bloquea la sincronización.",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 10.sp
+                        )
+                    }
+                    if (accountsLoading) {
+                        CircularProgressIndicator(
+                            color = Color(0xFF38BDF8),
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                    }
+                    IconButton(
+                        onClick = { accountsRefreshKey++ },
+                        enabled = !accountsLoading
+                    ) {
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = "Recargar usuarios",
+                            tint = Color(0xFF94A3B8),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                when {
+                    accountsError != null && accounts.isEmpty() -> {
+                        Text(
+                            text = accountsError.orEmpty(),
+                            color = Color(0xFFF59E0B),
+                            fontSize = 11.sp
+                        )
+                        OutlinedButton(
+                            onClick = { accountsRefreshKey++ },
+                            enabled = !accountsLoading,
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Reintentar", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    accounts.isEmpty() && !accountsLoading -> {
+                        Text(
+                            text = "Aún no hay usuarios registrados. Las cuentas aparecen al iniciar sesión en la app.",
+                            color = Color(0xFF64748B),
+                            fontSize = 11.sp
+                        )
+                    }
+                    accounts.isNotEmpty() -> {
+                        accountsError?.let { err ->
+                            Text(text = err, color = Color(0xFFF59E0B), fontSize = 10.sp)
+                        }
+                        accounts.forEach { account ->
+                            val isSelf = account.uid == user.uid
+                            val isProtected = isSelf || account.email.equals(CreatorConfig.CREATOR_EMAIL, ignoreCase = true)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (account.disabled) Color(0xFF3F1D1D)
+                                            else Color(0xFF1E293B)
+                                        )
+                                        .border(
+                                            1.dp,
+                                            if (account.disabled) Color(0xFFEF4444).copy(alpha = 0.6f)
+                                            else Color(0xFF38BDF8).copy(alpha = 0.35f),
+                                            CircleShape
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = account.displayName.firstOrNull()?.uppercase() ?: "?",
+                                        color = if (account.disabled) Color(0xFFFCA5A5) else Color(0xFFE8E0CF),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = account.displayName.ifBlank { "Usuario" },
+                                            color = Color(0xFFE8E0CF),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1
+                                        )
+                                        if (isSelf) {
+                                            Text(
+                                                "TÚ",
+                                                color = Color(0xFFFFD700),
+                                                fontSize = 8.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                        if (!account.emailVerified && !isSelf) {
+                                            Text(
+                                                "SIN VERIFICAR",
+                                                color = Color(0xFFF59E0B),
+                                                fontSize = 8.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = account.email.ifBlank { account.uid.take(12) },
+                                        color = Color(0xFF94A3B8),
+                                        fontSize = 10.sp,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = buildString {
+                                            append("Última vez: ")
+                                            append(formatLastSeen(account.lastSeenAt))
+                                            if (account.disabled) append(" · INHABILITADO")
+                                        },
+                                        color = if (account.disabled) Color(0xFFEF4444) else Color(0xFF64748B),
+                                        fontSize = 9.sp
+                                    )
+                                }
+                                if (togglingUid == account.uid) {
+                                    CircularProgressIndicator(
+                                        color = Color(0xFF38BDF8),
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                } else {
+                                    Switch(
+                                        checked = !account.disabled,
+                                        enabled = !isProtected && togglingUid == null,
+                                        onCheckedChange = { active ->
+                                            if (account.disabled) {
+                                                updateAccountDisabled(account, false)
+                                            } else if (!active) {
+                                                pendingDisable = account
+                                            }
+                                        },
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = Color(0xFFE8E0CF),
+                                            checkedTrackColor = Color(0xFF16A34A),
+                                            uncheckedThumbColor = Color(0xFFFCA5A5),
+                                            uncheckedTrackColor = Color(0xFF7F1D1D)
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Fuentes activas
             Column(
                 modifier = Modifier
@@ -283,6 +517,38 @@ fun CreatorPanelScreen(
                 modifier = Modifier.padding(bottom = 20.dp)
             )
         }
+    }
+
+    pendingDisable?.let { target ->
+        AlertDialog(
+            onDismissRequest = { if (togglingUid == null) pendingDisable = null },
+            containerColor = Color(0xFF111111),
+            titleContentColor = Color(0xFFE8E0CF),
+            textContentColor = Color(0xFFCBD5E1),
+            title = { Text("Inhabilitar usuario") },
+            text = {
+                Text(
+                    "¿Inhabilitar a ${target.displayName.ifBlank { target.email }}? " +
+                        "Su sesión se cerrará y no podrá sincronizar hasta que lo vuelvas a habilitar."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDisable = null
+                        updateAccountDisabled(target, true)
+                    },
+                    enabled = togglingUid == null
+                ) {
+                    Text("Inhabilitar", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDisable = null }) {
+                    Text("Cancelar", color = Color(0xFF94A3B8))
+                }
+            }
+        )
     }
 }
 

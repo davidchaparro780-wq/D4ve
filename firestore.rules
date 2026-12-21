@@ -1,28 +1,77 @@
 rules_version = '2';
 
-// DaVE Player — Reglas de Firestore (v7.1.0)
-// Cada usuario solo puede leer/escribir su propio documento y sus subcolecciones
-// (favorites, playlists, history) bajo users/{uid}. El Panel del Creador usa
-// métricas locales (no requiere leer documentos ajenos).
+// DaVE Player — Reglas de Firestore (v7.1.1)
+// - Cada usuario autenticado lee/escribe su propio documento `users/{uid}` y sus
+//   subcolecciones (favorites, playlists, history), salvo cuando el Creador Oficial
+//   lo inhabilitó (`disabled == true`): en ese caso solo puede leer su documento
+//   para que la app detecte el bloqueo, pero no escribir ni sincronizar.
+// - El Creador Oficial (correo verificado) puede listar todas las cuentas del
+//   directorio y alternar únicamente `disabled` / `disabledAt` / `disabledBy`.
+// - Cualquier otra ruta queda denegada por defecto.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+    function isSignedIn() {
+      return request.auth != null;
+    }
 
-      // v7.1: datos sincronizados en subcolecciones para evitar el límite de 1 MiB
-      // del documento principal y permitir escrituras incrementales.
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isCreator() {
+      return isSignedIn()
+        && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('email', '').lower() == 'davidchaparro780@gmail.com';
+    }
+
+    function isAccountDisabled(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid))
+        && get(/databases/$(database)/documents/users/$(uid)).data.get('disabled', false) == true;
+    }
+
+    match /users/{uid} {
+      // El dueño siempre puede leer su documento (incluso inhabilitado, para que la
+      // app muestre el bloqueo). El creador lo lee todo para el panel de usuarios.
+      allow read: if isOwner(uid) || isCreator();
+
+      // Alta del perfil/sync: el dueño no puede nacer inhabilitado.
+      allow create: if isOwner(uid)
+        && request.resource.data.get('disabled', false) == false
+        && request.resource.data.get('disabledAt', null) == null
+        && request.resource.data.get('disabledBy', null) == null;
+
+      allow update: if
+        // Dueño activo: puede actualizar perfil y datos de sync, pero no tocar los
+        // campos de inhabilitación.
+        (
+          isOwner(uid)
+          && !isAccountDisabled(uid)
+          && request.resource.data.get('disabled', false) == resource.data.get('disabled', false)
+          && request.resource.data.get('disabledAt', null) == resource.data.get('disabledAt', null)
+          && request.resource.data.get('disabledBy', null) == resource.data.get('disabledBy', null)
+        )
+        // Creador: solo puede cambiar los campos de inhabilitación y nunca su propia cuenta.
+        || (
+          isCreator()
+          && request.auth.uid != uid
+          && request.resource.data.get('disabled', false) is bool
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['disabled', 'disabledAt', 'disabledBy'])
+        );
+
+      allow delete: if isCreator() && request.auth.uid != uid;
+
+      // Subcolecciones de sincronización: solo el dueño activo.
       match /favorites/{favoriteId} {
-        allow read, write: if request.auth != null && request.auth.uid == uid;
+        allow read, write: if isOwner(uid) && !isAccountDisabled(uid);
       }
       match /playlists/{playlistId} {
-        allow read, write: if request.auth != null && request.auth.uid == uid;
+        allow read, write: if isOwner(uid) && !isAccountDisabled(uid);
       }
       match /history/{historyId} {
-        allow read, write: if request.auth != null && request.auth.uid == uid;
+        allow read, write: if isOwner(uid) && !isAccountDisabled(uid);
       }
     }
 
-    // Bloquea cualquier otra ruta (incluidas subcolecciones no previstas) por defecto.
     match /{document=**} {
       allow read, write: if false;
     }

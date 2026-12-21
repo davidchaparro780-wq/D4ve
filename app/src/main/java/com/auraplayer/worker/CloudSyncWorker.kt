@@ -33,6 +33,9 @@ class CloudSyncWorker(
     override suspend fun doWork(): Result {
         val user = FirebaseAuth.getInstance().currentUser
         if (user == null || user.isAnonymous || user.uid.isBlank()) return Result.success()
+        // Si el creador inhabilitó la cuenta, no reintentar sync ni consumir cuota.
+        val accountState = com.auraplayer.data.repository.AccountDirectoryRepository().status(user.uid)
+        if (accountState == com.auraplayer.data.repository.AccountGateResult.DISABLED) return Result.success()
         return try {
             val app = applicationContext
             val favorites = FavoritesManager(app)

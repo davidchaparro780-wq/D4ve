@@ -5,6 +5,7 @@ import com.auraplayer.util.AppLog
 import com.google.android.gms.tasks.Task
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
@@ -54,7 +55,7 @@ class FirestoreCloudSyncRemote(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            AppLog.w(TAG, "No se pudo leer el documento remoto (${e.javaClass.simpleName})")
+            AppLog.w(TAG, "No se pudo leer el documento remoto (${e.javaClass.simpleName}: ${e.message})")
             throw e
         }
         if (!snapshot.exists()) return null
@@ -101,7 +102,7 @@ class FirestoreCloudSyncRemote(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            AppLog.w(TAG, "No se pudieron leer las subcolecciones remotas (${e.javaClass.simpleName})")
+            AppLog.w(TAG, "No se pudieron leer las subcolecciones remotas (${e.javaClass.simpleName}: ${e.message})")
             throw e
         }
     }
@@ -111,15 +112,19 @@ class FirestoreCloudSyncRemote(
             val firestore = firestoreProvider()
             val docRef = firestore.collection(COLLECTION).document(uid)
 
-            // El documento principal se reemplaza completo: limpia arrays legacy y evita
-            // arrastrar campos viejos de versiones anteriores.
+            // merge: el documento principal también guarda el perfil de la cuenta
+            // (AccountDirectory) y el flag `disabled` del creador; nunca deben borrarse
+            // al sincronizar. Los arrays legacy v1 se eliminan explícitamente.
             val meta = mutableMapOf<String, Any>(
                 "schemaVersion" to SCHEMA_VERSION,
                 "updatedAt" to snapshot.updatedAt,
-                "serverUpdatedAt" to FieldValue.serverTimestamp()
+                "serverUpdatedAt" to FieldValue.serverTimestamp(),
+                "favorites" to FieldValue.delete(),
+                "playlists" to FieldValue.delete(),
+                "history" to FieldValue.delete()
             )
             snapshot.settings?.let { meta["settings"] = settingsToMap(it) }
-            docRef.set(meta).awaitResult()
+            docRef.set(meta, SetOptions.merge()).awaitResult()
 
             val favoriteDocs = snapshot.favorites.associate { fav ->
                 fav.trackId.toString() to mapOf(
@@ -167,7 +172,7 @@ class FirestoreCloudSyncRemote(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            AppLog.w(TAG, "No se pudo escribir el documento remoto (${e.javaClass.simpleName})")
+            AppLog.w(TAG, "No se pudo escribir el documento remoto (${e.javaClass.simpleName}: ${e.message})")
             throw e
         }
     }
