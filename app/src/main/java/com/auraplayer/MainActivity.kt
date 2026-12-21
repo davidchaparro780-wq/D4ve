@@ -888,6 +888,8 @@ fun AuraApp(
     var readyScope by remember { mutableStateOf<String?>(null) }
     val observedProfile = userManager.currentUser
     val isAppInForeground = rememberIsAppInForeground()
+    val deviceBrand = remember { android.os.Build.MANUFACTURER.orEmpty().trim() }
+    val deviceModel = remember { android.os.Build.MODEL.orEmpty().trim() }
 
     fun applyAccountGate(
         profile: com.auraplayer.data.repository.UserProfile,
@@ -900,7 +902,10 @@ fun AuraApp(
             email = profile.email,
             displayName = profile.name,
             emailVerified = profile.isEmailVerified,
-            isCreator = profile.isCreator
+            isCreator = profile.isCreator,
+            isGuest = profile.isGuest,
+            deviceBrand = deviceBrand,
+            deviceModel = deviceModel
         )
         val previous = lockedAccount
         val next = com.auraplayer.data.repository.resolveAccountLock(previous, accountProfile, gate, fromCache)
@@ -938,7 +943,7 @@ fun AuraApp(
     ) {
         val profile = observedProfile
         val activeLock = lockedAccount
-        if (profile == null || profile.isGuest || profile.uid.isBlank()) {
+        if (profile == null || profile.uid.isBlank()) {
             accountGateInFlight = false
             if (activeLock != null) {
                 accountGateNotice = "Inicia sesión con la cuenta inhabilitada para comprobar si ya fue habilitada."
@@ -971,7 +976,10 @@ fun AuraApp(
                         email = profile.email,
                         displayName = profile.name,
                         emailVerified = profile.isEmailVerified,
-                        isCreator = profile.isCreator
+                        isCreator = profile.isCreator,
+                        isGuest = profile.isGuest,
+                        deviceBrand = deviceBrand,
+                        deviceModel = deviceModel
                     )
                 )
             }
@@ -988,7 +996,7 @@ fun AuraApp(
     // pantalla de bloqueo se libera automáticamente al recibir confirmación del servidor.
     LaunchedEffect(observedProfile?.uid, observedProfile?.isGuest, observedProfile?.isCreator) {
         val profile = observedProfile ?: return@LaunchedEffect
-        if (profile.isGuest || profile.isCreator || profile.uid.isBlank()) return@LaunchedEffect
+        if (profile.isCreator || profile.uid.isBlank()) return@LaunchedEffect
         accountDirectory.observeStatus(profile.uid).collect { event ->
             applyAccountGate(profile, event.result, event.fromCache)
         }
@@ -1004,13 +1012,13 @@ fun AuraApp(
         isAppInForeground
     ) {
         val profile = observedProfile
-        if (profile == null || profile.isGuest || profile.uid.isBlank() ||
+        if (profile == null || profile.uid.isBlank() ||
             lockedAccount != null || !isAppInForeground
         ) {
             return@LaunchedEffect
         }
         while (isActive) {
-            accountDirectory.touchPresence(profile.uid)
+            accountDirectory.touchPresence(profile.uid, deviceBrand, deviceModel)
             delay(60_000L)
         }
     }

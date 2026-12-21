@@ -1,10 +1,12 @@
 rules_version = '2';
 
-// DaVE Player — Reglas de Firestore (v7.1.9)
-// - Cada usuario autenticado lee/escribe su propio documento `users/{uid}` y sus
-//   subcolecciones (favorites, playlists, history), salvo cuando el Creador Oficial
-//   lo inhabilitó (`disabled == true`): en ese caso solo puede leer su documento
-//   para que la app detecte el bloqueo, pero no escribir ni sincronizar.
+// DaVE Player — Reglas de Firestore (v7.1.11)
+// - Cada usuario autenticado (incluidos los invitados anónimos de Firebase Auth)
+//   lee/escribe su propio documento `users/{uid}` con su perfil, marca/modelo del
+//   teléfono (`deviceBrand`, `deviceModel`) y `isGuest`, además de sus subcolecciones
+//   (favorites, playlists, history), salvo cuando el Creador Oficial lo inhabilitó
+//   (`disabled == true`): en ese caso solo puede leer su documento para que la app
+//   detecte el bloqueo, pero no escribir ni sincronizar.
 // - El Creador Oficial (correo verificado) puede listar todas las cuentas del
 //   directorio y alternar únicamente `disabled` / `disabledAt` / `disabledBy` /
 //   `disabledReason`. Inhabilitar exige un motivo de 3 a 200 caracteres y nunca

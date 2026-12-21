@@ -11,6 +11,7 @@ import com.auraplayer.data.repository.AccountStatusFilter
 import com.auraplayer.data.repository.AccountSummary
 import com.auraplayer.data.repository.FirestoreAccountDirectoryRemote
 import com.auraplayer.data.repository.LockedAccount
+import com.auraplayer.data.repository.deviceInfoLabel
 import com.auraplayer.data.repository.filterAndSortAccounts
 import com.auraplayer.data.repository.isAccountOnline
 import com.auraplayer.data.repository.presenceLabel
@@ -42,6 +43,7 @@ private class FakeAccountRemote(
     var lastDisabledCall: Triple<String, Boolean, String>? = null
     var lastDisabledReason: String? = null
     var touchUid: String? = null
+    var lastTouchDevice: Triple<String, String, String>? = null
 
     override suspend fun registerAndCheck(profile: AccountProfile): AccountGateResult {
         lastRegistered = profile
@@ -85,8 +87,13 @@ private class FakeAccountRemote(
     override fun observeAccounts(): Flow<AccountListEvent> = flowOf(*observedEvents.toTypedArray())
 
     override suspend fun touchPresence(uid: String) {
+        touchPresence(uid, "", "")
+    }
+
+    override suspend fun touchPresence(uid: String, deviceBrand: String, deviceModel: String) {
         touchError?.let { throw it }
         touchUid = uid
+        lastTouchDevice = Triple(uid, deviceBrand, deviceModel)
     }
 }
 
@@ -379,11 +386,85 @@ class AccountDirectoryTest {
         val remote = FakeAccountRemote()
         val repo = AccountDirectoryRepository(remote)
 
-        repo.touchPresence("u1")
+        repo.touchPresence("u1", "Infinix", "X6528")
         assertEquals("u1", remote.touchUid)
+        assertEquals(Triple("u1", "Infinix", "X6528"), remote.lastTouchDevice)
 
         remote.touchError = IllegalStateException("offline")
-        repo.touchPresence("u1")
+        repo.touchPresence("u1", "Infinix", "X6528")
+    }
+
+    @Test
+    fun deviceInfoLabelFormatsBrandAndModelWithoutDuplicatingIt() {
+        assertEquals("Infinix X6528", deviceInfoLabel("Infinix", "X6528"))
+        assertEquals("Samsung SM-A546E", deviceInfoLabel("samsung", "SM-A546E"))
+        assertEquals("Infinix X6528", deviceInfoLabel("Infinix", "Infinix X6528"))
+        assertEquals("Infinix", deviceInfoLabel("Infinix", "  "))
+        assertEquals("Pixel 8", deviceInfoLabel("", "Pixel 8"))
+        assertEquals("", deviceInfoLabel("", "   "))
+    }
+
+    @Test
+    fun parseSummaryReadsGuestAndDeviceInfo() {
+        val summary = FirestoreAccountDirectoryRemote.parseSummary(
+            "guest-uid",
+            mapOf(
+                "email" to "",
+                "displayName" to "Melómano Invitado",
+                "isGuest" to true,
+                "deviceBrand" to "Infinix",
+                "deviceModel" to "X6528",
+                "lastSeenAt" to 1234L
+            )
+        )
+        assertNotNull(summary)
+        assertTrue(summary!!.isGuest)
+        assertEquals("", summary.email)
+        assertEquals("Melómano Invitado", summary.displayName)
+        assertEquals("Infinix", summary.deviceBrand)
+        assertEquals("X6528", summary.deviceModel)
+        assertEquals(1234L, summary.lastSeenAt)
+    }
+
+    @Test
+    fun parseSummaryShowsGuestEvenWithoutNameOrEmail() {
+        val summary = FirestoreAccountDirectoryRemote.parseSummary(
+            "guest-uid-2",
+            mapOf(
+                "isGuest" to true,
+                "deviceBrand" to "motorola",
+                "deviceModel" to "moto g84 5G"
+            )
+        )
+        assertNotNull(summary)
+        assertTrue(summary!!.isGuest)
+        assertEquals("Invitado anónimo", summary.displayName)
+        assertEquals("Motorola moto g84 5G", deviceInfoLabel(summary.deviceBrand, summary.deviceModel))
+    }
+
+    @Test
+    fun filterAndSortAccountsFindsGuestsAndMatchesPhoneBrand() {
+        val accounts = listOf(
+            AccountSummary("u1", "zeta@example.com", "Zeta", true, false, false, 0L, 300L),
+            AccountSummary(
+                uid = "g1",
+                email = "",
+                displayName = "Melómano Invitado",
+                emailVerified = false,
+                isCreator = false,
+                disabled = false,
+                createdAt = 0L,
+                lastSeenAt = 400L,
+                isGuest = true,
+                deviceBrand = "Infinix",
+                deviceModel = "X6528"
+            )
+        )
+
+        assertEquals(listOf("g1"), filterAndSortAccounts(accounts, query = "infinix").map { it.uid })
+        assertEquals(listOf("g1"), filterAndSortAccounts(accounts, query = "X6528").map { it.uid })
+        assertEquals(listOf("g1"), filterAndSortAccounts(accounts, query = "anónimo").map { it.uid })
+        assertEquals(listOf("g1", "u1"), filterAndSortAccounts(accounts).map { it.uid })
     }
 
     @Test

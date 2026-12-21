@@ -28,8 +28,9 @@ import kotlin.coroutines.resumeWithException
 /**
  * Directorio de cuentas registradas en la app.
  *
- * Cada usuario autenticado (nunca invitados) escribe su perfil en `users/{uid}`
- * y el Creador Oficial puede listar todas las cuentas y alternar el campo `disabled`.
+ * Cada usuario autenticado (incluidos los invitados anónimos) escribe su perfil en
+ * `users/{uid}` junto con la marca/modelo de su teléfono, y el Creador Oficial puede
+ * listar todas las cuentas y alternar el campo `disabled`.
  * Las reglas de Firestore impiden que el propio usuario modifique `disabled`.
  */
 data class AccountProfile(
@@ -37,7 +38,10 @@ data class AccountProfile(
     val email: String,
     val displayName: String,
     val emailVerified: Boolean,
-    val isCreator: Boolean
+    val isCreator: Boolean,
+    val isGuest: Boolean = false,
+    val deviceBrand: String = "",
+    val deviceModel: String = ""
 )
 
 data class AccountSummary(
@@ -49,8 +53,35 @@ data class AccountSummary(
     val disabled: Boolean,
     val createdAt: Long,
     val lastSeenAt: Long,
-    val disabledReason: String = ""
+    val disabledReason: String = "",
+    val isGuest: Boolean = false,
+    val deviceBrand: String = "",
+    val deviceModel: String = ""
 )
+
+/** Etiqueta legible de la marca/modelo del teléfono, sin duplicar la marca. */
+internal fun deviceInfoLabel(brand: String, model: String): String {
+    fun clean(value: String, max: Int) = value.trim().replace(Regex("\\s+"), " ").take(max)
+
+    fun prettyBrand(value: String): String = value.split(' ').joinToString(" ") { word ->
+        if (word.length > 1 && (word.all { it.isUpperCase() || it.isDigit() } || word.all { it.isLowerCase() || it.isDigit() })) {
+            word.lowercase().replaceFirstChar { it.titlecase() }
+        } else {
+            word
+        }
+    }
+
+    val cleanBrand = clean(brand, 40)
+    val cleanModel = clean(model, 60)
+    if (cleanBrand.isEmpty() && cleanModel.isEmpty()) return ""
+    if (cleanBrand.isEmpty()) return cleanModel
+    if (cleanModel.isEmpty()) return cleanBrand
+    return if (cleanModel.startsWith(cleanBrand, ignoreCase = true)) {
+        cleanModel
+    } else {
+        "${prettyBrand(cleanBrand)} $cleanModel"
+    }
+}
 
 /** Tamaño de página del directorio: Firestore nunca recibe una consulta de más de 100 documentos. */
 const val ACCOUNT_PAGE_SIZE = 50
@@ -81,10 +112,14 @@ internal fun filterAndSortAccounts(
             AccountStatusFilter.ACTIVE -> !account.disabled
             AccountStatusFilter.DISABLED -> account.disabled
         }
+        val deviceText = deviceInfoLabel(account.deviceBrand, account.deviceModel).lowercase()
+        val guestText = if (account.isGuest) "anonimo anónimo invitado guest" else ""
         val matchesQuery = normalizedQuery.isEmpty() ||
             account.displayName.lowercase().contains(normalizedQuery) ||
             account.email.lowercase().contains(normalizedQuery) ||
-            account.uid.lowercase().contains(normalizedQuery)
+            account.uid.lowercase().contains(normalizedQuery) ||
+            deviceText.contains(normalizedQuery) ||
+            guestText.contains(normalizedQuery)
         matchesStatus && matchesQuery
     }
     val comparator = when (sort) {
@@ -243,6 +278,9 @@ interface AccountDirectoryRemote {
     fun observeStatus(uid: String): Flow<AccountStatusEvent> = emptyFlow()
     fun observeAccounts(): Flow<AccountListEvent> = emptyFlow()
     suspend fun touchPresence(uid: String) = Unit
+    suspend fun touchPresence(uid: String, deviceBrand: String, deviceModel: String) {
+        touchPresence(uid)
+    }
 }
 
 class FirestoreAccountDirectoryRemote(
@@ -256,21 +294,29 @@ class FirestoreAccountDirectoryRemote(
         /** Convierte el documento Firestore en un resumen; ignora documentos sin perfil. */
         internal fun parseSummary(uid: String, data: Map<String, Any?>?): AccountSummary? {
             if (data == null) return null
+            val isGuest = (data["isGuest"] as? Boolean)
+                ?: (data["isAnonymous"] as? Boolean)
+                ?: false
             val email = (data["email"] as? String).orEmpty().trim()
-            val displayName = (data["displayName"] as? String).orEmpty().trim()
-                .ifBlank { email.substringBefore("@").trim() }
-            // Documentos antiguos solo de sync (sin email ni nombre) no son cuentas del directorio.
-            if (email.isBlank() && displayName.isBlank()) return null
+            val rawDisplayName = (data["displayName"] as? String).orEmpty().trim()
+            val displayName = rawDisplayName.ifBlank {
+                if (isGuest) "" else email.substringBefore("@").trim()
+            }
+            // Documentos antiguos solo de sync (sin email, nombre ni marca de invitado) no son cuentas.
+            if (!isGuest && email.isBlank() && displayName.isBlank()) return null
             return AccountSummary(
                 uid = uid,
                 email = email,
-                displayName = displayName.ifBlank { "Usuario" },
+                displayName = displayName.ifBlank { if (isGuest) "Invitado anónimo" else "Usuario" },
                 emailVerified = data["emailVerified"] as? Boolean ?: false,
                 isCreator = data["isCreator"] as? Boolean ?: false,
                 disabled = data["disabled"] as? Boolean ?: false,
                 createdAt = toMillis(data["createdAt"]),
                 lastSeenAt = toMillis(data["lastSeenAt"]),
-                disabledReason = (data["disabledReason"] as? String).orEmpty().trim()
+                disabledReason = (data["disabledReason"] as? String).orEmpty().trim(),
+                isGuest = isGuest,
+                deviceBrand = (data["deviceBrand"] as? String).orEmpty().trim(),
+                deviceModel = (data["deviceModel"] as? String).orEmpty().trim()
             )
         }
 
@@ -304,12 +350,18 @@ class FirestoreAccountDirectoryRemote(
             if (snapshot.data?.get("disabled") == true) return AccountGateResult.DISABLED
 
             val data = mutableMapOf<String, Any>(
-                "email" to profile.email,
-                "displayName" to profile.displayName,
+                "email" to profile.email.trim(),
+                "displayName" to profile.displayName.trim()
+                    .ifBlank { if (profile.isGuest) "Invitado anónimo" else "Usuario" },
                 "emailVerified" to profile.emailVerified,
                 "isCreator" to profile.isCreator,
+                "isGuest" to profile.isGuest,
                 "lastSeenAt" to FieldValue.serverTimestamp()
             )
+            val brand = profile.deviceBrand.trim().take(60)
+            val model = profile.deviceModel.trim().take(80)
+            if (brand.isNotEmpty()) data["deviceBrand"] = brand
+            if (model.isNotEmpty()) data["deviceModel"] = model
             if (!snapshot.exists()) {
                 data["createdAt"] = FieldValue.serverTimestamp()
             }
@@ -432,11 +484,19 @@ class FirestoreAccountDirectoryRemote(
     }
 
     override suspend fun touchPresence(uid: String) {
+        touchPresence(uid, "", "")
+    }
+
+    override suspend fun touchPresence(uid: String, deviceBrand: String, deviceModel: String) {
         try {
-            document(uid).set(
-                mapOf("lastSeenAt" to FieldValue.serverTimestamp()),
-                SetOptions.merge()
-            ).awaitResult()
+            val data = mutableMapOf<String, Any>(
+                "lastSeenAt" to FieldValue.serverTimestamp()
+            )
+            val brand = deviceBrand.trim().take(60)
+            val model = deviceModel.trim().take(80)
+            if (brand.isNotEmpty()) data["deviceBrand"] = brand
+            if (model.isNotEmpty()) data["deviceModel"] = model
+            document(uid).set(data, SetOptions.merge()).awaitResult()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -584,11 +644,15 @@ class AccountDirectoryRepository(
         Result.failure(IllegalStateException(friendlyFirestoreError(e), e))
     }
 
-    /** Actualiza el latido de presencia sin interrumpir la app si falla (offline o inhabilitado). */
-    suspend fun touchPresence(uid: String) {
+    /** Actualiza el latido de presencia y el teléfono sin interrumpir la app si falla. */
+    suspend fun touchPresence(
+        uid: String,
+        deviceBrand: String = "",
+        deviceModel: String = ""
+    ) {
         if (uid.isBlank()) return
         try {
-            remote.touchPresence(uid)
+            remote.touchPresence(uid, deviceBrand, deviceModel)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

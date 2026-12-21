@@ -66,6 +66,7 @@ import com.auraplayer.data.repository.AccountSortOrder
 import com.auraplayer.data.repository.AccountStatusFilter
 import com.auraplayer.data.repository.AccountSummary
 import com.auraplayer.data.repository.SourceChainConfig
+import com.auraplayer.data.repository.deviceInfoLabel
 import com.auraplayer.data.repository.filterAndSortAccounts
 import com.auraplayer.data.repository.isAccountOnline
 import com.auraplayer.data.repository.presenceLabel
@@ -412,7 +413,7 @@ fun CreatorPanelScreen(
                         singleLine = true,
                         placeholder = {
                             Text(
-                                "Buscar por nombre, correo o UID",
+                                "Buscar por nombre, correo, UID o teléfono",
                                 color = Color(0xFF64748B),
                                 fontSize = 11.sp
                             )
@@ -557,6 +558,7 @@ fun CreatorPanelScreen(
                             val isSelf = account.uid == user.uid
                             val isProtected = isSelf || account.email.equals(CreatorConfig.CREATOR_EMAIL, ignoreCase = true)
                             val online = isAccountOnline(account.lastSeenAt, nowMs)
+                            val phoneLabel = deviceInfoLabel(account.deviceBrand, account.deviceModel)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -608,7 +610,14 @@ fun CreatorPanelScreen(
                                                 fontWeight = FontWeight.Bold
                                             )
                                         }
-                                        if (!account.emailVerified && !isSelf) {
+                                        if (account.isGuest) {
+                                            Text(
+                                                "ANÓNIMO",
+                                                color = Color(0xFF38BDF8),
+                                                fontSize = 8.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        } else if (!account.emailVerified && !isSelf) {
                                             Text(
                                                 "SIN VERIFICAR",
                                                 color = Color(0xFFF59E0B),
@@ -618,9 +627,24 @@ fun CreatorPanelScreen(
                                         }
                                     }
                                     Text(
-                                        text = account.email.ifBlank { account.uid.take(12) },
+                                        text = if (account.isGuest) {
+                                            "Invitado anónimo · ID ${account.uid.take(8)}"
+                                        } else {
+                                            account.email.ifBlank { account.uid.take(12) }
+                                        },
                                         color = Color(0xFF94A3B8),
                                         fontSize = 10.sp,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = if (phoneLabel.isNotBlank()) {
+                                            "📱 $phoneLabel"
+                                        } else {
+                                            "📱 Teléfono no registrado"
+                                        },
+                                        color = Color(0xFFCBD5E1),
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Medium,
                                         maxLines = 1
                                     )
                                     Text(
@@ -756,6 +780,9 @@ fun CreatorPanelScreen(
 
     pendingDisable?.let { target ->
         val cleanReason = disableReason.trim()
+        val targetName = target.displayName.ifBlank {
+            if (target.isGuest) "Invitado anónimo" else target.email.ifBlank { target.uid.take(8) }
+        }
         AlertDialog(
             onDismissRequest = {
                 if (togglingUid == null) {
@@ -770,8 +797,8 @@ fun CreatorPanelScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "¿Inhabilitar a ${target.displayName.ifBlank { target.email }}? " +
-                            "La app quedará bloqueada en su dispositivo y no podrá sincronizar hasta que lo vuelvas a habilitar."
+                        "¿Inhabilitar a $targetName? La app quedará bloqueada en su dispositivo " +
+                            "y no podrá sincronizar hasta que lo vuelvas a habilitar."
                     )
                     OutlinedTextField(
                         value = disableReason,

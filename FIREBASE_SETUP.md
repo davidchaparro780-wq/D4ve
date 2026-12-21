@@ -41,14 +41,19 @@ Pasos para corregirlo (con la cuenta propietaria del proyecto):
    - Inicia sesión con la cuenta del Creador Oficial (`Davidchaparro780@gmail.com`,
      correo verificado).
    - Perfil → **Panel del Creador → Usuarios**.
-   - Ahí aparecen las cuentas que hayan iniciado sesión (nombre, correo, verificación,
-     última actividad) y el interruptor para **inhabilitar / habilitar**.
+   - Ahí aparecen las cuentas que hayan iniciado sesión, incluidas las sesiones
+     anónimas (marcadas como **ANÓNIMO**), con nombre, correo/ID, marca y modelo del
+     teléfono, verificación, última actividad y el interruptor para **inhabilitar / habilitar**.
+     La búsqueda también encuentra usuarios por marca o modelo del teléfono.
    - Diagnóstico → **Proyecto Firebase** debe mostrar `daveplayer-51e85`.
 
 ## Cómo funciona la inhabilitación de usuarios
 
-- Cada cuenta autenticada (nunca invitados) escribe su perfil en Firestore
-  `users/{uid}` al iniciar sesión y en cada `ON_RESUME`.
+- Cada cuenta autenticada (incluidos los invitados anónimos) escribe su perfil en
+  Firestore `users/{uid}` al iniciar sesión y en cada `ON_RESUME`, junto con su
+  `isGuest`, `deviceBrand` (fabricante) y `deviceModel` (modelo) para identificarla
+  en el Panel del Creador. Los invitados siguen sin sincronizar canciones ni ajustes
+  en la nube: solo registran su perfil y presencia.
 - El creador puede listar todos los `users/{uid}` y alternar únicamente los campos
   `disabled`, `disabledAt`, `disabledBy` y `disabledReason` (reglas en `firestore.rules`).
   Inhabilitar exige un motivo de 3 a 200 caracteres y el Creador no puede inhabilitar
