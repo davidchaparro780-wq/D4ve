@@ -214,6 +214,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.auraplayer.service.PlaybackService
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -285,6 +286,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.LocalConfiguration
@@ -321,6 +323,20 @@ import kotlin.math.sin
 
 private const val TAG = "PlayerScreen"
 
+private enum class PlayerCenterMode(val label: String) {
+    ART("Portada"),
+    LYRICS("Letras"),
+    VISUALIZER("Visualizador")
+}
+
+private data class QueueUndoSnapshot(
+    val entries: List<MediaModel>,
+    val mediaItems: List<androidx.media3.common.MediaItem>,
+    val currentIndex: Int,
+    val positionMs: Long,
+    val wasPlaying: Boolean
+)
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun PlayerScreen(
@@ -331,7 +347,9 @@ fun PlayerScreen(
     lyrics: SongLyrics?,
     isLoadingLyrics: Boolean,
     queueSongs: List<MediaModel> = emptyList(),
+    librarySongs: List<MediaModel> = emptyList(),
     onQueueSongClick: (MediaModel, Int) -> Unit = { _, _ -> },
+    onPlayHistorySong: (MediaModel) -> Unit = {},
     onPlayPauseClick: () -> Unit,
     onNextClick: () -> Unit,
     onPreviousClick: () -> Unit,
@@ -436,12 +454,43 @@ fun PlayerScreen(
     var centerVisualizerMode by rememberSaveable {
         mutableIntStateOf(skinPrefs.getInt("center_visualizer_mode", 0))
     }
+    var lastVisualizerSkin by rememberSaveable {
+        mutableIntStateOf(
+            skinPrefs.getInt("center_visualizer_mode", 0).let { if (it in 1..7) it else 1 }
+        )
+    }
+    var showLyricsView by remember { mutableStateOf(false) }
+    val playerCenterMode = when {
+        showLyricsView -> PlayerCenterMode.LYRICS
+        centerVisualizerMode == 0 -> PlayerCenterMode.ART
+        else -> PlayerCenterMode.VISUALIZER
+    }
     fun setVisualizerSkin(mode: Int) {
         centerVisualizerMode = mode
+        if (mode in 1..7) lastVisualizerSkin = mode
         skinPrefs.edit().putInt("center_visualizer_mode", mode).apply()
+    }
+    fun selectCenterMode(mode: PlayerCenterMode) {
+        when (mode) {
+            PlayerCenterMode.ART -> {
+                showLyricsView = false
+                if (centerVisualizerMode != 0) setVisualizerSkin(0)
+            }
+            PlayerCenterMode.LYRICS -> {
+                if (centerVisualizerMode in 1..7) lastVisualizerSkin = centerVisualizerMode
+                showLyricsView = true
+            }
+            PlayerCenterMode.VISUALIZER -> {
+                showLyricsView = false
+                val target = if (centerVisualizerMode in 1..7) centerVisualizerMode
+                else lastVisualizerSkin.coerceIn(1, 7)
+                setVisualizerSkin(target)
+            }
+        }
     }
     fun cycleVisualizerSkin() {
         val nextMode = (centerVisualizerMode + 1) % 8
+        showLyricsView = false
         setVisualizerSkin(nextMode)
         val label = when (nextMode) {
             0 -> "Carátula Cuadrada Completa HD"
@@ -546,7 +595,6 @@ fun PlayerScreen(
     var showFxDialog by remember { mutableStateOf(false) }
     var showCutterDialog by remember { mutableStateOf(false) }
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
-    var showLyricsView by remember { mutableStateOf(false) }
     var showQueueSheet by remember { mutableStateOf(showQueueInitially) }
     var showMoreToolsSheet by remember { mutableStateOf(false) }
 
@@ -1514,8 +1562,16 @@ fun PlayerScreen(
                                     )
                                 }
 
-                                // 2. Letras / Visualizador Toggle
-                                IconButton(onClick = { showLyricsView = !showLyricsView }, modifier = Modifier.size(34.dp).bounceClick()) {
+                                // 2. Letras / Portada Toggle
+                                IconButton(
+                                    onClick = {
+                                        AuraHaptic.click(view)
+                                        selectCenterMode(
+                                            if (showLyricsView) PlayerCenterMode.ART else PlayerCenterMode.LYRICS
+                                        )
+                                    },
+                                    modifier = Modifier.size(34.dp).bounceClick()
+                                ) {
                                     Icon(
                                         imageVector = if (showLyricsView) Icons.Default.Album else Icons.Default.Mic,
                                         contentDescription = "Letras",
@@ -1665,6 +1721,96 @@ fun PlayerScreen(
                         }
                     }
                 }
+                }
+
+                // v7.5.1: modos deslizables del reproductor (Portada / Letras / Visualizador)
+                var modeSwipeAccum by remember { mutableFloatStateOf(0f) }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 1.dp, bottom = 3.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Color(0xFF0D1222).copy(alpha = 0.9f))
+                            .border(1.dp, activeAccent.copy(alpha = 0.28f), RoundedCornerShape(18.dp))
+                            .pointerInput(isPocketLocked, playerCenterMode) {
+                                if (isPocketLocked) return@pointerInput
+                                detectHorizontalDragGestures(
+                                    onDragStart = { modeSwipeAccum = 0f },
+                                    onHorizontalDrag = { change, dragAmount ->
+                                        change.consume()
+                                        modeSwipeAccum += dragAmount
+                                    },
+                                    onDragEnd = {
+                                        val modes = PlayerCenterMode.entries
+                                        val currentIdx = modes.indexOf(playerCenterMode)
+                                        if (modeSwipeAccum < -48f) {
+                                            selectCenterMode(modes[(currentIdx + 1) % modes.size])
+                                            AuraHaptic.tick(view)
+                                        } else if (modeSwipeAccum > 48f) {
+                                            selectCenterMode(modes[(currentIdx - 1 + modes.size) % modes.size])
+                                            AuraHaptic.tick(view)
+                                        }
+                                        modeSwipeAccum = 0f
+                                    },
+                                    onDragCancel = { modeSwipeAccum = 0f }
+                                )
+                            }
+                            .padding(3.dp)
+                            .semantics {
+                                contentDescription = "Vistas del reproductor. Desliza horizontalmente para cambiar entre Portada, Letras y Visualizador."
+                            },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        PlayerCenterMode.entries.forEach { mode ->
+                            val isActiveMode = playerCenterMode == mode
+                            val modeIcon = when (mode) {
+                                PlayerCenterMode.ART -> Icons.Default.Album
+                                PlayerCenterMode.LYRICS -> Icons.Default.Mic
+                                PlayerCenterMode.VISUALIZER -> Icons.Default.GraphicEq
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(15.dp))
+                                    .background(
+                                        if (isActiveMode) activeAccent else Color.Transparent
+                                    )
+                                    .clickable {
+                                        AuraHaptic.click(view)
+                                        if (mode == PlayerCenterMode.VISUALIZER && isActiveMode) {
+                                            cycleVisualizerSkin()
+                                        } else {
+                                            selectCenterMode(mode)
+                                        }
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .semantics {
+                                        contentDescription = "${mode.label}${if (isActiveMode) ", activo" else ""}"
+                                        selected = isActiveMode
+                                    },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = modeIcon,
+                                    contentDescription = null,
+                                    tint = if (isActiveMode) Color.Black else Color(0xFF94A3B8),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = mode.label,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = if (isActiveMode) FontWeight.ExtraBold else FontWeight.Medium,
+                                    color = if (isActiveMode) Color.Black else Color(0xFFE2E8F0),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
                 }
 
                 // Center Display: Hero Album Art / Vinyl / CD / Retro Skin (Physics Deck Swipe)
@@ -5004,11 +5150,33 @@ fun PlayerScreen(
     // Interactive Queue Sheet Modal
     if (showQueueSheet) {
         var queueDisplay by remember(queueSongs) { mutableStateOf(queueSongs) }
+        var queueTab by remember { mutableIntStateOf(0) } // 0 Cola, 1 Siguiente, 2 Historial
+        var queueUndo by remember { mutableStateOf<QueueUndoSnapshot?>(null) }
         val queueListState = rememberLazyListState()
-        LaunchedEffect(currentMedia.id, queueDisplay.size) {
-            val currentIdx = queueDisplay.indexOfFirst { it.id == currentMedia.id }
-            if (currentIdx > 0) {
-                queueListState.scrollToItem((currentIdx - 1).coerceAtLeast(0))
+        val queueCurrentIndex = queueDisplay.indexOfFirst { it.id == currentMedia.id }
+        val nextSongs = if (queueCurrentIndex >= 0) queueDisplay.drop(queueCurrentIndex + 1) else emptyList()
+        val historySongs = remember(queueSongs, librarySongs, currentMedia.id) {
+            val pool = (librarySongs + queueSongs + listOf(currentMedia)).distinctBy { it.id }
+            val byId = pool.associateBy { it.id }
+            playerPlaylistManager.getRecentlyPlayedIds()
+                .mapNotNull { byId[it] }
+                .distinctBy { it.id }
+                .take(60)
+        }
+        LaunchedEffect(currentMedia.id, queueDisplay.size, queueTab) {
+            if (queueTab == 0) {
+                val currentIdx = queueDisplay.indexOfFirst { it.id == currentMedia.id }
+                if (currentIdx > 0) {
+                    queueListState.scrollToItem((currentIdx - 1).coerceAtLeast(0))
+                }
+            } else {
+                queueListState.scrollToItem(0)
+            }
+        }
+        LaunchedEffect(queueUndo) {
+            if (queueUndo != null) {
+                delay(7000L)
+                queueUndo = null
             }
         }
         ModalBottomSheet(
@@ -5045,7 +5213,11 @@ fun PlayerScreen(
                             color = Color.White
                         )
                         Text(
-                            text = "${queueDisplay.size} canciones en cola",
+                            text = when (queueTab) {
+                                0 -> "${queueDisplay.size} canciones en cola"
+                                1 -> "${nextSongs.size} a continuación"
+                                else -> "${historySongs.size} reproducidas recientemente"
+                            },
                             fontSize = 12.sp,
                             color = Color(0xFF94A3B8)
                         )
@@ -5064,13 +5236,21 @@ fun PlayerScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                         }
-                        if (queueDisplay.size > 1) {
+                        if (queueTab == 0 && queueDisplay.size > 1) {
                             IconButton(
                                 onClick = {
                                     AuraHaptic.click(view)
                                     val ctrl = MainActivity.activeController
                                     if (ctrl != null) {
                                         runCatching {
+                                            val previousItems = (0 until ctrl.mediaItemCount).map { ctrl.getMediaItemAt(it) }
+                                            queueUndo = QueueUndoSnapshot(
+                                                entries = queueDisplay.toList(),
+                                                mediaItems = previousItems,
+                                                currentIndex = ctrl.currentMediaItemIndex,
+                                                positionMs = ctrl.currentPosition,
+                                                wasPlaying = ctrl.isPlaying
+                                            )
                                             val currentIdx = ctrl.currentMediaItemIndex
                                             while (ctrl.mediaItemCount > currentIdx + 1) {
                                                 ctrl.removeMediaItem(ctrl.mediaItemCount - 1)
@@ -5082,7 +5262,6 @@ fun PlayerScreen(
                                     }
                                     queueDisplay = queueDisplay.filter { it.id == currentMedia.id }
                                         .ifEmpty { listOf(currentMedia) }
-                                    Toast.makeText(context, "Cola vaciada", Toast.LENGTH_SHORT).show()
                                 }
                             ) {
                                 Icon(
@@ -5102,13 +5281,124 @@ fun PlayerScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-                if (queueDisplay.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                        Text("La cola de reproducción está vacía", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Pestañas: Cola / Siguiente / Historial
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val tabs = listOf(
+                        Triple("Cola", queueDisplay.size, Icons.AutoMirrored.Filled.QueueMusic),
+                        Triple("Siguiente", nextSongs.size, Icons.Default.PlayArrow),
+                        Triple("Historial", historySongs.size, Icons.Default.History)
+                    )
+                    tabs.forEachIndexed { tabIndex, (label, count, icon) ->
+                        val isSelectedTab = queueTab == tabIndex
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    if (isSelectedTab) activeAccent.copy(alpha = 0.22f)
+                                    else Color(0xFF131A2B)
+                                )
+                                .border(
+                                    1.dp,
+                                    if (isSelectedTab) activeAccent.copy(alpha = 0.65f)
+                                    else Color.White.copy(alpha = 0.06f),
+                                    RoundedCornerShape(12.dp)
+                                )
+                                .clickable {
+                                    AuraHaptic.click(view)
+                                    queueTab = tabIndex
+                                }
+                                .padding(vertical = 7.dp)
+                                .semantics {
+                                    contentDescription = "$label, $count canciones"
+                                    selected = isSelectedTab
+                                },
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = if (isSelectedTab) activeAccent else Color(0xFF94A3B8),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "$label ($count)",
+                                fontSize = 10.5.sp,
+                                fontWeight = if (isSelectedTab) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelectedTab) Color.White else Color(0xFF94A3B8),
+                                maxLines = 1
+                            )
+                        }
                     }
-                } else {
+                }
+
+                if (queueUndo != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFF1E293B))
+                            .border(1.dp, activeAccent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                            .padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DeleteSweep,
+                            contentDescription = null,
+                            tint = Color(0xFFF87171),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Cola vaciada",
+                            color = Color(0xFFE2E8F0),
+                            fontSize = 12.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(
+                            onClick = {
+                                AuraHaptic.tick(view)
+                                val undo = queueUndo
+                                if (undo != null) {
+                                    val ctrl = MainActivity.activeController
+                                    if (ctrl != null) {
+                                        runCatching {
+                                            ctrl.setMediaItems(undo.mediaItems, undo.currentIndex, undo.positionMs)
+                                            ctrl.prepare()
+                                            if (undo.wasPlaying) ctrl.play() else ctrl.pause()
+                                        }
+                                    }
+                                    queueDisplay = undo.entries
+                                    queueUndo = null
+                                }
+                            }
+                        ) {
+                            Text(
+                                text = "DESHACER",
+                                color = activeAccent,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                when (queueTab) {
+                    0 -> if (queueDisplay.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                            Text("La cola de reproducción está vacía", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    } else {
                     LazyColumn(
                         state = queueListState,
                         modifier = Modifier
@@ -5277,6 +5567,68 @@ fun PlayerScreen(
                                         )
                                     }
                                 }
+                            }
+                        }
+                    }
+                    }
+                    1 -> if (nextSongs.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                            Text("No hay más canciones en la cola", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    } else {
+                        LazyColumn(
+                            state = queueListState,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 420.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            itemsIndexed(
+                                items = nextSongs,
+                                key = { idx, song -> "next_${song.id}_$idx" }
+                            ) { offset, song ->
+                                val realIndex = if (queueCurrentIndex >= 0) queueCurrentIndex + 1 + offset else offset
+                                QueueCompactSongRow(
+                                    song = song,
+                                    isCurrent = false,
+                                    isPlaying = isPlaying,
+                                    accent = activeAccent,
+                                    onClick = {
+                                        AuraHaptic.click(view)
+                                        onQueueSongClick(song, realIndex)
+                                        showQueueSheet = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    else -> if (historySongs.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                            Text("Aún no hay historial reciente", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    } else {
+                        LazyColumn(
+                            state = queueListState,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 420.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            itemsIndexed(
+                                items = historySongs,
+                                key = { idx, song -> "hist_${song.id}_$idx" }
+                            ) { _, song ->
+                                QueueCompactSongRow(
+                                    song = song,
+                                    isCurrent = song.id == currentMedia.id,
+                                    isPlaying = isPlaying,
+                                    accent = activeAccent,
+                                    onClick = {
+                                        AuraHaptic.click(view)
+                                        onPlayHistorySong(song)
+                                        showQueueSheet = false
+                                    }
+                                )
                             }
                         }
                     }
@@ -5876,6 +6228,111 @@ fun PlayerScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun QueueCompactSongRow(
+    song: MediaModel,
+    isCurrent: Boolean,
+    isPlaying: Boolean,
+    accent: Color,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(2.5.dp, RoundedCornerShape(14.dp), spotColor = Color.Black)
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                Brush.verticalGradient(
+                    if (isCurrent) listOf(Color(0xFF223050), Color(0xFF131B2E))
+                    else listOf(Color(0xFF181F30), Color(0xFF0F1420))
+                )
+            )
+            .clickable(onClick = onClick)
+            .padding(10.dp)
+            .semantics { contentDescription = "Reproducir ${song.title} de ${song.artist}" },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFF1E293B)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (song.artworkUri != null) {
+                AsyncImage(
+                    model = song.artworkUri,
+                    contentDescription = song.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.MusicNote,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            if (isCurrent && isPlaying) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.5f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.GraphicEq,
+                        contentDescription = null,
+                        tint = Color(0xFF38BDF8),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = song.title,
+                color = if (isCurrent) accent else Color.White,
+                fontSize = 13.5.sp,
+                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "${song.artist} • ${song.formattedDuration}",
+                color = Color(0xFF94A3B8),
+                fontSize = 11.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (isCurrent) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(accent.copy(alpha = 0.2f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = "Sonando",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = accent
+                )
+            }
+        } else {
+            Icon(
+                imageVector = Icons.Default.PlayArrow,
+                contentDescription = "Reproducir",
+                tint = accent,
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }

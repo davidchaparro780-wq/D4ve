@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -111,6 +112,7 @@ fun MiniPlayer(
     val view = LocalView.current
     val coroutineScope = rememberCoroutineScope()
     val dragOffsetX = remember { Animatable(0f) }
+    val dragOffsetY = remember { Animatable(0f) }
     var accumulatedDragY by remember { mutableFloatStateOf(0f) }
     val reducedMotion = rememberReducedMotion()
 
@@ -213,7 +215,12 @@ fun MiniPlayer(
                     modifier = Modifier
                         .fillMaxWidth()
                         .notebookReveal(delayMillis = 140)
-                        .offset { IntOffset(dragOffsetX.value.roundToInt(), 0) }
+                        .offset {
+                            IntOffset(
+                                dragOffsetX.value.roundToInt(),
+                                dragOffsetY.value.roundToInt()
+                            )
+                        }
                         .notebookHardShadow(offsetX = 6.dp, offsetY = 6.dp, cornerRadius = 2.dp)
                         .clip(CursedCutShape)
                         .background(CursedNotebookColors.Panel)
@@ -223,7 +230,7 @@ fun MiniPlayer(
                             shape = CursedCutShape
                         )
                         .semantics {
-                            contentDescription = "Reproductor mini: ${currentMedia.title} de ${currentMedia.artist}. Toca para abrir el reproductor completo."
+                            contentDescription = "Reproductor mini: ${currentMedia.title} de ${currentMedia.artist}. Toca o desliza hacia arriba para abrir el reproductor completo."
                         }
                         .pointerInput(Unit) {
                             detectDragGestures(
@@ -233,9 +240,15 @@ fun MiniPlayer(
                                     accumulatedDragY += dragAmount.y
                                     coroutineScope.launch {
                                         dragOffsetX.snapTo(dragOffsetX.value + dragAmount.x * 0.72f)
+                                        // Resistencia elástica vertical: se eleva al deslizar hacia arriba
+                                        val targetY = (accumulatedDragY * 0.32f).coerceIn(-22f, 10f)
+                                        dragOffsetY.snapTo(targetY)
                                     }
                                     if (accumulatedDragY < -40f) {
                                         accumulatedDragY = 0f
+                                        coroutineScope.launch {
+                                            dragOffsetY.animateTo(0f, tween(120, easing = FastOutSlowInEasing))
+                                        }
                                         AuraHaptic.click(view)
                                         onClick()
                                     }
@@ -252,12 +265,14 @@ fun MiniPlayer(
                                             onPreviousClick()
                                         }
                                         dragOffsetX.animateTo(0f, tween(150, easing = FastOutSlowInEasing))
+                                        dragOffsetY.animateTo(0f, tween(150, easing = FastOutSlowInEasing))
                                     }
                                 },
                                 onDragCancel = {
                                     accumulatedDragY = 0f
                                     coroutineScope.launch {
                                         dragOffsetX.animateTo(0f, tween(150, easing = FastOutSlowInEasing))
+                                        dragOffsetY.animateTo(0f, tween(150, easing = FastOutSlowInEasing))
                                     }
                                 }
                             )
@@ -268,6 +283,21 @@ fun MiniPlayer(
                     color = Color.Transparent
                 ) {
                     Column {
+                        // Asa de arrastre: desliza hacia arriba para expandir el reproductor
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp, bottom = 1.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(30.dp)
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(1.5.dp))
+                                    .background(CursedNotebookColors.Bone.copy(alpha = 0.28f))
+                            )
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

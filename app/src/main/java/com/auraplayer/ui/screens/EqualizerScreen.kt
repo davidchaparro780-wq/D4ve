@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Speaker
 import androidx.compose.material.icons.filled.SurroundSound
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -94,7 +95,8 @@ fun EqualizerScreen(
     currentAccent: String,
     onAccentChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    isPlaying: Boolean = false
+    isPlaying: Boolean = false,
+    onOpenGlobalSearch: () -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val view = androidx.compose.ui.platform.LocalView.current
@@ -226,33 +228,55 @@ fun EqualizerScreen(
                     color = DeathNoteColors.ColdTeal
                 )
             }
-            DeathNoteChamferButton(
-                onClick = {
-                    com.auraplayer.audio.AuraHaptic.click(view)
-                    eqManager.applyPreset(0)
-                    eqManager.setProfileIndex(-1)
-                    selectedPreset = 0
-                    selectedProfile = -1
-                    for (i in 0 until 10) bandLevels[i] = 0f
-                    bassBoost = 0f
-                    virtualizer = 0f
-                    loudness = 0f
-                    if (isSpatial8D) {
-                        isSpatial8D = false
-                        eqManager.setSpatial8DEnabled(false)
-                    }
-                },
-                active = true,
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-            ) {
-                Text(
-                    text = "RESET",
-                    fontFamily = DeathNoteHudFamily,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp,
-                    color = DeathNoteColors.Bone
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(DeathNoteColors.Panel)
+                        .border(1.dp, DeathNoteColors.PanelBorder, RoundedCornerShape(8.dp))
+                        .clickable {
+                            com.auraplayer.audio.AuraHaptic.click(view)
+                            onOpenGlobalSearch()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = "Búsqueda global",
+                        tint = DeathNoteColors.ColdTeal,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                DeathNoteChamferButton(
+                    onClick = {
+                        com.auraplayer.audio.AuraHaptic.click(view)
+                        eqManager.applyPreset(0)
+                        eqManager.setProfileIndex(-1)
+                        selectedPreset = 0
+                        selectedProfile = -1
+                        for (i in 0 until 10) bandLevels[i] = 0f
+                        bassBoost = 0f
+                        virtualizer = 0f
+                        loudness = 0f
+                        if (isSpatial8D) {
+                            isSpatial8D = false
+                            eqManager.setSpatial8DEnabled(false)
+                        }
+                    },
+                    active = true,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = "RESET",
+                        fontFamily = DeathNoteHudFamily,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp,
+                        color = DeathNoteColors.Bone
+                    )
+                }
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
