@@ -285,8 +285,8 @@ class V757LyricsUnifiedTest {
         val base = System.getProperty("user.dir") ?: "."
         val direct = File(base, "app/build.gradle.kts")
         val gradle = (if (direct.exists()) direct else File(base, "build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 287"))
-        assertTrue(gradle.contains("versionName = \"7.5.11\""))
+        assertTrue(gradle.contains("versionCode = 288"))
+        assertTrue(gradle.contains("versionName = \"7.5.12\""))
 
         val enhancements = mainSource("com/auraplayer/util/AppEnhancements.kt")
         assertTrue(enhancements.contains("\"Identidad online estable\" to"))

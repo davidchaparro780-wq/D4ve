@@ -16,8 +16,8 @@ android {
         applicationId = "com.auraplayer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 287
-        versionName = "7.5.11"
+        versionCode = 288
+        versionName = "7.5.12"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

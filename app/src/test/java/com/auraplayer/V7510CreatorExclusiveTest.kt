@@ -4,11 +4,10 @@ import com.auraplayer.ui.deathnote.CreatorCinematicsLogic
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Regresiones 7.5.10: cinemáticas exclusivas del creador (sello, ojo, insignia y bienvenida). */
+/** Regresiones 7.5.10+: cinemáticas exclusivas del creador (sello, ojo, insignia y bienvenida). */
 class V7510CreatorExclusiveTest {
 
     private fun mainSource(rel: String): String {
@@ -50,39 +49,6 @@ class V7510CreatorExclusiveTest {
     }
 
     @Test
-    fun `columnas internas de creador usan kanji y quedan fuera del centro`() {
-        val w = 1080f
-        val left = CreatorCinematicsLogic.creatorRainX(0, w)
-        val right = CreatorCinematicsLogic.creatorRainX(1, w)
-        assertTrue(left in w * 0.20f..w * 0.30f)
-        assertTrue(right in w * 0.70f..w * 0.80f)
-        assertEquals(left, CreatorCinematicsLogic.creatorRainX(-1, w), 0.001f)
-        assertEquals(right, CreatorCinematicsLogic.creatorRainX(8, w), 0.001f)
-        assertEquals(2, CreatorCinematicsLogic.CREATOR_RAIN_COLUMNS)
-
-        val light = CreatorCinematicsLogic.creatorGlyphPool(lMode = false)
-        val l = CreatorCinematicsLogic.creatorGlyphPool(lMode = true)
-        assertNotEquals(light, l)
-        assertTrue(light.contains("死"))
-        assertTrue(light.contains("神"))
-        assertTrue(l.contains("L"))
-        assertTrue(l.contains("⬡"))
-
-        assertEquals(0f, CreatorCinematicsLogic.creatorGlyphAlpha(5, 0f), 0.0001f)
-        assertEquals(0f, CreatorCinematicsLogic.creatorGlyphAlpha(5, 1f), 0.0001f)
-        assertEquals(0f, CreatorCinematicsLogic.creatorGlyphAlpha(5, Float.NaN), 0.0001f)
-        var maxAlpha = 0f
-        for (i in 1..200) {
-            val a = CreatorCinematicsLogic.creatorGlyphAlpha(i, i / 201f)
-            assertTrue(a >= 0f && a <= CreatorCinematicsLogic.MAX_CREATOR_GLYPH_ALPHA + 0.0001f)
-            if (a > maxAlpha) maxAlpha = a
-        }
-        assertTrue("Los glifos de creador deben ser bien visibles", maxAlpha > 0.5f)
-        assertTrue(maxAlpha <= 0.6201f)
-        assertTrue(CreatorCinematicsLogic.creatorGlyphAlpha(3, 0.5f) >= 0.30f)
-    }
-
-    @Test
     fun `ojo ampliado parpadea y su pupila se desplaza dentro de rango`() {
         val closed = CreatorCinematicsLogic.eyeBlinkOpenness(0.5f)
         assertTrue(closed in 0.06f..0.15f)
@@ -106,15 +72,7 @@ class V7510CreatorExclusiveTest {
     }
 
     @Test
-    fun `glitch y anillos de bienvenida respetan rangos y reduced motion`() {
-        assertEquals(0f, CreatorCinematicsLogic.glitchOffset(0f, 3), 0.0001f)
-        assertEquals(0f, CreatorCinematicsLogic.glitchOffset(1f, 3), 0.0001f)
-        assertEquals(0f, CreatorCinematicsLogic.glitchOffset(Float.NaN, 3), 0.0001f)
-        for (i in 1..99) {
-            val g = CreatorCinematicsLogic.glitchOffset(i / 100f, i)
-            assertTrue(g in -1f..1f)
-        }
-
+    fun `anillos de bienvenida respetan rangos y reduced motion`() {
         assertEquals(0f, CreatorCinematicsLogic.welcomeRingRadius(0f, 200f), 0.001f)
         assertEquals(200f, CreatorCinematicsLogic.welcomeRingRadius(1f, 200f), 0.001f)
         assertEquals(0f, CreatorCinematicsLogic.welcomeRingRadius(0.5f, -50f), 0.001f)
@@ -134,7 +92,7 @@ class V7510CreatorExclusiveTest {
     }
 
     @Test
-    fun `capa de creador esta montada y gateada en reproductor, letras y reglas`() {
+    fun `capa de creador esta montada, gateada y sin ruido visual`() {
         val cinematics = mainSource("com/auraplayer/ui/deathnote/CreatorCinematics.kt")
         listOf(
             "object CreatorCinematicsLogic",
@@ -150,38 +108,74 @@ class V7510CreatorExclusiveTest {
         ).forEach { token ->
             assertTrue("Falta '$token' en CreatorCinematics", cinematics.contains(token))
         }
+        listOf(
+            "FEATHER_COUNT",
+            "featherAlpha",
+            "orbitGlyphs",
+            "kiraStampAlpha",
+            "shockwaveRadius",
+            "energyRayAlpha",
+            "creatorTrackTurnDurationMs",
+            "PROTOCOLO SHINIGAMI",
+            "PROTOCOLO L",
+            "\"死\""
+        ).forEach { token ->
+            assertFalse("El ruido '$token' debe estar fuera de CreatorCinematics", cinematics.contains(token))
+        }
 
         val atmosphere = mainSource("com/auraplayer/ui/deathnote/DeathNoteAtmosphere.kt")
         listOf(
             "isCreator: Boolean = false",
             "val creatorActive = CreatorCinematicsLogic.shouldRender(isCreator)",
             "drawCreatorShinigamiEye(",
-            "CreatorCinematicsLogic.creatorRainX(col, w)",
-            "CreatorCinematicsLogic.creatorGlyphPool(lMode)",
-            "CreatorCinematicsLogic.creatorGlyphAlpha(seed, cellPhase)",
-            "dn_creator_atmosphere"
+            "dn_creator_eye"
         ).forEach { token ->
             assertTrue("Falta '$token' en DeathNoteAtmosphere", atmosphere.contains(token))
+        }
+        listOf(
+            "creatorRainX",
+            "creatorGlyphPool",
+            "creatorGlyphAlpha",
+            "drawCreatorFeather",
+            "FEATHER_COUNT",
+            "segunda sombra de Ryuk"
+        ).forEach { token ->
+            assertFalse("El ruido '$token' debe estar fuera de DeathNoteAtmosphere", atmosphere.contains(token))
         }
 
         val components = mainSource("com/auraplayer/ui/deathnote/DeathNoteComponents.kt")
         listOf(
             "SYS://OWNER · D4VE",
-            "CreatorCinematicsLogic.glitchOffset(phase01, 17)",
             "drawCreatorWelcomeWing(",
             "CreatorCinematicsLogic.welcomeRingRadius(rp, maxR)",
             "// D4VE · ACCESO DE CREADOR"
         ).forEach { token ->
             assertTrue("Falta '$token' en DeathNoteComponents", components.contains(token))
         }
+        assertFalse(
+            "La bienvenida no debe añadir columnas de glitch",
+            components.contains("Columnas de glitch verticales")
+        )
 
         val noteCinematics = mainSource("com/auraplayer/ui/deathnote/DeathNoteCinematics.kt")
         listOf(
             "isCreator: Boolean = false",
             "CreatorCinematicsLogic.shouldRender(isCreator)",
-            "SYS://CREATOR · ACCESO TOTAL"
+            "SYS://CREATOR",
+            "DeathNoteCinematicsLogic.TRACK_TURN_DURATION_MS.toInt()",
+            "DeathNoteCinematicsLogic.MODE_SWITCH_DURATION_MS.toInt()"
         ).forEach { token ->
             assertTrue("Falta '$token' en DeathNoteCinematics", noteCinematics.contains(token))
+        }
+        listOf(
+            "shockwaveRadius",
+            "stampEnvelope",
+            "energyRayAlpha",
+            "orbitGlyphs",
+            "creatorTrackTurnDurationMs",
+            "creatorModeSwitchDurationMs"
+        ).forEach { token ->
+            assertFalse("El overdrive '$token' debe estar fuera de DeathNoteCinematics", noteCinematics.contains(token))
         }
 
         val player = mainSource("com/auraplayer/ui/screens/PlayerScreen.kt")
@@ -208,8 +202,8 @@ class V7510CreatorExclusiveTest {
         val base = System.getProperty("user.dir") ?: "."
         val direct = File(base, "app/build.gradle.kts")
         val gradle = (if (direct.exists()) direct else File(base, "build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 287"))
-        assertTrue(gradle.contains("versionName = \"7.5.11\""))
+        assertTrue(gradle.contains("versionCode = 288"))
+        assertTrue(gradle.contains("versionName = \"7.5.12\""))
 
         val enhancements = mainSource("com/auraplayer/util/AppEnhancements.kt")
         listOf(

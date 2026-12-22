@@ -52,12 +52,15 @@ data class CuadernoReglasInput(
  */
 object CuadernoReglasLogic {
 
+    private val DIACRITIC_MARKS = Regex("\\p{M}+")
+    private val MULTI_SPACE = Regex("\\s+")
+
     fun normalizeText(raw: String): String {
         val decomposed = Normalizer.normalize(raw.trim(), Normalizer.Form.NFD)
         return decomposed
-            .replace(Regex("\\p{M}+"), "")
+            .replace(DIACRITIC_MARKS, "")
             .lowercase()
-            .replace(Regex("\\s+"), " ")
+            .replace(MULTI_SPACE, " ")
             .trim()
     }
 
@@ -81,27 +84,68 @@ object CuadernoReglasLogic {
         return result
     }
 
-    private fun matchesTrackId(song: MediaModel, trackId: String): Boolean {
-        val tid = trackId.trim()
-        if (tid.isBlank()) return false
-        return tid == song.rawTrackId || tid == song.id.toString() || tid == song.path
+    /**
+     * Índice de identidad por pista: evita recorrer todas las canciones por cada
+     * entrada de historial/condenados al abrir el Cuaderno de Reglas.
+     */
+    private class SongIdentityIndex(private val songs: List<MediaModel>) {
+        private val exact = HashMap<String, MutableList<Int>>()
+        private val byTitle = HashMap<String, MutableList<Pair<Int, String>>>()
+
+        init {
+            songs.forEachIndexed { idx, song ->
+                val raw = song.rawTrackId
+                if (raw.isNotBlank()) exact.getOrPut(raw) { mutableListOf() }.add(idx)
+                exact.getOrPut(song.id.toString()) { mutableListOf() }.add(idx)
+                val path = song.path
+                if (path.isNotBlank()) exact.getOrPut(path) { mutableListOf() }.add(idx)
+                val title = normalizeText(song.title)
+                if (title.isNotBlank()) {
+                    val artist = normalizeText(song.artist)
+                    byTitle.getOrPut(title) { mutableListOf() }.add(idx to artist)
+                }
+            }
+        }
+
+        fun matchingIndices(trackId: String, title: String, artist: String): List<Int> {
+            val tid = trackId.trim()
+            val result = LinkedHashSet<Int>()
+            if (tid.isNotBlank()) {
+                exact[tid]?.let { result.addAll(it) }
+            }
+            val normTitle = normalizeText(title)
+            if (normTitle.isNotBlank()) {
+                val candidates = byTitle[normTitle]
+                if (candidates != null) {
+                    val normArtist = normalizeText(artist)
+                    candidates.forEach { (idx, songArtist) ->
+                        if (songArtist.isBlank() || normArtist.isBlank() || songArtist == normArtist) {
+                            result.add(idx)
+                        }
+                    }
+                }
+            }
+            return result.toList()
+        }
     }
 
-    private fun matchesIdentity(
-        song: MediaModel,
-        trackId: String,
-        title: String,
-        artist: String
-    ): Boolean {
-        val tid = trackId.trim()
-        if (tid.isNotBlank()) {
-            if (tid == song.rawTrackId || tid == song.id.toString() || tid == song.path) return true
+    private fun accumulateListened(
+        songs: List<MediaModel>,
+        history: List<ListeningHistoryItem>,
+        index: SongIdentityIndex
+    ): Map<String, Long> {
+        if (songs.isEmpty() || history.isEmpty()) return emptyMap()
+        val listenedByKey = HashMap<String, Long>()
+        val keyCache = arrayOfNulls<String>(songs.size)
+        history.forEach { item ->
+            val listened = item.listenedMs.coerceAtLeast(0L)
+            if (listened <= 0L) return@forEach
+            index.matchingIndices(item.trackId, item.title, item.artist).forEach { idx ->
+                val key = keyCache[idx] ?: stableTrackKey(songs[idx]).also { keyCache[idx] = it }
+                listenedByKey[key] = (listenedByKey[key] ?: 0L) + listened
+            }
         }
-        val normTitle = normalizeText(song.title)
-        if (normTitle.isBlank() || normTitle != normalizeText(title)) return false
-        val normArtist = normalizeText(song.artist)
-        val otherArtist = normalizeText(artist)
-        return normArtist.isBlank() || otherArtist.isBlank() || normArtist == otherArtist
+        return listenedByKey
     }
 
     // ---------------------------------------------------------------------
@@ -123,25 +167,26 @@ object CuadernoReglasLogic {
     fun condenados(
         songs: List<MediaModel>,
         entries: List<CondenadoEntry>
+    ): List<MediaModel> = condenados(songs, entries, SongIdentityIndex(songs))
+
+    private fun condenados(
+        songs: List<MediaModel>,
+        entries: List<CondenadoEntry>,
+        index: SongIdentityIndex
     ): List<MediaModel> {
         if (songs.isEmpty() || entries.isEmpty()) return emptyList()
-        val matched = mutableListOf<Pair<MediaModel, CondenadoEntry>>()
-        entries.forEach { entry ->
-            songs.forEach { song ->
-                if (matchesIdentity(song, entry.trackId, entry.title, entry.artist)) {
-                    matched += song to entry
-                }
-            }
-        }
         val bestByKey = LinkedHashMap<String, Pair<MediaModel, CondenadoEntry>>()
-        matched.forEach { pair ->
-            val key = stableTrackKey(pair.first)
-            val existing = bestByKey[key]
-            if (existing == null ||
-                pair.second.skippedAt > existing.second.skippedAt ||
-                (pair.second.skippedAt == existing.second.skippedAt && pair.second.count > existing.second.count)
-            ) {
-                bestByKey[key] = pair
+        entries.forEach { entry ->
+            index.matchingIndices(entry.trackId, entry.title, entry.artist).forEach { idx ->
+                val song = songs[idx]
+                val key = stableTrackKey(song)
+                val existing = bestByKey[key]
+                if (existing == null ||
+                    entry.skippedAt > existing.second.skippedAt ||
+                    (entry.skippedAt == existing.second.skippedAt && entry.count > existing.second.count)
+                ) {
+                    bestByKey[key] = song to entry
+                }
             }
         }
         return bestByKey.values
@@ -164,56 +209,57 @@ object CuadernoReglasLogic {
         thresholdMs: Long = 40_000L
     ): List<MediaModel> {
         if (songs.isEmpty()) return emptyList()
-        val listenedByKey = mutableMapOf<String, Long>()
-        history.forEach { item ->
-            val listened = item.listenedMs.coerceAtLeast(0L)
-            if (listened <= 0L) return@forEach
-            songs.forEach { song ->
-                if (matchesIdentity(song, item.trackId, item.title, item.artist)) {
-                    val key = stableTrackKey(song)
-                    listenedByKey[key] = (listenedByKey[key] ?: 0L) + listened
-                }
-            }
-        }
-        val reached = songs.filter { song ->
+        val listened = accumulateListened(songs, history, SongIdentityIndex(songs))
+        return juzgados40s(songs, listened, reachedFortyTrackIds, thresholdMs)
+    }
+
+    private fun juzgados40s(
+        songs: List<MediaModel>,
+        listenedByKey: Map<String, Long>,
+        reachedFortyTrackIds: Set<String>,
+        thresholdMs: Long
+    ): List<MediaModel> {
+        if (songs.isEmpty()) return emptyList()
+        val reachedSet = reachedFortyTrackIds
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .toSet()
+        data class Item(
+            val song: MediaModel,
+            val listened: Long,
+            val normTitle: String,
+            val normArtist: String
+        )
+        val reached = ArrayList<Item>()
+        songs.forEach { song ->
             val key = stableTrackKey(song)
             val total = listenedByKey[key] ?: 0L
-            val directReached = reachedFortyTrackIds.any { rid -> matchesTrackId(song, rid) }
-            total >= thresholdMs || directReached
+            val directReached = reachedSet.isNotEmpty() && (
+                song.rawTrackId in reachedSet ||
+                    song.id.toString() in reachedSet ||
+                    song.path in reachedSet
+                )
+            if (total >= thresholdMs || directReached) {
+                reached += Item(
+                    song = song,
+                    listened = total,
+                    normTitle = normalizeText(song.title),
+                    normArtist = normalizeText(song.artist)
+                )
+            }
         }
         return dedupe(
             reached.sortedWith(
-                compareByDescending<MediaModel> { listenedByKey[stableTrackKey(it)] ?: 0L }
-                    .thenBy { normalizeText(it.title) }
-                    .thenBy { normalizeText(it.artist) }
-            )
+                compareByDescending<Item> { it.listened }
+                    .thenBy { it.normTitle }
+                    .thenBy { it.normArtist }
+            ).map { it.song }
         )
     }
 
     // ---------------------------------------------------------------------
     // Regla IV: Descargadas (OfflineDownloadIndex)
     // ---------------------------------------------------------------------
-    private fun recordMatchesSong(record: OfflineDownloadRecord, song: MediaModel): Boolean {
-        val raw = song.rawTrackId.trim()
-        if (raw.isNotBlank() && (record.trackId == raw || record.rawTrackId == raw)) return true
-        if (song.id.toString().isNotBlank() && record.trackId == song.id.toString()) return true
-        val path = song.path.trim()
-        val fileName = path.substringAfterLast('/').substringAfterLast('\\')
-        if (path.isNotBlank()) {
-            if (record.localPath == path || record.localUri == path) return true
-            val recordName = record.localPath.substringAfterLast('/').substringAfterLast('\\')
-            if (fileName.isNotBlank() && (record.fileName == fileName || recordName == fileName)) return true
-        }
-        if (fileName.isNotBlank() && record.fileName == fileName) return true
-        val normTitle = normalizeText(song.title)
-        val normArtist = normalizeText(song.artist)
-        val recordTitle = normalizeText(record.title)
-        val recordArtist = normalizeText(record.artist)
-        return normTitle.isNotBlank() &&
-            normTitle == recordTitle &&
-            (normArtist.isBlank() || recordArtist.isBlank() || normArtist == recordArtist)
-    }
-
     fun descargadas(
         songs: List<MediaModel>,
         records: List<OfflineDownloadRecord>
@@ -221,18 +267,49 @@ object CuadernoReglasLogic {
         if (songs.isEmpty()) return emptyList()
         val localTracks = songs.filter { LocalMusicMapper.isLocalTrack(it) }
         if (records.isEmpty() && localTracks.isEmpty()) return emptyList()
-        val matched = mutableListOf<Pair<MediaModel, OfflineDownloadRecord>>()
-        records.forEach { record ->
-            songs.forEach { song ->
-                if (recordMatchesSong(record, song)) matched += song to record
-            }
-        }
+        val rawIds = Array(songs.size) { songs[it].rawTrackId.trim() }
+        val idStrings = Array(songs.size) { songs[it].id.toString() }
+        val paths = Array(songs.size) { songs[it].path.trim() }
+        val fileNames = Array(songs.size) { paths[it].substringAfterLast('/').substringAfterLast('\\') }
+        val normTitles = Array(songs.size) { normalizeText(songs[it].title) }
+        val normArtists = Array(songs.size) { normalizeText(songs[it].artist) }
         val bestByKey = LinkedHashMap<String, Pair<MediaModel, OfflineDownloadRecord>>()
-        matched.forEach { pair ->
-            val key = stableTrackKey(pair.first)
-            val existing = bestByKey[key]
-            if (existing == null || pair.second.downloadedAt > existing.second.downloadedAt) {
-                bestByKey[key] = pair
+        records.forEach { record ->
+            val recordTitle = normalizeText(record.title)
+            val recordArtist = normalizeText(record.artist)
+            val recordName = record.localPath.substringAfterLast('/').substringAfterLast('\\')
+            songs.forEachIndexed { idx, song ->
+                val raw = rawIds[idx]
+                var matched = raw.isNotBlank() && (record.trackId == raw || record.rawTrackId == raw)
+                if (!matched && idStrings[idx].isNotBlank() && record.trackId == idStrings[idx]) {
+                    matched = true
+                }
+                val path = paths[idx]
+                val fileName = fileNames[idx]
+                if (!matched && path.isNotBlank()) {
+                    if (record.localPath == path || record.localUri == path) {
+                        matched = true
+                    } else if (fileName.isNotBlank() && (record.fileName == fileName || recordName == fileName)) {
+                        matched = true
+                    }
+                }
+                if (!matched && fileName.isNotBlank() && record.fileName == fileName) {
+                    matched = true
+                }
+                if (!matched) {
+                    val normTitle = normTitles[idx]
+                    val normArtist = normArtists[idx]
+                    matched = normTitle.isNotBlank() &&
+                        normTitle == recordTitle &&
+                        (normArtist.isBlank() || recordArtist.isBlank() || normArtist == recordArtist)
+                }
+                if (matched) {
+                    val key = stableTrackKey(song)
+                    val existing = bestByKey[key]
+                    if (existing == null || record.downloadedAt > existing.second.downloadedAt) {
+                        bestByKey[key] = song to record
+                    }
+                }
             }
         }
         val downloaded = bestByKey.values
@@ -263,32 +340,39 @@ object CuadernoReglasLogic {
         history: List<ListeningHistoryItem> = emptyList()
     ): List<MediaModel> {
         if (songs.isEmpty()) return emptyList()
-        val listenedByKey = mutableMapOf<String, Long>()
-        history.forEach { item ->
-            val listened = item.listenedMs.coerceAtLeast(0L)
-            if (listened <= 0L) return@forEach
-            songs.forEach { song ->
-                if (matchesIdentity(song, item.trackId, item.title, item.artist)) {
-                    val key = stableTrackKey(song)
-                    listenedByKey[key] = (listenedByKey[key] ?: 0L) + listened
-                }
-            }
-        }
-        data class Stats(val song: MediaModel, val plays: Int, val listenedMs: Long)
+        val listened = accumulateListened(songs, history, SongIdentityIndex(songs))
+        return masEscuchadas(songs, listened, playCountProvider)
+    }
+
+    private fun masEscuchadas(
+        songs: List<MediaModel>,
+        listenedByKey: Map<String, Long>,
+        playCountProvider: (Long) -> Int
+    ): List<MediaModel> {
+        if (songs.isEmpty()) return emptyList()
+        data class Stats(
+            val song: MediaModel,
+            val plays: Int,
+            val listenedMs: Long,
+            val normTitle: String,
+            val normArtist: String
+        )
         val stats = songs.map { song ->
             val key = stableTrackKey(song)
             Stats(
                 song = song,
                 plays = playCountProvider(song.id).coerceAtLeast(0),
-                listenedMs = listenedByKey[key] ?: 0L
+                listenedMs = listenedByKey[key] ?: 0L,
+                normTitle = normalizeText(song.title),
+                normArtist = normalizeText(song.artist)
             )
         }.filter { it.plays > 0 || it.listenedMs > 0L }
         return dedupe(
             stats.sortedWith(
                 compareByDescending<Stats> { it.plays }
                     .thenByDescending { it.listenedMs }
-                    .thenBy { normalizeText(it.song.title) }
-                    .thenBy { normalizeText(it.song.artist) }
+                    .thenBy { it.normTitle }
+                    .thenBy { it.normArtist }
             ).map { it.song }
         )
     }
@@ -313,14 +397,26 @@ object CuadernoReglasLogic {
             )
         }
 
-    fun buildAll(input: CuadernoReglasInput): Map<CuadernoRegla, List<MediaModel>> =
-        linkedMapOf(
-            CuadernoRegla.ESCRITOS to resolve(CuadernoRegla.ESCRITOS, input),
-            CuadernoRegla.CONDENADOS to resolve(CuadernoRegla.CONDENADOS, input),
-            CuadernoRegla.JUZGADOS_40S to resolve(CuadernoRegla.JUZGADOS_40S, input),
-            CuadernoRegla.DESCARGADAS to resolve(CuadernoRegla.DESCARGADAS, input),
-            CuadernoRegla.MAS_ESCUCHADAS to resolve(CuadernoRegla.MAS_ESCUCHADAS, input)
+    fun buildAll(input: CuadernoReglasInput): Map<CuadernoRegla, List<MediaModel>> {
+        val index = SongIdentityIndex(input.songs)
+        val listened = accumulateListened(input.songs, input.history, index)
+        return linkedMapOf(
+            CuadernoRegla.ESCRITOS to escritos(input.songs, input.favoriteIds, input.judgedIds),
+            CuadernoRegla.CONDENADOS to condenados(input.songs, input.condenados, index),
+            CuadernoRegla.JUZGADOS_40S to juzgados40s(
+                input.songs,
+                listened,
+                input.reachedFortyTrackIds,
+                40_000L
+            ),
+            CuadernoRegla.DESCARGADAS to descargadas(input.songs, input.offlineRecords),
+            CuadernoRegla.MAS_ESCUCHADAS to masEscuchadas(
+                input.songs,
+                listened,
+                input.playCountProvider
+            )
         )
+    }
 }
 
 /** Codec JSON puro de las pistas condenadas. */

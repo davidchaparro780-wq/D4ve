@@ -438,6 +438,7 @@ fun MusicScreen(
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
     var playlistSubCategory by rememberSaveable { mutableIntStateOf(0) } // 0: Mis Playlists, 1: Top Escuchadas, 2: Historial
+    var playlistsRevision by remember { mutableIntStateOf(0) }
 
     val voiceLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -2349,7 +2350,7 @@ fun MusicScreen(
 
                                     Spacer(modifier = Modifier.height(12.dp))
 
-                                    val playlists = playlistManager.getPlaylists()
+                                    val playlists = remember(playlistsRevision) { playlistManager.getPlaylists() }
                                     if (playlists.isEmpty()) {
                                         EmptyListMessage(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.empty_playlists))
                                     } else {
@@ -2468,7 +2469,7 @@ fun MusicScreen(
                                                             }
                                                         }
 
-                                                        IconButton(onClick = { playlistManager.deletePlaylist(pl.id); selectedPlaylistForView = null }) {
+                                                        IconButton(onClick = { playlistManager.deletePlaylist(pl.id); playlistsRevision++; selectedPlaylistForView = null }) {
                                                             Icon(Icons.Default.Delete, contentDescription = "Eliminar", tint = MaterialTheme.colorScheme.error)
                                                         }
                                                     }
@@ -3441,6 +3442,7 @@ fun MusicScreen(
                         val clean = newPlaylistName.trim()
                         if (clean.isNotEmpty()) {
                             playlistManager.createPlaylist(clean)
+                            playlistsRevision++
                             newPlaylistName = ""
                             showCreatePlaylistDialog = false
                         }
@@ -3482,6 +3484,7 @@ fun MusicScreen(
                                 onClick = {
                                     val added = playlistManager.addSongToPlaylist(pl.id, song.id)
                                     if (added) {
+                                        playlistsRevision++
                                         Toast.makeText(context, "Añadida a '${pl.name}'", Toast.LENGTH_SHORT).show()
                                     } else {
                                         Toast.makeText(context, "Ya estaba en '${pl.name}'", Toast.LENGTH_SHORT).show()

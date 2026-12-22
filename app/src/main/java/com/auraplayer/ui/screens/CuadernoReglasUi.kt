@@ -1,9 +1,5 @@
 package com.auraplayer.ui.screens
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -63,8 +59,6 @@ import com.auraplayer.ui.deathnote.DeathNoteColors
 import com.auraplayer.ui.deathnote.DeathNoteHudFamily
 import com.auraplayer.ui.deathnote.deathNoteAccentColor
 import com.auraplayer.ui.deathnote.deathNoteCornerTicks
-import com.auraplayer.ui.motion.MotionGate
-import com.auraplayer.ui.motion.rememberInfiniteTransition
 import com.auraplayer.ui.theme.CursedSerifFamily
 import com.auraplayer.ui.theme.rememberReducedMotion
 
@@ -79,7 +73,7 @@ fun CuadernoRegla.descripcion(): String = when (this) {
 
 /**
  * Tarjetas Death Note "Cuaderno de Reglas" para Library y Discover.
- * Animación de borde gateada con MotionGate / reduced motion.
+ * Borde sobrio y estático para no recomponer mientras se navega la biblioteca.
  */
 @Composable
 fun CuadernoReglasSection(
@@ -114,20 +108,7 @@ fun CuadernoReglasSection(
     }
     val activeRemoteRule = GlobalConfigLogic.rotatingRule(cleanRemoteRules, remoteRuleTick)
 
-    val live = MotionGate.isInfiniteLoopEnabled(reduced)
-    val borderPulse = if (live) {
-        val transition = rememberInfiniteTransition(label = "cuaderno_rules_pulse")
-        val p by transition.animateFloat(
-            initialValue = 0.35f,
-            targetValue = 0.7f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1600),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "cuaderno_border_alpha"
-        )
-        p
-    } else 0.45f
+    val borderPulse = 0.52f
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(

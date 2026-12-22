@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.graphics.Paint
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.TextUnit
 import com.auraplayer.ui.theme.CursedNotebookColors
 import com.auraplayer.ui.theme.CursedSerifFamily
@@ -114,12 +113,6 @@ fun DaveSplashIntro(
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = glyphTextSizePx
             typeface = android.graphics.Typeface.MONOSPACE
-            textAlign = Paint.Align.CENTER
-        }
-    }
-    val creatorStampPaint = remember {
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
     }
@@ -411,7 +404,7 @@ fun DaveSplashIntro(
         }
         }
 
-        // Post-reveal: "Creador Oficial" + burst Shinigami (800ms) then fade
+        // Post-reveal: "Creador Oficial" + anillo Shinigami (800ms) then fade
         if (isCreator && creatorFlashAlpha.value > 0.01f) {
             val cf = creatorFlashAlpha.value
             val bp = creatorBurstProgress.value
@@ -420,22 +413,6 @@ fun DaveSplashIntro(
                 val h = size.height
                 val cx = w / 2f
                 val cy = h / 2f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            CursedNotebookColors.Crimson.copy(alpha = 0.26f * cf),
-                            Color.Transparent
-                        ),
-                        center = Offset(cx, cy),
-                        radius = w * 0.55f
-                    ),
-                    radius = w * 0.55f,
-                    center = Offset(cx, cy)
-                )
-                val ts = minOf(w, h) * 0.50f
-                creatorStampPaint.textSize = ts
-                creatorStampPaint.color = CursedNotebookColors.Crimson.copy(alpha = 0.30f * cf).toArgb()
-                drawContext.canvas.nativeCanvas.drawText("死", cx, cy + ts * 0.30f, creatorStampPaint)
                 val ringR = CreatorCinematicsLogic.welcomeRingRadius(bp, minOf(w, h) * 0.44f)
                 val ringA = CreatorCinematicsLogic.welcomeRingAlpha(bp) * cf
                 if (ringA > 0.01f) {
@@ -445,29 +422,6 @@ fun DaveSplashIntro(
                         center = Offset(cx, cy),
                         style = Stroke(width = 1.8.dp.toPx())
                     )
-                    drawCircle(
-                        color = CursedNotebookColors.Bone.copy(alpha = (0.35f * ringA).coerceIn(0f, 1f)),
-                        radius = ringR * 1.12f,
-                        center = Offset(cx, cy),
-                        style = Stroke(width = 1.dp.toPx())
-                    )
-                    for (i in 0 until 8) {
-                        val a = Math.toRadians(i * 45.0 + bp * 120.0)
-                        val r1 = ringR * 1.18f
-                        val r2 = ringR * (if (i % 2 == 0) 1.30f else 1.24f)
-                        drawLine(
-                            color = CursedNotebookColors.Crimson.copy(alpha = (0.55f * ringA).coerceIn(0f, 1f)),
-                            start = Offset(
-                                cx + kotlin.math.cos(a).toFloat() * r1,
-                                cy + kotlin.math.sin(a).toFloat() * r1
-                            ),
-                            end = Offset(
-                                cx + kotlin.math.cos(a).toFloat() * r2,
-                                cy + kotlin.math.sin(a).toFloat() * r2
-                            ),
-                            strokeWidth = 1.2.dp.toPx()
-                        )
-                    }
                 }
             }
             Column(

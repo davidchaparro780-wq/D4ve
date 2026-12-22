@@ -218,7 +218,6 @@ fun DeathNoteCreatorBadge(
     val inForeground = rememberIsAppInForeground()
     val live = inForeground && !reduced
     var pulse = 0f
-    var phase01 = 0f
     if (live) {
         val transition = rememberInfiniteTransition(label = "dn_creator_badge")
         val phase by transition.animateFloat(
@@ -231,17 +230,12 @@ fun DeathNoteCreatorBadge(
             label = "dn_creator_badge_phase"
         )
         pulse = ((sin(phase) + 1f) / 2f).coerceIn(0f, 1f)
-        phase01 = (phase / (2f * PI).toFloat()).coerceIn(0f, 1f)
     }
     val accent = if (lMode) DeathNoteColors.ColdTeal else DeathNoteColors.BloodRed
     val alpha = if (live) 0.62f + 0.38f * pulse else 0.92f
-    val glitchPx = if (live) CreatorCinematicsLogic.glitchOffset(phase01, 17) * 2.2f else 0f
     Row(
         modifier = modifier
-            .graphicsLayer {
-                this.alpha = alpha
-                translationX = glitchPx
-            }
+            .graphicsLayer { this.alpha = alpha }
             .clip(ChamferShape(5.dp))
             .background(accent.copy(alpha = 0.12f))
             .border(1.dp, accent.copy(alpha = 0.68f), ChamferShape(5.dp))
@@ -426,20 +420,6 @@ fun CreatorWelcomeOverlay(
                             color = DeathNoteColors.Bone.copy(alpha = 0.35f * ringAlpha),
                             start = Offset(cx + kotlin.math.cos(a).toFloat() * r1, cy + kotlin.math.sin(a).toFloat() * r1),
                             end = Offset(cx + kotlin.math.cos(a).toFloat() * r2, cy + kotlin.math.sin(a).toFloat() * r2),
-                            strokeWidth = 1.dp.toPx()
-                        )
-                    }
-                }
-                // Columnas de glitch verticales mientras aparece el texto.
-                val textA = textAlpha.value
-                if (textA > 0.01f) {
-                    for (i in 0 until 10) {
-                        val gx = w * ((i * 29 + 7) % 100) / 100f
-                        val jitter = CreatorCinematicsLogic.glitchOffset(rp, i) * 8.dp.toPx()
-                        drawLine(
-                            color = accent.copy(alpha = 0.16f * textA),
-                            start = Offset(gx + jitter, 0f),
-                            end = Offset(gx + jitter, h),
                             strokeWidth = 1.dp.toPx()
                         )
                     }
