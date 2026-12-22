@@ -53,17 +53,21 @@ import kotlin.math.sin
 fun DeathNoteAtmosphereLayer(
     modifier: Modifier = Modifier,
     isPlaying: Boolean = true,
-    lMode: Boolean = false
+    lMode: Boolean = false,
+    isCreator: Boolean = false
 ) {
     val reduced = rememberReducedMotion()
     val inForeground = rememberIsAppInForeground()
     val live = isPlaying && inForeground && !reduced
+    val creatorActive = CreatorCinematicsLogic.shouldRender(isCreator)
     var scanPhase = 0f
     var sweepPhase = 0f
     var rotation = 0f
     var hexPhase = 0f
     var rainPhase = 0f
     var presencePhase = 0f
+    var creatorGlyphPhase = 0f
+    var creatorEyePhase = 0f
     if (live) {
         val transition = rememberInfiniteTransition(label = "dn_atmosphere")
         val s by transition.animateFloat(
@@ -132,6 +136,35 @@ fun DeathNoteAtmosphereLayer(
         hexPhase = hx
         rainPhase = rn
         presencePhase = pr
+    }
+    if (live && creatorActive) {
+        val creatorTransition = rememberInfiniteTransition(label = "dn_creator_atmosphere")
+        val cg by creatorTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    CreatorCinematicsLogic.CREATOR_RAIN_PERIOD_MS.toInt(),
+                    easing = LinearEasing
+                ),
+                repeatMode = AnimRepeatMode.Restart
+            ),
+            label = "dn_creator_glyphs"
+        )
+        val ce by creatorTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    CreatorCinematicsLogic.EYE_BLINK_PERIOD_MS.toInt(),
+                    easing = LinearEasing
+                ),
+                repeatMode = AnimRepeatMode.Restart
+            ),
+            label = "dn_creator_eye"
+        )
+        creatorGlyphPhase = cg
+        creatorEyePhase = ce
     }
     val density = LocalDensity.current
     val glyphSizePx = remember(density) { with(density) { 13.5.sp.toPx() } }
@@ -266,11 +299,25 @@ fun DeathNoteAtmosphereLayer(
                 phase = 1f - hexPhase
             )
         }
+        val rainAccent = deathNoteAccentColor(lMode)
+        // Ojo de Shinigami ampliado y columnas internas: exclusivo del creador.
+        if (creatorActive) {
+            val creatorEye = if (live) creatorEyePhase else 0.20f
+            drawCreatorShinigamiEye(
+                cx = w * 0.5f,
+                cy = h * 0.42f,
+                halfWidth = minOf(w * 0.34f, h * 0.30f),
+                openness = CreatorCinematicsLogic.eyeBlinkOpenness(creatorEye),
+                pupilShift = CreatorCinematicsLogic.eyePupilShift(creatorEye),
+                accent = rainAccent,
+                lMode = lMode,
+                intensity = if (live) 1f else 0.6f
+            )
+        }
         // Lluvia de glifos Shinigami en bordes: letras/kanji en modo Luz y
         // piezas de ajedrez/hexágonos en modo L; nunca cruza el centro.
         val rainBasePhase = if (live) rainPhase else 0.32f
         val rainPool = DeathNoteCinematicsLogic.glyphPool(lMode)
-        val rainAccent = deathNoteAccentColor(lMode)
         for (col in 0 until DeathNoteCinematicsLogic.RAIN_COLUMNS) {
             val colX = DeathNoteCinematicsLogic.glyphColumnX(col, w)
             for (row in 0 until DeathNoteCinematicsLogic.GLYPH_ROWS) {
@@ -291,6 +338,33 @@ fun DeathNoteAtmosphereLayer(
                 glyphPaint.textSize = if (isLead) glyphSizePx * 1.35f else glyphSizePx
                 glyphPaint.color = glyphColor.copy(alpha = alpha).toArgb()
                 drawContext.canvas.nativeCanvas.drawText(glyph, colX, y, glyphPaint)
+            }
+        }
+        // Columnas internas de kanji/glifos de creador (más grandes y visibles).
+        if (creatorActive) {
+            val creatorPool = CreatorCinematicsLogic.creatorGlyphPool(lMode)
+            val creatorBasePhase = if (live) creatorGlyphPhase else 0.36f
+            for (col in 0 until CreatorCinematicsLogic.CREATOR_RAIN_COLUMNS) {
+                val colX = CreatorCinematicsLogic.creatorRainX(col, w)
+                for (row in 0 until DeathNoteCinematicsLogic.GLYPH_ROWS) {
+                    val seed = 700 + col * 43 + row * 23
+                    val cellPhase = DeathNoteCinematicsLogic.glyphCellPhase(creatorBasePhase, col + 2, row)
+                    val alpha = (CreatorCinematicsLogic.creatorGlyphAlpha(seed, cellPhase) *
+                        (if (live) 1f else 0.5f)).coerceIn(0f, 0.92f)
+                    if (alpha <= 0.03f) continue
+                    val y = DeathNoteCinematicsLogic.glyphFallY(cellPhase, h)
+                    if (y < -28f || y > h + 28f) continue
+                    val glyph = creatorPool[(seed + row) % creatorPool.size]
+                    val isLead = cellPhase < 0.20f
+                    val glyphColor = when {
+                        isLead -> DeathNoteColors.HoloWhite
+                        (seed and 0x1) == 0 -> rainAccent
+                        else -> DeathNoteColors.Bone
+                    }
+                    glyphPaint.textSize = if (isLead) glyphSizePx * 1.55f else glyphSizePx * 1.20f
+                    glyphPaint.color = glyphColor.copy(alpha = alpha).toArgb()
+                    drawContext.canvas.nativeCanvas.drawText(glyph, colX, y, glyphPaint)
+                }
             }
         }
         // Presencia de Ryuk: sombra alada con aura y ojos luminosos que parpadean.
@@ -426,6 +500,103 @@ private fun DrawScope.drawRyukShadow(
                 color = Color.White.copy(alpha = 0.80f * eyeAlpha),
                 radius = unit * 0.020f,
                 center = Offset(ex - unit * 0.032f, eyeY - unit * 0.022f)
+            )
+        }
+    }
+}
+
+/**
+ * Ojo de Shinigami gigante y tenue exclusivo del creador: almendra doble con
+ * iris radial, pupila que se desplaza con el ritmo y parpadeo periódico. En
+ * modo L añade retícula hexagonal teal; en modo Luz, dos muescas rojas.
+ */
+private fun DrawScope.drawCreatorShinigamiEye(
+    cx: Float,
+    cy: Float,
+    halfWidth: Float,
+    openness: Float,
+    pupilShift: Float,
+    accent: Color,
+    lMode: Boolean,
+    intensity: Float = 1f
+) {
+    if (halfWidth <= 0f) return
+    val open = openness.coerceIn(0.05f, 1f)
+    val halfHeight = halfWidth * 0.36f * open
+    val lineAlpha = 0.24f * intensity
+    val irisAlpha = 0.22f * intensity
+    val eye = Path().apply {
+        moveTo(cx - halfWidth, cy)
+        quadraticTo(cx, cy - halfHeight * 1.35f, cx + halfWidth, cy)
+        quadraticTo(cx, cy + halfHeight * 1.35f, cx - halfWidth, cy)
+        close()
+    }
+    drawPath(eye, accent.copy(alpha = lineAlpha), style = Stroke(width = 1.8.dp.toPx()))
+    val inner = Path().apply {
+        moveTo(cx - halfWidth * 0.82f, cy)
+        quadraticTo(cx, cy - halfHeight * 0.95f, cx + halfWidth * 0.82f, cy)
+        quadraticTo(cx, cy + halfHeight * 0.95f, cx - halfWidth * 0.82f, cy)
+        close()
+    }
+    drawPath(
+        path = inner,
+        color = DeathNoteColors.Bone.copy(alpha = 0.10f * intensity),
+        style = Stroke(width = 1.dp.toPx())
+    )
+    val irisR = halfWidth * 0.24f * (0.55f + 0.45f * open)
+    val ix = cx + pupilShift * halfWidth * 0.34f
+    drawCircle(
+        color = accent.copy(alpha = irisAlpha),
+        radius = irisR,
+        center = Offset(ix, cy)
+    )
+    drawCircle(
+        color = accent.copy(alpha = (irisAlpha * 1.15f).coerceIn(0f, 1f)),
+        radius = irisR,
+        center = Offset(ix, cy),
+        style = Stroke(width = 1.4.dp.toPx())
+    )
+    drawCircle(
+        color = DeathNoteColors.Void.copy(alpha = 0.72f * intensity),
+        radius = irisR * 0.48f,
+        center = Offset(ix, cy)
+    )
+    drawCircle(
+        color = DeathNoteColors.HoloWhite.copy(alpha = 0.45f * intensity),
+        radius = irisR * 0.13f,
+        center = Offset(ix - irisR * 0.28f, cy - irisR * 0.28f)
+    )
+    for (i in 0 until 12) {
+        val a = Math.toRadians(i * 30.0)
+        val startR = irisR * 0.55f
+        val endR = irisR * 0.95f
+        drawLine(
+            color = accent.copy(alpha = 0.14f * intensity),
+            start = Offset(ix + cos(a).toFloat() * startR, cy + sin(a).toFloat() * startR),
+            end = Offset(ix + cos(a).toFloat() * endR, cy + sin(a).toFloat() * endR),
+            strokeWidth = 1.dp.toPx()
+        )
+    }
+    if (lMode) {
+        val hexR = halfWidth * 0.52f
+        for (k in 0..5) {
+            val a1 = Math.toRadians(60.0 * k - 90.0)
+            val a2 = Math.toRadians(60.0 * (k + 2) - 90.0)
+            drawLine(
+                color = accent.copy(alpha = 0.16f * intensity),
+                start = Offset(cx + cos(a1).toFloat() * hexR, cy + sin(a1).toFloat() * hexR),
+                end = Offset(cx + cos(a2).toFloat() * hexR, cy + sin(a2).toFloat() * hexR),
+                strokeWidth = 1.2.dp.toPx()
+            )
+        }
+    } else {
+        for (side in listOf(-1f, 1f)) {
+            val x = cx + side * halfWidth * 0.58f
+            drawLine(
+                color = accent.copy(alpha = 0.18f * intensity),
+                start = Offset(x, cy - halfHeight * 1.05f),
+                end = Offset(x, cy + halfHeight * 1.05f),
+                strokeWidth = 1.2.dp.toPx()
             )
         }
     }

@@ -100,6 +100,7 @@ fun SyncedLyricsDialog(
     onSeekTo: (Long) -> Unit,
     onDismiss: () -> Unit,
     lMode: Boolean = false,
+    isCreator: Boolean = false,
     offsetMs: Long = 0L,
     onOffsetChange: (Long) -> Unit = {}
 ) {
@@ -201,7 +202,8 @@ fun SyncedLyricsDialog(
                 DeathNoteAtmosphereLayer(
                     modifier = Modifier.fillMaxSize(),
                     isPlaying = document.isSynced,
-                    lMode = lMode
+                    lMode = lMode,
+                    isCreator = isCreator
                 )
 
                 Column(

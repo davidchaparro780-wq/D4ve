@@ -2325,6 +2325,7 @@ fun MusicScreen(
                                         onSongClick = onSongClick,
                                         onPlayQueue = onPlayQueue,
                                         onSongOptions = { selectedSongForMenu = it },
+                                        isCreator = dnUserManager.currentUser?.isCreator == true,
                                         modifier = Modifier.padding(bottom = 12.dp)
                                     )
 

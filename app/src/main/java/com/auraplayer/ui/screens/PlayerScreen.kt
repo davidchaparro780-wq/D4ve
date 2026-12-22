@@ -172,6 +172,7 @@ import com.auraplayer.ui.theme.notebookReveal
 import com.auraplayer.ui.theme.rememberReducedMotion
 import com.auraplayer.data.repository.SettingsManager
 import com.auraplayer.ui.deathnote.DeathNoteAtmosphereLayer
+import com.auraplayer.ui.deathnote.CreatorAuraOverlay
 import com.auraplayer.ui.deathnote.ClockTowerWatermark
 import com.auraplayer.ui.deathnote.DeathNoteColors
 import com.auraplayer.ui.deathnote.DeathNoteCreatorBadge
@@ -1214,7 +1215,8 @@ fun PlayerScreen(
                 DeathNoteAtmosphereLayer(
                     modifier = Modifier.fillMaxSize(),
                     isPlaying = isPlaying,
-                    lMode = lMode
+                    lMode = lMode,
+                    isCreator = uiState.isCreator
                 )
             }
             if (eyeComfortMode == 0) {
@@ -5072,15 +5074,25 @@ fun PlayerScreen(
                     .align(Alignment.CenterEnd)
                     .padding(end = 10.dp)
             )
+            // Capa exclusiva del creador: marco HUD chamferado, sello Shinigami
+            // giratorio con ojo central, barrido de escaneo y etiqueta SYS://CREATOR.
+            CreatorAuraOverlay(
+                isCreator = uiState.isCreator,
+                isPlaying = isPlaying,
+                lMode = lMode,
+                modifier = Modifier.fillMaxSize()
+            )
             // Cinemáticas Death Note: giro de página + tajo de tinta al cambiar
             // de pista y flash de inversión al alternar modo L / modo Luz.
             DeathNoteTrackChangeOverlay(
                 trackKey = lyricsSongKey,
                 lMode = lMode,
+                isCreator = uiState.isCreator,
                 modifier = Modifier.fillMaxSize()
             )
             DeathNoteModeSwitchOverlay(
                 lMode = lMode,
+                isCreator = uiState.isCreator,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -6213,6 +6225,7 @@ fun PlayerScreen(
             onSeekTo = onSeek,
             onDismiss = { showSyncedLyricsDialog = false },
             lMode = isLModeActive,
+            isCreator = uiState.isCreator,
             offsetMs = lyricsOffsetMs,
             onOffsetChange = updateLyricsOffset
         )

@@ -312,6 +312,10 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Sello de creador" to "Solo para el creador: marco HUD chamferado con esquinas y rieles pulsantes, sello Shinigami giratorio con ojo central, barrido de escaneo y etiqueta SYS://CREATOR en el reproductor.",
+        "Ojo de Shinigami ampliado" to "El creador ve un ojo gigante tenue con pupila que sigue el ritmo, parpadeo y columnas internas de kanji/glifos; también en la Página del Cuaderno y las Reglas.",
+        "Insignia y bienvenida de creador" to "Insignia con hexágono, firma SYS://OWNER y micro glitch; bienvenida diaria con anillos Shinigami expansivos, alas y columnas de glitch.",
+        "Cinemáticas de creador" to "El giro de página y el flash de modo añaden tinte, segundo tajo, runas, doble anillo hexagonal y rótulo SYS://CREATOR solo para la cuenta del creador.",
         "Lluvia de glifos Shinigami" to "Glifos grandes y brillantes caen por seis columnas en los bordes con cabeza luminosa; en modo L son piezas de ajedrez, hexágonos teal y L.",
         "Sombra de Ryuk" to "Silueta alada con aura de humo y ojos rojos/teal luminosos que parpadean y derivan en segundo plano; respeta pausa y reduced motion.",
         "Cambio de pista cinematográfico" to "Al cambiar de canción una hoja de cuaderno gira 700 ms con borde hueso, doble tajo de tinta, glifos glitcheados y rótulo NUEVA PISTA.",

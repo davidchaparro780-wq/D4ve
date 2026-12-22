@@ -1545,6 +1545,7 @@ fun DiscoverScreen(
                                             currentMediaId = currentLocalMediaId,
                                             lMode = lMode,
                                             isMysterious = isMysterious,
+                                            isCreator = isCreatorUser,
                                             onSongClick = onPlayLocalSong,
                                             onPlayQueue = onPlayLocalQueue
                                         )

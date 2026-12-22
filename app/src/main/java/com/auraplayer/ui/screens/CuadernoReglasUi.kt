@@ -91,6 +91,7 @@ fun CuadernoReglasSection(
     onSongClick: (MediaModel) -> Unit,
     onPlayQueue: (List<MediaModel>, Boolean) -> Unit,
     onSongOptions: (MediaModel) -> Unit = {},
+    isCreator: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val resolved = remember(input) { CuadernoReglasLogic.buildAll(input) }
@@ -212,6 +213,7 @@ fun CuadernoReglasSection(
             judgedIds = input.judgedIds,
             lMode = lMode,
             isMysterious = isMysterious,
+            isCreator = isCreator,
             onSongClick = { song ->
                 openRule = null
                 onSongClick(song)
@@ -320,6 +322,7 @@ fun CuadernoReglaDetailDialog(
     judgedIds: Set<Long>,
     lMode: Boolean,
     isMysterious: Boolean,
+    isCreator: Boolean = false,
     onSongClick: (MediaModel) -> Unit,
     onPlayQueue: (List<MediaModel>, Boolean) -> Unit,
     onSongOptions: (MediaModel) -> Unit,
@@ -341,7 +344,8 @@ fun CuadernoReglaDetailDialog(
             DeathNoteAtmosphereLayer(
                 modifier = Modifier.fillMaxSize(),
                 isPlaying = songs.isNotEmpty() && !reduced,
-                lMode = lMode
+                lMode = lMode,
+                isCreator = isCreator
             )
 
             Column(

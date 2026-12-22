@@ -6,7 +6,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -171,6 +173,7 @@ object DeathNoteCinematicsLogic {
 fun DeathNoteTrackChangeOverlay(
     trackKey: String,
     lMode: Boolean,
+    isCreator: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val reduced = rememberReducedMotion()
@@ -282,21 +285,72 @@ fun DeathNoteTrackChangeOverlay(
                     size = Size(glitchW, 2.2.dp.toPx())
                 )
             }
+            // Extras exclusivos del creador: tinte, segundo tajo, runas y
+            // glitch reforzado; los demás usuarios mantienen el giro base.
+            if (CreatorCinematicsLogic.shouldRender(isCreator)) {
+                drawRect(accent.copy(alpha = 0.06f * envelope))
+                val slash2 = h * (0.58f - 0.30f * p)
+                drawLine(
+                    color = accent.copy(alpha = 0.52f * envelope),
+                    start = Offset(0f, slash2),
+                    end = Offset(w, slash2 + h * 0.14f),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Square
+                )
+                for (i in 0 until 8) {
+                    val ry = h * ((i + 0.5f) / 8f)
+                    val seed = trackKey.hashCode() + i * 53
+                    val jitter = CreatorCinematicsLogic.glitchOffset(p, seed) * 6.dp.toPx()
+                    val rx = 14.dp.toPx() + jitter
+                    drawRect(
+                        color = (if (i % 2 == 0) accent else DeathNoteColors.HoloWhite)
+                            .copy(alpha = 0.62f * envelope),
+                        topLeft = Offset(rx, ry),
+                        size = Size((6 + (i * 3) % 10).dp.toPx(), 2.4.dp.toPx())
+                    )
+                    drawRect(
+                        color = accent.copy(alpha = 0.42f * envelope),
+                        topLeft = Offset(w - 22.dp.toPx() - jitter, ry + 4.dp.toPx()),
+                        size = Size((10 + (i * 4) % 12).dp.toPx(), 2.dp.toPx())
+                    )
+                }
+            }
         }
-        Text(
-            text = "// NUEVA PISTA",
-            fontFamily = DeathNoteHudFamily,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 2.6.sp,
-            color = accent.copy(alpha = 0.96f * envelope),
-            modifier = Modifier
-                .graphicsLayer { alpha = envelope }
-                .clip(ChamferShape(6.dp))
-                .background(DeathNoteColors.Void.copy(alpha = 0.78f))
-                .border(1.dp, accent.copy(alpha = 0.70f), ChamferShape(6.dp))
-                .padding(horizontal = 14.dp, vertical = 6.dp)
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = "// NUEVA PISTA",
+                fontFamily = DeathNoteHudFamily,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.6.sp,
+                color = accent.copy(alpha = 0.96f * envelope),
+                modifier = Modifier
+                    .graphicsLayer { alpha = envelope }
+                    .clip(ChamferShape(6.dp))
+                    .background(DeathNoteColors.Void.copy(alpha = 0.78f))
+                    .border(1.dp, accent.copy(alpha = 0.70f), ChamferShape(6.dp))
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+            )
+            if (CreatorCinematicsLogic.shouldRender(isCreator)) {
+                Text(
+                    text = "SYS://CREATOR",
+                    fontFamily = DeathNoteHudFamily,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.sp,
+                    color = accent.copy(alpha = 0.90f * envelope),
+                    modifier = Modifier
+                        .graphicsLayer { alpha = envelope }
+                        .clip(ChamferShape(4.dp))
+                        .background(DeathNoteColors.Void.copy(alpha = 0.72f))
+                        .border(1.dp, accent.copy(alpha = 0.55f), ChamferShape(4.dp))
+                        .padding(horizontal = 10.dp, vertical = 3.dp)
+                )
+            }
+        }
     }
 }
 
@@ -307,6 +361,7 @@ fun DeathNoteTrackChangeOverlay(
 @Composable
 fun DeathNoteModeSwitchOverlay(
     lMode: Boolean,
+    isCreator: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val reduced = rememberReducedMotion()
@@ -427,20 +482,77 @@ fun DeathNoteModeSwitchOverlay(
                     }
                 }
             }
+            // Extras exclusivos del creador: doble anillo hexagonal, líneas de
+            // energía y mayor split cromático; el resto conserva el flash base.
+            if (CreatorCinematicsLogic.shouldRender(isCreator)) {
+                val cx = w * 0.5f
+                val baseR = minOf(w, h) * 0.22f
+                val rot = p * 90f
+                for (ring in 0..1) {
+                    val rr = baseR * (1f - ring * 0.28f)
+                    val path = Path().apply {
+                        for (k in 0..5) {
+                            val a = Math.toRadians(60.0 * k - 90.0 + rot * (if (ring == 0) 1.0 else -1.4))
+                            val px = cx + kotlin.math.cos(a).toFloat() * rr
+                            val py = cy + kotlin.math.sin(a).toFloat() * rr
+                            if (k == 0) moveTo(px, py) else lineTo(px, py)
+                        }
+                        close()
+                    }
+                    drawPath(
+                        path = path,
+                        color = accent.copy(alpha = (0.42f - ring * 0.12f) * envelope),
+                        style = Stroke(width = (1.8f - ring * 0.5f).dp.toPx())
+                    )
+                }
+                drawLine(
+                    color = opposite.copy(alpha = 0.40f * envelope),
+                    start = Offset(0f, h * 0.16f),
+                    end = Offset(w, h * 0.16f),
+                    strokeWidth = 1.4.dp.toPx()
+                )
+                drawLine(
+                    color = opposite.copy(alpha = 0.40f * envelope),
+                    start = Offset(0f, h * 0.84f),
+                    end = Offset(w, h * 0.84f),
+                    strokeWidth = 1.4.dp.toPx()
+                )
+            }
         }
-        Text(
-            text = if (lMode) "// MODO L" else "// MODO LUZ",
-            fontFamily = DeathNoteHudFamily,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 3.sp,
-            color = accent.copy(alpha = 0.98f * envelope),
-            modifier = Modifier
-                .graphicsLayer { alpha = envelope }
-                .clip(ChamferShape(6.dp))
-                .background(DeathNoteColors.Void.copy(alpha = 0.78f))
-                .border(1.dp, accent.copy(alpha = 0.75f), ChamferShape(6.dp))
-                .padding(horizontal = 16.dp, vertical = 7.dp)
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Text(
+                text = if (lMode) "// MODO L" else "// MODO LUZ",
+                fontFamily = DeathNoteHudFamily,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 3.sp,
+                color = accent.copy(alpha = 0.98f * envelope),
+                modifier = Modifier
+                    .graphicsLayer { alpha = envelope }
+                    .clip(ChamferShape(6.dp))
+                    .background(DeathNoteColors.Void.copy(alpha = 0.78f))
+                    .border(1.dp, accent.copy(alpha = 0.75f), ChamferShape(6.dp))
+                    .padding(horizontal = 16.dp, vertical = 7.dp)
+            )
+            if (CreatorCinematicsLogic.shouldRender(isCreator)) {
+                Text(
+                    text = "SYS://CREATOR · ACCESO TOTAL",
+                    fontFamily = DeathNoteHudFamily,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.8.sp,
+                    color = opposite.copy(alpha = 0.92f * envelope),
+                    modifier = Modifier
+                        .graphicsLayer { alpha = envelope }
+                        .clip(ChamferShape(4.dp))
+                        .background(DeathNoteColors.Void.copy(alpha = 0.72f))
+                        .border(1.dp, accent.copy(alpha = 0.55f), ChamferShape(4.dp))
+                        .padding(horizontal = 10.dp, vertical = 3.dp)
+                )
+            }
+        }
     }
 }
