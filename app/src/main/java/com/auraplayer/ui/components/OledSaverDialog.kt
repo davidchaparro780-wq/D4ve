@@ -137,7 +137,7 @@ fun OledSaverDialog(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Salir",
-                        tint = Color(0xFF64748B),
+                        tint = Color(0xFFA9BEE3),
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -165,7 +165,7 @@ fun OledSaverDialog(
                         text = currentDateStr,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Normal,
-                        color = Color(0xFF94A3B8).copy(alpha = 0.75f),
+                        color = Color(0xFFC5D2E0).copy(alpha = 0.75f),
                         modifier = Modifier.padding(top = 2.dp)
                     )
                 }
@@ -200,7 +200,7 @@ fun OledSaverDialog(
                         AuraHaptic.click(view)
                         onPrevious()
                     }) {
-                        Icon(Icons.Default.SkipPrevious, contentDescription = "Anterior", tint = Color(0xFF94A3B8), modifier = Modifier.size(32.dp))
+                        Icon(Icons.Default.SkipPrevious, contentDescription = "Anterior", tint = Color(0xFFC5D2E0), modifier = Modifier.size(32.dp))
                     }
 
                     Box(
@@ -226,7 +226,7 @@ fun OledSaverDialog(
                         AuraHaptic.click(view)
                         onNext()
                     }) {
-                        Icon(Icons.Default.SkipNext, contentDescription = "Siguiente", tint = Color(0xFF94A3B8), modifier = Modifier.size(32.dp))
+                        Icon(Icons.Default.SkipNext, contentDescription = "Siguiente", tint = Color(0xFFC5D2E0), modifier = Modifier.size(32.dp))
                     }
                 }
             }

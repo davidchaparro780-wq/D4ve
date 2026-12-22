@@ -263,13 +263,13 @@ fun QuickEqDialog(
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(
                                             text = label,
-                                            color = if (isSelected) Color.White else Color(0xFF94A3B8),
+                                            color = if (isSelected) Color.White else Color(0xFFC5D2E0),
                                             fontSize = 10.5.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                         )
                                         Text(
                                             text = sub,
-                                            color = if (isSelected) Color.White.copy(alpha = 0.85f) else Color(0xFF64748B),
+                                            color = if (isSelected) Color.White.copy(alpha = 0.85f) else Color(0xFFA9BEE3),
                                             fontSize = 8.5.sp
                                         )
                                     }
@@ -331,7 +331,7 @@ fun QuickEqDialog(
                                 ) {
                                     Text(
                                         text = label,
-                                        color = if (isSelected) Color.White else Color(0xFF94A3B8),
+                                        color = if (isSelected) Color.White else Color(0xFFC5D2E0),
                                         fontSize = 11.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                     )
@@ -427,7 +427,7 @@ fun QuickEqDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text("Normalizador de Volumen 🔊", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            Text("Nivela a -14 LUFS para evitar saltos de volumen", fontSize = 10.5.sp, color = Color(0xFF94A3B8))
+                            Text("Nivela a -14 LUFS para evitar saltos de volumen", fontSize = 10.5.sp, color = Color(0xFFC5D2E0))
                         }
                         Switch(
                             checked = isLoudnessNormalized,
@@ -463,7 +463,7 @@ fun QuickEqDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text("Recorte de Silencios ✂️", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            Text("Salta intros y outros inaudibles", fontSize = 10.5.sp, color = Color(0xFF94A3B8))
+                            Text("Salta intros y outros inaudibles", fontSize = 10.5.sp, color = Color(0xFFC5D2E0))
                         }
                         Switch(
                             checked = isSilenceTrimmed,
@@ -509,9 +509,9 @@ fun QuickEqDialog(
                         com.auraplayer.service.PlaybackService.activePlayer?.playbackParameters = PlaybackParameters(1.0f, 1.0f)
                     }
                 ) {
-                    Icon(Icons.Default.RestartAlt, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.RestartAlt, contentDescription = null, tint = Color(0xFFC5D2E0), modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Reiniciar", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                    Text("Reiniciar", color = Color(0xFFC5D2E0), fontSize = 12.sp)
                 }
 
                 Button(

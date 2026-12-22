@@ -129,7 +129,7 @@ fun StemMixerDialog(
                             )
                             Text(
                                 text = "Aislador de Pistas en Tiempo Real",
-                                color = Color(0xFF94A3B8),
+                                color = Color(0xFFC5D2E0),
                                 fontSize = 12.sp
                             )
                         }
@@ -173,7 +173,7 @@ fun StemMixerDialog(
                         Text(
                             text = if (isEnabled) "MEZCLADOR ACTIVO" else "MODO ESTÁNDAR",
                             fontWeight = FontWeight.Bold,
-                            color = if (isEnabled) Color(0xFF38BDF8) else Color(0xFF64748B),
+                            color = if (isEnabled) Color(0xFF38BDF8) else Color(0xFFA9BEE3),
                             fontSize = 12.sp
                         )
                     }
@@ -192,7 +192,7 @@ fun StemMixerDialog(
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = "Reiniciar",
-                            tint = Color(0xFF94A3B8),
+                            tint = Color(0xFFC5D2E0),
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -361,7 +361,7 @@ private fun PresetChip(
             )
             Text(
                 text = subtitle,
-                color = Color(0xFF94A3B8),
+                color = Color(0xFFC5D2E0),
                 fontSize = 10.sp
             )
         }

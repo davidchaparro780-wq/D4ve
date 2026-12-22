@@ -125,7 +125,7 @@ fun DaveWrappedDialog(
                             .padding(14.dp)
                     ) {
                         Column {
-                            Text(text = "Reproducciones", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
+                            Text(text = "Reproducciones", style = MaterialTheme.typography.labelSmall, color = Color(0xFFC5D2E0))
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(text = "$totalPlays", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color(0xFF38BDF8))
                         }
@@ -143,7 +143,7 @@ fun DaveWrappedDialog(
                             .padding(14.dp)
                     ) {
                         Column {
-                            Text(text = "Tiempo Estimado", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
+                            Text(text = "Tiempo Estimado", style = MaterialTheme.typography.labelSmall, color = Color(0xFFC5D2E0))
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(text = "$estimatedHours h", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEC4899))
                         }
@@ -179,7 +179,7 @@ fun DaveWrappedDialog(
                             Text(
                                 text = "Sin reproducciones registradas.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF94A3B8),
+                                color = Color(0xFFC5D2E0),
                                 modifier = Modifier.padding(vertical = 8.dp)
                             )
                         } else {
@@ -191,7 +191,7 @@ fun DaveWrappedDialog(
                                     Text(
                                         text = "#${index + 1}",
                                         fontWeight = FontWeight.Bold,
-                                        color = if (index == 0) Color(0xFFFFD700) else Color(0xFF94A3B8),
+                                        color = if (index == 0) Color(0xFFFFD700) else Color(0xFFC5D2E0),
                                         fontSize = 14.sp,
                                         modifier = Modifier.width(28.dp)
                                     )
@@ -207,7 +207,7 @@ fun DaveWrappedDialog(
                                         Text(
                                             text = song.artist,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = Color(0xFF94A3B8),
+                                            color = Color(0xFFC5D2E0),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )

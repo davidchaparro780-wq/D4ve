@@ -2,7 +2,6 @@ name: Release v* (Tests + APK + AAB)
 
 on:
   push:
-    branches: [ main ]
     tags: [ 'v*' ]
   workflow_dispatch:
 

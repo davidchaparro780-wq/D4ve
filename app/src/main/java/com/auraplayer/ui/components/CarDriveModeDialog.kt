@@ -217,7 +217,7 @@ fun CarDriveModeDialog(
                             Text(
                                 text = "Pantalla siempre encendida",
                                 fontSize = 11.sp,
-                                color = Color(0xFF94A3B8)
+                                color = Color(0xFFC5D2E0)
                             )
                         }
                     }
@@ -246,7 +246,7 @@ fun CarDriveModeDialog(
                                 Icon(
                                     imageVector = Icons.Default.RecordVoiceOver,
                                     contentDescription = null,
-                                    tint = if (isVoiceAnnouncerEnabled) Color(0xFF10B981) else Color(0xFF94A3B8),
+                                    tint = if (isVoiceAnnouncerEnabled) Color(0xFF10B981) else Color(0xFFC5D2E0),
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -254,7 +254,7 @@ fun CarDriveModeDialog(
                                     text = if (isVoiceAnnouncerEnabled) "VOZ ON" else "VOZ OFF",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isVoiceAnnouncerEnabled) Color(0xFF10B981) else Color(0xFF94A3B8)
+                                    color = if (isVoiceAnnouncerEnabled) Color(0xFF10B981) else Color(0xFFC5D2E0)
                                 )
                             }
                         }
@@ -426,7 +426,7 @@ fun CarDriveModeDialog(
                     Text(
                         text = "💡 Desliza en la pantalla para cambiar pista • Doble toque para Pausa",
                         fontSize = 11.sp,
-                        color = Color(0xFF64748B),
+                        color = Color(0xFFA9BEE3),
                         textAlign = TextAlign.Center
                     )
                 }

@@ -136,12 +136,12 @@ fun MusicRouletteDialog(
                             Text(song.title, color = Color.White,
                                 fontWeight = FontWeight.ExtraBold, fontSize = 16.sp,
                                 textAlign = TextAlign.Center)
-                            Text(song.artist, color = Color(0xFF94A3B8), fontSize = 12.sp)
+                            Text(song.artist, color = Color(0xFFC5D2E0), fontSize = 12.sp)
                         }
                     }
                 } ?: Text(
                     "Toca GIRAR para elegir\nuna canción aleatoria",
-                    color = Color(0xFF64748B), textAlign = TextAlign.Center, fontSize = 13.sp
+                    color = Color(0xFFA9BEE3), textAlign = TextAlign.Center, fontSize = 13.sp
                 )
             }
         },
@@ -188,7 +188,7 @@ fun MusicRouletteDialog(
                     Spacer(Modifier.height(4.dp))
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("Cancelar", color = Color(0xFF64748B))
+                    Text("Cancelar", color = Color(0xFFA9BEE3))
                 }
             }
         },

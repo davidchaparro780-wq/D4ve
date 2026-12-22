@@ -614,7 +614,7 @@ private fun PlaylistCard(
                     Text(
                         text = "${playlist.songIds.size} canciones",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF94A3B8)
+                        color = Color(0xFFC5D2E0)
                     )
                 }
             }

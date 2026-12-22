@@ -114,7 +114,7 @@ fun PlayerMoreOptionsSheet(
             Text(
                 text = "Modos de audio y utilidades de confort",
                 fontSize = 12.sp,
-                color = Color(0xFF94A3B8)
+                color = Color(0xFFC5D2E0)
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -382,14 +382,14 @@ fun PlayerMoreOptionsSheet(
                             .size(38.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(
-                                (if (isShakeEnabled) Color(0xFF38BDF8) else Color(0xFF64748B)).copy(alpha = 0.15f)
+                                (if (isShakeEnabled) Color(0xFF38BDF8) else Color(0xFFA9BEE3)).copy(alpha = 0.15f)
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Vibration,
                             contentDescription = null,
-                            tint = if (isShakeEnabled) Color(0xFF38BDF8) else Color(0xFF94A3B8),
+                            tint = if (isShakeEnabled) Color(0xFF38BDF8) else Color(0xFFC5D2E0),
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -409,7 +409,7 @@ fun PlayerMoreOptionsSheet(
                         Text(
                             text = if (isShakeEnabled) "Activado • Agita el teléfono para cambiar" else "Desactivado • Toca para activar sensor",
                             fontSize = 11.sp,
-                            color = Color(0xFF94A3B8),
+                            color = Color(0xFFC5D2E0),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -426,7 +426,7 @@ fun PlayerMoreOptionsSheet(
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
                             checkedTrackColor = Color(0xFF38BDF8),
-                            uncheckedThumbColor = Color(0xFF94A3B8),
+                            uncheckedThumbColor = Color(0xFFC5D2E0),
                             uncheckedTrackColor = Color(0xFF1E293B)
                         )
                     )
@@ -513,7 +513,7 @@ private fun PlayerToolItem(
             Text(
                 text = subtitle,
                 fontSize = 11.sp,
-                color = Color(0xFF94A3B8),
+                color = Color(0xFFC5D2E0),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

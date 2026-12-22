@@ -3,7 +3,15 @@ name: Build Aura Player APK
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'version.json'
+      - 'docs/version.json'
+      - '**/*.md'
   workflow_dispatch:
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:

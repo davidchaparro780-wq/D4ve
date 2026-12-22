@@ -105,7 +105,7 @@ fun FolderShieldDialog(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Cerrar",
-                        tint = Color(0xFF94A3B8)
+                        tint = Color(0xFFC5D2E0)
                     )
                 }
             }
@@ -153,7 +153,7 @@ fun FolderShieldDialog(
                         Text(
                             text = "Ignora audios menores a ${minSeconds.toInt()}s",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF94A3B8)
+                            color = Color(0xFFC5D2E0)
                         )
                     }
                     Switch(
@@ -197,7 +197,7 @@ fun FolderShieldDialog(
                         Text(
                             text = "Filtra archivos de WhatsApp Audio y .opus",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF94A3B8)
+                            color = Color(0xFFC5D2E0)
                         )
                     }
                     Switch(
@@ -228,7 +228,7 @@ fun FolderShieldDialog(
                         Text(
                             text = "Excluye la carpeta Telegram Audio",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF94A3B8)
+                            color = Color(0xFFC5D2E0)
                         )
                     }
                     Switch(
@@ -259,7 +259,7 @@ fun FolderShieldDialog(
                         Text(
                             text = "Excluye Ringtones y Alarms del sistema",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF94A3B8)
+                            color = Color(0xFFC5D2E0)
                         )
                     }
                     Switch(
@@ -290,7 +290,7 @@ fun FolderShieldDialog(
                         Text(
                             text = "Excluye .mp4, videos de Snaptube, TikTok y WhatsApp",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF94A3B8)
+                            color = Color(0xFFC5D2E0)
                         )
                     }
                     Switch(
@@ -321,7 +321,7 @@ fun FolderShieldDialog(
                         Text(
                             text = "Excluye grabaciones telefónicas automáticas y CallRecordings",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF94A3B8)
+                            color = Color(0xFFC5D2E0)
                         )
                     }
                     Switch(
@@ -356,7 +356,7 @@ fun FolderShieldDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancelar", color = Color(0xFF94A3B8))
+                Text("Cancelar", color = Color(0xFFC5D2E0))
             }
         }
     )

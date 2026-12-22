@@ -105,7 +105,7 @@ fun QrShareDialog(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Cerrar",
-                        tint = Color(0xFF94A3B8)
+                        tint = Color(0xFFC5D2E0)
                     )
                 }
             }
@@ -118,7 +118,7 @@ fun QrShareDialog(
                 Text(
                     text = "Escanea este código para abrir o identificar esta canción en DaVE (enlace dave://track):",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF94A3B8),
+                    color = Color(0xFFC5D2E0),
                     textAlign = TextAlign.Center
                 )
 
@@ -254,7 +254,7 @@ fun QrPlaylistShareDialog(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Cerrar",
-                        tint = Color(0xFF94A3B8)
+                        tint = Color(0xFFC5D2E0)
                     )
                 }
             }
@@ -267,7 +267,7 @@ fun QrPlaylistShareDialog(
                 Text(
                     text = "Escanea este código para compartir la playlist en DaVE (enlace dave://playlist):",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF94A3B8),
+                    color = Color(0xFFC5D2E0),
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(16.dp))

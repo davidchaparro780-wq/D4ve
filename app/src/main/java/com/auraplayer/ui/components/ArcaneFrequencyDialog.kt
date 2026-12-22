@@ -111,7 +111,7 @@ fun ArcaneFrequencyDialog(
             name = "440 Hz: Afinacion Estandar",
             subtitle = "Concierto moderno ISO 16 sin alteracion de tono",
             rune = "ᚨ",
-            color = Color(0xFF94A3B8)
+            color = Color(0xFFC5D2E0)
         )
     )
 
@@ -163,7 +163,7 @@ fun ArcaneFrequencyDialog(
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Cerrar",
-                            tint = Color(0xFF94A3B8)
+                            tint = Color(0xFFC5D2E0)
                         )
                     }
                 }
@@ -204,7 +204,7 @@ fun ArcaneFrequencyDialog(
                             Text(
                                 text = "${lunarPhase.mysticAuraDescription}. Sugerencia: ${lunarPhase.recommendedFrequencyHz} Hz",
                                 fontSize = 10.sp,
-                                color = Color(0xFF94A3B8)
+                                color = Color(0xFFC5D2E0)
                             )
                         }
                     }
@@ -216,7 +216,7 @@ fun ArcaneFrequencyDialog(
                     text = "Seleccionar Frecuencia",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF94A3B8),
+                    color = Color(0xFFC5D2E0),
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
 
@@ -285,7 +285,7 @@ fun ArcaneFrequencyDialog(
                                     Text(
                                         text = freq.subtitle,
                                         fontSize = 10.sp,
-                                        color = Color(0xFF64748B)
+                                        color = Color(0xFFA9BEE3)
                                     )
                                 }
 

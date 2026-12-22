@@ -706,8 +706,8 @@ fun MiniPlayer(
                             )
                             Text(
                                 text = "Doble toque: reproducir / pausar",
-                                color = FuturisticHudColors.TextMuted,
-                                fontSize = 10.5.sp
+                                color = FuturisticHudColors.Highlight,
+                                fontSize = 11.sp
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

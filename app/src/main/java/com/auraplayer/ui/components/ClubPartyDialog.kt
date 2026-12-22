@@ -198,7 +198,7 @@ fun ClubPartyDialog(
                         Text(
                             text = if (isFlashActive) "⚡ FLASH TRASERO DISPARANDO AL RITMO" else "PULSA PARA ACTIVAR FLASH LED",
                             fontWeight = FontWeight.Bold,
-                            color = if (isFlashActive) Color(0xFFFBBF24) else Color(0xFF94A3B8),
+                            color = if (isFlashActive) Color(0xFFFBBF24) else Color(0xFFC5D2E0),
                             fontSize = 13.sp,
                             textAlign = TextAlign.Center
                         )
@@ -227,7 +227,7 @@ fun ClubPartyDialog(
                                 )
                                 Text(
                                     text = "Destellos sincronizados con los drops",
-                                    color = Color(0xFF94A3B8),
+                                    color = Color(0xFFC5D2E0),
                                     fontSize = 11.sp
                                 )
                             }

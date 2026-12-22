@@ -244,7 +244,7 @@ fun SoundboardDialog(
                 Text(
                     text = "Toca cualquier efecto para disparar sonidos en vivo sobre tu música:",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF94A3B8)
+                    color = Color(0xFFC5D2E0)
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))

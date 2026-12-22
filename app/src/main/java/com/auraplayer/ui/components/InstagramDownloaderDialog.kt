@@ -178,7 +178,7 @@ fun InstagramDownloaderDialog(
                     Icon(
                         imageVector = Icons.Default.Clear,
                         contentDescription = "Cerrar",
-                        tint = Color(0xFF94A3B8),
+                        tint = Color(0xFFC5D2E0),
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -189,7 +189,7 @@ fun InstagramDownloaderDialog(
                 OutlinedTextField(
                     value = urlInput,
                     onValueChange = { urlInput = it },
-                    placeholder = { Text("Pega un enlace de Reel o Video...", color = Color(0xFF64748B), fontSize = 13.sp) },
+                    placeholder = { Text("Pega un enlace de Reel o Video...", color = Color(0xFFA9BEE3), fontSize = 13.sp) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
@@ -226,7 +226,7 @@ fun InstagramDownloaderDialog(
                         CircularProgressIndicator(modifier = Modifier.size(36.dp), color = Color(0xFFE1306C), strokeWidth = 3.dp)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("Obteniendo video de Instagram...", fontSize = 12.sp, color = Color(0xFF94A3B8), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    Text("Obteniendo video de Instagram...", fontSize = 12.sp, color = Color(0xFFC5D2E0), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
 
                 if (resolveError != null) {
@@ -319,7 +319,7 @@ fun InstagramDownloaderDialog(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text("Descargando video...", fontSize = 12.sp, color = Color(0xFF94A3B8))
+                                        Text("Descargando video...", fontSize = 12.sp, color = Color(0xFFC5D2E0))
                                         Text("$downloadProgress%", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE1306C))
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))

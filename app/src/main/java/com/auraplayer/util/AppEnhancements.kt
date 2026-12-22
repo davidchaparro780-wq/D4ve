@@ -312,6 +312,9 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Hub accesible y reciente" to "El Hub usa objetivos táctiles de 48 dp, tipografía más legible, semántica de estado para TalkBack, herramientas recientes, última categoría recordada, búsqueda sin tildes y botón para limpiar filtros.",
+        "Contraste global y movimiento" to "Se aclaran los grises secundarios de los HUD y diálogos, se añade resalte ámbar al HUD futurista y una auditoría automática verifica que todo bucle infinito pase por MotionGate.",
+        "Workflows sin duplicados" to "Cada push a main ejecuta una sola validación y cada tag publica un único release con tests, APK debug/release, AAB y version.json.",
         "Texto HUD de alto contraste" to "El Hub y la Carta del Día resaltan rótulos, subtítulos, chips y estados con ámbar HUD y hueso brillante para leerse mejor sobre negro.",
         "DaVE Hub HUD Death Note" to "El Hub y la Carta del Día usan paneles chamferados oscuros, bordes rojo sangre y teal, tipografía HUD y cero neón o emojis.",
         "Carta del Día sellada" to "La carta muestra la iluminación lunar en formato HUD monospace, sello rúnico y botón de reproducción rojo sin bucles de animación.",

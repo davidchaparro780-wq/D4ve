@@ -93,7 +93,7 @@ fun AudioQualityDialog(
                     )
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color(0xFF94A3B8))
+                    Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color(0xFFC5D2E0))
                 }
             }
         },
@@ -140,7 +140,7 @@ fun AudioQualityDialog(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "💡 ${rep.technicalVerdict}",
-                        color = Color(0xFF94A3B8),
+                        color = Color(0xFFC5D2E0),
                         fontSize = 12.sp
                     )
                 }
@@ -160,7 +160,7 @@ private fun InfoRow(label: String, value: String) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(text = label, color = Color(0xFF94A3B8), fontSize = 13.sp)
+        Text(text = label, color = Color(0xFFC5D2E0), fontSize = 13.sp)
         Text(text = value, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     }
 }

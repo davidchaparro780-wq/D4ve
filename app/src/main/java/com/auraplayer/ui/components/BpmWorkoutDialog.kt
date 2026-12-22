@@ -44,7 +44,7 @@ fun BpmWorkoutDialog(
             Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
                 Text(
                     "DaVE analizó el tempo (BPM) de tus pistas y las organizó para tus entrenamientos:",
-                    color = Color(0xFF94A3B8),
+                    color = Color(0xFFC5D2E0),
                     fontSize = 13.sp
                 )
 
@@ -73,7 +73,7 @@ fun BpmWorkoutDialog(
                                     Column {
                                         Text(group.category, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                         Text("${group.minBpm}–${group.maxBpm} BPM • ${group.songs.size} canciones", color = Color(0xFF00F0FF), fontSize = 12.sp)
-                                        Text(group.description, color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1)
+                                        Text(group.description, color = Color(0xFFC5D2E0), fontSize = 11.sp, maxLines = 1)
                                     }
                                 }
                                 Button(
@@ -97,7 +97,7 @@ fun BpmWorkoutDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF94A3B8))) {
+            TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFC5D2E0))) {
                 Text("Cerrar")
             }
         }

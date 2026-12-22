@@ -146,7 +146,7 @@ fun AppLockOverlay(
             Text(
                 text = "Desbloquea con tu huella o introduce tu PIN para continuar.",
                 fontSize = 12.sp,
-                color = Color(0xFF94A3B8),
+                color = Color(0xFFC5D2E0),
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(22.dp))

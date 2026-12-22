@@ -41,7 +41,7 @@ fun BinauralNoiseDialog(
             Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
                 Text(
                     "Frecuencias que suenan junto a tu música para estudiar, concentrarte o dormir:",
-                    color = Color(0xFF94A3B8),
+                    color = Color(0xFFC5D2E0),
                     fontSize = 13.sp
                 )
 
@@ -71,7 +71,7 @@ fun BinauralNoiseDialog(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp
                                 )
-                                Text(mode.desc, color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                Text(mode.desc, color = Color(0xFFC5D2E0), fontSize = 11.sp)
                             }
                             RadioButton(
                                 selected = isSelected,
@@ -88,7 +88,7 @@ fun BinauralNoiseDialog(
                 if (activeMode != BinauralMode.OFF) {
                     Column {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Volumen de las ondas", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                            Text("Volumen de las ondas", color = Color(0xFFC5D2E0), fontSize = 12.sp)
                             Text("${(volume * 100).toInt()}%", color = Color(0xFF00F0FF), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                         Slider(

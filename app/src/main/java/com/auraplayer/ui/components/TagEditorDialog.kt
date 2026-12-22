@@ -302,7 +302,7 @@ fun TagEditorDialog(
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = Color(0xFF6366F1))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Buscando portadas oficiales en HD...", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                        Text("Buscando portadas oficiales en HD...", fontSize = 11.sp, color = Color(0xFFC5D2E0))
                     }
                 }
 

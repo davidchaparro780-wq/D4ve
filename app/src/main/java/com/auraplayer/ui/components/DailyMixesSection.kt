@@ -118,7 +118,7 @@ fun DailyMixesSection(
             Text(
                 text = "Se renuevan cada día",
                 fontSize = 10.sp,
-                color = Color(0xFF94A3B8)
+                color = Color(0xFFC5D2E0)
             )
         }
         LazyRow(

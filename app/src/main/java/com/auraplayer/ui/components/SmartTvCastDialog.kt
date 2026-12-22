@@ -72,7 +72,7 @@ fun SmartTvCastDialog(
                     Text("Transmitir a Smart TV", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 }
                 IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color(0xFF94A3B8))
+                    Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color(0xFFC5D2E0))
                 }
             }
         },
@@ -80,7 +80,7 @@ fun SmartTvCastDialog(
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = "Reproduciendo: ${currentSong.title}",
-                    color = Color(0xFF94A3B8),
+                    color = Color(0xFFC5D2E0),
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -100,7 +100,7 @@ fun SmartTvCastDialog(
                 } else if (devices.isEmpty()) {
                     Text(
                         text = "No se detectaron TVs DLNA en esta red Wi-Fi. Asegúrate de estar en la misma red o usa Cast del sistema.",
-                        color = Color(0xFF94A3B8),
+                        color = Color(0xFFC5D2E0),
                         fontSize = 12.sp,
                         modifier = Modifier.padding(vertical = 8.dp)
                     )
@@ -141,7 +141,7 @@ fun SmartTvCastDialog(
                                 Spacer(Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(tv.friendlyName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
-                                    Text("DLNA / Smart TV Wi-Fi", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                                    Text("DLNA / Smart TV Wi-Fi", color = Color(0xFFC5D2E0), fontSize = 10.sp)
                                 }
                                 if (isCastingToId == tv.id) {
                                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFF38BDF8))
@@ -176,7 +176,7 @@ fun SmartTvCastDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cerrar", color = Color(0xFF94A3B8))
+                Text("Cerrar", color = Color(0xFFC5D2E0))
             }
         }
     )

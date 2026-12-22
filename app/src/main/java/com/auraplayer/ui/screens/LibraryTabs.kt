@@ -717,7 +717,7 @@ internal fun FoldersTabContent(
                                                 Text(
                                                     text = "${folderSongs.size} canciones",
                                                     style = MaterialTheme.typography.bodySmall,
-                                                    color = Color(0xFF94A3B8)
+                                                    color = Color(0xFFC5D2E0)
                                                 )
                                             }
                                         }
@@ -1039,7 +1039,7 @@ internal fun ArtistsTabContent(
                                         Text(
                                             text = "Más escuchadas",
                                             fontSize = 11.sp,
-                                            color = Color(0xFF94A3B8)
+                                            color = Color(0xFFC5D2E0)
                                         )
                                     }
                                 }
@@ -1128,7 +1128,7 @@ internal fun ArtistsTabContent(
                                                     Text(
                                                         text = "$count canciones",
                                                         fontSize = 10.5.sp,
-                                                        color = Color(0xFF94A3B8),
+                                                        color = Color(0xFFC5D2E0),
                                                         maxLines = 1
                                                     )
                                                 }
@@ -1195,7 +1195,7 @@ internal fun ArtistsTabContent(
                                                         Text(
                                                             text = "${otherSongs.size} canciones",
                                                             fontSize = 10.5.sp,
-                                                            color = Color(0xFF94A3B8)
+                                                            color = Color(0xFFC5D2E0)
                                                         )
                                                     }
                                                 }
@@ -1305,7 +1305,7 @@ internal fun ArtistsTabContent(
                                                 Text(
                                                     text = "${artistSongs.size} canciones",
                                                     style = MaterialTheme.typography.bodySmall,
-                                                    color = Color(0xFF94A3B8)
+                                                    color = Color(0xFFC5D2E0)
                                                 )
                                             }
                                         }

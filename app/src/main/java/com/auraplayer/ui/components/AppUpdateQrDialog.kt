@@ -91,7 +91,7 @@ fun AppUpdateQrDialog(onDismiss: () -> Unit) {
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Cerrar",
-                        tint = Color(0xFF94A3B8)
+                        tint = Color(0xFFC5D2E0)
                     )
                 }
             }
@@ -104,7 +104,7 @@ fun AppUpdateQrDialog(onDismiss: () -> Unit) {
                 Text(
                     text = "Escanea el QR en otro dispositivo para abrir la última versión publicada de DaVE Player en GitHub Releases:",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF94A3B8),
+                    color = Color(0xFFC5D2E0),
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(16.dp))

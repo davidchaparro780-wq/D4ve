@@ -73,7 +73,7 @@ fun StoryCardDialog(
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(
                     "Genera una tarjeta vertical HD con ondas de audio y tu frase favorita lista para WhatsApp o Reels:",
-                    color = Color(0xFF94A3B8),
+                    color = Color(0xFFC5D2E0),
                     fontSize = 13.sp
                 )
 
@@ -125,7 +125,7 @@ fun StoryCardDialog(
                                 text = theme.title.take(8),
                                 fontSize = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) Color.White else Color(0xFF94A3B8)
+                                color = if (isSelected) Color.White else Color(0xFFC5D2E0)
                             )
                         }
                     }
@@ -134,7 +134,7 @@ fun StoryCardDialog(
                 OutlinedTextField(
                     value = lyricQuote,
                     onValueChange = { lyricQuote = it },
-                    label = { Text("Frase, verso o mensaje", color = Color(0xFF94A3B8)) },
+                    label = { Text("Frase, verso o mensaje", color = Color(0xFFC5D2E0)) },
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.White,
                         unfocusedTextColor = Color.White,
@@ -173,7 +173,7 @@ fun StoryCardDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF94A3B8))) {
+            TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFC5D2E0))) {
                 Text("Cancelar")
             }
         }

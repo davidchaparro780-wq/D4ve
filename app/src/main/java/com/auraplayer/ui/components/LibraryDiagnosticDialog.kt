@@ -70,7 +70,7 @@ fun LibraryDiagnosticDialog(
                     Spacer(Modifier.height(16.dp))
                     CircularProgressIndicator(color = Color(0xFF00F0FF))
                     Spacer(Modifier.height(12.dp))
-                    Text("Analizando ${songs.size} canciones...", color = Color(0xFF94A3B8))
+                    Text("Analizando ${songs.size} canciones...", color = Color(0xFFC5D2E0))
                 }
             } else {
                 val r = result ?: return@AlertDialog
@@ -100,7 +100,7 @@ fun LibraryDiagnosticDialog(
                         tabs.forEachIndexed { i, t ->
                             Tab(selected = selectedTab == i, onClick = { selectedTab = i }) {
                                 Text(t, modifier = Modifier.padding(8.dp),
-                                    color = if (selectedTab == i) Color(0xFF00F0FF) else Color(0xFF64748B),
+                                    color = if (selectedTab == i) Color(0xFF00F0FF) else Color(0xFFA9BEE3),
                                     fontSize = 12.sp)
                             }
                         }
@@ -132,7 +132,7 @@ fun LibraryDiagnosticDialog(
                                 Column(Modifier.weight(1f)) {
                                     Text(song.title, color = Color.White, fontSize = 12.sp,
                                         fontWeight = FontWeight.Medium, maxLines = 1)
-                                    Text(song.artist, color = Color(0xFF64748B), fontSize = 10.sp)
+                                    Text(song.artist, color = Color(0xFFA9BEE3), fontSize = 10.sp)
                                 }
                             }
                         }
@@ -174,7 +174,7 @@ fun LibraryDiagnosticDialog(
                     }
                 }
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text("Cerrar", color = Color(0xFF64748B))
+                    Text("Cerrar", color = Color(0xFFA9BEE3))
                 }
             }
         },
@@ -188,7 +188,7 @@ private fun DiagCard(count: String, label: String, color: Color, modifier: Modif
         shape = RoundedCornerShape(12.dp)) {
         Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(count, color = color, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
-            Text(label, color = Color(0xFF94A3B8), fontSize = 10.sp)
+            Text(label, color = Color(0xFFC5D2E0), fontSize = 10.sp)
         }
     }
 }

@@ -356,7 +356,7 @@ fun SettingsScreen(
                                 )
                                 Text(
                                     text = "Controla el sello Shinigami, el ojo ampliado y el marco HUD del reproductor. Suave mantiene las capas estáticas; Completo activa el movimiento.",
-                                    color = Color(0xFF94A3B8),
+                                    color = Color(0xFFC5D2E0),
                                     fontSize = 11.5.sp
                                 )
                                 Row(
@@ -405,7 +405,7 @@ fun SettingsScreen(
                                             Spacer(modifier = Modifier.height(2.dp))
                                             Text(
                                                 text = level.summary,
-                                                color = Color(0xFF94A3B8),
+                                                color = Color(0xFFC5D2E0),
                                                 fontSize = 9.5.sp,
                                                 lineHeight = 12.sp,
                                                 textAlign = TextAlign.Center,
@@ -1193,7 +1193,7 @@ fun SettingsScreen(
                                     )
                                     Text(
                                         text = "Versión $appVersion • Desarrollado por David",
-                                        color = Color(0xFF94A3B8),
+                                        color = Color(0xFFC5D2E0),
                                         fontSize = 12.sp
                                     )
                                 }
@@ -1203,7 +1203,7 @@ fun SettingsScreen(
 
                             Text(
                                 text = "Reproductor de música de alta fidelidad con visualizador de audio FFT en tiempo real, síntesis acústica de relajación y motor sensorial táctil.",
-                                color = Color(0xFF64748B),
+                                color = Color(0xFFA9BEE3),
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp
                             )
@@ -1242,7 +1242,7 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "Filtra notas de voz de WhatsApp, audios de mensajería y tonos breves para dejar tu biblioteca musical limpia:",
-                        color = Color(0xFF94A3B8),
+                        color = Color(0xFFC5D2E0),
                         fontSize = 13.sp
                     )
 
@@ -1554,7 +1554,7 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         "Elige un PIN de 4 a 8 dígitos. También podrás usar tu huella si está disponible.",
-                        color = Color(0xFF94A3B8),
+                        color = Color(0xFFC5D2E0),
                         fontSize = 12.sp
                     )
                     OutlinedTextField(
@@ -1613,7 +1613,7 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showPinDialog = false }) {
-                    Text("Cancelar", color = Color(0xFF94A3B8))
+                    Text("Cancelar", color = Color(0xFFC5D2E0))
                 }
             },
             containerColor = Color(0xFF101422),
@@ -1629,7 +1629,7 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         "Pega aquí tu API token de audd.io. Se guarda solo en este dispositivo y se usa para reconocer la música que suena cerca.",
-                        color = Color(0xFF94A3B8),
+                        color = Color(0xFFC5D2E0),
                         fontSize = 12.sp
                     )
                     OutlinedTextField(
@@ -1656,7 +1656,7 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showAuddDialog = false }) {
-                    Text("Cancelar", color = Color(0xFF94A3B8))
+                    Text("Cancelar", color = Color(0xFFC5D2E0))
                 }
             },
             containerColor = Color(0xFF101422),
@@ -1751,7 +1751,7 @@ private fun SettingsToggleRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (checked) MaterialTheme.colorScheme.primary else Color(0xFF94A3B8),
+                tint = if (checked) MaterialTheme.colorScheme.primary else Color(0xFFC5D2E0),
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -1767,7 +1767,7 @@ private fun SettingsToggleRow(
             )
             Text(
                 text = subtitle,
-                color = Color(0xFF94A3B8),
+                color = Color(0xFFC5D2E0),
                 fontSize = 11.sp,
                 lineHeight = 14.sp
             )
@@ -1782,7 +1782,7 @@ private fun SettingsToggleRow(
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
                 checkedTrackColor = MaterialTheme.colorScheme.primary,
-                uncheckedThumbColor = Color(0xFF94A3B8),
+                uncheckedThumbColor = Color(0xFFC5D2E0),
                 uncheckedTrackColor = Color(0xFF1E293B)
             )
         )
@@ -1831,7 +1831,7 @@ private fun SettingsActionRow(
             )
             Text(
                 text = subtitle,
-                color = Color(0xFF94A3B8),
+                color = Color(0xFFC5D2E0),
                 fontSize = 11.sp,
                 lineHeight = 14.sp
             )

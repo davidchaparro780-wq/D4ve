@@ -967,7 +967,7 @@ fun MusicScreen(
                             Text(
                                 text = androidx.compose.ui.res.stringResource(com.auraplayer.R.string.search_hint),
                                 fontSize = 14.sp,
-                                color = Color(0xFF94A3B8).copy(alpha = 0.7f),
+                                color = Color(0xFFC5D2E0).copy(alpha = 0.7f),
                                 maxLines = 1
                             )
                         }
@@ -1007,7 +1007,7 @@ fun MusicScreen(
                             Icon(
                                 imageVector = Icons.Default.Clear,
                                 contentDescription = "Limpiar",
-                                tint = Color(0xFF94A3B8),
+                                tint = Color(0xFFC5D2E0),
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -1114,7 +1114,7 @@ fun MusicScreen(
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Eliminar",
-                                tint = Color(0xFF94A3B8),
+                                tint = Color(0xFFC5D2E0),
                                 modifier = Modifier
                                     .size(12.dp)
                                     .clickable {
@@ -1179,7 +1179,7 @@ fun MusicScreen(
                         Text(
                             text = title,
                             fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal,
-                            color = if (selectedTab == index) themePrimary else Color(0xFF94A3B8),
+                            color = if (selectedTab == index) themePrimary else Color(0xFFC5D2E0),
                             fontSize = 13.5.sp
                         )
                     }
@@ -1343,7 +1343,7 @@ fun MusicScreen(
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
                                         text = "Esta canción aún no está descargada en tu dispositivo",
-                                        color = Color(0xFF94A3B8),
+                                        color = Color(0xFFC5D2E0),
                                         fontSize = 13.sp,
                                         textAlign = TextAlign.Center
                                     )
@@ -1912,7 +1912,7 @@ fun MusicScreen(
                                                     Icon(
                                                         imageVector = Icons.Default.Close,
                                                         contentDescription = "Cancelar",
-                                                        tint = Color(0xFF94A3B8),
+                                                        tint = Color(0xFFC5D2E0),
                                                         modifier = Modifier.size(18.dp)
                                                     )
                                                 }

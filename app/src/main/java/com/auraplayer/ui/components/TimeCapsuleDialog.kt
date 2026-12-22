@@ -56,13 +56,13 @@ fun TimeCapsuleDialog(
                             Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFFFFD700), modifier = Modifier.size(40.dp))
                             Spacer(Modifier.height(8.dp))
                             Text("¡Cápsula Sellada!", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                            Text("Se abrirá en $daysLeft días para revivir tus canciones favoritas.", color = Color(0xFF94A3B8), fontSize = 13.sp)
+                            Text("Se abrirá en $daysLeft días para revivir tus canciones favoritas.", color = Color(0xFFC5D2E0), fontSize = 13.sp)
                         }
                     }
                 } else {
                     Text(
                         "Guarda una selección de tus canciones actuales bajo llave para redescubrirlas en el futuro:",
-                        color = Color(0xFF94A3B8),
+                        color = Color(0xFFC5D2E0),
                         fontSize = 13.sp
                     )
 
@@ -113,7 +113,7 @@ fun TimeCapsuleDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF94A3B8))) {
+            TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFC5D2E0))) {
                 Text("Cerrar")
             }
         }

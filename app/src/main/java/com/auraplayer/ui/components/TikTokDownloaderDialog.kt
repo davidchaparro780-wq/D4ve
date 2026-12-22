@@ -245,7 +245,7 @@ fun TikTokDownloaderDialog(
                     Icon(
                         imageVector = Icons.Default.Clear,
                         contentDescription = "Cerrar",
-                        tint = Color(0xFF94A3B8),
+                        tint = Color(0xFFC5D2E0),
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -263,7 +263,7 @@ fun TikTokDownloaderDialog(
                     value = urlInput,
                     onValueChange = { urlInput = it },
                     placeholder = {
-                        Text("Pega el enlace de TikTok aquí...", fontSize = 12.sp, color = Color(0xFF64748B))
+                        Text("Pega el enlace de TikTok aquí...", fontSize = 12.sp, color = Color(0xFFA9BEE3))
                     },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -283,7 +283,7 @@ fun TikTokDownloaderDialog(
                                     Icon(
                                         imageVector = Icons.Default.Clear,
                                         contentDescription = "Borrar",
-                                        tint = Color(0xFF94A3B8),
+                                        tint = Color(0xFFC5D2E0),
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -341,7 +341,7 @@ fun TikTokDownloaderDialog(
                     Text(
                         "Extrayendo enlace limpio sin marca...",
                         fontSize = 12.sp,
-                        color = Color(0xFF94A3B8)
+                        color = Color(0xFFC5D2E0)
                     )
                 }
 
@@ -425,7 +425,7 @@ fun TikTokDownloaderDialog(
                                     Text(
                                         text = "@${details.username} (${details.author})",
                                         fontSize = 11.sp,
-                                        color = Color(0xFF94A3B8),
+                                        color = Color(0xFFC5D2E0),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -444,7 +444,7 @@ fun TikTokDownloaderDialog(
                                         Text(
                                             text = if (wasVideoDownloaded) "Descargando video HD..." else "Descargando audio...",
                                             fontSize = 12.sp,
-                                            color = Color(0xFF94A3B8)
+                                            color = Color(0xFFC5D2E0)
                                         )
                                         Text(
                                             text = "$downloadProgress%",
@@ -473,9 +473,9 @@ fun TikTokDownloaderDialog(
                                         shape = RoundedCornerShape(12.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))
                                     ) {
-                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFF94A3B8))
+                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFFC5D2E0))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Volver a TikTok (Descarga en fondo)", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                                        Text("Volver a TikTok (Descarga en fondo)", fontSize = 11.sp, color = Color(0xFFC5D2E0))
                                     }
                                 }
                             } else if (completedUri != null) {
@@ -502,7 +502,7 @@ fun TikTokDownloaderDialog(
                                     Spacer(modifier = Modifier.height(3.dp))
                                     Text(
                                         text = "Formato optimizado 100% compatible para subir a WhatsApp y Estados",
-                                        color = Color(0xFF94A3B8),
+                                        color = Color(0xFFC5D2E0),
                                         fontSize = 10.sp,
                                         textAlign = TextAlign.Center
                                     )

@@ -196,13 +196,13 @@ fun FacebookDownloaderDialog(
                                 Text(
                                     text = "Reels, Videos & Audio MP3 en HD",
                                     fontSize = 11.sp,
-                                    color = Color(0xFF94A3B8)
+                                    color = Color(0xFFC5D2E0)
                                 )
                             }
                         }
 
                         IconButton(onClick = onDismiss) {
-                            Icon(Icons.Default.Clear, contentDescription = "Cerrar", tint = Color(0xFF64748B))
+                            Icon(Icons.Default.Clear, contentDescription = "Cerrar", tint = Color(0xFFA9BEE3))
                         }
                     }
 
@@ -216,7 +216,7 @@ fun FacebookDownloaderDialog(
                             resolveError = null
                         },
                         placeholder = {
-                            Text("Pega el enlace de Facebook aquí...", color = Color(0xFF64748B), fontSize = 12.sp)
+                            Text("Pega el enlace de Facebook aquí...", color = Color(0xFFA9BEE3), fontSize = 12.sp)
                         },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -231,7 +231,7 @@ fun FacebookDownloaderDialog(
                         trailingIcon = {
                             if (urlInput.isNotBlank()) {
                                 IconButton(onClick = { urlInput = ""; resolvedDetails = null }) {
-                                    Icon(Icons.Default.Clear, contentDescription = "Limpiar", tint = Color(0xFF94A3B8))
+                                    Icon(Icons.Default.Clear, contentDescription = "Limpiar", tint = Color(0xFFC5D2E0))
                                 }
                             } else {
                                 TextButton(
@@ -345,7 +345,7 @@ fun FacebookDownloaderDialog(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
                                             text = details.author,
-                                            color = Color(0xFF94A3B8),
+                                            color = Color(0xFFC5D2E0),
                                             fontSize = 11.sp,
                                             maxLines = 1
                                         )

@@ -210,7 +210,7 @@ fun WhatsAppStatusDialog(
                     }
                     Text(
                         text = debugReport,
-                        color = Color(0xFF94A3B8),
+                        color = Color(0xFFC5D2E0),
                         fontSize = 10.sp,
                         fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
                     )
@@ -277,7 +277,7 @@ fun WhatsAppStatusDialog(
                                     }
                                 }
                             ) {
-                                Icon(Icons.Default.FolderOpen, contentDescription = "Cambiar Carpeta", tint = Color(0xFF94A3B8))
+                                Icon(Icons.Default.FolderOpen, contentDescription = "Cambiar Carpeta", tint = Color(0xFFC5D2E0))
                             }
                         }
                         IconButton(onClick = {
@@ -287,7 +287,7 @@ fun WhatsAppStatusDialog(
                             Text("🔍", fontSize = 15.sp)
                         }
                         IconButton(onClick = { load() }) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Recargar", tint = Color(0xFF94A3B8))
+                            Icon(Icons.Default.Refresh, contentDescription = "Recargar", tint = Color(0xFFC5D2E0))
                         }
                         IconButton(onClick = onDismiss) {
                             Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color.White)
@@ -333,7 +333,7 @@ fun WhatsAppStatusDialog(
                                     } else {
                                         "Se requiere permiso de lectura de almacenamiento para mostrar los estados de WhatsApp."
                                     },
-                                    color = Color(0xFF94A3B8),
+                                    color = Color(0xFFC5D2E0),
                                     fontSize = 11.sp,
                                     lineHeight = 15.sp
                                 )
@@ -383,7 +383,7 @@ fun WhatsAppStatusDialog(
                             ) {
                                 Text(
                                     if (showSafAlternative) "Ocultar opción manual" else "¿Problemas con el permiso? Vincular con SAF",
-                                    color = Color(0xFF64748B),
+                                    color = Color(0xFFA9BEE3),
                                     fontSize = 10.sp
                                 )
                             }
@@ -484,7 +484,7 @@ fun WhatsAppStatusDialog(
                     ) {
                         Text(
                             text = "${filteredList.size} estados disponibles",
-                            color = Color(0xFF94A3B8),
+                            color = Color(0xFFC5D2E0),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -522,7 +522,7 @@ fun WhatsAppStatusDialog(
                                     containerColor = Color(0xFF25D366),
                                     contentColor = Color.Black,
                                     disabledContainerColor = Color(0xFF1E293B),
-                                    disabledContentColor = Color(0xFF94A3B8)
+                                    disabledContentColor = Color(0xFFC5D2E0)
                                 ),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                 modifier = Modifier.height(30.dp)
@@ -606,7 +606,7 @@ fun WhatsAppStatusDialog(
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     "Tienes ${statuses.size} estados en tu historial antiguo.\n\nWhatsApp solo descarga a tu celular los estados que abres y miras. Abre WhatsApp, mira los estados de tus contactos, y luego regresa aquí.",
-                                    color = Color(0xFF94A3B8),
+                                    color = Color(0xFFC5D2E0),
                                     fontSize = 13.sp,
                                     textAlign = TextAlign.Center,
                                     lineHeight = 18.sp
@@ -636,7 +636,7 @@ fun WhatsAppStatusDialog(
                                 Spacer(modifier = Modifier.height(10.dp))
                                 OutlinedButton(
                                     onClick = { selectedFilter = 1 },
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF94A3B8)),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFC5D2E0)),
                                     shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier.fillMaxWidth().height(38.dp)
                                 ) {
@@ -657,7 +657,7 @@ fun WhatsAppStatusDialog(
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     "WhatsApp solo guarda los estados en la memoria de tu teléfono cuando los abres y los miras completos en la app de WhatsApp.",
-                                    color = Color(0xFF94A3B8),
+                                    color = Color(0xFFC5D2E0),
                                     fontSize = 13.sp,
                                     textAlign = TextAlign.Center,
                                     lineHeight = 18.sp
@@ -735,7 +735,7 @@ fun WhatsAppStatusDialog(
                                 OutlinedButton(
                                     onClick = { load() },
                                     shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF94A3B8)),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFC5D2E0)),
                                     modifier = Modifier.fillMaxWidth().height(38.dp)
                                 ) {
                                     Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1053,7 +1053,7 @@ private fun WhatsAppStatusCard(
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Video",
-                        color = Color(0xFF94A3B8),
+                        color = Color(0xFFC5D2E0),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium
                     )

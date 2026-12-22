@@ -491,7 +491,7 @@ fun EqualizerScreen(
                         text = title,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) Color.White else Color(0xFF94A3B8),
+                        color = if (isSelected) Color.White else Color(0xFFC5D2E0),
                         fontSize = 12.sp
                     )
                 }
@@ -1004,7 +1004,7 @@ fun EqualizerScreen(
                             // Draw Smooth Spline Line
                             drawPath(
                                 path = strokePath,
-                                color = if (isEqEnabled) themePrimary else Color(0xFF64748B),
+                                color = if (isEqEnabled) themePrimary else Color(0xFFA9BEE3),
                                 style = Stroke(
                                     width = 2.5.dp.toPx(),
                                     cap = StrokeCap.Round
@@ -1014,7 +1014,7 @@ fun EqualizerScreen(
                             // Draw Nodes
                             for (p in points) {
                                 drawCircle(
-                                    color = if (isEqEnabled) themePrimary else Color(0xFF64748B),
+                                    color = if (isEqEnabled) themePrimary else Color(0xFFA9BEE3),
                                     radius = 3.5.dp.toPx(),
                                     center = p
                                 )
@@ -1387,7 +1387,7 @@ fun EqualizerScreen(
                             Icon(
                                 imageVector = Icons.Default.SurroundSound,
                                 contentDescription = null,
-                                tint = if (isSpatial8D) Color.Black else Color(0xFF94A3B8),
+                                tint = if (isSpatial8D) Color.Black else Color(0xFFC5D2E0),
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -1461,7 +1461,7 @@ fun EqualizerScreen(
                             Icon(
                                 imageVector = Icons.Default.Mic,
                                 contentDescription = null,
-                                tint = if (isKaraokeEnabled) Color.White else Color(0xFF94A3B8),
+                                tint = if (isKaraokeEnabled) Color.White else Color(0xFFC5D2E0),
                                 modifier = Modifier.size(22.dp)
                             )
                         }

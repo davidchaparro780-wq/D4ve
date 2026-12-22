@@ -1,8 +1,7 @@
 name: Build Release APKs
 
+# Publicación manual de respaldo: el release de tags v* ya la hace release.yml.
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       tag:

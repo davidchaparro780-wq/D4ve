@@ -283,7 +283,7 @@ fun VideoScreen(
                 Text(
                     text = "${filteredVideos.size} videos encontrados",
                     fontSize = 12.sp,
-                    color = Color(0xFF94A3B8)
+                    color = Color(0xFFC5D2E0)
                 )
             }
 
@@ -458,13 +458,13 @@ fun VideoScreen(
                 value = videoSearchQuery,
                 onValueChange = { Diagnostics.trail.record(TraceEvent.FILTER); videoSearchQuery = it },
                 placeholder = {
-                    Text("Buscar video o carpeta...", color = Color(0xFF64748B), fontSize = 13.sp)
+                    Text("Buscar video o carpeta...", color = Color(0xFFA9BEE3), fontSize = 13.sp)
                 },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Default.Search,
                         contentDescription = "Buscar",
-                        tint = Color(0xFF94A3B8),
+                        tint = Color(0xFFC5D2E0),
                         modifier = Modifier.size(18.dp)
                     )
                 },
@@ -474,7 +474,7 @@ fun VideoScreen(
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Limpiar",
-                                tint = Color(0xFF94A3B8),
+                                tint = Color(0xFFC5D2E0),
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -811,7 +811,7 @@ fun VideoScreen(
                                     Text(
                                         text = video.folderName,
                                         fontSize = 11.sp,
-                                        color = Color(0xFF94A3B8),
+                                        color = Color(0xFFC5D2E0),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )

@@ -123,7 +123,7 @@ fun ViralAudioStudioDialog(
                     Icon(
                         imageVector = Icons.Default.Clear,
                         contentDescription = "Cerrar",
-                        tint = Color(0xFF94A3B8),
+                        tint = Color(0xFFC5D2E0),
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -268,7 +268,7 @@ fun ViralAudioStudioDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Refresh, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Refresh, contentDescription = null, tint = Color(0xFFC5D2E0), modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Original (1.0x)", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                         }

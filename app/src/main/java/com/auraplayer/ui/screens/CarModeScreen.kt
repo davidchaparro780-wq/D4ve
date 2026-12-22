@@ -370,7 +370,7 @@ fun CarModeScreen(
                         Text(
                             text = "👆 Toca la tarjeta para pausar / reanudar",
                             fontSize = 11.sp,
-                            color = Color(0xFF64748B),
+                            color = Color(0xFFA9BEE3),
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -384,7 +384,7 @@ fun CarModeScreen(
                     // Gesture Hint Pill
                     Text(
                         text = "👈 Desliza para cambiar • Controles táctiles gigantes",
-                        color = Color(0xFF64748B),
+                        color = Color(0xFFA9BEE3),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(bottom = 16.dp)

@@ -137,7 +137,7 @@ fun StealthCalculatorDialog(
                 ) {
                     Text(
                         text = expressionHistory,
-                        color = Color(0xFF64748B),
+                        color = Color(0xFFA9BEE3),
                         fontSize = 18.sp,
                         fontFamily = FontFamily.Monospace,
                         maxLines = 1

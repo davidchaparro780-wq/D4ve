@@ -111,7 +111,7 @@ fun VisualizerFullscreenDialog(
                         Text("🌑 MODO OLED PURE BLACK", color = Color(0xFF334155), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(16.dp))
                         Text(song?.title ?: "Sin reproducción", color = Color(0xFFE2E8F0), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(song?.artist ?: "", color = Color(0xFF64748B), fontSize = 13.sp)
+                        Text(song?.artist ?: "", color = Color(0xFFA9BEE3), fontSize = 13.sp)
                         Spacer(Modifier.height(24.dp))
                         Text("Consumo de pantalla: < 1% por hora", color = Color(0xFF10B981), fontSize = 11.sp)
                     }
@@ -140,7 +140,7 @@ fun VisualizerFullscreenDialog(
                             1 -> "Anillo Orbital 3D • Toca para cambiar"
                             else -> "OLED Batería Extrema • Toca para cambiar"
                         },
-                        color = Color(0xFF94A3B8),
+                        color = Color(0xFFC5D2E0),
                         fontSize = 12.sp,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                     )

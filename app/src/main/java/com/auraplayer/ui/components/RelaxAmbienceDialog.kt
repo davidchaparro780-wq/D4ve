@@ -70,7 +70,7 @@ fun RelaxAmbienceDialog(
                     Text(
                         text = "Sonidos relajantes de fondo con tu música",
                         fontSize = 11.sp,
-                        color = Color(0xFF94A3B8)
+                        color = Color(0xFFC5D2E0)
                     )
                 }
             }
@@ -168,7 +168,7 @@ fun RelaxAmbienceDialog(
                                 Text(
                                     text = sound.description,
                                     fontSize = 10.sp,
-                                    color = Color(0xFF94A3B8)
+                                    color = Color(0xFFC5D2E0)
                                 )
                             }
                             if (isSelected) {

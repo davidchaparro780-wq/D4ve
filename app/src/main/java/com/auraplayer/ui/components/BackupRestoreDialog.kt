@@ -112,7 +112,7 @@ fun BackupRestoreDialog(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Cerrar",
-                        tint = Color(0xFF94A3B8)
+                        tint = Color(0xFFC5D2E0)
                     )
                 }
             }
@@ -150,7 +150,7 @@ fun BackupRestoreDialog(
                         Text(
                             text = "Tu copia incluye todas tus playlists, tags modificados, presets y configuraciones de DaVE Player.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF94A3B8)
+                            color = Color(0xFFC5D2E0)
                         )
 
                         Spacer(modifier = Modifier.height(14.dp))
@@ -210,7 +210,7 @@ fun BackupRestoreDialog(
                         Text(
                             text = "Pega aquí el código JSON de tu copia de seguridad previa para restaurar todo al instante:",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF94A3B8)
+                            color = Color(0xFFC5D2E0)
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -218,7 +218,7 @@ fun BackupRestoreDialog(
                         OutlinedTextField(
                             value = restoreJsonInput,
                             onValueChange = { restoreJsonInput = it },
-                            placeholder = { Text("Pega el JSON de respaldo aquí...", color = Color(0xFF64748B)) },
+                            placeholder = { Text("Pega el JSON de respaldo aquí...", color = Color(0xFFA9BEE3)) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(120.dp),

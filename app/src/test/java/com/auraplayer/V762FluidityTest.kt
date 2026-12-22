@@ -105,8 +105,8 @@ class V762FluidityTest {
         val base = System.getProperty("user.dir") ?: "."
         val direct = File(base, "app/build.gradle.kts")
         val gradle = (if (direct.exists()) direct else File(base, "build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 293"))
-        assertTrue(gradle.contains("versionName = \"7.6.4\""))
+        assertTrue(gradle.contains("versionCode = 294"))
+        assertTrue(gradle.contains("versionName = \"7.6.5\""))
 
         val enhancements = mainSource("com/auraplayer/util/AppEnhancements.kt")
         listOf(

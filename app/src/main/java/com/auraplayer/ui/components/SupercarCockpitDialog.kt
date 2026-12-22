@@ -335,7 +335,7 @@ fun SupercarCockpitDialog(
                             text = "$currentRpm RPM",
                             fontSize = 8.5.sp,
                             fontFamily = FontFamily.Monospace,
-                            color = if (isRedline) Color(0xFFEF4444) else Color(0xFF94A3B8)
+                            color = if (isRedline) Color(0xFFEF4444) else Color(0xFFC5D2E0)
                         )
                     }
                 }

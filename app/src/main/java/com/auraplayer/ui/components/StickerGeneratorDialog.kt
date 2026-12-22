@@ -57,18 +57,18 @@ fun StickerGeneratorDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Crea un sticker 512×512 con la\ncanción actual para compartir por WhatsApp",
-                    color = Color(0xFF94A3B8), fontSize = 13.sp)
+                    color = Color(0xFFC5D2E0), fontSize = 13.sp)
 
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2035)),
                     shape = RoundedCornerShape(14.dp)) {
                     Column(Modifier.padding(14.dp)) {
                         Text("🎵 ${song.title}", color = Color.White,
                             fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
-                        Text(song.artist, color = Color(0xFF94A3B8), fontSize = 12.sp, maxLines = 1)
+                        Text(song.artist, color = Color(0xFFC5D2E0), fontSize = 12.sp, maxLines = 1)
                     }
                 }
 
-                Text("Elige un emoji:", color = Color(0xFF94A3B8), fontSize = 13.sp)
+                Text("Elige un emoji:", color = Color(0xFFC5D2E0), fontSize = 13.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     emojis.forEach { emoji ->
                         FilterChip(
@@ -122,7 +122,7 @@ fun StickerGeneratorDialog(
                 }
                 Spacer(Modifier.height(4.dp))
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text("Cancelar", color = Color(0xFF64748B))
+                    Text("Cancelar", color = Color(0xFFA9BEE3))
                 }
             }
         },

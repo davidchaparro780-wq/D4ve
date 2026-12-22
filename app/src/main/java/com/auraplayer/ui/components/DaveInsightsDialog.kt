@@ -91,7 +91,7 @@ fun DaveInsightsDialog(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Cerrar",
-                        tint = Color(0xFF94A3B8)
+                        tint = Color(0xFFC5D2E0)
                     )
                 }
             }
@@ -118,7 +118,7 @@ fun DaveInsightsDialog(
                         Text(
                             text = "Escuchado Hoy",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF94A3B8)
+                            color = Color(0xFFC5D2E0)
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -140,7 +140,7 @@ fun DaveInsightsDialog(
                         Text(
                             text = "Total Histórico",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF94A3B8)
+                            color = Color(0xFFC5D2E0)
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -174,7 +174,7 @@ fun DaveInsightsDialog(
                         Text(
                             text = "Tu Hora Pico Musical",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF94A3B8)
+                            color = Color(0xFFC5D2E0)
                         )
                         Text(
                             text = peakHour,
@@ -210,7 +210,7 @@ fun DaveInsightsDialog(
                     Text(
                         text = "Continúa reproduciendo canciones para generar tus estadísticas.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF64748B)
+                        color = Color(0xFFA9BEE3)
                     )
                 } else {
                     topArtists.forEachIndexed { idx, stat ->

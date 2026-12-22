@@ -34,7 +34,7 @@ fun MusicQuizDialog(
             onDismissRequest = onDismiss,
             containerColor = Color(0xFF0C101D),
             title = { Text("DaVE Quiz", color = Color.White) },
-            text = { Text("Necesitas al menos 4 canciones en tu teléfono para jugar a la trivia.", color = Color(0xFF94A3B8)) },
+            text = { Text("Necesitas al menos 4 canciones en tu teléfono para jugar a la trivia.", color = Color(0xFFC5D2E0)) },
             confirmButton = { TextButton(onClick = onDismiss) { Text("Entendido", color = Color(0xFF00F0FF)) } }
         )
         return
@@ -129,7 +129,7 @@ fun MusicQuizDialog(
 
                 Text(
                     "¿Qué canción está sonando en este fragmento?",
-                    color = Color(0xFF94A3B8),
+                    color = Color(0xFFC5D2E0),
                     fontSize = 13.sp
                 )
 
@@ -192,7 +192,7 @@ fun MusicQuizDialog(
                     onStopSnippet()
                     onDismiss()
                 },
-                colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF94A3B8))
+                colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFC5D2E0))
             ) {
                 Text("Salir")
             }

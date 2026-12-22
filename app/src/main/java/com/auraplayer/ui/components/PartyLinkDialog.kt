@@ -88,7 +88,7 @@ fun PartyLinkDialog(
                     )
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color(0xFF94A3B8))
+                    Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color(0xFFC5D2E0))
                 }
             }
         },
@@ -99,7 +99,7 @@ fun PartyLinkDialog(
             ) {
                 Text(
                     text = "Sincroniza múltiples teléfonos en la misma red Wi-Fi para reproducir la misma canción al milisegundo exacto como un sistema de altavoces conectado.",
-                    color = Color(0xFF94A3B8),
+                    color = Color(0xFFC5D2E0),
                     fontSize = 13.sp
                 )
 

@@ -178,7 +178,7 @@ fun SongHunterDialog(
                     )
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color(0xFF94A3B8))
+                    Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color(0xFFC5D2E0))
                 }
             }
         },
@@ -231,7 +231,7 @@ fun SongHunterDialog(
                     )
                     Text(
                         text = "Identificando huella acústica en tiempo real",
-                        color = Color(0xFF94A3B8),
+                        color = Color(0xFFC5D2E0),
                         fontSize = 12.sp
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -276,7 +276,7 @@ fun SongHunterDialog(
                         if (track.album.isNotBlank()) {
                             Text(
                                 text = track.album,
-                                color = Color(0xFF94A3B8),
+                                color = Color(0xFFC5D2E0),
                                 fontSize = 11.sp,
                                 textAlign = TextAlign.Center
                             )

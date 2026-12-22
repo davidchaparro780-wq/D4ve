@@ -154,7 +154,7 @@ fun DuplicateCleanerDialog(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Cerrar",
-                        tint = Color(0xFF94A3B8)
+                        tint = Color(0xFFC5D2E0)
                     )
                 }
             }
@@ -194,7 +194,7 @@ fun DuplicateCleanerDialog(
                         Text(
                             text = "No se encontraron canciones repetidas en tu almacenamiento.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF94A3B8)
+                            color = Color(0xFFC5D2E0)
                         )
                     }
                 } else {
@@ -235,7 +235,7 @@ fun DuplicateCleanerDialog(
                     Text(
                         text = "Se encontraron ${candidatesToDelete.size} copias repetidas:",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFF94A3B8),
+                        color = Color(0xFFC5D2E0),
                         fontWeight = FontWeight.Medium
                     )
 
@@ -267,7 +267,7 @@ fun DuplicateCleanerDialog(
                                     },
                                     colors = CheckboxDefaults.colors(
                                         checkedColor = Color(0xFFE11D48),
-                                        uncheckedColor = Color(0xFF64748B)
+                                        uncheckedColor = Color(0xFFA9BEE3)
                                     )
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
@@ -333,7 +333,7 @@ fun DuplicateCleanerDialog(
         dismissButton = {
             if (duplicateGroups.isNotEmpty()) {
                 TextButton(onClick = onDismiss) {
-                    Text("Cancelar", color = Color(0xFF94A3B8))
+                    Text("Cancelar", color = Color(0xFFC5D2E0))
                 }
             }
         }

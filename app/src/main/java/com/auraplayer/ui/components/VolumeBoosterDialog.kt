@@ -103,7 +103,7 @@ fun VolumeBoosterDialog(
                         )
                         Text(
                             text = "Amplificación DSP Nativa",
-                            color = Color(0xFF94A3B8),
+                            color = Color(0xFFC5D2E0),
                             fontSize = 11.sp
                         )
                     }
@@ -112,7 +112,7 @@ fun VolumeBoosterDialog(
                     Icon(
                         imageVector = Icons.Default.Clear,
                         contentDescription = "Cerrar",
-                        tint = Color(0xFF94A3B8),
+                        tint = Color(0xFFC5D2E0),
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -147,7 +147,7 @@ fun VolumeBoosterDialog(
                         )
                         Text(
                             text = if (boostPercent == 100) "Normal" else "+${boostPercent - 100}% extra",
-                            color = Color(0xFF94A3B8),
+                            color = Color(0xFFC5D2E0),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -179,8 +179,8 @@ fun VolumeBoosterDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("100% Normal", fontSize = 10.sp, color = Color(0xFF64748B))
-                    Text("150%", fontSize = 10.sp, color = Color(0xFF64748B))
+                    Text("100% Normal", fontSize = 10.sp, color = Color(0xFFA9BEE3))
+                    Text("150%", fontSize = 10.sp, color = Color(0xFFA9BEE3))
                     Text("200% MAX", fontSize = 10.sp, color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
                 }
 
@@ -191,7 +191,7 @@ fun VolumeBoosterDialog(
                     text = "PERFILES RÁPIDOS",
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF64748B),
+                    color = Color(0xFFA9BEE3),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -316,7 +316,7 @@ fun VolumeBoosterDialog(
                     Text(
                         text = "Con limitador dinámico para proteger altavoces y oídos.",
                         fontSize = 10.sp,
-                        color = Color(0xFF94A3B8)
+                        color = Color(0xFFC5D2E0)
                     )
                 }
             }

@@ -121,12 +121,12 @@ fun AccountLockedScreen(
                     containerColor = Color(0xFF2563EB),
                     contentColor = Color.White,
                     disabledContainerColor = Color(0xFF1E293B),
-                    disabledContentColor = Color(0xFF94A3B8)
+                    disabledContentColor = Color(0xFFC5D2E0)
                 )
             ) {
                 if (checking) {
                     CircularProgressIndicator(
-                        color = Color(0xFF94A3B8),
+                        color = Color(0xFFC5D2E0),
                         modifier = Modifier.size(18.dp),
                         strokeWidth = 2.dp
                     )
@@ -153,7 +153,7 @@ fun AccountLockedScreen(
             Text(
                 text = "Solo el Creador Oficial puede desbloquear este dispositivo. " +
                     "Si crees que es un error, contacta con él.",
-                color = Color(0xFF64748B),
+                color = Color(0xFFA9BEE3),
                 fontSize = 11.5.sp,
                 textAlign = TextAlign.Center
             )
@@ -182,7 +182,7 @@ fun AccountVerifyingScreen() {
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "Comprobando el estado de acceso con el Creador Oficial",
-                color = Color(0xFF64748B),
+                color = Color(0xFFA9BEE3),
                 fontSize = 11.5.sp,
                 textAlign = TextAlign.Center
             )

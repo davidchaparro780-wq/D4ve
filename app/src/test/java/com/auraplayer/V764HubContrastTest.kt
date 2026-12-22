@@ -7,7 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Regresiones 7.6.4: resalte de texto de alto contraste en el Hub y la Carta del Día. */
+/** Regresiones 7.6.4/7.6.5: resalte de texto de alto contraste en el Hub y la Carta del Día. */
 class V764HubContrastTest {
 
     private fun mainSource(rel: String): String {
@@ -54,10 +54,12 @@ class V764HubContrastTest {
         val style = mainSource("com/auraplayer/ui/deathnote/DeathNoteStyle.kt")
         assertTrue(style.contains("val Highlight = Color(0xFFFFD166)"))
 
-        val hub = mainSource("com/auraplayer/ui/components/DaveMagicHubSheet.kt")
-        val highlightUses = Regex("DeathNoteColors\\.Highlight").findAll(hub).count()
+        val hubAll = mainSource("com/auraplayer/ui/components/DaveMagicHubSheet.kt") +
+            "\n" + mainSource("com/auraplayer/ui/components/HubHudComponents.kt") +
+            "\n" + mainSource("com/auraplayer/ui/components/HubToolCatalog.kt")
+        val highlightUses = Regex("DeathNoteColors\\.Highlight").findAll(hubAll).count()
         assertTrue("El Hub debe usar Highlight en rótulos y estados (usos=$highlightUses)", highlightUses >= 10)
-        assertFalse("El Hub no debe usar Muted para texto", hub.contains("DeathNoteColors.Muted"))
+        assertFalse("El Hub no debe usar Muted para texto", hubAll.contains("DeathNoteColors.Muted"))
         listOf(
             "color = DeathNoteColors.Highlight",
             "DeathNoteColors.Bone.copy(alpha = 0.68f)",
@@ -65,10 +67,44 @@ class V764HubContrastTest {
             "DeathNoteColors.Bone.copy(alpha = 0.86f)",
             "color = DeathNoteColors.HoloWhite"
         ).forEach { token ->
-            assertTrue("Falta '$token' en DaveMagicHubSheet", hub.contains(token))
+            assertTrue("Falta '$token' en el Hub", hubAll.contains(token))
         }
 
         val enhancements = mainSource("com/auraplayer/util/AppEnhancements.kt")
         assertTrue(enhancements.contains("\"Texto HUD de alto contraste\" to"))
+    }
+
+    @Test
+    fun `hud futurista aclara texto secundario y usa highlight`() {
+        val style = mainSource("com/auraplayer/ui/theme/FuturisticHudStyle.kt")
+        assertTrue(style.contains("val TextMuted = Color(0xFFA9BEE3)"))
+        assertTrue(style.contains("val Highlight = Color(0xFFFFD166)"))
+
+        val voidBg = 0x03060F
+        val panelBg = 0x081020
+        val muted = 0xA9BEE3
+        val highlight = 0xFFD166
+        assertTrue(contrast(muted, voidBg) >= 7.0)
+        assertTrue(contrast(muted, panelBg) >= 7.0)
+        assertTrue(contrast(highlight, voidBg) >= 7.0)
+
+        val mini = mainSource("com/auraplayer/ui/components/MiniPlayer.kt")
+        assertTrue(mini.contains("FuturisticHudColors.Highlight"))
+
+        val base = File(System.getProperty("user.dir") ?: ".").let {
+            val direct = File(it, "app/src/main/java/com/auraplayer/ui")
+            if (direct.exists()) direct else File(it, "src/main/java/com/auraplayer/ui")
+        }
+        val exempt = listOf("Skin", "MinidiscRetroDialog")
+        val leftovers = base.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .filter { file -> exempt.none { file.name.contains(it) } }
+            .filter { file ->
+                val text = file.readText()
+                text.contains("Color(0xFF64748B)") || text.contains("Color(0xFF94A3B8)")
+            }
+            .map { it.name }
+            .toList()
+        assertTrue("Quedan grises de bajo contraste: $leftovers", leftovers.isEmpty())
     }
 }

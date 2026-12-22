@@ -8,7 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Regresiones 7.6.4: DaVE Hub y Carta del Día en HUD Death Note. */
+/** Regresiones 7.6.5: DaVE Hub y Carta del Día en HUD Death Note. */
 class V763DeathNoteHubTest {
 
     private data class Tool(
@@ -81,6 +81,9 @@ class V763DeathNoteHubTest {
     @Test
     fun `hub usa superficies chamferadas death note sin neon ni animaciones infinitas`() {
         val hub = mainSource("com/auraplayer/ui/components/DaveMagicHubSheet.kt")
+        val components = mainSource("com/auraplayer/ui/components/HubHudComponents.kt")
+        val catalog = mainSource("com/auraplayer/ui/components/HubToolCatalog.kt")
+        val hubAll = hub + "\n" + components + "\n" + catalog
         listOf(
             "DeathNoteColors.Void",
             "DeathNoteColors.Panel",
@@ -103,7 +106,7 @@ class V763DeathNoteHubTest {
             "R.string.hub_category_downloads",
             "R.string.hub_empty_results"
         ).forEach { token ->
-            assertTrue("Falta '$token' en DaveMagicHubSheet", hub.contains(token))
+            assertTrue("Falta '$token' en el Hub", hubAll.contains(token))
         }
 
         val forbidden = listOf(
@@ -126,10 +129,10 @@ class V763DeathNoteHubTest {
             "🟣"
         )
         forbidden.forEach { token ->
-            assertFalse("No debe quedar '$token' en DaveMagicHubSheet", hub.contains(token))
+            assertFalse("No debe quedar '$token' en el Hub", hubAll.contains(token))
         }
-        assertTrue(hub.contains("CATEGORY_DOWNLOADS"))
-        assertEquals(38, Regex("HubToolItem\\(").findAll(hub).count())
+        assertTrue(catalog.contains("CATEGORY_DOWNLOADS"))
+        assertEquals(37, Regex("HubToolItem\\(").findAll(catalog).count())
     }
 
     @Test
@@ -160,15 +163,18 @@ class V763DeathNoteHubTest {
     }
 
     @Test
-    fun `version 7_6_4 y novedades configuradas`() {
+    fun `version 7_6_5 y novedades configuradas`() {
         val base = System.getProperty("user.dir") ?: "."
         val direct = File(base, "app/build.gradle.kts")
         val gradle = (if (direct.exists()) direct else File(base, "build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 293"))
-        assertTrue(gradle.contains("versionName = \"7.6.4\""))
+        assertTrue(gradle.contains("versionCode = 294"))
+        assertTrue(gradle.contains("versionName = \"7.6.5\""))
 
         val enhancements = mainSource("com/auraplayer/util/AppEnhancements.kt")
         listOf(
+            "\"Hub accesible y reciente\" to",
+            "\"Contraste global y movimiento\" to",
+            "\"Workflows sin duplicados\" to",
             "\"DaVE Hub HUD Death Note\" to",
             "\"Carta del Día sellada\" to",
             "\"Servicio en reposo\" to"

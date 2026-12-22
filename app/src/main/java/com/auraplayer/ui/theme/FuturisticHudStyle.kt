@@ -25,7 +25,10 @@ object FuturisticHudColors {
     val Lime = Color(0xFF4DFFC3)
     val Grid = Color(0xFF1B2A52)
     val TextPrimary = Color(0xFFEAF6FF)
-    val TextMuted = Color(0xFF7C93C3)
+    /** Texto secundario aclarado para superar 7:1 de contraste sobre Void/Panel. */
+    val TextMuted = Color(0xFFA9BEE3)
+    /** Resalte ámbar HUD para rótulos y ayudas sobre superficies oscuras. */
+    val Highlight = Color(0xFFFFD166)
 }
 
 /** Forma octogonal con esquinas biseladas: firma visual del HUD futurista. */

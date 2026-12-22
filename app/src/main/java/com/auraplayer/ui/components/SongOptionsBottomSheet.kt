@@ -172,7 +172,7 @@ fun SongOptionsBottomSheet(
                         Text(
                             text = "${song.artist} • ${song.formattedDuration}",
                             fontSize = 12.sp,
-                            color = Color(0xFF94A3B8),
+                            color = Color(0xFFC5D2E0),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -245,14 +245,14 @@ fun SongOptionsBottomSheet(
                     QuickActionButton(
                         modifier = Modifier.weight(1f),
                         icon = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        iconTint = if (isFavorite) Color(0xFFB31217) else Color(0xFF94A3B8),
+                        iconTint = if (isFavorite) Color(0xFFB31217) else Color(0xFFC5D2E0),
                         label = if (isFavorite) "Favorito" else "Añadir Fav",
                         iconContent = {
                             com.auraplayer.ui.deathnote.RyukAppleIcon(
                                 isFavorite = isFavorite,
                                 size = 22.dp,
                                 activeColor = Color(0xFFB31217),
-                                inactiveColor = Color(0xFF94A3B8)
+                                inactiveColor = Color(0xFFC5D2E0)
                             )
                         },
                         onClick = {
@@ -577,7 +577,7 @@ private fun GroupedOptionItem(
             Text(
                 text = subtitle,
                 fontSize = 11.sp,
-                color = Color(0xFF94A3B8),
+                color = Color(0xFFC5D2E0),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

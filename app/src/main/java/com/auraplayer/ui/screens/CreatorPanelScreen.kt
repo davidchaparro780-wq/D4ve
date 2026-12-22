@@ -344,7 +344,7 @@ fun CreatorPanelScreen(
                     )
                     Text(
                         text = "Control de fuentes, usuarios, cooldowns y diagnóstico",
-                        color = Color(0xFF94A3B8),
+                        color = Color(0xFFC5D2E0),
                         fontSize = 11.sp
                     )
                 }
@@ -464,7 +464,7 @@ fun CreatorPanelScreen(
                         Text("Usuarios", color = Color(0xFFE8E0CF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Text(
                             "Cuentas registradas, en vivo. Inhabilitar bloquea el acceso a la app en su dispositivo y la sincronización.",
-                            color = Color(0xFF94A3B8),
+                            color = Color(0xFFC5D2E0),
                             fontSize = 10.sp
                         )
                     }
@@ -489,7 +489,7 @@ fun CreatorPanelScreen(
                         Icon(
                             Icons.Default.Refresh,
                             contentDescription = "Recargar usuarios",
-                            tint = Color(0xFF94A3B8),
+                            tint = Color(0xFFC5D2E0),
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -517,7 +517,7 @@ fun CreatorPanelScreen(
                         placeholder = {
                             Text(
                                 "Buscar en el servidor: nombre, correo, UID o teléfono",
-                                color = Color(0xFF64748B),
+                                color = Color(0xFFA9BEE3),
                                 fontSize = 11.sp
                             )
                         },
@@ -525,7 +525,7 @@ fun CreatorPanelScreen(
                             Icon(
                                 Icons.Default.Search,
                                 contentDescription = null,
-                                tint = Color(0xFF94A3B8),
+                                tint = Color(0xFFC5D2E0),
                                 modifier = Modifier.size(18.dp)
                             )
                         },
@@ -535,7 +535,7 @@ fun CreatorPanelScreen(
                                     Icon(
                                         Icons.Default.Close,
                                         contentDescription = "Limpiar búsqueda",
-                                        tint = Color(0xFF94A3B8),
+                                        tint = Color(0xFFC5D2E0),
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -554,7 +554,7 @@ fun CreatorPanelScreen(
 
                     Text(
                         text = "Filtrar por estado",
-                        color = Color(0xFF64748B),
+                        color = Color(0xFFA9BEE3),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -583,7 +583,7 @@ fun CreatorPanelScreen(
 
                     Text(
                         text = "Filtrar por tipo",
-                        color = Color(0xFF64748B),
+                        color = Color(0xFFA9BEE3),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -612,7 +612,7 @@ fun CreatorPanelScreen(
 
                     Text(
                         text = "Ordenar",
-                        color = Color(0xFF64748B),
+                        color = Color(0xFFA9BEE3),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -658,7 +658,7 @@ fun CreatorPanelScreen(
                     accounts.isEmpty() && !accountsLoading -> {
                         Text(
                             text = "Aún no hay usuarios registrados. Las cuentas aparecen al iniciar sesión en la app.",
-                            color = Color(0xFF64748B),
+                            color = Color(0xFFA9BEE3),
                             fontSize = 11.sp
                         )
                     }
@@ -685,13 +685,13 @@ fun CreatorPanelScreen(
                                     "${accounts.size} $label · en vivo"
                                 }
                             },
-                            color = Color(0xFF64748B),
+                            color = Color(0xFFA9BEE3),
                             fontSize = 9.sp
                         )
                         if (visibleAccounts.isEmpty()) {
                             Text(
                                 text = "No hay usuarios que coincidan con la búsqueda o el filtro.",
-                                color = Color(0xFF64748B),
+                                color = Color(0xFFA9BEE3),
                                 fontSize = 11.sp
                             )
                         }
@@ -773,7 +773,7 @@ fun CreatorPanelScreen(
                                         } else {
                                             account.email.ifBlank { account.uid.take(12) }
                                         },
-                                        color = Color(0xFF94A3B8),
+                                        color = Color(0xFFC5D2E0),
                                         fontSize = 10.sp,
                                         maxLines = 1
                                     )
@@ -796,7 +796,7 @@ fun CreatorPanelScreen(
                                         color = when {
                                             account.disabled -> Color(0xFFEF4444)
                                             online -> Color(0xFF22C55E)
-                                            else -> Color(0xFF64748B)
+                                            else -> Color(0xFFA9BEE3)
                                         },
                                         fontSize = 9.sp
                                     )
@@ -880,7 +880,7 @@ fun CreatorPanelScreen(
                         Text("Auditoría del Creador", color = Color(0xFFE8E0CF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Text(
                             "Inhabilitaciones y habilitaciones recientes (quién, a quién, cuándo y motivo).",
-                            color = Color(0xFF94A3B8),
+                            color = Color(0xFFC5D2E0),
                             fontSize = 10.sp
                         )
                     }
@@ -903,7 +903,7 @@ fun CreatorPanelScreen(
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Cargando auditoría…", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                        Text("Cargando auditoría…", color = Color(0xFFC5D2E0), fontSize = 10.sp)
                     }
                 }
                 auditError?.let { message ->
@@ -916,7 +916,7 @@ fun CreatorPanelScreen(
                 if (!auditLoading && auditError == null && auditEntries.isEmpty()) {
                     Text(
                         "Aún no hay acciones registradas.",
-                        color = Color(0xFF64748B),
+                        color = Color(0xFFA9BEE3),
                         fontSize = 10.sp
                     )
                 }
@@ -938,7 +938,7 @@ fun CreatorPanelScreen(
                 Text("Fuentes activas", color = Color(0xFFE8E0CF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Text(
                     "Desactiva una fuente para excluirla de la cadena de búsqueda y respaldo.",
-                    color = Color(0xFF94A3B8),
+                    color = Color(0xFFC5D2E0),
                     fontSize = 10.sp
                 )
                 Spacer(modifier = Modifier.height(4.dp))
@@ -997,7 +997,7 @@ fun CreatorPanelScreen(
                         )
                         Text(
                             "Se publican en Firestore app_config/global y se aplican a todos los usuarios.",
-                            color = Color(0xFF94A3B8),
+                            color = Color(0xFFC5D2E0),
                             fontSize = 10.sp
                         )
                     }
@@ -1026,7 +1026,7 @@ fun CreatorPanelScreen(
                         Icon(
                             Icons.Default.Refresh,
                             contentDescription = "Recargar configuración remota",
-                            tint = Color(0xFF94A3B8),
+                            tint = Color(0xFFC5D2E0),
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1054,7 +1054,7 @@ fun CreatorPanelScreen(
                             focusedContainerColor = Color(0xFF0B1220),
                             unfocusedContainerColor = Color(0xFF0B1220),
                             focusedLabelColor = Color(0xFFE8E0CF),
-                            unfocusedLabelColor = Color(0xFF94A3B8)
+                            unfocusedLabelColor = Color(0xFFC5D2E0)
                         )
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1093,7 +1093,7 @@ fun CreatorPanelScreen(
                         focusedContainerColor = Color(0xFF0B1220),
                         unfocusedContainerColor = Color(0xFF0B1220),
                         focusedLabelColor = Color(0xFFE8E0CF),
-                        unfocusedLabelColor = Color(0xFF94A3B8)
+                        unfocusedLabelColor = Color(0xFFC5D2E0)
                     )
                 )
                 OutlinedTextField(
@@ -1110,7 +1110,7 @@ fun CreatorPanelScreen(
                         focusedContainerColor = Color(0xFF0B1220),
                         unfocusedContainerColor = Color(0xFF0B1220),
                         focusedLabelColor = Color(0xFFE8E0CF),
-                        unfocusedLabelColor = Color(0xFF94A3B8)
+                        unfocusedLabelColor = Color(0xFFC5D2E0)
                     )
                 )
 
@@ -1136,7 +1136,7 @@ fun CreatorPanelScreen(
                             focusedContainerColor = Color(0xFF0B1220),
                             unfocusedContainerColor = Color(0xFF0B1220),
                             focusedLabelColor = Color(0xFFE8E0CF),
-                            unfocusedLabelColor = Color(0xFF94A3B8)
+                            unfocusedLabelColor = Color(0xFFC5D2E0)
                         )
                     )
                 }
@@ -1150,7 +1150,7 @@ fun CreatorPanelScreen(
                 )
                 Text(
                     "Override remoto sobre los interruptores manuales de la cadena de fuentes.",
-                    color = Color(0xFF94A3B8),
+                    color = Color(0xFFC5D2E0),
                     fontSize = 9.5.sp
                 )
                 SourceChainConfig.ORDERED_SOURCES.forEach { source ->
@@ -1206,7 +1206,7 @@ fun CreatorPanelScreen(
                             },
                             modifier = Modifier.size(28.dp)
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = "Quitar regla", tint = Color(0xFF94A3B8), modifier = Modifier.size(14.dp))
+                            Icon(Icons.Default.Close, contentDescription = "Quitar regla", tint = Color(0xFFC5D2E0), modifier = Modifier.size(14.dp))
                         }
                     }
                 }
@@ -1220,7 +1220,7 @@ fun CreatorPanelScreen(
                         onValueChange = { if (it.length <= GlobalConfigLogic.MAX_RULE_CHARS) newNotebookRule = it },
                         modifier = Modifier.weight(1f),
                         singleLine = true,
-                        placeholder = { Text("Nueva regla/tip para el Cuaderno", color = Color(0xFF64748B), fontSize = 11.sp) },
+                        placeholder = { Text("Nueva regla/tip para el Cuaderno", color = Color(0xFFA9BEE3), fontSize = 11.sp) },
                         textStyle = TextStyle(color = Color(0xFFE8E0CF), fontSize = 12.sp),
                         shape = RoundedCornerShape(10.dp),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -1247,7 +1247,7 @@ fun CreatorPanelScreen(
                 }
 
                 remoteConfigStatus?.let { status ->
-                    Text(status, color = Color(0xFF94A3B8), fontSize = 10.5.sp)
+                    Text(status, color = Color(0xFFC5D2E0), fontSize = 10.5.sp)
                 }
 
                 Button(
@@ -1287,7 +1287,7 @@ fun CreatorPanelScreen(
 
             Text(
                 text = "El sello Creador Oficial solo se concede a la cuenta verificada configurada en CreatorConfig.",
-                color = Color(0xFF64748B),
+                color = Color(0xFFA9BEE3),
                 fontSize = 10.sp,
                 modifier = Modifier.padding(bottom = 20.dp)
             )
@@ -1327,14 +1327,14 @@ fun CreatorPanelScreen(
                         placeholder = {
                             Text(
                                 "Ej. incumplimiento de las normas",
-                                color = Color(0xFF64748B),
+                                color = Color(0xFFA9BEE3),
                                 fontSize = 11.sp
                             )
                         },
                         supportingText = {
                             Text(
                                 "Obligatorio (3-200 caracteres). Se guardará en la cuenta.",
-                                color = Color(0xFF94A3B8),
+                                color = Color(0xFFC5D2E0),
                                 fontSize = 9.sp
                             )
                         },
@@ -1347,7 +1347,7 @@ fun CreatorPanelScreen(
                             focusedContainerColor = Color(0xFF0B1220),
                             unfocusedContainerColor = Color(0xFF0B1220),
                             focusedLabelColor = Color(0xFFFCA5A5),
-                            unfocusedLabelColor = Color(0xFF94A3B8)
+                            unfocusedLabelColor = Color(0xFFC5D2E0)
                         )
                     )
                 }
@@ -1373,7 +1373,7 @@ fun CreatorPanelScreen(
                     },
                     enabled = togglingUid == null
                 ) {
-                    Text("Cancelar", color = Color(0xFF94A3B8))
+                    Text("Cancelar", color = Color(0xFFC5D2E0))
                 }
             }
         )
@@ -1421,13 +1421,13 @@ private fun AuditEntryRow(entry: CreatorAuditEntry) {
             )
             Text(
                 text = auditTimestampLabel(entry.createdAt),
-                color = Color(0xFF94A3B8),
+                color = Color(0xFFC5D2E0),
                 fontSize = 9.sp
             )
         }
         Text(
             text = targetDetail,
-            color = Color(0xFF94A3B8),
+            color = Color(0xFFC5D2E0),
             fontSize = 9.5.sp,
             maxLines = 1
         )
@@ -1465,7 +1465,7 @@ private fun AccountStatTile(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(text = value.toString(), color = color, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-        Text(text = label, color = Color(0xFF94A3B8), fontSize = 8.5.sp, maxLines = 1)
+        Text(text = label, color = Color(0xFFC5D2E0), fontSize = 8.5.sp, maxLines = 1)
     }
 }
 
@@ -1493,7 +1493,7 @@ private fun SelectorChip(
             shape = RoundedCornerShape(8.dp),
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
         ) {
-            Text(label, color = Color(0xFF94A3B8), fontSize = 10.sp, maxLines = 1)
+            Text(label, color = Color(0xFFC5D2E0), fontSize = 10.sp, maxLines = 1)
         }
     }
 }
@@ -1512,7 +1512,7 @@ private fun RemoteConfigSwitchRow(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(label, color = Color(0xFFE8E0CF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Text(description, color = Color(0xFF94A3B8), fontSize = 9.5.sp)
+            Text(description, color = Color(0xFFC5D2E0), fontSize = 9.5.sp)
         }
         Spacer(modifier = Modifier.width(8.dp))
         Switch(
@@ -1533,7 +1533,7 @@ private fun DebugRow(label: String, value: String) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Top
     ) {
-        Text(label, color = Color(0xFF94A3B8), fontSize = 11.sp, modifier = Modifier.weight(1f))
+        Text(label, color = Color(0xFFC5D2E0), fontSize = 11.sp, modifier = Modifier.weight(1f))
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = value,

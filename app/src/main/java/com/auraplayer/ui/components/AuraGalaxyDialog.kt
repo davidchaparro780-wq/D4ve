@@ -227,7 +227,7 @@ fun AuraGalaxyDialog(
                     Text(
                         text = "Arrastra para explorar • Toca una estrella para escuchar",
                         fontSize = 11.sp,
-                        color = Color(0xFF94A3B8)
+                        color = Color(0xFFC5D2E0)
                     )
                 }
 

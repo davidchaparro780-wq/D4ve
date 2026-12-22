@@ -57,7 +57,7 @@ fun AchievementsDialog(
                             trackColor = Color(0xFF334155)
                         )
                         Spacer(Modifier.height(4.dp))
-                        Text("${exp % 100} / 100 EXP para el siguiente nivel", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                        Text("${exp % 100} / 100 EXP para el siguiente nivel", color = Color(0xFFC5D2E0), fontSize = 11.sp)
                     }
                 }
 
@@ -88,7 +88,7 @@ fun AchievementsDialog(
                                         Text("  ✓", color = Color(0xFF10B981), fontWeight = FontWeight.Black, fontSize = 13.sp)
                                     }
                                 }
-                                Text(a.description, color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                Text(a.description, color = Color(0xFFC5D2E0), fontSize = 11.sp)
                                 if (!a.isUnlocked) {
                                     Spacer(Modifier.height(4.dp))
                                     LinearProgressIndicator(

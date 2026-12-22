@@ -99,7 +99,7 @@ fun KaraokeDjDialog(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Cerrar",
-                        tint = Color(0xFF94A3B8)
+                        tint = Color(0xFFC5D2E0)
                     )
                 }
             }
@@ -122,7 +122,7 @@ fun KaraokeDjDialog(
                         Text(
                             text = "Atenúa la voz central para cantar sobre la música",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF94A3B8)
+                            color = Color(0xFFC5D2E0)
                         )
                     }
                     Switch(
@@ -256,7 +256,7 @@ fun KaraokeDjDialog(
                         Icon(
                             imageVector = Icons.Default.Headphones,
                             contentDescription = null,
-                            tint = if (isSelected) Color(0xFFA855F7) else Color(0xFF64748B),
+                            tint = if (isSelected) Color(0xFFA855F7) else Color(0xFFA9BEE3),
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -265,12 +265,12 @@ fun KaraokeDjDialog(
                                 text = profile.name,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) Color.White else Color(0xFF94A3B8)
+                                color = if (isSelected) Color.White else Color(0xFFC5D2E0)
                             )
                             Text(
                                 text = profile.description,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF64748B),
+                                color = Color(0xFFA9BEE3),
                                 fontSize = 10.sp
                             )
                         }

@@ -161,7 +161,7 @@ fun RytDownloadBottomSheet(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Cerrar",
-                        tint = Color(0xFF94A3B8),
+                        tint = Color(0xFFC5D2E0),
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -210,7 +210,7 @@ fun RytDownloadBottomSheet(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = track.artist,
-                        color = Color(0xFF94A3B8),
+                        color = Color(0xFFC5D2E0),
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -256,7 +256,7 @@ fun RytDownloadBottomSheet(
             // 3. Formatos reales (sin calidad simulada): lo que se descarga es lo que se anuncia.
             Text(
                 text = "🎵 CALIDAD REAL DE DESCARGA",
-                color = Color(0xFF94A3B8),
+                color = Color(0xFFC5D2E0),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.5.sp
@@ -335,7 +335,7 @@ fun RytDownloadBottomSheet(
                                 if (speedText.isNotBlank()) {
                                     Text(
                                         text = speedText,
-                                        color = Color(0xFF94A3B8),
+                                        color = Color(0xFFC5D2E0),
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Medium
                                     )
@@ -601,7 +601,7 @@ private fun FormatSelectionTile(
                 .background(if (isSelected) badgeColor else Color.Transparent)
                 .border(
                     width = 1.5.dp,
-                    color = if (isSelected) badgeColor else Color(0xFF64748B),
+                    color = if (isSelected) badgeColor else Color(0xFFA9BEE3),
                     shape = CircleShape
                 ),
             contentAlignment = Alignment.Center
@@ -644,7 +644,7 @@ private fun FormatSelectionTile(
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
-                color = Color(0xFF94A3B8),
+                color = Color(0xFFC5D2E0),
                 fontSize = 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

@@ -379,7 +379,7 @@ fun PixelArcadeDialog(
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("◀", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                Text("◀", color = Color(0xFFC5D2E0), fontSize = 11.sp)
                             }
 
                             // Derecha = Next
@@ -392,7 +392,7 @@ fun PixelArcadeDialog(
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("▶", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                Text("▶", color = Color(0xFFC5D2E0), fontSize = 11.sp)
                             }
                         }
 
@@ -408,10 +408,10 @@ fun PixelArcadeDialog(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                                Text("▲", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                Text("▲", color = Color(0xFFC5D2E0), fontSize = 11.sp)
                             }
                             Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                                Text("▼", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                Text("▼", color = Color(0xFFC5D2E0), fontSize = 11.sp)
                             }
                         }
 

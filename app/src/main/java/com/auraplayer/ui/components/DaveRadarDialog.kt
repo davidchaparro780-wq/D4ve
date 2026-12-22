@@ -240,7 +240,7 @@ fun DaveRadarDialog(
                     Icon(
                         imageVector = Icons.Default.Clear,
                         contentDescription = "Cerrar",
-                        tint = Color(0xFF94A3B8),
+                        tint = Color(0xFFC5D2E0),
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -276,7 +276,7 @@ fun DaveRadarDialog(
                             text = "🎧 Escuchar Radio",
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp,
-                            color = if (selectedTab == 0) Color.White else Color(0xFF94A3B8)
+                            color = if (selectedTab == 0) Color.White else Color(0xFFC5D2E0)
                         )
                     }
                     Box(
@@ -296,7 +296,7 @@ fun DaveRadarDialog(
                             text = "🗣️ Tararear / Melodía",
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp,
-                            color = if (selectedTab == 1) Color.White else Color(0xFF94A3B8)
+                            color = if (selectedTab == 1) Color.White else Color(0xFFC5D2E0)
                         )
                     }
                 }
@@ -376,7 +376,7 @@ fun DaveRadarDialog(
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))
                             ) {
-                                Text("Buscar Otra Canción", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                                Text("Buscar Otra Canción", color = Color(0xFFC5D2E0), fontSize = 12.sp)
                             }
                         }
                     } else if (searchError != null && !isListening) {
@@ -420,7 +420,7 @@ fun DaveRadarDialog(
                             Text(
                                 text = searchError ?: "No se detectó ninguna coincidencia en el catálogo acústico. Intenta acercarte más al parlante y reducir el ruido ambiental.",
                                 fontSize = 12.sp,
-                                color = Color(0xFF94A3B8),
+                                color = Color(0xFFC5D2E0),
                                 textAlign = TextAlign.Center,
                                 lineHeight = 16.sp
                             )
@@ -454,7 +454,7 @@ fun DaveRadarDialog(
                             ) {
                                 Icon(Icons.Default.Mic, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFF00F0FF))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Tararear o buscar letra", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                                Text("Tararear o buscar letra", color = Color(0xFFC5D2E0), fontSize = 12.sp)
                             }
                         }
                     } else {
@@ -523,7 +523,7 @@ fun DaveRadarDialog(
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = "Mantén el celular cerca del sonido (~7s)...",
-                                color = Color(0xFF94A3B8),
+                                color = Color(0xFFC5D2E0),
                                 fontSize = 11.sp
                             )
                         } else {
@@ -535,7 +535,7 @@ fun DaveRadarDialog(
                             )
                             Text(
                                 text = "Acerca el celular a la radio o parlante",
-                                color = Color(0xFF94A3B8),
+                                color = Color(0xFFC5D2E0),
                                 fontSize = 11.sp
                             )
                         }
@@ -546,7 +546,7 @@ fun DaveRadarDialog(
                         OutlinedTextField(
                             value = hummingQuery,
                             onValueChange = { hummingQuery = it },
-                            placeholder = { Text("Tararea o escribe la letra...", fontSize = 12.sp, color = Color(0xFF64748B)) },
+                            placeholder = { Text("Tararea o escribe la letra...", fontSize = 12.sp, color = Color(0xFFA9BEE3)) },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
                             colors = OutlinedTextFieldDefaults.colors(
@@ -637,7 +637,7 @@ fun DaveRadarDialog(
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(text = song.title, fontWeight = FontWeight.Bold, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(text = song.artist, color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1)
+                                        Text(text = song.artist, color = Color(0xFFC5D2E0), fontSize = 11.sp, maxLines = 1)
                                     }
                                     Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color(0xFF00F0FF), modifier = Modifier.size(20.dp))
                                 }

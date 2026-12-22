@@ -103,7 +103,7 @@ fun SongTournamentDialog(
                 TournamentStage.SETUP -> {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Elige cuántas canciones entran al torneo.\nVotarás por tu favorita en cada duelo hasta coronar a LA CAMPEONA.",
-                            color = Color(0xFF94A3B8), fontSize = 13.sp)
+                            color = Color(0xFFC5D2E0), fontSize = 13.sp)
 
                         listOf(8, 16, 32).forEach { size ->
                             val available = songs.size >= size
@@ -121,7 +121,7 @@ fun SongTournamentDialog(
                                     Column {
                                         Text("$size canciones", color = if (available) Color.White else Color(0xFF374151),
                                             fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                        Text("${size/2 + size/4 + 1} rondas", color = if (available) Color(0xFF94A3B8) else Color(0xFF374151),
+                                        Text("${size/2 + size/4 + 1} rondas", color = if (available) Color(0xFFC5D2E0) else Color(0xFF374151),
                                             fontSize = 12.sp)
                                     }
                                     Spacer(Modifier.weight(1f))
@@ -182,7 +182,7 @@ fun SongTournamentDialog(
                         }
                         Spacer(Modifier.height(8.dp))
                         Text("Esta es tu canción favorita oficial del mes 🎖️",
-                            color = Color(0xFF94A3B8), textAlign = TextAlign.Center, fontSize = 12.sp)
+                            color = Color(0xFFC5D2E0), textAlign = TextAlign.Center, fontSize = 12.sp)
                     }
                 }
             }
@@ -203,7 +203,7 @@ fun SongTournamentDialog(
                     }
                 }
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (stage == TournamentStage.WINNER) "Cerrar" else "Cancelar", color = Color(0xFF64748B))
+                    Text(if (stage == TournamentStage.WINNER) "Cerrar" else "Cancelar", color = Color(0xFFA9BEE3))
                 }
             }
         },
@@ -238,7 +238,7 @@ private fun TournamentSongCard(song: MediaModel, label: String, accentColor: Col
             Column(Modifier.weight(1f)) {
                 Text(song.title, color = Color.White, fontWeight = FontWeight.Bold,
                     fontSize = 14.sp, maxLines = 1)
-                Text(song.artist, color = Color(0xFF94A3B8), fontSize = 12.sp, maxLines = 1)
+                Text(song.artist, color = Color(0xFFC5D2E0), fontSize = 12.sp, maxLines = 1)
             }
             Icon(Icons.Default.CheckCircle, contentDescription = "Votar",
                 tint = accentColor, modifier = Modifier.size(24.dp))

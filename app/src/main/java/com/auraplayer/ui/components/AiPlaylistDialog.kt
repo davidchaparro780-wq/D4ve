@@ -141,7 +141,7 @@ fun AiPlaylistDialog(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Cerrar",
-                        tint = Color(0xFF94A3B8)
+                        tint = Color(0xFFC5D2E0)
                     )
                 }
             }
@@ -151,7 +151,7 @@ fun AiPlaylistDialog(
                 Text(
                     text = "Describe la vibra, momento o estilo de música que deseas y la IA armará tu playlist perfecta:",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF94A3B8),
+                    color = Color(0xFFC5D2E0),
                     modifier = Modifier.padding(bottom = 12.dp)
                 )
 
@@ -159,7 +159,7 @@ fun AiPlaylistDialog(
                 OutlinedTextField(
                     value = prompt,
                     onValueChange = { prompt = it },
-                    placeholder = { Text("Ej: Canciones para trotar o trap motivador...", color = Color(0xFF64748B)) },
+                    placeholder = { Text("Ej: Canciones para trotar o trap motivador...", color = Color(0xFFA9BEE3)) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -177,7 +177,7 @@ fun AiPlaylistDialog(
                 Text(
                     text = "Vibras rápidas recomendadas:",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFF64748B),
+                    color = Color(0xFFA9BEE3),
                     fontWeight = FontWeight.SemiBold
                 )
 
@@ -297,7 +297,7 @@ fun AiPlaylistDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancelar", color = Color(0xFF94A3B8))
+                Text("Cancelar", color = Color(0xFFC5D2E0))
             }
         }
     )

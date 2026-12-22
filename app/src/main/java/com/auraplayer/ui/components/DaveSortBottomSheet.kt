@@ -133,7 +133,7 @@ fun DaveSortBottomSheet(
             Text(
                 text = "Elige el criterio de orden para tus canciones",
                 fontSize = 12.sp,
-                color = Color(0xFF94A3B8)
+                color = Color(0xFFC5D2E0)
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -194,7 +194,7 @@ fun DaveSortBottomSheet(
                             Text(
                                 text = option.description,
                                 fontSize = 11.sp,
-                                color = Color(0xFF94A3B8),
+                                color = Color(0xFFC5D2E0),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )

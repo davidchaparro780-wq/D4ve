@@ -105,7 +105,7 @@ fun CoverFlowAlbumsCarousel(
         ) {
             Text(
                 text = "No se encontraron álbumes en tu biblioteca",
-                color = Color(0xFF94A3B8),
+                color = Color(0xFFC5D2E0),
                 fontSize = 14.sp
             )
         }
@@ -350,7 +350,7 @@ fun CoverFlowAlbumsCarousel(
                             .background(Color(0xFF334155)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Album, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(24.dp))
+                        Icon(Icons.Default.Album, contentDescription = null, tint = Color(0xFFC5D2E0), modifier = Modifier.size(24.dp))
                         if (album.artworkUri != null) {
                             AsyncImage(
                                 model = album.artworkUri,
@@ -375,7 +375,7 @@ fun CoverFlowAlbumsCarousel(
                         Text(
                             text = "${album.songs.size} pistas",
                             fontSize = 10.sp,
-                            color = Color(0xFF94A3B8)
+                            color = Color(0xFFC5D2E0)
                         )
                     }
                 }

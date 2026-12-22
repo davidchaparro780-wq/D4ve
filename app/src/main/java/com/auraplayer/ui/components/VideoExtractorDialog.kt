@@ -92,7 +92,7 @@ fun VideoExtractorDialog(
                     )
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color(0xFF94A3B8))
+                    Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color(0xFFC5D2E0))
                 }
             }
         },
@@ -115,14 +115,14 @@ fun VideoExtractorDialog(
             } else if (videos.isEmpty()) {
                 Text(
                     text = "No se encontraron videos en el almacenamiento del dispositivo.",
-                    color = Color(0xFF94A3B8),
+                    color = Color(0xFFC5D2E0),
                     fontSize = 14.sp
                 )
             } else {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = "Toca un video para convertirlo en audio y sumarlo a tu biblioteca:",
-                        color = Color(0xFF94A3B8),
+                        color = Color(0xFFC5D2E0),
                         fontSize = 13.sp
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -186,7 +186,7 @@ fun VideoExtractorDialog(
                                     )
                                     Text(
                                         text = "${video.duration / 1000}s • Video Local",
-                                        color = Color(0xFF94A3B8),
+                                        color = Color(0xFFC5D2E0),
                                         fontSize = 12.sp
                                     )
                                 }

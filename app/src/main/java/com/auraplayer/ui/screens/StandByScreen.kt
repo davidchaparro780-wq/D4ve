@@ -216,7 +216,7 @@ fun StandByScreen(
                     Icon(
                         imageVector = if (isSuperDimMode) Icons.Default.WbSunny else Icons.Default.Bedtime,
                         contentDescription = "Atenuar Pantalla",
-                        tint = if (isSuperDimMode) Color(0xFFFBBF24) else Color(0xFF94A3B8),
+                        tint = if (isSuperDimMode) Color(0xFFFBBF24) else Color(0xFFC5D2E0),
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -227,7 +227,7 @@ fun StandByScreen(
                         style = MaterialTheme.typography.labelSmall,
                         letterSpacing = 2.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF64748B)
+                        color = Color(0xFFA9BEE3)
                     )
                     if (batteryText.isNotBlank()) {
                         Spacer(modifier = Modifier.width(8.dp))
@@ -242,7 +242,7 @@ fun StandByScreen(
                                 fontSize = 10.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                color = if (batteryText.startsWith("⚡")) Color(0xFF38BDF8) else Color(0xFF94A3B8)
+                                color = if (batteryText.startsWith("⚡")) Color(0xFF38BDF8) else Color(0xFFC5D2E0)
                             )
                         }
                     }
@@ -366,7 +366,7 @@ fun StandByScreen(
                     Text(
                         text = currentMedia.artist,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFF94A3B8),
+                        color = Color(0xFFC5D2E0),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center
@@ -408,13 +408,13 @@ fun StandByScreen(
                                     text = formatDurationMs(currentPositionMs),
                                     fontSize = 10.sp,
                                     fontFamily = FontFamily.Monospace,
-                                    color = Color(0xFF64748B)
+                                    color = Color(0xFFA9BEE3)
                                 )
                                 Text(
                                     text = formatDurationMs(durationMs),
                                     fontSize = 10.sp,
                                     fontFamily = FontFamily.Monospace,
-                                    color = Color(0xFF64748B)
+                                    color = Color(0xFFA9BEE3)
                                 )
                             }
                         }
@@ -423,7 +423,7 @@ fun StandByScreen(
                     Text(
                         text = "Toca para reproducir música o descansa",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFF64748B)
+                        color = Color(0xFFA9BEE3)
                     )
                 }
             }

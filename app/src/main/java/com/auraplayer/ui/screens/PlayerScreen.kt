@@ -1839,7 +1839,7 @@ fun PlayerScreen(
                                 Icon(
                                     imageVector = modeIcon,
                                     contentDescription = null,
-                                    tint = if (isActiveMode) Color.Black else Color(0xFF94A3B8),
+                                    tint = if (isActiveMode) Color.Black else Color(0xFFC5D2E0),
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -3000,7 +3000,7 @@ fun PlayerScreen(
                                             Text(
                                                 text = "Ajuste de letra",
                                                 fontSize = 10.sp,
-                                                color = Color(0xFF94A3B8),
+                                                color = Color(0xFFC5D2E0),
                                                 fontWeight = FontWeight.Medium
                                             )
                                             Spacer(modifier = Modifier.width(8.dp))
@@ -3197,7 +3197,7 @@ fun PlayerScreen(
                                                                     text = trans,
                                                                     fontSize = if (isActive) (15 * lyricsFontSizeMultiplier).sp else (12 * lyricsFontSizeMultiplier).sp,
                                                                     fontWeight = FontWeight.Medium,
-                                                                    color = if (isActive) Color(0xFF10B981) else Color(0xFF64748B),
+                                                                    color = if (isActive) Color(0xFF10B981) else Color(0xFFA9BEE3),
                                                                     textAlign = TextAlign.Center,
                                                                     lineHeight = (18 * lyricsFontSizeMultiplier).sp,
                                                                     modifier = Modifier.padding(top = 2.dp)
@@ -3206,7 +3206,7 @@ fun PlayerScreen(
                                                                 Text(
                                                                     text = "Traduciendo...",
                                                                     fontSize = 11.sp,
-                                                                    color = Color(0xFF64748B),
+                                                                    color = Color(0xFFA9BEE3),
                                                                     textAlign = TextAlign.Center,
                                                                     modifier = Modifier.padding(top = 2.dp)
                                                                 )
@@ -4444,7 +4444,7 @@ fun PlayerScreen(
                         onClick = { showStealthCalculator = true },
                         label = { Text("Calculadora Secreta", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
-                            labelColor = Color(0xFF94A3B8)
+                            labelColor = Color(0xFFC5D2E0)
                         )
                     )
 

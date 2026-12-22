@@ -111,7 +111,7 @@ fun OracleCard(
                 Spacer(Modifier.height(16.dp))
 
                 Text("Basándome en tu historial musical,\nhoy es el día perfecto para escuchar:",
-                    color = Color(0xFF94A3B8), textAlign = TextAlign.Center, fontSize = 12.sp)
+                    color = Color(0xFFC5D2E0), textAlign = TextAlign.Center, fontSize = 12.sp)
 
                 Spacer(Modifier.height(12.dp))
 
@@ -133,7 +133,7 @@ fun OracleCard(
                             Text(predictedSong.artist, color = Color(0xFFCE93D8), fontSize = 13.sp)
                             Spacer(Modifier.height(10.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Confianza del Oráculo: ", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                Text("Confianza del Oráculo: ", color = Color(0xFFC5D2E0), fontSize = 11.sp)
                                 Text("$confidencePercent%", color = Color(0xFFFFD700),
                                     fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             }
@@ -162,7 +162,7 @@ fun OracleCard(
                 }
                 Spacer(Modifier.height(4.dp))
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text("El Oráculo puede esperar", color = Color(0xFF64748B))
+                    Text("El Oráculo puede esperar", color = Color(0xFFA9BEE3))
                 }
             }
         },

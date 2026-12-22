@@ -47,7 +47,7 @@ fun RingtoneMakerDialog(
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(
                     "Selecciona el fragmento de ${song.title} para tu Tono de Llamada o Alarma:",
-                    color = Color(0xFF94A3B8),
+                    color = Color(0xFFC5D2E0),
                     fontSize = 13.sp
                 )
 
@@ -81,7 +81,7 @@ fun RingtoneMakerDialog(
 
                 Text(
                     "💡 Podrás establecerlo como Tono de Llamada oficial de tu teléfono.",
-                    color = Color(0xFF64748B),
+                    color = Color(0xFFA9BEE3),
                     fontSize = 12.sp
                 )
             }
@@ -110,7 +110,7 @@ fun RingtoneMakerDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF94A3B8))) {
+            TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFC5D2E0))) {
                 Text("Cancelar")
             }
         }

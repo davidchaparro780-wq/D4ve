@@ -165,7 +165,7 @@ fun UserProfileDialog(
                 Text(
                     text = if (user.isGuest) "Invitado anónimo" else user.email,
                     fontSize = 12.sp,
-                    color = Color(0xFF94A3B8),
+                    color = Color(0xFFC5D2E0),
                     textAlign = TextAlign.Center
                 )
 
@@ -279,7 +279,7 @@ fun UserProfileDialog(
                                 Text(
                                     text = "Verifica tu correo desde el enlace enviado. Si no lo ves en Recibidos, búscalo en Spam o No deseado y márcalo como «No es spam».",
                                     fontSize = 10.sp,
-                                    color = Color(0xFF94A3B8)
+                                    color = Color(0xFFC5D2E0)
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(
@@ -383,7 +383,7 @@ fun UserProfileDialog(
                                 "Tus favoritos, listas, historial y ajustes se sincronizan con tu cuenta en Firestore y se fusionan por campo sin perder cambios."
                             },
                             fontSize = 11.sp,
-                            color = Color(0xFF94A3B8)
+                            color = Color(0xFFC5D2E0)
                         )
                         Text(
                             text = if (user.isGuest) {
@@ -464,7 +464,7 @@ fun UserProfileDialog(
                 Text(
                     text = "Miembro activo desde: ${user.memberSince}",
                     fontSize = 11.sp,
-                    color = Color(0xFF64748B),
+                    color = Color(0xFFA9BEE3),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -474,7 +474,7 @@ fun UserProfileDialog(
                     Text(
                         text = "La cuenta del Creador Oficial está protegida y no puede eliminarse desde la app.",
                         fontSize = 10.sp,
-                        color = Color(0xFF64748B),
+                        color = Color(0xFFA9BEE3),
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -506,7 +506,7 @@ fun UserProfileDialog(
                             Text(
                                 text = "Borra tu perfil, tus datos sincronizados en la nube y tu cuenta de Firebase. Esta acción es permanente.",
                                 fontSize = 10.sp,
-                                color = Color(0xFF94A3B8)
+                                color = Color(0xFFC5D2E0)
                             )
                             OutlinedButton(
                                 onClick = {
@@ -593,7 +593,7 @@ fun UserProfileDialog(
                     if (user.isGuest) {
                         Text(
                             text = "Como invitado, también se borrarán tus favoritos, listas y ajustes guardados en este dispositivo.",
-                            color = Color(0xFF94A3B8),
+                            color = Color(0xFFC5D2E0),
                             fontSize = 11.sp
                         )
                     } else {
@@ -621,7 +621,7 @@ fun UserProfileDialog(
                                 unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
                                 cursorColor = Color(0xFFEF4444),
                                 focusedLabelColor = Color(0xFFFCA5A5),
-                                unfocusedLabelColor = Color(0xFF94A3B8)
+                                unfocusedLabelColor = Color(0xFFC5D2E0)
                             )
                         )
                     }
@@ -692,7 +692,7 @@ fun UserProfileDialog(
                     },
                     enabled = !deleteLoading
                 ) {
-                    Text("Cancelar", color = Color(0xFF94A3B8))
+                    Text("Cancelar", color = Color(0xFFC5D2E0))
                 }
             }
         )
@@ -718,7 +718,7 @@ private fun StatCard(
             Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.height(4.dp))
             Text(value, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-            Text(title, fontSize = 9.sp, color = Color(0xFF94A3B8), fontWeight = FontWeight.Bold)
+            Text(title, fontSize = 9.sp, color = Color(0xFFC5D2E0), fontWeight = FontWeight.Bold)
         }
     }
 }

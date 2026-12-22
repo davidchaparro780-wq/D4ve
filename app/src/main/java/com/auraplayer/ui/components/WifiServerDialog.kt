@@ -77,7 +77,7 @@ fun WifiServerDialog(
             ) {
                 Text(
                     "Escribe esta dirección en el navegador de tu computadora (Chrome, Edge, Firefox):",
-                    color = Color(0xFF94A3B8),
+                    color = Color(0xFFC5D2E0),
                     fontSize = 13.sp
                 )
 
@@ -141,7 +141,7 @@ fun WifiServerDialog(
 
                 // If multiple IPs detected
                 if (allIps.size > 1) {
-                    Text("Otras direcciones detectadas:", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                    Text("Otras direcciones detectadas:", color = Color(0xFFC5D2E0), fontSize = 12.sp)
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -175,7 +175,7 @@ fun WifiServerDialog(
                     ) {
                         Column {
                             Text("🔑 Código de invocación", color = Color(0xFFB388FF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Text("Escríbelo en la web para controlar y descargar", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                            Text("Escríbelo en la web para controlar y descargar", color = Color(0xFFC5D2E0), fontSize = 11.sp)
                         }
                         Text(
                             text = wifiServer.pairingCode,
@@ -198,9 +198,9 @@ fun WifiServerDialog(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text("💡 ¿No carga en tu PC?", color = Color(0xFFFFD700), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        Text("1. Tu PC y móvil deben estar en la misma red Wi-Fi.", color = Color(0xFF94A3B8), fontSize = 12.sp)
-                        Text("2. Escribe http:// y no https://.", color = Color(0xFF94A3B8), fontSize = 12.sp)
-                        Text("3. Si el router bloquea conexiones, activa la Zona Wi-Fi (Hotspot) del celular y conecta la PC a él.", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                        Text("1. Tu PC y móvil deben estar en la misma red Wi-Fi.", color = Color(0xFFC5D2E0), fontSize = 12.sp)
+                        Text("2. Escribe http:// y no https://.", color = Color(0xFFC5D2E0), fontSize = 12.sp)
+                        Text("3. Si el router bloquea conexiones, activa la Zona Wi-Fi (Hotspot) del celular y conecta la PC a él.", color = Color(0xFFC5D2E0), fontSize = 12.sp)
                     }
                 }
             }

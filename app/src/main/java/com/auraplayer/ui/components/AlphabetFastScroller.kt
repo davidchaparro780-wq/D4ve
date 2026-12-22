@@ -143,7 +143,7 @@ fun AlphabetFastScroller(
                     text = char.toString(),
                     fontSize = 9.5.sp,
                     fontWeight = if (isCurrent) FontWeight.ExtraBold else FontWeight.Bold,
-                    color = if (isCurrent) Color(0xFF38BDF8) else Color(0xFF94A3B8).copy(alpha = 0.75f)
+                    color = if (isCurrent) Color(0xFF38BDF8) else Color(0xFFC5D2E0).copy(alpha = 0.75f)
                 )
             }
         }

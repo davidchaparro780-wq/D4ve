@@ -143,7 +143,7 @@ fun MusicRecognizerDialog(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "Grabando 8 segundos de audio",
-                            color = Color(0xFF94A3B8),
+                            color = Color(0xFFC5D2E0),
                             fontSize = 11.sp
                         )
                     }
@@ -179,7 +179,7 @@ fun MusicRecognizerDialog(
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = listOf(song.album, song.releaseDate).filter { it.isNotBlank() }.joinToString(" · "),
-                                color = Color(0xFF94A3B8),
+                                color = Color(0xFFC5D2E0),
                                 fontSize = 11.sp,
                                 textAlign = TextAlign.Center
                             )
@@ -198,7 +198,7 @@ fun MusicRecognizerDialog(
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         TextButton(onClick = { requestStart() }) {
-                            Text("Reconocer otra vez", color = Color(0xFF94A3B8))
+                            Text("Reconocer otra vez", color = Color(0xFFC5D2E0))
                         }
                     }
                     else -> {
@@ -239,7 +239,7 @@ fun MusicRecognizerDialog(
         confirmButton = {
             if (!listening) {
                 TextButton(onClick = onDismiss) {
-                    Text("Cerrar", color = Color(0xFF94A3B8))
+                    Text("Cerrar", color = Color(0xFFC5D2E0))
                 }
             }
         }

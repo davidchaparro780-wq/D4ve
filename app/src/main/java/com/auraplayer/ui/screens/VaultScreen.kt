@@ -425,7 +425,7 @@ fun VaultScreen(
                         vaultManager.lock()
                         onBack()
                     }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Salir", tint = Color(0xFF94A3B8))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Salir", tint = Color(0xFFC5D2E0))
                     }
                     Text(
                         text = "Calculadora",
@@ -452,7 +452,7 @@ fun VaultScreen(
                             Icon(
                                 imageVector = Icons.Default.Security,
                                 contentDescription = "Modo PIN Clásico",
-                                tint = Color(0xFF64748B),
+                                tint = Color(0xFFA9BEE3),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -472,7 +472,7 @@ fun VaultScreen(
                         Text(
                             text = calcExpression,
                             fontSize = 18.sp,
-                            color = Color(0xFF94A3B8),
+                            color = Color(0xFFC5D2E0),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -757,7 +757,7 @@ fun VaultScreen(
                         }
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFF94A3B8),
+                    color = Color(0xFFC5D2E0),
                     textAlign = TextAlign.Center
                 )
 
@@ -968,7 +968,7 @@ fun VaultScreen(
                             Icon(
                                 imageVector = Icons.Default.Calculate,
                                 contentDescription = "Camuflaje de Calculadora",
-                                tint = if (isCalculatorCamouflage) Color(0xFF38BDF8) else Color(0xFF64748B)
+                                tint = if (isCalculatorCamouflage) Color(0xFF38BDF8) else Color(0xFFA9BEE3)
                             )
                         }
 
@@ -1093,7 +1093,7 @@ fun VaultScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Permiso de Archivos Opcional", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                Text("Toca aquí si deseas que DaVE borre automáticamente los videos de la galería al guardarlos.", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                Text("Toca aquí si deseas que DaVE borre automáticamente los videos de la galería al guardarlos.", color = Color(0xFFC5D2E0), fontSize = 11.sp)
                             }
                             IconButton(
                                 onClick = {
@@ -1130,13 +1130,13 @@ fun VaultScreen(
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Text(
                                     text = if (selectedTab == 0) "No tienes videos ocultos aún." else "No tienes fotos ocultas aún.",
-                                    color = Color(0xFF94A3B8),
+                                    color = Color(0xFFC5D2E0),
                                     fontSize = 14.sp
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
                                     text = "Usa el botón + para ocultar archivos de tu galería",
-                                    color = Color(0xFF64748B),
+                                    color = Color(0xFFA9BEE3),
                                     fontSize = 12.sp
                                 )
                             }
@@ -1343,7 +1343,7 @@ fun VaultScreen(
                     Text(
                         text = "Ingresa tu clave de 4 dígitos para restaurar \"${item.name}\" a tu galería principal:",
                         fontSize = 13.sp,
-                        color = Color(0xFF94A3B8),
+                        color = Color(0xFFC5D2E0),
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(16.dp))
@@ -1445,7 +1445,7 @@ fun VaultScreen(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { itemToRestoreWithPin = null }) {
-                    Text("Cancelar", color = Color(0xFF94A3B8))
+                    Text("Cancelar", color = Color(0xFFC5D2E0))
                 }
             },
             containerColor = Color(0xFF13182E),
@@ -1528,7 +1528,7 @@ fun VaultScreen(
                             Text(
                                 text = "Elige los archivos que desaparecerán de tu galería",
                                 fontSize = 11.sp,
-                                color = Color(0xFF94A3B8)
+                                color = Color(0xFFC5D2E0)
                             )
                         }
                     }
@@ -1543,12 +1543,12 @@ fun VaultScreen(
                         placeholder = {
                             Text(
                                 if (inAppPickerIsVideo) "Buscar video o carpeta..." else "Buscar foto...",
-                                color = Color(0xFF64748B),
+                                color = Color(0xFFA9BEE3),
                                 fontSize = 13.sp
                             )
                         },
                         leadingIcon = {
-                            Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF64748B), modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFFA9BEE3), modifier = Modifier.size(18.dp))
                         },
                         trailingIcon = {
                             if (pickerSearchQuery.isNotEmpty()) {
@@ -1613,9 +1613,9 @@ fun VaultScreen(
                             },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                         ) {
-                            Icon(Icons.Default.FolderOpen, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.FolderOpen, contentDescription = null, tint = Color(0xFFC5D2E0), modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Explorador", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                            Text("Explorador", color = Color(0xFFC5D2E0), fontSize = 12.sp)
                         }
                     }
 
@@ -1630,7 +1630,7 @@ fun VaultScreen(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 CircularProgressIndicator(color = Color(0xFF8B5CF6), strokeWidth = 3.dp)
                                 Spacer(modifier = Modifier.height(12.dp))
-                                Text("Escaneando archivos...", color = Color(0xFF94A3B8), fontSize = 13.sp)
+                                Text("Escaneando archivos...", color = Color(0xFFC5D2E0), fontSize = 13.sp)
                             }
                         }
                     } else if (filteredMedia.isEmpty()) {
@@ -1650,7 +1650,7 @@ fun VaultScreen(
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = if (pickerSearchQuery.isNotBlank()) "Sin resultados para '$pickerSearchQuery'" else "No se encontraron archivos en la galería",
-                                    color = Color(0xFF94A3B8),
+                                    color = Color(0xFFC5D2E0),
                                     fontSize = 14.sp
                                 )
                             }
@@ -1782,14 +1782,14 @@ fun VaultScreen(
                                                 if (sizeFormatted.isNotBlank()) {
                                                     Text(
                                                         text = sizeFormatted,
-                                                        color = Color(0xFF94A3B8),
+                                                        color = Color(0xFFC5D2E0),
                                                         fontSize = 10.sp
                                                     )
                                                 }
                                                 if (item.folderName.isNotBlank()) {
                                                     Text(
                                                         text = item.folderName,
-                                                        color = Color(0xFF64748B),
+                                                        color = Color(0xFFA9BEE3),
                                                         fontSize = 10.sp,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
@@ -1835,13 +1835,13 @@ fun VaultScreen(
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Lock, contentDescription = null, tint = if (count > 0) Color.White else Color(0xFF64748B))
+                            Icon(Icons.Default.Lock, contentDescription = null, tint = if (count > 0) Color.White else Color(0xFFA9BEE3))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = if (count == 0) "Selecciona archivos para ocultar" else "Ocultar y eliminar de la galería ($count)",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
-                                color = if (count > 0) Color.White else Color(0xFF64748B)
+                                color = if (count > 0) Color.White else Color(0xFFA9BEE3)
                             )
                         }
                     }

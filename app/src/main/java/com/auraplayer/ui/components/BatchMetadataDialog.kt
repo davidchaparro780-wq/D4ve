@@ -50,7 +50,7 @@ fun BatchMetadataDialog(
             Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
                 Text(
                     "Elimina textos basura de descargas como '[Official Video]', 'y2mate' y números de pista:",
-                    color = Color(0xFF94A3B8),
+                    color = Color(0xFFC5D2E0),
                     fontSize = 13.sp
                 )
 
@@ -93,7 +93,7 @@ fun BatchMetadataDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF94A3B8))) {
+            TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFC5D2E0))) {
                 Text("Cancelar")
             }
         }

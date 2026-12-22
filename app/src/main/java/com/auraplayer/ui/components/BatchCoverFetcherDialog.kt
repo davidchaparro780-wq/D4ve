@@ -107,7 +107,7 @@ fun BatchCoverFetcherDialog(
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Cerrar",
-                            tint = Color(0xFF94A3B8)
+                            tint = Color(0xFFC5D2E0)
                         )
                     }
                 }
@@ -154,7 +154,7 @@ fun BatchCoverFetcherDialog(
                     Text(
                         text = "DaVE Player buscará y descargará las portadas oficiales en alta definición automáticamente.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF94A3B8)
+                        color = Color(0xFFC5D2E0)
                     )
                 } else if (isDownloading) {
                     Text(
@@ -186,7 +186,7 @@ fun BatchCoverFetcherDialog(
                     Text(
                         text = "$processedCount de $totalCount canciones procesadas",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFF94A3B8)
+                        color = Color(0xFFC5D2E0)
                     )
                 } else {
                     Text(
@@ -240,7 +240,7 @@ fun BatchCoverFetcherDialog(
         dismissButton = {
             if (!isDownloading && totalCount > 0 && !isComplete) {
                 TextButton(onClick = onDismiss) {
-                    Text("Cancelar", color = Color(0xFF94A3B8))
+                    Text("Cancelar", color = Color(0xFFC5D2E0))
                 }
             }
         }

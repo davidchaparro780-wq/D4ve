@@ -139,7 +139,12 @@
     <string name="hub_search_placeholder">Buscar herramienta...</string>
     <string name="hub_clear_search">Limpiar búsqueda</string>
     <string name="hub_quick_access">ACCESOS RÁPIDOS // MANTÉN PULSADO PARA FIJAR</string>
+    <string name="hub_recents">RECIENTES // ÚLTIMOS USOS</string>
     <string name="hub_empty_results">// SIN RESULTADOS PARA “%1$s”</string>
+    <string name="hub_clear_filters">LIMPIAR FILTROS</string>
+    <string name="hub_a11y_active">Activo</string>
+    <string name="hub_a11y_pinned">Fijado en accesos rápidos</string>
+    <string name="hub_a11y_tool">%1$s. %2$s</string>
     <string name="hub_category_all">TODO</string>
     <string name="hub_category_downloads">DESCARGAS</string>
     <string name="hub_category_audio">AUDIO LAB</string>

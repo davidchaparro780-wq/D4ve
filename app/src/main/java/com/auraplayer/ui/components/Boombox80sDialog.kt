@@ -610,7 +610,7 @@ private fun BoomboxPianoButton(
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
-            color = Color(0xFF94A3B8),
+            color = Color(0xFFC5D2E0),
             letterSpacing = 1.sp
         )
     }

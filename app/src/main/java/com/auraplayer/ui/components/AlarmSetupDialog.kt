@@ -42,13 +42,13 @@ fun AlarmSetupDialog(
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
 
                 Text("DaVE te despertará suavemente subiendo\nel volumen de tu música durante 5 minutos.",
-                    color = Color(0xFF94A3B8), fontSize = 13.sp)
+                    color = Color(0xFFC5D2E0), fontSize = 13.sp)
 
                 // Hour picker
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2035)),
                     shape = RoundedCornerShape(16.dp)) {
                     Column(Modifier.padding(16.dp)) {
-                        Text("⏰ Hora", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                        Text("⏰ Hora", color = Color(0xFFC5D2E0), fontSize = 12.sp)
                         Spacer(Modifier.height(8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
@@ -85,7 +85,7 @@ fun AlarmSetupDialog(
                 OutlinedTextField(
                     value = alarmLabel,
                     onValueChange = { alarmLabel = it },
-                    label = { Text("Etiqueta", color = Color(0xFF94A3B8)) },
+                    label = { Text("Etiqueta", color = Color(0xFFC5D2E0)) },
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color(0xFF00F0FF),
                         unfocusedBorderColor = Color(0xFF1E293B),
@@ -129,7 +129,7 @@ fun AlarmSetupDialog(
                 }
                 Spacer(Modifier.height(4.dp))
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text("Cancelar", color = Color(0xFF64748B))
+                    Text("Cancelar", color = Color(0xFFA9BEE3))
                 }
             }
         },

@@ -634,7 +634,7 @@ fun VideoPlayerScreen(
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Descartar",
-                            tint = Color(0xFF94A3B8),
+                            tint = Color(0xFFC5D2E0),
                             modifier = Modifier.size(16.dp)
                         )
                     }

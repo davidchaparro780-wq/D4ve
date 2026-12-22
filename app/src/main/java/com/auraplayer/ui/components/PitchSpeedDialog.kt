@@ -47,7 +47,7 @@ fun PitchSpeedDialog(
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(
                     "Adapta el tono para cantar o practicar, o cambia la velocidad de la pista:",
-                    color = Color(0xFF94A3B8),
+                    color = Color(0xFFC5D2E0),
                     fontSize = 13.sp
                 )
 
@@ -201,7 +201,7 @@ fun PitchSpeedDialog(
                     speed = 1.0f
                     onApply(1.0f, 1.0f)
                 },
-                colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF94A3B8))
+                colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFC5D2E0))
             ) {
                 Text("Restablecer")
             }
