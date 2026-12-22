@@ -184,6 +184,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import com.auraplayer.util.AppLog
@@ -1259,7 +1260,18 @@ fun AuraApp(
     }
     var cloudTick by remember { mutableIntStateOf(0) }
     var cloudSyncRequest by remember { mutableIntStateOf(0) }
-    var lastSyncedUid by remember { mutableStateOf<String?>(null) }
+    val cloudLocalChanges = remember {
+        kotlinx.coroutines.flow.MutableSharedFlow<Unit>(
+            extraBufferCapacity = 1,
+            onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
+        )
+    }
+    LaunchedEffect(cloudLocalChanges) {
+        cloudLocalChanges.collectLatest {
+            kotlinx.coroutines.delay(com.auraplayer.data.repository.CloudSyncEvents.LOCAL_CHANGE_DEBOUNCE_MS)
+            cloudTick++
+        }
+    }
     var lastHistoryKey by remember { mutableStateOf<String?>(null) }
     var readyScope by remember { mutableStateOf<String?>(null) }
     val observedProfile = userManager.currentUser
@@ -1404,7 +1416,7 @@ fun AuraApp(
     )
     DisposableEffect(Unit) {
         com.auraplayer.data.repository.CloudSyncEvents.onLocalChange = {
-            scope.launch { cloudTick++ }
+            cloudLocalChanges.tryEmit(Unit)
         }
         onDispose {
             com.auraplayer.data.repository.CloudSyncEvents.onLocalChange = null
@@ -1432,13 +1444,10 @@ fun AuraApp(
         if (profile.isGuest || profile.uid.isBlank()) return@LaunchedEffect
         val profileScope = com.auraplayer.data.repository.LocalAccountDataVault.scopeKey(profile.uid, profile.isGuest)
         if (readyScope != profileScope || currentScope != profileScope) return@LaunchedEffect
-        val isDebouncedWrite = cloudTick > 0 && lastSyncedUid == profile.uid
-        if (isDebouncedWrite) kotlinx.coroutines.delay(1200)
         val result = withContext(Dispatchers.IO) {
             cloudCoordinator.sync(profile.uid, isGuest = false)
         }
         if (currentScope != profileScope) return@LaunchedEffect
-        lastSyncedUid = profile.uid
         when (result) {
             is com.auraplayer.data.repository.CloudSyncResult.Synced -> {
                 userManager.recordCloudSyncTime()
@@ -3117,7 +3126,6 @@ fun AuraApp(
                     val result = userManager.deleteAccount(password)
                     if (result.isSuccess) {
                         runCatching { accountVault.deleteScope(deletedScope) }
-                        lastSyncedUid = null
                     }
                     result
                 }

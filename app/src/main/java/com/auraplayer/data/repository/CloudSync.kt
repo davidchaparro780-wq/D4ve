@@ -421,6 +421,9 @@ interface CloudSyncLocalStore {
  * Mientras se aplica una fusión remota se suprime la señal para evitar bucles.
  */
 object CloudSyncEvents {
+    /** Agrupa ráfagas de cambios locales (sliders, ajustes, playlists) antes de escribir en Firestore. */
+    const val LOCAL_CHANGE_DEBOUNCE_MS = 1200L
+
     @Volatile
     var onLocalChange: (() -> Unit)? = null
 

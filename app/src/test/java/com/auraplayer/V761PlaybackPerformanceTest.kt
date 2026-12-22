@@ -19,7 +19,7 @@ class V761PlaybackPerformanceTest {
     @Test
     fun `logica de rendimiento usa tick adaptativo y lotes de estadisticas`() {
         assertEquals(5, PlaybackPerformanceLogic.STATS_BATCH_SECONDS)
-        assertEquals(400L, PlaybackPerformanceLogic.TICK_NORMAL_MS)
+        assertEquals(1000L, PlaybackPerformanceLogic.TICK_NORMAL_MS)
         assertEquals(150L, PlaybackPerformanceLogic.TICK_ACTIVE_MS)
         assertEquals(1000L, PlaybackPerformanceLogic.WIDGET_COUNTDOWN_INTERVAL_MS)
 
@@ -61,11 +61,11 @@ class V761PlaybackPerformanceTest {
         assertEquals(150L, delay(endFade = true))
         // Crossfade de 3 s con ventana de preparación de 1 s: fino a 4 s del final.
         assertEquals(150L, delay(crossfade = 3, remainingMs = 3_500L))
-        assertEquals(400L, delay(crossfade = 3, remainingMs = 4_500L))
-        assertEquals(400L, delay(crossfade = 0, remainingMs = 500L))
+        assertEquals(1000L, delay(crossfade = 3, remainingMs = 4_500L))
+        assertEquals(1000L, delay(crossfade = 0, remainingMs = 500L))
         // Hora de Muerte: fino en los últimos 12 s.
         assertEquals(150L, delay(deadline = 6_000L))
-        assertEquals(400L, delay(deadline = 60_000L))
+        assertEquals(1000L, delay(deadline = 60_000L))
     }
 
     @Test
@@ -239,12 +239,12 @@ class V761PlaybackPerformanceTest {
     }
 
     @Test
-    fun `version 7_6_1 y novedades configuradas`() {
+    fun `version actual y novedades configuradas`() {
         val base = System.getProperty("user.dir") ?: "."
         val direct = File(base, "app/build.gradle.kts")
         val gradle = (if (direct.exists()) direct else File(base, "build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 290"))
-        assertTrue(gradle.contains("versionName = \"7.6.1\""))
+        assertTrue(gradle.contains("versionCode = 292"))
+        assertTrue(gradle.contains("versionName = \"7.6.3\""))
 
         val enhancements = mainSource("com/auraplayer/util/AppEnhancements.kt")
         listOf(

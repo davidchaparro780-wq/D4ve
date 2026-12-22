@@ -484,13 +484,9 @@ fun MusicScreen(
     val dnAccent = if (dnLMode) DeathNoteColors.ColdTeal else com.auraplayer.ui.theme.CursedNotebookColors.Crimson
     val folderShield = remember { com.auraplayer.data.repository.FolderShieldManager.getInstance(context) }
 
-    // Process Filter and Sort
-    val filteredSongs = remember(
+    // Folder Shield y normalización se calculan una vez por biblioteca, no en cada tecla.
+    val shieldFilteredSongs = remember(
         songs,
-        searchQuery,
-        selectedFilterIndex,
-        selectedSortMode,
-        favoritesManager,
         settings.hideShortAudioDurationSec,
         folderShield.isShortTracksFilterEnabled,
         folderShield.minTrackDurationSeconds,
@@ -500,24 +496,27 @@ fun MusicScreen(
         folderShield.isVideoAudioFilterEnabled,
         folderShield.isCallRecordingsFilterEnabled
     ) {
-        val shieldFiltered = folderShield.filterSongs(songs)
-        val baseSongs = shieldFiltered
+        folderShield.filterSongs(songs)
+    }
+    val songSearchIndex = remember(songs) {
+        com.auraplayer.util.LibrarySearchLogic.buildIndex(songs)
+    }
 
-        var list = if (searchQuery.isBlank()) baseSongs
-        else {
-            val normQuery = normalizeSearchText(searchQuery.trim())
-            baseSongs.filter {
-                val normTitle = normalizeSearchText(it.title)
-                val normArtist = normalizeSearchText(it.artist)
-                val normAlbum = normalizeSearchText(it.album)
-                normTitle.contains(normQuery) ||
-                normArtist.contains(normQuery) ||
-                normAlbum.contains(normQuery) ||
-                it.title.contains(searchQuery, ignoreCase = true) ||
-                it.artist.contains(searchQuery, ignoreCase = true) ||
-                lyricsManager.hasCachedLyricsMatching(it, searchQuery)
-            }
-        }
+    // Process Filter and Sort
+    val filteredSongs = remember(
+        shieldFilteredSongs,
+        songSearchIndex,
+        searchQuery,
+        selectedFilterIndex,
+        selectedSortMode,
+        favoritesManager
+    ) {
+        var list = com.auraplayer.util.LibrarySearchLogic.filter(
+            songs = shieldFilteredSongs,
+            query = searchQuery,
+            index = songSearchIndex,
+            lyricsMatch = { lyricsManager.hasCachedLyricsMatching(it, searchQuery) }
+        )
 
         // Apply quick filter
         list = when (selectedFilterIndex) {
@@ -2533,11 +2532,8 @@ fun LiveEqualizerIndicator(
     }
 }
 
-private fun normalizeSearchText(text: String): String {
-    return java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
-        .replace("\\p{InCombiningDiacriticalMarks}+".toRegex(),"")
-        .lowercase()
-}
+private fun normalizeSearchText(text: String): String =
+    com.auraplayer.util.LibrarySearchLogic.normalize(text)
 
 @Composable
 fun HighlightedText(

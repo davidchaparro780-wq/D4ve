@@ -129,6 +129,25 @@
     <string name="hub_themes_subtitle">Paleta visual misteriosa y colores de acento</string>
     <string name="hub_oled_title">Modo Ahorro OLED</string>
     <string name="hub_oled_subtitle">Pantalla negra pura con 0% gasto de batería</string>
+    <string name="hub_flip_title">Voltear para Pausar</string>
+    <string name="hub_flip_subtitle">Pausa la música al colocar el móvil boca abajo</string>
+
+    <!-- DaVE Hub HUD Death Note -->
+    <string name="hub_header_title">DAVE HUB</string>
+    <string name="hub_header_subtitle">HERRAMIENTAS &amp; EXPERIENCIAS</string>
+    <string name="hub_close">Cerrar DaVE Hub</string>
+    <string name="hub_search_placeholder">Buscar herramienta...</string>
+    <string name="hub_clear_search">Limpiar búsqueda</string>
+    <string name="hub_quick_access">ACCESOS RÁPIDOS // MANTÉN PULSADO PARA FIJAR</string>
+    <string name="hub_empty_results">// SIN RESULTADOS PARA “%1$s”</string>
+    <string name="hub_category_all">TODO</string>
+    <string name="hub_category_downloads">DESCARGAS</string>
+    <string name="hub_category_audio">AUDIO LAB</string>
+    <string name="hub_category_party">FIESTA &amp; JUEGOS</string>
+    <string name="hub_category_utilities">UTILIDADES</string>
+    <string name="hub_pin_added">%1$s fijado en Accesos Rápidos</string>
+    <string name="hub_pin_removed">%1$s desfijado de Accesos Rápidos</string>
+    <string name="hub_play_daily_cd">Reproducir canción del día: %1$s</string>
     <string name="shortcut_shuffle_short">Aleatorio</string>
     <string name="shortcut_shuffle_long">Reproducir biblioteca en aleatorio</string>
     <string name="shortcut_search_short">Buscar</string>

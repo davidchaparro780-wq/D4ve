@@ -4,13 +4,13 @@ package com.auraplayer.audio
  * Reglas puras para mantener fluida la reproducción sin sacrificar funciones:
  * - Los bucles de animación solo corren cuando hay reproducción, primer plano y sin reduced motion.
  * - El servicio usa un tick adaptativo: 150 ms solo cuando hay crossfade, 8D, bucle A-B o
- *   fade de sueño activo; 400 ms en reproducción normal.
+ *   fade de sueño activo; 1 s en reproducción normal.
  * - Las estadísticas se acumulan y se escriben en lote para evitar I/O cada segundo.
  * - El widget solo se refresca cada segundo mientras hay un countdown activo.
  */
 object PlaybackPerformanceLogic {
     const val STATS_BATCH_SECONDS = 5
-    const val TICK_NORMAL_MS = 400L
+    const val TICK_NORMAL_MS = 1000L
     const val TICK_ACTIVE_MS = 150L
     const val WIDGET_COUNTDOWN_INTERVAL_MS = 1000L
     const val SETTINGS_REFRESH_INTERVAL_MS = 2000L

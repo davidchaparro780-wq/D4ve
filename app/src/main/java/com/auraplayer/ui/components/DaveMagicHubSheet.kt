@@ -1,17 +1,7 @@
 package com.auraplayer.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import com.auraplayer.ui.motion.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import android.content.Context
 import android.widget.Toast
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,17 +25,14 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Casino
-import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.GraphicEq
@@ -67,16 +54,14 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.WaterDrop
-import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -89,21 +74,35 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import com.auraplayer.R
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.auraplayer.R
 import com.auraplayer.audio.AuraHaptic
+import com.auraplayer.data.model.MediaModel
+import com.auraplayer.ui.deathnote.ChamferShape
+import com.auraplayer.ui.deathnote.DeathNoteBodyFamily
+import com.auraplayer.ui.deathnote.DeathNoteColors
+import com.auraplayer.ui.deathnote.DeathNoteHudFamily
+import com.auraplayer.ui.deathnote.DeathNoteHubLogic
+import com.auraplayer.ui.deathnote.deathNoteCornerTicks
+import com.auraplayer.ui.deathnote.deathNoteGlitchPress
+import com.auraplayer.ui.theme.rememberReducedMotion
 
 data class HubToolItem(
     val id: String,
@@ -111,7 +110,6 @@ data class HubToolItem(
     val subtitle: String,
     val icon: ImageVector,
     val category: String,
-    val color: Color,
     val isActive: Boolean = false,
     val onClick: () -> Unit
 )
@@ -186,14 +184,24 @@ fun DaveMagicHubSheet(
         val next = if (pinnedToolIds.contains(tool.id)) pinnedToolIds - tool.id else pinnedToolIds + tool.id
         pinnedToolIds = next
         hubPrefs.edit().putStringSet("pinned_tools", next).apply()
-        val msg = if (next.contains(tool.id)) "⭐ '${tool.title}' fijado arriba" else "Desfijado de Accesos Rápidos"
+        val msg = if (next.contains(tool.id)) {
+            context.getString(R.string.hub_pin_added, tool.title)
+        } else {
+            context.getString(R.string.hub_pin_removed, tool.title)
+        }
         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
     }
 
     var selectedCategoryIndex by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
 
-    val categories = listOf("🔥 Todo", "📥 Descargas", "🎛️ Audio Lab", "🎉 Fiesta & Juegos", "🧰 Utilidades")
+    val categoryLabels = listOf(
+        stringResource(R.string.hub_category_all),
+        stringResource(R.string.hub_category_downloads),
+        stringResource(R.string.hub_category_audio),
+        stringResource(R.string.hub_category_party),
+        stringResource(R.string.hub_category_utilities)
+    )
 
     val allTools = listOf(
             // 1. Descargas & Redes
@@ -202,8 +210,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_tiktok_title),
                 subtitle = stringResource(R.string.hub_tiktok_subtitle),
                 icon = Icons.Default.MusicNote,
-                category = "📥 Descargas",
-                color = Color(0xFF00F2FE),
+                category = DeathNoteHubLogic.CATEGORY_DOWNLOADS,
                 onClick = onOpenTikTok
             ),
             HubToolItem(
@@ -211,8 +218,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_instagram_title),
                 subtitle = stringResource(R.string.hub_instagram_subtitle),
                 icon = Icons.Default.CameraAlt,
-                category = "📥 Descargas",
-                color = Color(0xFFE1306C),
+                category = DeathNoteHubLogic.CATEGORY_DOWNLOADS,
                 onClick = onOpenInstagram
             ),
             HubToolItem(
@@ -220,8 +226,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_facebook_title),
                 subtitle = stringResource(R.string.hub_facebook_subtitle),
                 icon = Icons.Default.VideoLibrary,
-                category = "📥 Descargas",
-                color = Color(0xFF1877F2),
+                category = DeathNoteHubLogic.CATEGORY_DOWNLOADS,
                 onClick = onOpenFacebook
             ),
             HubToolItem(
@@ -229,8 +234,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_whatsapp_title),
                 subtitle = stringResource(R.string.hub_whatsapp_subtitle),
                 icon = Icons.AutoMirrored.Filled.Chat,
-                category = "📥 Descargas",
-                color = Color(0xFF25D366),
+                category = DeathNoteHubLogic.CATEGORY_DOWNLOADS,
                 onClick = onOpenWhatsAppStatus
             ),
             HubToolItem(
@@ -238,8 +242,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_extractor_title),
                 subtitle = stringResource(R.string.hub_extractor_subtitle),
                 icon = Icons.Default.Movie,
-                category = "📥 Descargas",
-                color = Color(0xFF06B6D4),
+                category = DeathNoteHubLogic.CATEGORY_DOWNLOADS,
                 onClick = onOpenVideoExtractor
             ),
 
@@ -249,8 +252,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_stem_title),
                 subtitle = stringResource(R.string.hub_stem_subtitle),
                 icon = Icons.Default.Tune,
-                category = "🎛️ Audio Lab",
-                color = Color(0xFFA78BFA),
+                category = DeathNoteHubLogic.CATEGORY_AUDIO,
                 onClick = onOpenStemMixer
             ),
             HubToolItem(
@@ -258,8 +260,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_viral_title),
                 subtitle = stringResource(R.string.hub_viral_subtitle),
                 icon = Icons.Default.GraphicEq,
-                category = "🎛️ Audio Lab",
-                color = Color(0xFFEC4899),
+                category = DeathNoteHubLogic.CATEGORY_AUDIO,
                 onClick = onOpenViralStudio
             ),
             HubToolItem(
@@ -267,8 +268,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_zap_title),
                 subtitle = stringResource(R.string.hub_zap_subtitle),
                 icon = Icons.Default.Bolt,
-                category = "🎛️ Audio Lab",
-                color = Color(0xFFF59E0B),
+                category = DeathNoteHubLogic.CATEGORY_AUDIO,
                 onClick = onOpenZap
             ),
             HubToolItem(
@@ -276,8 +276,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_binaural_title),
                 subtitle = stringResource(R.string.hub_binaural_subtitle),
                 icon = Icons.Default.Psychology,
-                category = "🎛️ Audio Lab",
-                color = Color(0xFF38BDF8),
+                category = DeathNoteHubLogic.CATEGORY_AUDIO,
                 onClick = onOpenBinaural
             ),
             HubToolItem(
@@ -285,8 +284,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_ambience_title),
                 subtitle = stringResource(R.string.hub_ambience_subtitle),
                 icon = Icons.Default.WaterDrop,
-                category = "🎛️ Audio Lab",
-                color = Color(0xFF00E5FF),
+                category = DeathNoteHubLogic.CATEGORY_AUDIO,
                 onClick = onOpenRelaxAmbience
             ),
             HubToolItem(
@@ -294,8 +292,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_headphones_title),
                 subtitle = stringResource(R.string.hub_headphones_subtitle),
                 icon = Icons.Default.Headphones,
-                category = "🎛️ Audio Lab",
-                color = Color(0xFF38BDF8),
+                category = DeathNoteHubLogic.CATEGORY_AUDIO,
                 onClick = onOpenHeadphones
             ),
             HubToolItem(
@@ -303,8 +300,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_bpm_title),
                 subtitle = stringResource(R.string.hub_bpm_subtitle),
                 icon = Icons.Default.Timer,
-                category = "🎛️ Audio Lab",
-                color = Color(0xFF00F0FF),
+                category = DeathNoteHubLogic.CATEGORY_AUDIO,
                 onClick = onOpenBpmWorkout
             ),
 
@@ -314,8 +310,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_party_title),
                 subtitle = stringResource(R.string.hub_party_subtitle),
                 icon = Icons.Default.Radio,
-                category = "🎉 Fiesta & Juegos",
-                color = Color(0xFF8B5CF6),
+                category = DeathNoteHubLogic.CATEGORY_PARTY,
                 onClick = onOpenPartyLink
             ),
             HubToolItem(
@@ -323,8 +318,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_karaoke_title),
                 subtitle = stringResource(R.string.hub_karaoke_subtitle),
                 icon = Icons.Default.Mic,
-                category = "🎉 Fiesta & Juegos",
-                color = Color(0xFFE040FB),
+                category = DeathNoteHubLogic.CATEGORY_PARTY,
                 onClick = onOpenKaraoke
             ),
             HubToolItem(
@@ -332,8 +326,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_quiz_title),
                 subtitle = stringResource(R.string.hub_quiz_subtitle),
                 icon = Icons.Default.SportsEsports,
-                category = "🎉 Fiesta & Juegos",
-                color = Color(0xFFF43F5E),
+                category = DeathNoteHubLogic.CATEGORY_PARTY,
                 onClick = onOpenQuiz
             ),
             HubToolItem(
@@ -341,8 +334,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_roulette_title),
                 subtitle = stringResource(R.string.hub_roulette_subtitle),
                 icon = Icons.Default.Casino,
-                category = "🎉 Fiesta & Juegos",
-                color = Color(0xFFFFD700),
+                category = DeathNoteHubLogic.CATEGORY_PARTY,
                 onClick = onOpenRoulette
             ),
             HubToolItem(
@@ -350,8 +342,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_tournament_title),
                 subtitle = stringResource(R.string.hub_tournament_subtitle),
                 icon = Icons.Default.Casino,
-                category = "🎉 Fiesta & Juegos",
-                color = Color(0xFFFF9800),
+                category = DeathNoteHubLogic.CATEGORY_PARTY,
                 onClick = onOpenTournament
             ),
             HubToolItem(
@@ -359,8 +350,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_mood_title),
                 subtitle = stringResource(R.string.hub_mood_subtitle),
                 icon = Icons.Default.AutoAwesome,
-                category = "🎉 Fiesta & Juegos",
-                color = Color(0xFFA855F7),
+                category = DeathNoteHubLogic.CATEGORY_PARTY,
                 onClick = onOpenMoodWheel
             ),
             HubToolItem(
@@ -368,8 +358,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_flashlight_title),
                 subtitle = stringResource(R.string.hub_flashlight_subtitle),
                 icon = Icons.Default.FlashlightOn,
-                category = "🎉 Fiesta & Juegos",
-                color = Color(0xFFEAB308),
+                category = DeathNoteHubLogic.CATEGORY_PARTY,
                 isActive = isFlashlightActive,
                 onClick = onToggleFlashlight
             ),
@@ -378,8 +367,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_dj_title),
                 subtitle = stringResource(R.string.hub_dj_subtitle),
                 icon = Icons.Default.RecordVoiceOver,
-                category = "🎉 Fiesta & Juegos",
-                color = Color(0xFF10B981),
+                category = DeathNoteHubLogic.CATEGORY_PARTY,
                 isActive = isVirtualDjActive,
                 onClick = onToggleVirtualDj
             ),
@@ -388,8 +376,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_jukebox_title),
                 subtitle = stringResource(R.string.hub_jukebox_subtitle),
                 icon = Icons.Default.AutoAwesome,
-                category = "🎉 Fiesta & Juegos",
-                color = Color(0xFFEC4899),
+                category = DeathNoteHubLogic.CATEGORY_PARTY,
                 onClick = onOpenJukebox
             ),
 
@@ -399,8 +386,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_radar_title),
                 subtitle = stringResource(R.string.hub_radar_subtitle),
                 icon = Icons.Default.Radar,
-                category = "🧰 Utilidades",
-                color = Color(0xFF00F0FF),
+                category = DeathNoteHubLogic.CATEGORY_UTILITIES,
                 onClick = onOpenRadar
             ),
             HubToolItem(
@@ -408,8 +394,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_insights_title),
                 subtitle = stringResource(R.string.hub_insights_subtitle),
                 icon = Icons.Default.GraphicEq,
-                category = "🧰 Utilidades",
-                color = Color(0xFF6366F1),
+                category = DeathNoteHubLogic.CATEGORY_UTILITIES,
                 onClick = onOpenInsights
             ),
             HubToolItem(
@@ -417,8 +402,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_capsule_title),
                 subtitle = stringResource(R.string.hub_capsule_subtitle),
                 icon = Icons.Default.AutoAwesome,
-                category = "🧰 Utilidades",
-                color = Color(0xFFFFD700),
+                category = DeathNoteHubLogic.CATEGORY_UTILITIES,
                 onClick = onOpenTimeCapsule
             ),
             HubToolItem(
@@ -426,8 +410,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_alarm_title),
                 subtitle = stringResource(R.string.hub_alarm_subtitle),
                 icon = Icons.Default.NotificationsActive,
-                category = "🧰 Utilidades",
-                color = Color(0xFF10B981),
+                category = DeathNoteHubLogic.CATEGORY_UTILITIES,
                 onClick = onOpenAlarm
             ),
             HubToolItem(
@@ -435,8 +418,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_covers_title),
                 subtitle = stringResource(R.string.hub_covers_subtitle),
                 icon = Icons.Default.Image,
-                category = "🧰 Utilidades",
-                color = Color(0xFF06B6D4),
+                category = DeathNoteHubLogic.CATEGORY_UTILITIES,
                 onClick = onOpenBatchCovers
             ),
             HubToolItem(
@@ -444,8 +426,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_diagnostic_title),
                 subtitle = stringResource(R.string.hub_diagnostic_subtitle),
                 icon = Icons.Default.Handyman,
-                category = "🧰 Utilidades",
-                color = Color(0xFF3B82F6),
+                category = DeathNoteHubLogic.CATEGORY_UTILITIES,
                 onClick = onOpenDiagnostic
             ),
             HubToolItem(
@@ -453,8 +434,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_wifi_title),
                 subtitle = stringResource(R.string.hub_wifi_subtitle),
                 icon = Icons.Default.Wifi,
-                category = "🧰 Utilidades",
-                color = Color(0xFF10B981),
+                category = DeathNoteHubLogic.CATEGORY_UTILITIES,
                 isActive = isWifiServerRunning,
                 onClick = onToggleWifiServer
             ),
@@ -463,8 +443,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_story_title),
                 subtitle = stringResource(R.string.hub_story_subtitle),
                 icon = Icons.Default.ContentCut,
-                category = "🧰 Utilidades",
-                color = Color(0xFFF472B6),
+                category = DeathNoteHubLogic.CATEGORY_UTILITIES,
                 onClick = onOpenStoryMaker
             ),
             HubToolItem(
@@ -472,8 +451,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_shield_title),
                 subtitle = stringResource(R.string.hub_shield_subtitle),
                 icon = Icons.Default.Security,
-                category = "🧰 Utilidades",
-                color = Color(0xFF10B981),
+                category = DeathNoteHubLogic.CATEGORY_UTILITIES,
                 onClick = onOpenFolderShield
             ),
             HubToolItem(
@@ -481,8 +459,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_bubble_title),
                 subtitle = stringResource(R.string.hub_bubble_subtitle),
                 icon = Icons.Default.MusicNote,
-                category = "🧰 Utilidades",
-                color = Color(0xFF06B6D4),
+                category = DeathNoteHubLogic.CATEGORY_UTILITIES,
                 isActive = isBubbleActive,
                 onClick = onToggleBubble
             ),
@@ -491,8 +468,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_air_title),
                 subtitle = stringResource(R.string.hub_air_subtitle),
                 icon = Icons.Default.Tune,
-                category = "🧰 Utilidades",
-                color = Color(0xFFE040FB),
+                category = DeathNoteHubLogic.CATEGORY_UTILITIES,
                 isActive = isAirGesturesActive,
                 onClick = onToggleAirGestures
             ),
@@ -501,8 +477,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_shake_title),
                 subtitle = stringResource(R.string.hub_shake_subtitle),
                 icon = Icons.Default.Shuffle,
-                category = "🧰 Utilidades",
-                color = Color(0xFFF59E0B),
+                category = DeathNoteHubLogic.CATEGORY_UTILITIES,
                 isActive = isShakeActive,
                 onClick = onToggleShake
             ),
@@ -511,18 +486,16 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_sleep_title),
                 subtitle = stringResource(R.string.hub_sleep_subtitle),
                 icon = Icons.Default.Timer,
-                category = "🧰 Utilidades",
-                color = Color(0xFF38BDF8),
+                category = DeathNoteHubLogic.CATEGORY_UTILITIES,
                 isActive = isSleepSensorActive,
                 onClick = onToggleSleepSensor
             ),
             HubToolItem(
                 id = "flip_to_pause",
-                title = "Voltear para Pausar",
-                subtitle = "Pausa la música al colocar el móvil boca abajo",
+                title = stringResource(R.string.hub_flip_title),
+                subtitle = stringResource(R.string.hub_flip_subtitle),
                 icon = Icons.Default.ScreenRotation,
-                category = "🧰 Utilidades",
-                color = Color(0xFF00F0FF),
+                category = DeathNoteHubLogic.CATEGORY_UTILITIES,
                 isActive = isFlipToPauseActive,
                 onClick = onToggleFlipToPause
             ),
@@ -531,8 +504,7 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_themes_title),
                 subtitle = stringResource(R.string.hub_themes_subtitle),
                 icon = Icons.Default.Palette,
-                category = "🧰 Utilidades",
-                color = Color(0xFFB388FF),
+                category = DeathNoteHubLogic.CATEGORY_UTILITIES,
                 onClick = onOpenThemes
             ),
             HubToolItem(
@@ -540,38 +512,45 @@ fun DaveMagicHubSheet(
                 title = stringResource(R.string.hub_oled_title),
                 subtitle = stringResource(R.string.hub_oled_subtitle),
                 icon = Icons.Default.BatteryChargingFull,
-                category = "🧰 Utilidades",
-                color = Color(0xFF22C55E),
+                category = DeathNoteHubLogic.CATEGORY_UTILITIES,
                 onClick = onOpenOledSaver
             )
         )
     
     val filteredTools = remember(allTools, selectedCategoryIndex, searchQuery) {
-        allTools.filter { tool ->
-            val matchesCategory = when (selectedCategoryIndex) {
-                0 -> true
-                else -> tool.category == categories[selectedCategoryIndex]
-            }
-            val matchesSearch = if (searchQuery.isBlank()) true else {
-                tool.title.contains(searchQuery, ignoreCase = true) ||
-                        tool.subtitle.contains(searchQuery, ignoreCase = true)
-            }
-            matchesCategory && matchesSearch
-        }
+        DeathNoteHubLogic.filterTools(
+            items = allTools,
+            categoryOf = { it.category },
+            titleOf = { it.title },
+            subtitleOf = { it.subtitle },
+            selectedCategoryIndex = selectedCategoryIndex,
+            query = searchQuery
+        )
     }
+
+    val reducedMotion = rememberReducedMotion()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF0C101D),
+        containerColor = DeathNoteColors.Void,
+        contentColor = DeathNoteColors.Bone,
+        scrimColor = DeathNoteColors.InkBlack.copy(alpha = 0.78f),
+        shape = ChamferShape(
+            cut = 16.dp,
+            cutTopStart = true,
+            cutTopEnd = true,
+            cutBottomEnd = false,
+            cutBottomStart = false
+        ),
         dragHandle = {
             Box(
                 modifier = Modifier
                     .padding(vertical = 10.dp)
-                    .width(42.dp)
-                    .height(4.5.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF334155))
+                    .width(46.dp)
+                    .height(3.dp)
+                    .clip(ChamferShape(1.5.dp))
+                    .background(DeathNoteColors.BloodRed.copy(alpha = 0.75f))
             )
         },
         modifier = modifier
@@ -579,17 +558,111 @@ fun DaveMagicHubSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.85f)
-                .padding(horizontal = 16.dp)
+                .fillMaxHeight(0.9f)
+                .hubBackdrop()
+                .padding(horizontal = 14.dp)
         ) {
-            // Carta del Día: fase lunar + canción destinada por el azar cósmico (Suite Misteriosa)
+            // Header HUD: emblema chamferado + título monoespaciado + cierre HUD.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val emblemShape = ChamferShape(7.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(emblemShape)
+                            .background(DeathNoteColors.Panel)
+                            .border(1.dp, DeathNoteColors.BloodRed.copy(alpha = 0.6f), emblemShape)
+                            .deathNoteCornerTicks(
+                                color = DeathNoteColors.ColdTeal.copy(alpha = 0.55f),
+                                length = 5.dp
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Tune,
+                            contentDescription = null,
+                            tint = DeathNoteColors.BloodRed,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.hub_header_title),
+                            fontFamily = DeathNoteHudFamily,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.6.sp,
+                            color = DeathNoteColors.HoloWhite,
+                            maxLines = 1
+                        )
+                        Spacer(modifier = Modifier.height(1.dp))
+                        Text(
+                            text = stringResource(R.string.hub_header_subtitle),
+                            fontFamily = DeathNoteHudFamily,
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = 0.9.sp,
+                            color = DeathNoteColors.Muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+                val closeShape = ChamferShape(6.dp)
+                val closeDescription = stringResource(R.string.hub_close)
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .deathNoteGlitchPress(enabled = !reducedMotion)
+                        .clip(closeShape)
+                        .background(DeathNoteColors.Panel)
+                        .border(1.dp, DeathNoteColors.BloodRed.copy(alpha = 0.7f), closeShape)
+                        .deathNoteCornerTicks(
+                            color = DeathNoteColors.ColdTeal.copy(alpha = 0.6f),
+                            length = 5.dp
+                        )
+                        .clickable {
+                            AuraHaptic.click(view)
+                            onDismiss()
+                        }
+                        .semantics {
+                            contentDescription = closeDescription
+                            role = Role.Button
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = null,
+                        tint = DeathNoteColors.Bone,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            // Carta del Día: tarjeta HUD oscura, sello rúnico y botón de reproducción con anillo rojo.
             val daily = dailySong
             if (daily != null) {
-                val lunar = androidx.compose.runtime.remember { com.auraplayer.audio.LunarPhaseManager.getCurrentPhase() }
+                val lunar = remember { com.auraplayer.audio.LunarPhaseManager.getCurrentPhase() }
                 DailyArcaneCard(
                     song = daily,
-                    lunarText = "${lunar.phaseEmoji} ${lunar.phaseName} · ${lunar.illuminationPercent}%",
+                    label = DeathNoteHubLogic.dailyCardLabel(lunar.illuminationPercent),
+                    subtitle = DeathNoteHubLogic.dailyCardSubtitle(daily.artist, lunar.phaseName),
                     rune = lunar.runeSymbol,
+                    reducedMotion = reducedMotion,
+                    playDescription = stringResource(R.string.hub_play_daily_cd, daily.title),
                     onPlay = {
                         AuraHaptic.heavy(view)
                         onPlayDailySong(daily)
@@ -598,149 +671,114 @@ fun DaveMagicHubSheet(
                 Spacer(modifier = Modifier.height(10.dp))
             }
 
-            // Header: Icon + Title + Close
+            // Search bar HUD.
+            val inputShape = ChamferShape(8.dp)
+            val clearDescription = stringResource(R.string.hub_clear_search)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .height(44.dp)
+                    .clip(inputShape)
+                    .background(DeathNoteColors.Panel)
+                    .border(1.dp, DeathNoteColors.ColdTeal.copy(alpha = 0.34f), inputShape)
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = null,
+                    tint = DeathNoteColors.ColdTeal,
+                    modifier = Modifier.size(17.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                BasicTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        color = DeathNoteColors.Bone,
+                        fontFamily = DeathNoteBodyFamily,
+                        fontSize = 13.sp
+                    ),
+                    cursorBrush = SolidColor(DeathNoteColors.BloodRed),
+                    modifier = Modifier.weight(1f),
+                    decorationBox = { innerTextField ->
+                        if (searchQuery.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.hub_search_placeholder),
+                                fontFamily = DeathNoteBodyFamily,
+                                color = DeathNoteColors.Muted,
+                                fontSize = 12.5.sp
+                            )
+                        }
+                        innerTextField()
+                    }
+                )
+                if (searchQuery.isNotEmpty()) {
+                    val clearShape = ChamferShape(4.dp)
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(Color(0xFFFF5722), Color(0xFFFF9800))
-                                )
-                            ),
+                            .size(26.dp)
+                            .clip(clearShape)
+                            .background(DeathNoteColors.PanelElevated)
+                            .border(1.dp, DeathNoteColors.PanelBorder, clearShape)
+                            .clickable {
+                                AuraHaptic.click(view)
+                                searchQuery = ""
+                            }
+                            .semantics {
+                                contentDescription = clearDescription
+                                role = Role.Button
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Whatshot,
+                            imageVector = Icons.Default.Close,
                             contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
+                            tint = DeathNoteColors.Bone,
+                            modifier = Modifier.size(14.dp)
                         )
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = "DaVE Hub",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Color.White
-                        )
-                        Text(
-                            text = "Herramientas & Experiencias",
-                            fontSize = 11.sp,
-                            color = Color(0xFF94A3B8)
-                        )
-                    }
-                }
-
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Cerrar",
-                        tint = Color(0xFF94A3B8)
-                    )
-                }
-            }
-
-            // Quick Search Bar
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF182236))
-                    .border(BorderStroke(1.dp, Color(0x26FFFFFF)), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = null,
-                        tint = Color(0xFF64748B),
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    BasicTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        singleLine = true,
-                        textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
-                        cursorBrush = SolidColor(Color(0xFF00F0FF)),
-                        modifier = Modifier.weight(1f),
-                        decorationBox = { innerTextField ->
-                            if (searchQuery.isEmpty()) {
-                                Text(
-                                    text = "Buscar herramienta (TikTok, 8D, Quiz, Limpieza...)",
-                                    color = Color(0xFF64748B),
-                                    fontSize = 12.sp
-                                )
-                            }
-                            innerTextField()
-                        }
-                    )
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(
-                            onClick = { searchQuery = "" },
-                            modifier = Modifier.size(24.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Limpiar",
-                                tint = Color(0xFF94A3B8),
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(9.dp))
 
-            // Category Filter Pills
+            // Category chips HUD sin emojis.
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                items(categories.indices.toList()) { index ->
+                items(DeathNoteHubLogic.categoryKeys.indices.toList()) { index ->
                     val isSelected = selectedCategoryIndex == index
+                    val chipShape = ChamferShape(5.dp)
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(chipShape)
                             .background(
-                                if (isSelected) {
-                                    Brush.horizontalGradient(
-                                        listOf(Color(0xFF00F0FF), Color(0xFF0072FF))
-                                    )
-                                } else {
-                                    SolidColor(Color(0xFF182236))
-                                }
+                                if (isSelected) DeathNoteColors.BloodRed.copy(alpha = 0.16f)
+                                else DeathNoteColors.Panel
+                            )
+                            .border(
+                                1.dp,
+                                if (isSelected) DeathNoteColors.BloodRed
+                                else DeathNoteColors.PanelBorderSoft,
+                                chipShape
                             )
                             .clickable {
                                 AuraHaptic.click(view)
                                 selectedCategoryIndex = index
                             }
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                            .semantics { selected = isSelected }
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
                     ) {
                         Text(
-                            text = categories[index],
-                            fontSize = 11.5.sp,
+                            text = categoryLabels[index],
+                            fontFamily = DeathNoteHudFamily,
+                            fontSize = 9.5.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) Color.White else Color(0xFF94A3B8)
+                            letterSpacing = 0.8.sp,
+                            color = if (isSelected) DeathNoteColors.HoloWhite else DeathNoteColors.Muted
                         )
                     }
                 }
@@ -748,39 +786,55 @@ fun DaveMagicHubSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Pinned Quick-Access Strip (when not searching)
+            // Pinned quick-access strip HUD.
             val pinnedTools = remember(allTools, pinnedToolIds) {
                 allTools.filter { pinnedToolIds.contains(it.id) }
             }
             if (searchQuery.isBlank() && pinnedTools.isNotEmpty()) {
-                Text(
-                    text = "⭐ ACCESOS RÁPIDOS (MANTÉN PULSADO PARA FIJAR)",
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF38BDF8),
-                    letterSpacing = 0.8.sp
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .height(10.dp)
+                            .background(DeathNoteColors.ColdTeal)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.hub_quick_access),
+                        fontFamily = DeathNoteHudFamily,
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = DeathNoteColors.ColdTeal,
+                        letterSpacing = 0.85.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Spacer(modifier = Modifier.height(6.dp))
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(pinnedTools, key = { "pin_${it.id}" }) { tool ->
+                        val pinShape = ChamferShape(6.dp)
+                        val pinIconTint = if (tool.isActive) {
+                            DeathNoteColors.BloodRed
+                        } else {
+                            DeathNoteColors.ColdTeal
+                        }
+                        val pinBorder = if (tool.isActive) {
+                            DeathNoteColors.BloodRed.copy(alpha = 0.7f)
+                        } else {
+                            DeathNoteColors.PanelBorder
+                        }
                         Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(tool.color.copy(alpha = 0.22f), Color(0xFF141B2D))
-                                    )
-                                )
-                                .border(
-                                    BorderStroke(
-                                        1.dp,
-                                        if (tool.isActive) Color(0xFF10B981).copy(alpha = 0.7f) else tool.color.copy(alpha = 0.4f)
-                                    ),
-                                    RoundedCornerShape(14.dp)
-                                )
+                                .clip(pinShape)
+                                .background(DeathNoteColors.Panel)
+                                .border(1.dp, pinBorder, pinShape)
                                 .clickable {
                                     AuraHaptic.click(view)
                                     onDismiss()
@@ -792,15 +846,16 @@ fun DaveMagicHubSheet(
                             Icon(
                                 imageVector = tool.icon,
                                 contentDescription = null,
-                                tint = tool.color,
-                                modifier = Modifier.size(15.dp)
+                                tint = pinIconTint,
+                                modifier = Modifier.size(14.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = tool.title,
+                                fontFamily = DeathNoteBodyFamily,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DeathNoteColors.Bone,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -810,26 +865,34 @@ fun DaveMagicHubSheet(
                 Spacer(modifier = Modifier.height(10.dp))
             }
 
-            // Tools Grid (2 columns)
+            // Tools Grid (2 columns) HUD.
             if (filteredTools.isEmpty()) {
+                val emptyShape = ChamferShape(8.dp)
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = 40.dp),
-                    contentAlignment = Alignment.TopCenter
+                        .fillMaxWidth()
+                        .padding(top = 24.dp)
+                        .clip(emptyShape)
+                        .background(DeathNoteColors.Panel)
+                        .border(1.dp, DeathNoteColors.PanelBorder, emptyShape)
+                        .padding(horizontal = 14.dp, vertical = 18.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "No se encontraron herramientas con '$searchQuery'",
-                        color = Color(0xFF64748B),
-                        fontSize = 13.sp
+                        text = stringResource(R.string.hub_empty_results, searchQuery),
+                        fontFamily = DeathNoteHudFamily,
+                        fontSize = 10.5.sp,
+                        letterSpacing = 0.6.sp,
+                        color = DeathNoteColors.Muted,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
-                    contentPadding = PaddingValues(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 34.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(filteredTools, key = { it.id }) { tool ->
@@ -853,6 +916,22 @@ fun DaveMagicHubSheet(
     }
 }
 
+/** Fondo HUD estático (rejilla tenue), sin bucles ni animaciones. */
+private fun Modifier.hubBackdrop(): Modifier = drawBehind {
+    val spacing = 44.dp.toPx()
+    val lineColor = DeathNoteColors.Bone.copy(alpha = 0.022f)
+    var x = spacing
+    while (x < size.width) {
+        drawLine(lineColor, Offset(x, 0f), Offset(x, size.height), 1f)
+        x += spacing
+    }
+    var y = spacing
+    while (y < size.height) {
+        drawLine(lineColor, Offset(0f, y), Offset(size.width, y), 1f)
+        y += spacing
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HubToolCard(
@@ -862,26 +941,41 @@ private fun HubToolCard(
     onItemLongClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val shape = ChamferShape(8.dp)
+    val borderColor = when {
+        tool.isActive -> DeathNoteColors.BloodRed.copy(alpha = 0.82f)
+        isPinned -> DeathNoteColors.ColdTeal.copy(alpha = 0.55f)
+        else -> DeathNoteColors.PanelBorder
+    }
+    val backgroundColor = if (tool.isActive) {
+        DeathNoteColors.BloodRed.copy(alpha = 0.09f)
+    } else {
+        DeathNoteColors.Panel
+    }
+    val iconTint = when {
+        tool.isActive -> DeathNoteColors.BloodRed
+        isPinned -> DeathNoteColors.ColdTeal
+        else -> DeathNoteColors.Bone.copy(alpha = 0.88f)
+    }
     Box(
         modifier = modifier
-            .height(96.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF182236), Color(0xFF101524))
-                )
-            )
-            .border(
-                BorderStroke(
-                    1.dp,
-                    if (tool.isActive) Color(0xFF10B981).copy(alpha = 0.7f) else Color(0x1EFFFFFF)
-                ),
-                RoundedCornerShape(16.dp)
+            .height(102.dp)
+            .clip(shape)
+            .background(backgroundColor)
+            .border(1.dp, borderColor, shape)
+            .deathNoteCornerTicks(
+                color = if (tool.isActive) {
+                    DeathNoteColors.BloodRed.copy(alpha = 0.7f)
+                } else {
+                    DeathNoteColors.Bone.copy(alpha = 0.22f)
+                },
+                length = 5.dp
             )
             .combinedClickable(
                 onClick = onItemClick,
                 onLongClick = onItemLongClick
             )
+            .semantics { role = Role.Button }
             .padding(10.dp)
     ) {
         Column(
@@ -893,44 +987,40 @@ private fun HubToolCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
+                val tileShape = ChamferShape(6.dp)
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(tool.color.copy(alpha = 0.18f)),
+                        .size(34.dp)
+                        .clip(tileShape)
+                        .background(DeathNoteColors.PanelElevated)
+                        .border(
+                            1.dp,
+                            if (tool.isActive) {
+                                DeathNoteColors.BloodRed.copy(alpha = 0.55f)
+                            } else {
+                                DeathNoteColors.PanelBorderSoft
+                            },
+                            tileShape
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = tool.icon,
                         contentDescription = null,
-                        tint = tool.color,
+                        tint = iconTint,
                         modifier = Modifier.size(18.dp)
                     )
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (isPinned) {
-                        Icon(
-                            imageVector = Icons.Default.Star,
-                            contentDescription = "Fijado",
-                            tint = Color(0xFFFBBF24),
-                            modifier = Modifier.size(14.dp)
-                        )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    DeathNoteHubLogic.pinBadge(isPinned)?.let { badge ->
+                        HubBadge(text = badge, color = DeathNoteColors.ColdTeal)
                     }
-                    if (tool.isActive) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFF064E3B))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "ACTIVO",
-                                fontSize = 8.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF34D399)
-                            )
-                        }
+                    DeathNoteHubLogic.activeBadge(tool.isActive)?.let { badge ->
+                        HubBadge(text = badge, color = DeathNoteColors.BloodRed)
                     }
                 }
             }
@@ -938,18 +1028,20 @@ private fun HubToolCard(
             Column {
                 Text(
                     text = tool.title,
-                    fontSize = 12.sp,
+                    fontFamily = DeathNoteBodyFamily,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = DeathNoteColors.Bone,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = tool.subtitle,
-                    fontSize = 9.5.sp,
-                    color = Color(0xFF94A3B8),
-                    lineHeight = 12.sp,
+                    fontFamily = DeathNoteBodyFamily,
+                    fontSize = 9.8.sp,
+                    color = DeathNoteColors.Muted,
+                    lineHeight = 12.5.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -959,58 +1051,85 @@ private fun HubToolCard(
 }
 
 @Composable
+private fun HubBadge(
+    text: String,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    val shape = ChamferShape(3.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(color.copy(alpha = 0.14f))
+            .border(1.dp, color.copy(alpha = 0.7f), shape)
+            .padding(horizontal = 5.dp, vertical = 1.5.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            fontFamily = DeathNoteHudFamily,
+            fontSize = 7.5.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.7.sp,
+            color = color,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
 private fun DailyArcaneCard(
-    song: com.auraplayer.data.model.MediaModel,
-    lunarText: String,
+    song: MediaModel,
+    label: String,
+    subtitle: String,
     rune: String,
+    reducedMotion: Boolean,
+    playDescription: String,
     onPlay: () -> Unit
 ) {
-    val glowPulse by rememberInfiniteTransition(label = "daily_arcane").animateFloat(
-        initialValue = 0.3f,
-        targetValue = 0.7f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "glow"
+    val shape = ChamferShape(
+        cut = 10.dp,
+        cutTopStart = true,
+        cutTopEnd = false,
+        cutBottomEnd = true,
+        cutBottomStart = false
     )
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(10.dp, RoundedCornerShape(16.dp), spotColor = Color(0xFFB388FF).copy(alpha = glowPulse))
-            .clip(RoundedCornerShape(16.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF221438), Color(0xFF0F081E))
-                )
-            )
+            .deathNoteGlitchPress(enabled = !reducedMotion)
+            .clip(shape)
+            .background(DeathNoteColors.Panel)
             .border(
                 1.dp,
-                Brush.linearGradient(
-                    listOf(
-                        Color(0xFFB388FF).copy(alpha = 0.7f),
-                        Color(0xFF00E5FF).copy(alpha = 0.35f)
-                    )
-                ),
-                RoundedCornerShape(16.dp)
+                DeathNoteColors.BloodRed.copy(alpha = if (reducedMotion) 0.55f else 0.68f),
+                shape
             )
-            .clickable { onPlay() }
+            .deathNoteCornerTicks(
+                color = DeathNoteColors.ColdTeal.copy(alpha = 0.55f),
+                length = 7.dp
+            )
+            .clickable(onClick = onPlay)
+            .semantics {
+                contentDescription = playDescription
+                role = Role.Button
+            }
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Sello rúnico
+        val runeShape = ChamferShape(8.dp)
         Box(
             modifier = Modifier
-                .size(42.dp)
-                .clip(CircleShape)
-                .background(Color(0xFF31194F))
-                .border(1.2.dp, Color(0xFFB388FF).copy(alpha = 0.6f), CircleShape),
+                .size(44.dp)
+                .clip(runeShape)
+                .background(DeathNoteColors.PanelElevated)
+                .border(1.dp, DeathNoteColors.ColdTeal.copy(alpha = 0.45f), runeShape),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = rune,
-                color = Color(0xFFE2D4FF),
+                fontFamily = DeathNoteHudFamily,
+                color = DeathNoteColors.ColdTeal,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -1020,34 +1139,55 @@ private fun DailyArcaneCard(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "CARTA DEL DÍA",
+                text = label,
+                fontFamily = DeathNoteHudFamily,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 1.5.sp,
-                color = Color(0xFFB388FF)
+                letterSpacing = 1.15.sp,
+                color = DeathNoteColors.BloodRed,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
+            Spacer(modifier = Modifier.height(1.dp))
             Text(
                 text = song.title,
-                fontSize = 13.sp,
+                fontFamily = DeathNoteBodyFamily,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = DeathNoteColors.HoloWhite,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${song.artist} · $lunarText",
-                fontSize = 10.sp,
-                color = Color(0xFF94A3B8),
+                text = subtitle,
+                fontFamily = DeathNoteBodyFamily,
+                fontSize = 10.5.sp,
+                color = DeathNoteColors.Muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
 
-        Icon(
-            imageVector = Icons.Default.PlayArrow,
-            contentDescription = "Invocar canción del día",
-            tint = Color(0xFF00E5FF),
-            modifier = Modifier.size(26.dp)
-        )
+        Spacer(modifier = Modifier.width(8.dp))
+        val playShape = ChamferShape(8.dp)
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(playShape)
+                .background(DeathNoteColors.BloodRed.copy(alpha = 0.12f))
+                .border(1.5.dp, DeathNoteColors.BloodRed, playShape)
+                .deathNoteCornerTicks(
+                    color = DeathNoteColors.Bone.copy(alpha = 0.45f),
+                    length = 4.dp
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.PlayArrow,
+                contentDescription = null,
+                tint = DeathNoteColors.BloodRed,
+                modifier = Modifier.size(24.dp)
+            )
+        }
     }
 }

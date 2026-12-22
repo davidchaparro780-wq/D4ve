@@ -312,6 +312,11 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "DaVE Hub HUD Death Note" to "El Hub y la Carta del Día usan paneles chamferados oscuros, bordes rojo sangre y teal, tipografía HUD y cero neón o emojis.",
+        "Carta del Día sellada" to "La carta muestra la iluminación lunar en formato HUD monospace, sello rúnico y botón de reproducción rojo sin bucles de animación.",
+        "Servicio en reposo" to "En reproducción normal el servicio despierta una vez por segundo; el tick de 150 ms queda reservado para crossfade, 8D, bucle A-B y fade de sueño.",
+        "Búsqueda instantánea" to "La biblioteca normaliza título, artista y álbum una sola vez por carga y reutiliza ese índice al escribir o filtrar, sin recompilar expresiones regulares.",
+        "Nube sin ráfagas" to "Los cambios locales agrupan sus avisos durante 1,2 s antes de sincronizar con Firestore, evitando escrituras repetidas al mover sliders o ajustes.",
         "Reproducción sin tirones" to "La posición ya no recompone la pantalla principal ni el mini-reproductor: barra, tiempos, letra y skins se actualizan por separado.",
         "Servicio adaptativo" to "El crossfade, el 8D, el bucle A-B y el fade de sueño usan un tick fino solo cuando hacen falta; en reproducción normal el servicio baja su frecuencia.",
         "Animaciones que descansan" to "Vinilo, carátulas, partículas, ecualizadores y brillos se pausan en segundo plano, en pausa y con movimiento reducido, con dibujo diferido para no recomponer.",
