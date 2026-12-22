@@ -33,6 +33,8 @@ data class ParsedLyrics(
 object LrcParser {
 
     private val timestampRegex = Regex("\\[(\\d{1,3}):(\\d{2})(?:[.:](\\d{1,3}))?\\]")
+    private val enhancedTimestampRegex = Regex("<\\d{1,3}:\\d{2}(?:[.:]\\d{1,3})?>")
+    private val whitespaceRegex = Regex("\\s+")
     private val metadataRegex = Regex("^\\[([a-zA-Z]{1,12}):(.*)]$")
     private val metadataKeys = setOf("ti", "ar", "al", "by", "offset", "length", "re", "ve", "tool", "au")
 
@@ -44,7 +46,7 @@ object LrcParser {
         val plainLines = mutableListOf<String>()
         var offsetMs = 0L
 
-        raw.lines().forEach { originalLine ->
+        raw.removePrefix("\uFEFF").lines().forEach { originalLine ->
             val line = originalLine.trim()
             if (line.isEmpty()) return@forEach
 
@@ -103,7 +105,10 @@ object LrcParser {
             }
 
             if (timestamps.isNotEmpty() && !malformed) {
-                val text = line.substring(lastConsumedEnd).trim()
+                val text = line.substring(lastConsumedEnd)
+                    .replace(enhancedTimestampRegex, "")
+                    .replace(whitespaceRegex, " ")
+                    .trim()
                 if (text.isNotEmpty()) {
                     timestamps.forEach { t -> rawEntries += t to text }
                 }

@@ -587,6 +587,37 @@ object LyricsOffsetLogic {
         return lines.getOrNull(idx)
     }
 
+    /**
+     * Posición de reproducción que activa una línea con el retardo configurado.
+     * Si offset > 0 la línea suena más tarde, por lo que hay que avanzar el tiempo.
+     */
+    fun seekPositionForLine(lineTimeMs: Long, offsetMs: Long): Long =
+        (lineTimeMs + offsetMs).coerceAtLeast(0L)
+
+    /**
+     * Clave estable por pista para retardo de letras. Evita colisiones entre pistas
+     * online (todas con id = -1) usando su identificador crudo o título/artista/duración.
+     */
+    fun trackKey(
+        id: Long,
+        rawTrackId: String,
+        title: String,
+        artist: String,
+        durationMs: Long
+    ): String {
+        val raw = rawTrackId.trim()
+        if (raw.isNotEmpty()) return "raw_$raw"
+        if (id > 0L) return "id_$id"
+        val basis = buildString {
+            append(title.trim().lowercase(Locale.ROOT))
+            append('|')
+            append(artist.trim().lowercase(Locale.ROOT))
+            append('|')
+            append((durationMs / 1000L).coerceAtLeast(0L))
+        }
+        return "fp_${Integer.toHexString(basis.hashCode())}"
+    }
+
     fun formatOffset(offsetMs: Long): String {
         val sign = if (offsetMs > 0) "+" else if (offsetMs < 0) "-" else ""
         val abs = kotlin.math.abs(offsetMs)

@@ -51,6 +51,7 @@ import com.auraplayer.ui.components.StemMixerDialog
 import com.auraplayer.ui.components.StealthCalculatorDialog
 import com.auraplayer.ui.components.ClubPartyDialog
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import com.auraplayer.ui.components.bounceClick
 import androidx.compose.foundation.Canvas
@@ -392,7 +393,8 @@ fun PlayerScreen(
     modifier: Modifier = Modifier,
     isJudged: Boolean = false,
     showQueueInitially: Boolean = false,
-    lastSkipEvent: com.auraplayer.ui.viewmodel.PlayerEvent.SkipBeforeFortySeconds? = null
+    lastSkipEvent: com.auraplayer.ui.viewmodel.PlayerEvent.SkipBeforeFortySeconds? = null,
+    onReloadLyrics: () -> Unit = {}
 ) {
     val currentMedia = uiState.currentMedia
     val isPlaying = uiState.isPlaying
@@ -608,8 +610,20 @@ fun PlayerScreen(
 
     // v7.5.0: retardo de letras sincronizadas (±0.5 s) persistido por canción
     val lyricsOffsetStore = remember { com.auraplayer.util.LyricsOffsetStore(context) }
-    val lyricsSongKey = remember(currentMedia.id, currentMedia.rawTrackId) {
-        if (currentMedia.rawTrackId.isNotBlank()) "raw_${currentMedia.rawTrackId}" else "id_${currentMedia.id}"
+    val lyricsSongKey = remember(
+        currentMedia.id,
+        currentMedia.rawTrackId,
+        currentMedia.title,
+        currentMedia.artist,
+        currentMedia.duration
+    ) {
+        com.auraplayer.util.LyricsOffsetLogic.trackKey(
+            id = currentMedia.id,
+            rawTrackId = currentMedia.rawTrackId,
+            title = currentMedia.title,
+            artist = currentMedia.artist,
+            durationMs = currentMedia.duration
+        )
     }
     var lyricsOffsetMs by remember(lyricsSongKey) { mutableStateOf(lyricsOffsetStore.get(lyricsSongKey)) }
     val updateLyricsOffset: (Long) -> Unit = { rawOffset ->
@@ -636,7 +650,7 @@ fun PlayerScreen(
     val lockLyricsNextText = remember(lyrics, lockLyricsActiveIndex) {
         if (lockLyricsLines.isNotEmpty()) lockLyricsLines.getOrNull(lockLyricsActiveIndex + 1)?.text else null
     }
-    LaunchedEffect(deathNoteSettings.lyricsOnLockScreen, currentMedia.id, lockLyricsActiveText, lockLyricsNextText) {
+    LaunchedEffect(deathNoteSettings.lyricsOnLockScreen, lyricsSongKey, lockLyricsActiveText, lockLyricsNextText) {
         if (deathNoteSettings.lyricsOnLockScreen && lockLyricsActiveText.isNotBlank()) {
             com.auraplayer.util.LyricsLockScreenNotifier.show(
                 context = context,
@@ -662,10 +676,22 @@ fun PlayerScreen(
 
     LaunchedEffect(isPlayerTranslationEnabled, lyrics) {
         val currentLyrics = lyrics
-        if (isPlayerTranslationEnabled && currentLyrics?.lines?.isNotEmpty() == true && playerLyricsTranslations.isEmpty()) {
-            isPlayerTranslating = true
-            val uniqueLines = currentLyrics.lines.map { it.text }.distinct().take(40)
+        if (!isPlayerTranslationEnabled || currentLyrics?.lines?.isNotEmpty() != true) {
+            playerLyricsTranslations = emptyMap()
+            isPlayerTranslating = false
+            return@LaunchedEffect
+        }
+        // Al cambiar de pista (o de letra) se descartan traducciones viejas.
+        playerLyricsTranslations = emptyMap()
+        isPlayerTranslating = true
+        try {
+            val uniqueLines = currentLyrics.lines.map { it.text }.distinct()
             playerLyricsTranslations = com.auraplayer.data.repository.LyricsTranslatorService.batchTranslate(uniqueLines)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            playerLyricsTranslations = emptyMap()
+        } finally {
             isPlayerTranslating = false
         }
     }
@@ -2824,6 +2850,48 @@ fun PlayerScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textAlign = TextAlign.Center
                                     )
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(activeAccent.copy(alpha = 0.18f))
+                                                .border(1.dp, activeAccent.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                                                .clickable {
+                                                    AuraHaptic.click(view)
+                                                    onReloadLyrics()
+                                                }
+                                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                                        ) {
+                                            Text(
+                                                text = "Reintentar búsqueda",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = activeAccent
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(Color(0xFFEC4899).copy(alpha = 0.16f))
+                                                .border(1.dp, Color(0xFFEC4899).copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                                                .clickable {
+                                                    AuraHaptic.click(view)
+                                                    showSyncedLyricsDialog = true
+                                                }
+                                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                                        ) {
+                                            Text(
+                                                text = "Buscar letra",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFFEC4899)
+                                            )
+                                        }
+                                    }
                                 }
                             } else {
                                 Column(modifier = Modifier.fillMaxSize()) {
@@ -2978,9 +3046,19 @@ fun PlayerScreen(
                                             ).coerceAtLeast(0)
                                         }
 
-                                        LaunchedEffect(activeIndex) {
+                                        LaunchedEffect(activeIndex, lyrics.lines) {
                                             if (activeIndex >= 0) {
-                                                listState.animateScrollToItem(index = activeIndex, scrollOffset = -200)
+                                                listState.animateScrollToItem(index = activeIndex)
+                                                val layout = listState.layoutInfo
+                                                val item = layout.visibleItemsInfo.firstOrNull { it.index == activeIndex }
+                                                if (item != null) {
+                                                    val viewportCenter = layout.viewportStartOffset + layout.viewportSize.height / 2
+                                                    val itemCenter = item.offset + item.size / 2
+                                                    val delta = (itemCenter - viewportCenter).toFloat()
+                                                    if (kotlin.math.abs(delta) > 4f) {
+                                                        listState.animateScrollBy(delta)
+                                                    }
+                                                }
                                             }
                                         }
 
@@ -3042,7 +3120,12 @@ fun PlayerScreen(
                                                         .combinedClickable(
                                                             onClick = {
                                                                 AuraHaptic.click(null)
-                                                                onSeek(line.timeMs)
+                                                                onSeek(
+                                                                    com.auraplayer.util.LyricsOffsetLogic.seekPositionForLine(
+                                                                        line.timeMs,
+                                                                        lyricsOffsetMs
+                                                                    )
+                                                                )
                                                             },
                                                             onLongClick = {
                                                                 AuraHaptic.heavyClick(view)

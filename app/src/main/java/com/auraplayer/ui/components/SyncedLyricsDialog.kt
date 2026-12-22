@@ -204,7 +204,7 @@ fun SyncedLyricsDialog(
     }
 
     // Auto-scroll centrado hacia la línea activa (pausado si hay scroll manual).
-    LaunchedEffect(activeIndex, autoScrollPaused, document.isSynced, reduced) {
+    LaunchedEffect(activeIndex, autoScrollPaused, document.isSynced, reduced, songKey, document) {
         if (document.isSynced && !autoScrollPaused && activeIndex in document.lines.indices) {
             centerOn(activeIndex)
         }
@@ -622,7 +622,14 @@ fun SyncedLyricsDialog(
                                                     color = if (isActive) accent.copy(alpha = 0.55f) else Color.Transparent,
                                                     shape = shape
                                                 )
-                                                .clickable { onSeekTo(line.timeMs) }
+                                                .clickable {
+                                                    onSeekTo(
+                                                        com.auraplayer.util.LyricsOffsetLogic.seekPositionForLine(
+                                                            line.timeMs,
+                                                            offsetMs
+                                                        )
+                                                    )
+                                                }
                                                 .padding(horizontal = 12.dp, vertical = if (isActive) 10.dp else 7.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {

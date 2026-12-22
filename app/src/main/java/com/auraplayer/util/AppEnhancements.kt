@@ -312,6 +312,9 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Letras que siguen la música" to "La letra se recarga al cambiar de pista (también entre canciones online), centra la línea activa y comparte el lector LRC con la Página del Cuaderno.",
+        "Reintentar y buscar letra" to "Si una pista no tiene letra, la vista principal permite reintentar la búsqueda o abrir la Página del Cuaderno para buscarla manualmente.",
+        "Caché de letras sin colisiones" to "La caché y el retardo por canción usan una huella única de pista, evitando letras cruzadas y offsets compartidos entre canciones online.",
         "Velocidad estable" to "El gesto de 2x temporal vuelve a su velocidad anterior al soltar y los efectos Slowed/Nightcore ya no quedan activos entre sesiones.",
         "Crossfade sin repetir" to "El fundido entre canciones mantiene la misma velocidad en ambos reproductores y continúa la pista siguiente sin reiniciar su introducción.",
         "Reverb temporal limpio" to "La reverberación 8D que activa Slowed + Reverb se desactiva al cambiar de modo y se limpia la configuración heredada.",

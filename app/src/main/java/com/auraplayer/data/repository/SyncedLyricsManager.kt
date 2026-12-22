@@ -190,6 +190,7 @@ class SyncedLyricsManager(
 ) {
     private val TAG = "SyncedLyricsManager"
     private val lyricsDir: File = (cacheDir ?: File(context.filesDir, "synced_lyrics")).apply { mkdirs() }
+    private val legacyJsonDir: File = File(context.filesDir, "lyrics")
     private val downloadPrefs: SharedPreferences? = prefs ?: runCatching {
         context.getSharedPreferences("dave_download_registry", Context.MODE_PRIVATE)
     }.getOrNull()
@@ -201,6 +202,7 @@ class SyncedLyricsManager(
     fun parseLrc(lrcText: String): List<LrcLine> = LrcParser.parse(lrcText).lines
 
     fun getLocalSyncedLyrics(songId: Long): List<LrcLine>? {
+        if (songId <= 0L) return null
         val file = legacyCacheFile(songId)
         if (!file.exists() || file.length() <= 0L) return null
         return try {
@@ -211,6 +213,9 @@ class SyncedLyricsManager(
     }
 
     fun saveSyncedLyrics(songId: Long, lrcContent: String) {
+        // Las pistas online comparten id = -1: nunca escribir un lrc_-1.lrc global
+        // que contaminaría las letras de otras canciones.
+        if (songId <= 0L) return
         try {
             legacyCacheFile(songId).writeText(lrcContent)
         } catch (e: Exception) {
@@ -374,43 +379,111 @@ class SyncedLyricsManager(
         val files = lyricsDir.listFiles { file ->
             file.isFile && file.name.startsWith("lyrics_${fp}_") && file.name.endsWith(".json")
         }?.toList().orEmpty()
-        if (files.isNotEmpty()) {
-            val candidates = mutableListOf<Pair<Int, LyricsDocument>>()
-            files.forEach { file ->
+        val candidates = mutableListOf<Pair<Int, LyricsDocument>>()
+        files.forEach { file ->
+            readCachedCandidate(file)?.let { candidates += it }
+        }
+        bestCachedCandidate(candidates)?.let { return it }
+
+        // 1.5. Rescate cercano: misma pista con duración ligeramente distinta
+        // (p. ej. precache al descargar vs. duración reportada por MediaStore).
+        findNearbyCachedDocument(song)?.let { return it }
+
+        // 2. Legado: lrc_<id>.lrc (solo ids locales positivos).
+        if (song.id > 0L) {
+            val legacy = legacyCacheFile(song.id)
+            if (legacy.exists() && legacy.length() > 0L) {
                 try {
-                    val obj = JSONObject(file.readText())
+                    val raw = legacy.readText()
+                    val doc = documentFromSynced(raw, null, LyricsSource.CACHE)
+                    if (!doc.isEmpty) return doc
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        // 3. Legado v7.4/v7.5.5: files/lyrics/<id>.json (solo ids locales positivos).
+        if (song.id > 0L) {
+            val oldJson = File(legacyJsonDir, "${song.id}.json")
+            if (oldJson.exists() && oldJson.length() > 0L) {
+                try {
+                    val obj = JSONObject(oldJson.readText())
+                    val source = LyricsSource.CACHE
                     val synced = obj.optString("syncedLyrics", "").ifBlank { null }
                     val plain = obj.optString("plainLyrics", "").ifBlank { null }
-                    val sourceName = obj.optString("source", "")
-                    val source = runCatching { LyricsSource.valueOf(sourceName) }.getOrNull() ?: LyricsSource.CACHE
                     val doc = if (synced != null) {
                         documentFromSynced(synced, plain, source)
                     } else {
                         documentFromPlain(plain, source)
                     }
-                    if (!doc.isEmpty) {
-                        candidates += sourcePriority(source) to doc
-                    }
+                    if (!doc.isEmpty) return doc
                 } catch (_: Exception) {
                 }
             }
-            val best = candidates
-                .sortedWith(compareBy<Pair<Int, LyricsDocument>> { it.first }.thenByDescending { it.second.isSynced })
-                .firstOrNull { it.second.isSynced }?.second
-                ?: candidates.minByOrNull { it.first }?.second
-            if (best != null) return best
         }
-        // 2. Legado: lrc_<id>.lrc
-        val legacy = legacyCacheFile(song.id)
-        if (legacy.exists() && legacy.length() > 0L) {
+        return null
+    }
+
+    private fun readCachedCandidate(file: File): Pair<Int, LyricsDocument>? {
+        return try {
+            val obj = JSONObject(file.readText())
+            val synced = obj.optString("syncedLyrics", "").ifBlank { null }
+            val plain = obj.optString("plainLyrics", "").ifBlank { null }
+            val sourceName = obj.optString("source", "")
+            val source = runCatching { LyricsSource.valueOf(sourceName) }.getOrNull() ?: LyricsSource.CACHE
+            val doc = if (synced != null) {
+                documentFromSynced(synced, plain, source)
+            } else {
+                documentFromPlain(plain, source)
+            }
+            if (doc.isEmpty) null else sourcePriority(source) to doc
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun bestCachedCandidate(candidates: List<Pair<Int, LyricsDocument>>): LyricsDocument? {
+        if (candidates.isEmpty()) return null
+        return candidates
+            .sortedWith(compareBy<Pair<Int, LyricsDocument>> { it.first }.thenByDescending { it.second.isSynced })
+            .firstOrNull { it.second.isSynced }?.second
+            ?: candidates.minByOrNull { it.first }?.second
+    }
+
+    private fun findNearbyCachedDocument(song: MediaModel): LyricsDocument? {
+        val normTitle = normalizeKeyPart(song.title)
+        if (normTitle.isBlank()) return null
+        val normArtist = normalizeKeyPart(song.artist)
+        val files = lyricsDir.listFiles { file ->
+            file.isFile && file.name.startsWith("lyrics_") && file.name.endsWith(".json")
+        }?.toList().orEmpty()
+        if (files.isEmpty()) return null
+        val candidates = mutableListOf<Pair<Int, LyricsDocument>>()
+        files.forEach { file ->
             try {
-                val raw = legacy.readText()
-                val doc = documentFromSynced(raw, null, LyricsSource.CACHE)
-                if (!doc.isEmpty) return doc
+                val obj = JSONObject(file.readText())
+                val storedTitle = normalizeKeyPart(obj.optString("title", ""))
+                if (storedTitle.isBlank() || storedTitle != normTitle) return@forEach
+                val storedArtist = normalizeKeyPart(obj.optString("artist", ""))
+                if (storedArtist.isNotBlank() && normArtist.isNotBlank() && storedArtist != normArtist) return@forEach
+                val storedDuration = obj.optLong("durationMs", 0L)
+                if (storedDuration > 0L && song.duration > 0L &&
+                    kotlin.math.abs(storedDuration - song.duration) > 5000L
+                ) return@forEach
+                val synced = obj.optString("syncedLyrics", "").ifBlank { null }
+                val plain = obj.optString("plainLyrics", "").ifBlank { null }
+                val sourceName = obj.optString("source", "")
+                val source = runCatching { LyricsSource.valueOf(sourceName) }.getOrNull() ?: LyricsSource.CACHE
+                val doc = if (synced != null) {
+                    documentFromSynced(synced, plain, source)
+                } else {
+                    documentFromPlain(plain, source)
+                }
+                if (!doc.isEmpty) candidates += sourcePriority(source) to doc
             } catch (_: Exception) {
             }
         }
-        return null
+        return bestCachedCandidate(candidates)
     }
 
     private fun persistDocument(
@@ -430,11 +503,12 @@ class SyncedLyricsManager(
                 put("fingerprint", fp)
                 put("title", song.title)
                 put("artist", song.artist)
+                put("durationMs", song.duration)
                 put("offsetMs", doc.offsetMs)
                 put("savedAt", System.currentTimeMillis())
             }
             File(lyricsDir, "lyrics_${fp}_${source.name.lowercase()}.json").writeText(json.toString())
-            if (!syncedRaw.isNullOrBlank()) {
+            if (!syncedRaw.isNullOrBlank() && song.id > 0L) {
                 saveSyncedLyrics(song.id, syncedRaw)
             }
         } catch (e: Exception) {

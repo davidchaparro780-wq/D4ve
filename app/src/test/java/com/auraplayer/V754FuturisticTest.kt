@@ -130,8 +130,8 @@ class V754FuturisticTest {
         val base = System.getProperty("user.dir") ?: "."
         val direct = File(base, "app/build.gradle.kts")
         val gradle = (if (direct.exists()) direct else File(base, "build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 281"))
-        assertTrue(gradle.contains("versionName = \"7.5.5\""))
+        assertTrue(gradle.contains("versionCode = 282"))
+        assertTrue(gradle.contains("versionName = \"7.5.6\""))
 
         val enhancements = mainSource("com/auraplayer/util/AppEnhancements.kt")
         assertTrue(enhancements.contains("\"Mini-reproductor futurista\" to"))

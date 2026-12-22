@@ -136,7 +136,6 @@ import com.auraplayer.data.repository.CuadernoReglasInput
 import com.auraplayer.data.repository.ListeningHistoryItem
 import com.auraplayer.data.repository.DownloadEngine
 import com.auraplayer.data.repository.FavoritesManager
-import com.auraplayer.data.repository.LyricsManager
 import com.auraplayer.data.repository.MediaRepository
 import com.auraplayer.data.repository.OnlineMusicRepository
 import com.auraplayer.data.repository.PlaylistManager
@@ -149,7 +148,9 @@ import com.auraplayer.data.repository.GlobalSearchService
 import com.auraplayer.data.repository.SpotifyMetadataService
 import com.auraplayer.data.repository.UpdateManager
 import com.auraplayer.data.repository.UpdateInfo
+import com.auraplayer.data.repository.SyncedLyricsManager
 import com.auraplayer.data.repository.SongLyrics
+import com.auraplayer.data.repository.toSongLyrics
 import com.auraplayer.data.repository.VaultManager
 import com.auraplayer.sensor.WaveGestureManager
 import com.auraplayer.service.PlaybackService
@@ -519,7 +520,7 @@ fun AuraApp(
     val isRestrictedMode = appLockConfig.restrictedMode
     val favoritesManager = remember { FavoritesManager(context) }
     val sleepTimerManager = remember { SleepTimerManager(context.applicationContext) }
-    val lyricsManager = remember { LyricsManager(context) }
+    val syncedLyricsManager = remember { SyncedLyricsManager.getInstance(context) }
     val coverArtManager = remember { CoverArtManager(context) }
     val searchService = remember {
         GlobalSearchService(
@@ -1948,6 +1949,25 @@ fun AuraApp(
     // Live Lyrics state
     var lyrics by remember { mutableStateOf<SongLyrics?>(null) }
     var isLoadingLyrics by remember { mutableStateOf(false) }
+    // Clave completa de pista: las canciones online comparten id = -1, así que
+    // el id solo no basta para recargar la letra al cambiar de canción.
+    val lyricsTrackKey = remember(
+        currentMedia?.id,
+        currentMedia?.rawTrackId,
+        currentMedia?.title,
+        currentMedia?.artist,
+        currentMedia?.duration
+    ) {
+        val song = currentMedia
+        if (song == null) "" else com.auraplayer.util.LyricsOffsetLogic.trackKey(
+            id = song.id,
+            rawTrackId = song.rawTrackId,
+            title = song.title,
+            artist = song.artist,
+            durationMs = song.duration
+        )
+    }
+    var lyricsReloadCount by remember(lyricsTrackKey) { mutableIntStateOf(0) }
 
     // Shake to Skip state & detector
     var isShakeEnabled by remember { mutableStateOf(false) }
@@ -2035,18 +2055,36 @@ fun AuraApp(
         }
     }
 
-    // Auto-fetch lyrics and trigger DJ/achievement hooks whenever track changes
-    LaunchedEffect(currentMedia?.id) {
+    // Hooks de DJ/logros una sola vez por pista.
+    LaunchedEffect(lyricsTrackKey) {
+        val song = currentMedia ?: return@LaunchedEffect
+        virtualDjManager.announceSong(song)
+        achievementManager.recordSongPlayed(song.path.endsWith(".flac", true))
+    }
+
+    // Auto-fetch de letras cuando cambia la pista real o se pulsa reintentar.
+    LaunchedEffect(lyricsTrackKey, lyricsReloadCount) {
         val song = currentMedia
-        if (song != null) {
-            virtualDjManager.announceSong(song)
-            achievementManager.recordSongPlayed(song.path.endsWith(".flac", true))
-            isLoadingLyrics = true
+        if (song == null) {
             lyrics = null
-            lyrics = lyricsManager.getLyrics(song)
             isLoadingLyrics = false
-        } else {
+            return@LaunchedEffect
+        }
+        isLoadingLyrics = true
+        lyrics = null
+        try {
+            val doc = syncedLyricsManager.fetchLyricsDocument(
+                song = song,
+                forceRefresh = lyricsReloadCount > 0
+            )
+            lyrics = doc.toSongLyrics()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudieron cargar las letras de la pista", e)
             lyrics = null
+        } finally {
+            isLoadingLyrics = false
         }
     }
 
@@ -4414,6 +4452,7 @@ fun AuraApp(
                 showQueueInitially = openQueueOnNextPlayer,
                 lyrics = lyrics,
                 isLoadingLyrics = isLoadingLyrics,
+                onReloadLyrics = { lyricsReloadCount++ },
                 queueSongs = controllerQueue,
                 librarySongs = songs,
                 onPlayHistorySong = { song ->

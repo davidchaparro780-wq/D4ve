@@ -511,7 +511,7 @@ fun MusicScreen(
                 normAlbum.contains(normQuery) ||
                 it.title.contains(searchQuery, ignoreCase = true) ||
                 it.artist.contains(searchQuery, ignoreCase = true) ||
-                lyricsManager.hasCachedLyricsMatching(it.id, searchQuery)
+                lyricsManager.hasCachedLyricsMatching(it, searchQuery)
             }
         }
 
