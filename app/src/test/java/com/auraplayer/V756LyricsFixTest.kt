@@ -185,12 +185,12 @@ class V756LyricsFixTest {
         listOf(
             "val syncedLyricsManager = remember { SyncedLyricsManager.getInstance(context) }",
             "val lyricsTrackKey = remember(",
-            "var lyricsReloadCount by remember(lyricsTrackKey) { mutableIntStateOf(0) }",
-            "LaunchedEffect(lyricsTrackKey, lyricsReloadCount)",
-            "fetchLyricsDocument(",
-            "forceRefresh = lyricsReloadCount > 0",
-            "lyrics = doc.toSongLyrics()",
-            "onReloadLyrics = { lyricsReloadCount++ }"
+            "MediaIdentity.trackKey(it)",
+            "LyricsViewModel.factory(syncedLyricsManager)",
+            "lyricsViewModel.loadSong(currentMedia)",
+            "lyrics = lyricsUiState.songLyrics",
+            "isLoadingLyrics = lyricsUiState.isLoading",
+            "lyricsViewModel = lyricsViewModel"
         ).forEach { token ->
             assertTrue("Falta '$token' en MainActivity", main.contains(token))
         }
@@ -198,15 +198,17 @@ class V756LyricsFixTest {
 
         val player = mainSource("com/auraplayer/ui/screens/PlayerScreen.kt")
         listOf(
-            "onReloadLyrics: () -> Unit = {}",
-            "LyricsOffsetLogic.trackKey(",
+            "lyricsViewModel: LyricsViewModel",
+            "MediaIdentity.trackKey(currentMedia)",
             "Reintentar búsqueda",
             "Buscar letra",
             "showSyncedLyricsDialog = true",
+            "lyricsViewModel.reload()",
             "LaunchedEffect(activeIndex, lyrics.lines)",
             "listState.animateScrollBy(delta)",
             "LyricsOffsetLogic.seekPositionForLine(",
-            "playerLyricsTranslations = emptyMap()"
+            "lyricsViewModel.setTranslationEnabled(",
+            "lyricsUiState.translations"
         ).forEach { token ->
             assertTrue("Falta '$token' en PlayerScreen", player.contains(token))
         }
@@ -214,6 +216,8 @@ class V756LyricsFixTest {
         val dialog = mainSource("com/auraplayer/ui/components/SyncedLyricsDialog.kt")
         assertTrue(dialog.contains("LaunchedEffect(activeIndex, autoScrollPaused, document.isSynced, reduced, songKey, document)"))
         assertTrue(dialog.contains("LyricsOffsetLogic.seekPositionForLine("))
+        assertTrue(dialog.contains("lyricsViewModel: LyricsViewModel"))
+        assertTrue(dialog.contains("lyricsViewModel.loadSong(song)"))
     }
 
     @Test
@@ -243,12 +247,12 @@ class V756LyricsFixTest {
     }
 
     @Test
-    fun `version 7_5_6 y novedades de letras configuradas`() {
+    fun `version actual y novedades de letras configuradas`() {
         val base = System.getProperty("user.dir") ?: "."
         val direct = File(base, "app/build.gradle.kts")
         val gradle = (if (direct.exists()) direct else File(base, "build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 282"))
-        assertTrue(gradle.contains("versionName = \"7.5.6\""))
+        assertTrue(gradle.contains("versionCode = 283"))
+        assertTrue(gradle.contains("versionName = \"7.5.7\""))
 
         val enhancements = mainSource("com/auraplayer/util/AppEnhancements.kt")
         assertTrue(enhancements.contains("\"Letras que siguen la música\" to"))

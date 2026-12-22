@@ -61,10 +61,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.auraplayer.audio.EqualizerManager
 import com.auraplayer.data.model.MediaModel
+import com.auraplayer.data.model.MediaIdentity
 import com.auraplayer.data.repository.LrcParser
 import com.auraplayer.data.repository.LyricsDocument
 import com.auraplayer.data.repository.LyricsSource
-import com.auraplayer.data.repository.SyncedLyricsManager
 import com.auraplayer.ui.deathnote.ChamferShape
 import com.auraplayer.ui.deathnote.DeathNoteAtmosphereLayer
 import com.auraplayer.ui.deathnote.DeathNoteBodyFamily
@@ -75,6 +75,8 @@ import com.auraplayer.ui.deathnote.deathNoteAccentColor
 import com.auraplayer.ui.deathnote.deathNoteCornerTicks
 import com.auraplayer.ui.theme.CursedSerifFamily
 import com.auraplayer.ui.theme.rememberReducedMotion
+import com.auraplayer.ui.viewmodel.LyricsViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -94,7 +96,7 @@ import kotlinx.coroutines.launch
 fun SyncedLyricsDialog(
     song: MediaModel,
     currentPositionMs: Long,
-    lyricsManager: SyncedLyricsManager,
+    lyricsViewModel: LyricsViewModel,
     onSeekTo: (Long) -> Unit,
     onDismiss: () -> Unit,
     lMode: Boolean = false,
@@ -108,67 +110,33 @@ fun SyncedLyricsDialog(
     val plainScrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val songKey = remember(song.id, song.rawTrackId, song.title, song.artist, song.duration) {
-        "${song.id}|${song.rawTrackId}|${song.title}|${song.artist}|${song.duration}"
+        MediaIdentity.trackKey(song)
     }
 
-    var document by remember { mutableStateOf(LyricsDocument.EMPTY) }
-    var isLoading by remember { mutableStateOf(true) }
-    var retryNonce by remember { mutableIntStateOf(0) }
-    var autoScrollPaused by remember { mutableStateOf(false) }
+    // Estado compartido con la vista principal: abrir el cuaderno no duplica la carga.
+    val uiState by lyricsViewModel.uiState.collectAsStateWithLifecycle()
+    val document = uiState.document
+    val isLoading = uiState.isLoading
+    val isManualSearching = uiState.manualSearching
+    val manualError = uiState.manualError
+    val isTranslationEnabled = uiState.translationEnabled
+    val translations = uiState.translations
+    val isTranslating = uiState.isTranslating
 
-    var isManualSearching by remember { mutableStateOf(false) }
-    var manualError by remember { mutableStateOf(false) }
+    var autoScrollPaused by remember { mutableStateOf(false) }
     var manualArtist by remember(songKey) { mutableStateOf(song.artist) }
     var manualTitle by remember(songKey) { mutableStateOf(song.title) }
-    var manualJob by remember { mutableStateOf<Job?>(null) }
-
     var isKaraokeActive by remember { mutableStateOf(EqualizerManager.instance.isKaraokeMode) }
-    var isTranslationEnabled by remember { mutableStateOf(false) }
-    var translations by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var isTranslating by remember { mutableStateOf(false) }
 
-    // Cambio de pista: cancela búsqueda manual pendiente y limpia estado.
-    DisposableEffect(songKey) {
-        onDispose { manualJob?.cancel() }
-    }
-
-    LaunchedEffect(songKey, retryNonce) {
-        manualJob?.cancel()
-        manualJob = null
-        document = LyricsDocument.EMPTY
-        isLoading = true
-        manualError = false
-        isManualSearching = false
+    // Al cambiar de pista solo se reinicia el scroll local; el ViewModel cancela
+    // cargas, búsqueda manual y traducción de la pista anterior.
+    LaunchedEffect(songKey, lyricsViewModel) {
         autoScrollPaused = false
-        translations = emptyMap()
         try {
             listState.scrollToItem(0)
         } catch (_: Exception) {
         }
-        try {
-            val loaded = lyricsManager.fetchLyricsDocument(song, forceRefresh = retryNonce > 0)
-            document = loaded
-            isLoading = false
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            document = LyricsDocument.EMPTY
-            isLoading = false
-        }
-    }
-
-    // Traducción opcional (solo si el usuario la activa).
-    LaunchedEffect(isTranslationEnabled, document) {
-        if (isTranslationEnabled && document.isSynced && document.lines.isNotEmpty() && translations.isEmpty()) {
-            isTranslating = true
-            try {
-                val uniqueLines = document.lines.map { it.text }.distinct()
-                translations = com.auraplayer.data.repository.LyricsTranslatorService.batchTranslate(uniqueLines)
-            } catch (_: Exception) {
-                translations = emptyMap()
-            }
-            isTranslating = false
-        }
+        lyricsViewModel.loadSong(song)
     }
 
     val activeIndex = remember(document, currentPositionMs, offsetMs) {
@@ -212,32 +180,12 @@ fun SyncedLyricsDialog(
 
     fun runManualSearch() {
         if (isManualSearching) return
-        isManualSearching = true
-        manualError = false
-        manualJob?.cancel()
-        manualJob = scope.launch {
-            try {
-                val result = lyricsManager.searchLyricsDocument(manualArtist.trim(), manualTitle.trim())
-                if (!result.isEmpty) {
-                    document = result
-                    autoScrollPaused = false
-                } else {
-                    manualError = true
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                manualError = true
-            } finally {
-                isManualSearching = false
-            }
-        }
+        lyricsViewModel.searchManually(manualArtist, manualTitle)
     }
 
     fun retryAutoSearch() {
         if (isLoading) return
-        manualError = false
-        retryNonce += 1
+        lyricsViewModel.reload()
     }
 
     Dialog(
@@ -404,7 +352,7 @@ fun SyncedLyricsDialog(
                                     color = if (isTranslationEnabled) accent else DeathNoteColors.Muted,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(4.dp))
-                                        .clickable { isTranslationEnabled = !isTranslationEnabled }
+                                        .clickable { lyricsViewModel.setTranslationEnabled(!isTranslationEnabled) }
                                         .padding(horizontal = 6.dp, vertical = 4.dp)
                                 )
                                 // Karaoke opcional

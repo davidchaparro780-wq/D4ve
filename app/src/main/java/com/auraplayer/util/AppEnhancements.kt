@@ -312,6 +312,9 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Identidad online estable" to "Cada pista online recibe un id negativo determinista por fuente y trackId: cola, historial, letras, carátula y offsets dejan de compartir el antiguo -1.",
+        "Letras con estado único" to "El reproductor y la Página del Cuaderno comparten un único ViewModel de letras: abrir el cuaderno no repite la descarga y cambiar de pista cancela cargas, búsqueda manual y traducción.",
+        "Búsqueda manual recordada" to "La letra encontrada manualmente se guarda para esa pista y la traducción activada se comparte entre ambas vistas.",
         "Letras que siguen la música" to "La letra se recarga al cambiar de pista (también entre canciones online), centra la línea activa y comparte el lector LRC con la Página del Cuaderno.",
         "Reintentar y buscar letra" to "Si una pista no tiene letra, la vista principal permite reintentar la búsqueda o abrir la Página del Cuaderno para buscarla manualmente.",
         "Caché de letras sin colisiones" to "La caché y el retardo por canción usan una huella única de pista, evitando letras cruzadas y offsets compartidos entre canciones online.",

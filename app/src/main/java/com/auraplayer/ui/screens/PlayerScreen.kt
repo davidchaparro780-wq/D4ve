@@ -138,7 +138,6 @@ import com.auraplayer.ui.components.SoundboardDialog
 import com.auraplayer.ui.components.StoryShareHelper
 import com.auraplayer.audio.ViralAudioEffectsManager
 import com.auraplayer.audio.ViralAudioMode
-import com.auraplayer.data.repository.SyncedLyricsManager
 import com.auraplayer.ui.components.SyncedLyricsDialog
 import com.auraplayer.ui.components.CarDriveModeDialog
 import com.auraplayer.ui.components.SongHunterDialog
@@ -194,6 +193,8 @@ import com.auraplayer.ui.deathnote.deathNoteChamferPanel
 import com.auraplayer.ui.deathnote.deathNoteGlitchPress
 import com.auraplayer.ui.deathnote.deathNotePanelEntrance
 import com.auraplayer.ui.viewmodel.PlayerEvent
+import com.auraplayer.ui.viewmodel.LyricsViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.auraplayer.ui.components.MysteriousThemeDialog
 import com.auraplayer.ui.components.ArcaneRunicOrbit
 import com.auraplayer.ui.components.ArcaneMonolithSkin
@@ -355,6 +356,7 @@ fun PlayerScreen(
     isWaveEnabled: Boolean = false,
     lyrics: SongLyrics?,
     isLoadingLyrics: Boolean,
+    lyricsViewModel: LyricsViewModel,
     queueSongs: List<MediaModel> = emptyList(),
     librarySongs: List<MediaModel> = emptyList(),
     onQueueSongClick: (MediaModel, Int) -> Unit = { _, _ -> },
@@ -393,9 +395,9 @@ fun PlayerScreen(
     modifier: Modifier = Modifier,
     isJudged: Boolean = false,
     showQueueInitially: Boolean = false,
-    lastSkipEvent: com.auraplayer.ui.viewmodel.PlayerEvent.SkipBeforeFortySeconds? = null,
-    onReloadLyrics: () -> Unit = {}
+    lastSkipEvent: com.auraplayer.ui.viewmodel.PlayerEvent.SkipBeforeFortySeconds? = null
 ) {
+    val lyricsUiState by lyricsViewModel.uiState.collectAsStateWithLifecycle()
     val currentMedia = uiState.currentMedia
     val isPlaying = uiState.isPlaying
     val currentPositionMs = uiState.positionMs
@@ -584,7 +586,6 @@ fun PlayerScreen(
     var isSmartDj by remember { mutableStateOf(smartDjManager.isSmartDjEnabled) }
     var isKaraokeVocalRemoved by remember { mutableStateOf(EqualizerManager.instance.isKaraokeMode) }
     val stemManager = remember { com.auraplayer.audio.StemMixerManager.getInstance(context) }
-    val syncedLyricsManager = remember { SyncedLyricsManager.getInstance(context) }
     val viralEffectsManager = remember { ViralAudioEffectsManager.getInstance(context) }
     var currentViralMode by remember { mutableStateOf(viralEffectsManager.currentMode) }
     var currentCanvasLoop by remember { mutableStateOf(CanvasLoopTheme.OFF) }
@@ -617,13 +618,7 @@ fun PlayerScreen(
         currentMedia.artist,
         currentMedia.duration
     ) {
-        com.auraplayer.util.LyricsOffsetLogic.trackKey(
-            id = currentMedia.id,
-            rawTrackId = currentMedia.rawTrackId,
-            title = currentMedia.title,
-            artist = currentMedia.artist,
-            durationMs = currentMedia.duration
-        )
+        com.auraplayer.data.model.MediaIdentity.trackKey(currentMedia)
     }
     var lyricsOffsetMs by remember(lyricsSongKey) { mutableStateOf(lyricsOffsetStore.get(lyricsSongKey)) }
     val updateLyricsOffset: (Long) -> Unit = { rawOffset ->
@@ -670,31 +665,10 @@ fun PlayerScreen(
     var showAudioSpecSheet by remember { mutableStateOf(false) }
     var visualizerMode by remember { mutableIntStateOf(0) } // 0: Spectrum bars, 1: Neon wave, 2: Radial pulse, 3: Starfield
     var lyricsFontSizeMultiplier by remember { mutableFloatStateOf(1.0f) }
-    var isPlayerTranslationEnabled by remember { mutableStateOf(false) }
-    var playerLyricsTranslations by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var isPlayerTranslating by remember { mutableStateOf(false) }
-
-    LaunchedEffect(isPlayerTranslationEnabled, lyrics) {
-        val currentLyrics = lyrics
-        if (!isPlayerTranslationEnabled || currentLyrics?.lines?.isNotEmpty() != true) {
-            playerLyricsTranslations = emptyMap()
-            isPlayerTranslating = false
-            return@LaunchedEffect
-        }
-        // Al cambiar de pista (o de letra) se descartan traducciones viejas.
-        playerLyricsTranslations = emptyMap()
-        isPlayerTranslating = true
-        try {
-            val uniqueLines = currentLyrics.lines.map { it.text }.distinct()
-            playerLyricsTranslations = com.auraplayer.data.repository.LyricsTranslatorService.batchTranslate(uniqueLines)
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            playerLyricsTranslations = emptyMap()
-        } finally {
-            isPlayerTranslating = false
-        }
-    }
+    // Traducción compartida con la Página del Cuaderno a través del ViewModel único.
+    val isPlayerTranslationEnabled = lyricsUiState.translationEnabled
+    val playerLyricsTranslations = lyricsUiState.translations
+    val isPlayerTranslating = lyricsUiState.isTranslating
 
     var seekBadgeText by remember { mutableStateOf("") }
     var showSeekBadge by remember { mutableStateOf(false) }
@@ -2862,7 +2836,7 @@ fun PlayerScreen(
                                                 .border(1.dp, activeAccent.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
                                                 .clickable {
                                                     AuraHaptic.click(view)
-                                                    onReloadLyrics()
+                                                    lyricsViewModel.reload()
                                                 }
                                                 .padding(horizontal = 12.dp, vertical = 7.dp)
                                         ) {
@@ -2910,7 +2884,7 @@ fun PlayerScreen(
 
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             IconButton(
-                                                onClick = { isPlayerTranslationEnabled = !isPlayerTranslationEnabled },
+                                                onClick = { lyricsViewModel.setTranslationEnabled(!isPlayerTranslationEnabled) },
                                                 modifier = Modifier.size(28.dp)
                                             ) {
                                                 Text(
@@ -6222,7 +6196,7 @@ fun PlayerScreen(
         SyncedLyricsDialog(
             song = currentMedia,
             currentPositionMs = currentPositionMs,
-            lyricsManager = syncedLyricsManager,
+            lyricsViewModel = lyricsViewModel,
             onSeekTo = onSeek,
             onDismiss = { showSyncedLyricsDialog = false },
             lMode = isLModeActive,

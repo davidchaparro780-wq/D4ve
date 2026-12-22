@@ -127,6 +127,8 @@ import android.net.Uri
 import com.auraplayer.audio.ShakeDetector
 import com.auraplayer.audio.SleepTimerManager
 import com.auraplayer.data.model.MediaModel
+import com.auraplayer.data.model.MediaIdentity
+import com.auraplayer.data.model.stableMediaId
 import com.auraplayer.data.model.OnlineTrack
 import com.auraplayer.data.model.RepeatMode
 import com.auraplayer.data.repository.CoverArtManager
@@ -149,8 +151,7 @@ import com.auraplayer.data.repository.SpotifyMetadataService
 import com.auraplayer.data.repository.UpdateManager
 import com.auraplayer.data.repository.UpdateInfo
 import com.auraplayer.data.repository.SyncedLyricsManager
-import com.auraplayer.data.repository.SongLyrics
-import com.auraplayer.data.repository.toSongLyrics
+import com.auraplayer.ui.viewmodel.LyricsViewModel
 import com.auraplayer.data.repository.VaultManager
 import com.auraplayer.sensor.WaveGestureManager
 import com.auraplayer.service.PlaybackService
@@ -640,6 +641,15 @@ fun AuraApp(
             androidx.lifecycle.ViewModelProvider(it)[com.auraplayer.ui.viewmodel.LibraryViewModel::class.java]
         }
     }
+    val lyricsViewModel = remember(owner, syncedLyricsManager) {
+        owner?.let {
+            androidx.lifecycle.ViewModelProvider(
+                it,
+                LyricsViewModel.factory(syncedLyricsManager)
+            )[LyricsViewModel::class.java]
+        } ?: LyricsViewModel(syncedLyricsManager)
+    }
+    val lyricsUiState by lyricsViewModel.uiState.collectAsStateWithLifecycle()
     val fallbackPlayerState = remember {
         kotlinx.coroutines.flow.MutableStateFlow(com.auraplayer.ui.viewmodel.PlayerUiState())
     }
@@ -911,10 +921,17 @@ fun AuraApp(
                 val known = if (entry.id > 0L) songs.find { it.id == entry.id } else null
                 val extras = android.os.Bundle().apply {
                     putLong("duration_ms", known?.duration ?: entry.durationMs)
+                    if (entry.id != 0L && entry.id < 0L) putLong("online_id", entry.id)
+                }
+                val restoredId = known?.id ?: entry.id
+                val restoredMediaId = if (restoredId != 0L) {
+                    MediaIdentity.mediaItemId(restoredId)
+                } else {
+                    "queue_${entry.uri.hashCode()}"
                 }
                 MediaItem.Builder()
                     .setUri(known?.uri ?: Uri.parse(entry.uri))
-                    .setMediaId(entry.id.takeIf { it > 0L }?.toString() ?: "queue_${entry.uri.hashCode()}")
+                    .setMediaId(restoredMediaId)
                     .setMediaMetadata(
                         MediaMetadata.Builder()
                             .setTitle(known?.title ?: entry.title)
@@ -964,11 +981,15 @@ fun AuraApp(
         if (ctrl.mediaItemCount == 0) return@LaunchedEffect
         val entries = (0 until ctrl.mediaItemCount).map { i ->
             val item = ctrl.getMediaItemAt(i)
-            val songId = item.mediaId.toLongOrNull()
-            val known = if (songId != null) songs.find { it.id == songId } else null
+            val songId = MediaIdentity.parseId(item.mediaId)
+            val onlineId = item.mediaMetadata.extras
+                ?.takeIf { it.containsKey("online_id") }
+                ?.getLong("online_id")
+                ?.takeIf { it < 0L }
+            val known = if (songId != null && songId > 0L) songs.find { it.id == songId } else null
             val meta = item.mediaMetadata
             SavedQueueEntry(
-                id = known?.id ?: songId ?: 0L,
+                id = known?.id ?: songId ?: onlineId ?: 0L,
                 uri = (known?.uri ?: item.localConfiguration?.uri ?: Uri.EMPTY).toString(),
                 title = known?.title ?: meta.title?.toString() ?: "Canción",
                 artist = known?.artist ?: meta.artist?.toString() ?: "Artista",
@@ -1946,11 +1967,8 @@ fun AuraApp(
         }
     }
 
-    // Live Lyrics state
-    var lyrics by remember { mutableStateOf<SongLyrics?>(null) }
-    var isLoadingLyrics by remember { mutableStateOf(false) }
-    // Clave completa de pista: las canciones online comparten id = -1, así que
-    // el id solo no basta para recargar la letra al cambiar de canción.
+    // Clave estable de pista: las canciones online ya tienen un id negativo
+    // determinista y propio (MediaIdentity), no el antiguo -1 compartido.
     val lyricsTrackKey = remember(
         currentMedia?.id,
         currentMedia?.rawTrackId,
@@ -1958,16 +1976,8 @@ fun AuraApp(
         currentMedia?.artist,
         currentMedia?.duration
     ) {
-        val song = currentMedia
-        if (song == null) "" else com.auraplayer.util.LyricsOffsetLogic.trackKey(
-            id = song.id,
-            rawTrackId = song.rawTrackId,
-            title = song.title,
-            artist = song.artist,
-            durationMs = song.duration
-        )
+        currentMedia?.let { MediaIdentity.trackKey(it) }.orEmpty()
     }
-    var lyricsReloadCount by remember(lyricsTrackKey) { mutableIntStateOf(0) }
 
     // Shake to Skip state & detector
     var isShakeEnabled by remember { mutableStateOf(false) }
@@ -2062,30 +2072,9 @@ fun AuraApp(
         achievementManager.recordSongPlayed(song.path.endsWith(".flac", true))
     }
 
-    // Auto-fetch de letras cuando cambia la pista real o se pulsa reintentar.
-    LaunchedEffect(lyricsTrackKey, lyricsReloadCount) {
-        val song = currentMedia
-        if (song == null) {
-            lyrics = null
-            isLoadingLyrics = false
-            return@LaunchedEffect
-        }
-        isLoadingLyrics = true
-        lyrics = null
-        try {
-            val doc = syncedLyricsManager.fetchLyricsDocument(
-                song = song,
-                forceRefresh = lyricsReloadCount > 0
-            )
-            lyrics = doc.toSongLyrics()
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            AppLog.w(TAG, "No se pudieron cargar las letras de la pista", e)
-            lyrics = null
-        } finally {
-            isLoadingLyrics = false
-        }
+    // El ViewModel único de letras decide si hay que cargar o reutilizar la pista actual.
+    LaunchedEffect(lyricsTrackKey, lyricsViewModel) {
+        lyricsViewModel.loadSong(currentMedia)
     }
 
     // Scoped Storage Delete Activity Result Launcher
@@ -2309,8 +2298,8 @@ fun AuraApp(
                     if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                         sleepTimerManager.onTrackEnded()
                     }
-                    val mediaId = item?.mediaId?.toLongOrNull()
-                    if (mediaId != null) {
+                    val mediaId = MediaIdentity.parseId(item?.mediaId)
+                    if (mediaId != null && mediaId > 0L) {
                         val found = songs.find { it.id == mediaId }
                         if (found != null) {
                             currentMedia = found
@@ -2318,27 +2307,48 @@ fun AuraApp(
                         }
                     } else if (item != null) {
                         val meta = item.mediaMetadata
-                        val extraDuration = meta.extras?.getLong("duration_ms", 0L) ?: 0L
-                        val fallbackDuration = if (extraDuration > 0L) extraDuration else (currentMedia?.takeIf { it.id == -1L }?.duration ?: 0L)
                         val extras = meta.extras
+                        val extraDuration = extras?.getLong("duration_ms", 0L) ?: 0L
+                        val fallbackDuration = if (extraDuration > 0L) extraDuration else (currentMedia?.takeIf { it.id < 0L }?.duration ?: 0L)
                         val mediaUriStr = item.localConfiguration?.uri?.toString() ?: ""
+                        val title = meta.title?.toString() ?: "Canción"
+                        val artist = meta.artist?.toString() ?: "Artista"
+                        val rawTrackId = extras?.getString("raw_track_id") ?: ""
+                        val source = extras?.getString("source") ?: ""
+                        val realSourceName = extras?.getString("real_source_name") ?: ""
+                        val streamUrl = extras?.getString("stream_url") ?: mediaUriStr
+                        val existingOnlineId = extras
+                            ?.takeIf { it.containsKey("online_id") }
+                            ?.getLong("online_id")
+                            ?.takeIf { it < 0L }
+                        val resolvedId = existingOnlineId
+                            ?: mediaId?.takeIf { it < 0L }
+                            ?: MediaIdentity.onlineId(
+                                source = source,
+                                realSourceName = realSourceName,
+                                rawTrackId = rawTrackId,
+                                streamUrl = streamUrl,
+                                title = title,
+                                artist = artist,
+                                durationMs = fallbackDuration
+                            )
                         currentMedia = MediaModel(
-                            id = -1L,
-                            title = meta.title?.toString() ?: "Canción",
-                            artist = meta.artist?.toString() ?: "Artista",
+                            id = resolvedId,
+                            title = title,
+                            artist = artist,
                             album = meta.albumTitle?.toString() ?: "Online",
                             duration = fallbackDuration,
                             uri = item.localConfiguration?.uri ?: Uri.EMPTY,
                             path = mediaUriStr,
                             artworkUri = meta.artworkUri,
-                            source = extras?.getString("source") ?: "",
-                            realSourceName = extras?.getString("real_source_name") ?: "",
+                            source = source,
+                            realSourceName = realSourceName,
                             bitrateKbps = extras?.getInt("bitrate_kbps", 0) ?: 0,
                             audioFormat = extras?.getString("audio_format") ?: "",
                             isPreview = extras?.getBoolean("is_preview", false) ?: false,
                             isDownloadable = extras?.getBoolean("is_downloadable", true) ?: true,
-                            rawTrackId = extras?.getString("raw_track_id") ?: "",
-                            streamUrl = extras?.getString("stream_url") ?: mediaUriStr
+                            rawTrackId = rawTrackId,
+                            streamUrl = streamUrl
                         )
                         if (fallbackDuration > 0L) {
                             durationMs = fallbackDuration
@@ -2356,7 +2366,7 @@ fun AuraApp(
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                     AppLog.e(TAG, "Error de reproducción de la pista actual", error)
                     val media = currentMedia
-                    if (media != null && media.id == -1L) {
+                    if (media != null && media.id < 0L) {
                         // Attempt automatic stream self-healing before failing
                         scope.launch(Dispatchers.IO) {
                             val candidateTrack = com.auraplayer.data.model.OnlineTrack(
@@ -2378,15 +2388,28 @@ fun AuraApp(
                             if (!freshUrl.isNullOrBlank() && freshUrl != media.path) {
                                 withContext(Dispatchers.Main) {
                                     currentMedia = media.copy(uri = Uri.parse(freshUrl), path = freshUrl)
+                                    val retryExtras = android.os.Bundle().apply {
+                                        putLong("duration_ms", media.duration)
+                                        putString("source", media.source)
+                                        putString("real_source_name", media.realSourceName)
+                                        putInt("bitrate_kbps", media.bitrateKbps)
+                                        putString("audio_format", media.audioFormat)
+                                        putBoolean("is_preview", media.isPreview)
+                                        putBoolean("is_downloadable", media.isDownloadable)
+                                        putString("raw_track_id", media.rawTrackId)
+                                        putString("stream_url", freshUrl)
+                                        putLong("online_id", media.id)
+                                    }
                                     val retryItem = MediaItem.Builder()
                                         .setUri(freshUrl)
-                                        .setMediaId("online_retry_${System.currentTimeMillis()}")
+                                        .setMediaId(MediaIdentity.mediaItemId(media.id))
                                         .setMediaMetadata(
                                             MediaMetadata.Builder()
                                                 .setTitle(media.title)
                                                 .setArtist(media.artist)
                                                 .setAlbumTitle(media.album)
                                                 .setArtworkUri(media.artworkUri)
+                                                .setExtras(retryExtras)
                                                 .build()
                                         )
                                         .build()
@@ -4151,6 +4174,7 @@ fun AuraApp(
                         val resolvedStreamUrl = if (localUri != null) {
                             effectiveTrack.streamUrl.ifBlank { effectiveTrack.audioUrl }.ifBlank { validUrl }
                         } else validUrl
+                        val stableId = effectiveTrack.stableMediaId(resolvedStreamUrl, trackDurationMs)
                         val bundle = android.os.Bundle().apply {
                             putLong("duration_ms", trackDurationMs)
                             putString("source", effectiveTrack.source)
@@ -4161,10 +4185,11 @@ fun AuraApp(
                             putBoolean("is_downloadable", effectiveTrack.effectiveDownloadable)
                             putString("raw_track_id", effectiveTrack.rawTrackId)
                             putString("stream_url", resolvedStreamUrl)
+                            putLong("online_id", stableId)
                         }
                         val previewItem = MediaItem.Builder()
                             .setUri(validUrl)
-                            .setMediaId("online_${effectiveTrack.id}")
+                            .setMediaId(MediaIdentity.mediaItemId(stableId))
                             .setMediaMetadata(
                                 MediaMetadata.Builder()
                                     .setTitle(effectiveTrack.title)
@@ -4176,7 +4201,7 @@ fun AuraApp(
                             )
                             .build()
                         currentMedia = MediaModel(
-                            id = -1L,
+                            id = stableId,
                             title = effectiveTrack.title,
                             artist = effectiveTrack.artist,
                             album = effectiveTrack.album,
@@ -4226,6 +4251,7 @@ fun AuraApp(
                         val resolvedQueueUrl = if (localUri != null) {
                             effectiveTrack.streamUrl.ifBlank { effectiveTrack.audioUrl }.ifBlank { validUrl }
                         } else validUrl
+                        val stableQueueId = effectiveTrack.stableMediaId(resolvedQueueUrl, trackDurationMs)
                         val bundle = android.os.Bundle().apply {
                             putLong("duration_ms", trackDurationMs)
                             putString("source", effectiveTrack.source)
@@ -4236,10 +4262,11 @@ fun AuraApp(
                             putBoolean("is_downloadable", effectiveTrack.effectiveDownloadable)
                             putString("raw_track_id", effectiveTrack.rawTrackId)
                             putString("stream_url", resolvedQueueUrl)
+                            putLong("online_id", stableQueueId)
                         }
                         val queueItem = MediaItem.Builder()
                             .setUri(validUrl)
-                            .setMediaId("online_${effectiveTrack.id}")
+                            .setMediaId(MediaIdentity.mediaItemId(stableQueueId))
                             .setMediaMetadata(
                                 MediaMetadata.Builder()
                                     .setTitle(effectiveTrack.title)
@@ -4400,19 +4427,50 @@ fun AuraApp(
                 if (ctrl != null && ctrl.mediaItemCount > 0) {
                     (0 until ctrl.mediaItemCount).map { i ->
                         val item = ctrl.getMediaItemAt(i)
-                        val songId = item.mediaId.toLongOrNull()
+                        val songId = MediaIdentity.parseId(item.mediaId)
                         songs.find { it.id == songId } ?: run {
                             val meta = item.mediaMetadata
-                            val extraDuration = meta.extras?.getLong("duration_ms", 0L) ?: 0L
+                            val extras = meta.extras
+                            val extraDuration = extras?.getLong("duration_ms", 0L) ?: 0L
+                            val uriStr = item.localConfiguration?.uri?.toString() ?: ""
+                            val rawTrackId = extras?.getString("raw_track_id") ?: ""
+                            val source = extras?.getString("source") ?: ""
+                            val realSourceName = extras?.getString("real_source_name") ?: ""
+                            val streamUrl = extras?.getString("stream_url") ?: uriStr
+                            val extraOnlineId = extras
+                                ?.takeIf { it.containsKey("online_id") }
+                                ?.getLong("online_id")
+                                ?.takeIf { it < 0L }
+                            val resolvedId = when {
+                                songId != null -> songId
+                                extraOnlineId != null -> extraOnlineId
+                                else -> MediaIdentity.onlineId(
+                                    source = source,
+                                    realSourceName = realSourceName,
+                                    rawTrackId = rawTrackId,
+                                    streamUrl = streamUrl,
+                                    title = meta.title?.toString() ?: "Canción",
+                                    artist = meta.artist?.toString() ?: "Artista",
+                                    durationMs = extraDuration
+                                )
+                            }
                             MediaModel(
-                                id = songId ?: -(i + 2L),
+                                id = resolvedId,
                                 title = meta.title?.toString() ?: "Canción",
                                 artist = meta.artist?.toString() ?: "Artista",
                                 album = meta.albumTitle?.toString() ?: "Online",
                                 duration = extraDuration,
                                 uri = item.localConfiguration?.uri ?: Uri.EMPTY,
-                                path = item.localConfiguration?.uri?.toString() ?: "",
-                                artworkUri = meta.artworkUri
+                                path = uriStr,
+                                artworkUri = meta.artworkUri,
+                                source = source,
+                                realSourceName = realSourceName,
+                                bitrateKbps = extras?.getInt("bitrate_kbps", 0) ?: 0,
+                                audioFormat = extras?.getString("audio_format") ?: "",
+                                isPreview = extras?.getBoolean("is_preview", false) ?: false,
+                                isDownloadable = extras?.getBoolean("is_downloadable", true) ?: true,
+                                rawTrackId = rawTrackId,
+                                streamUrl = streamUrl
                             )
                         }
                     }
@@ -4450,9 +4508,9 @@ fun AuraApp(
                 lastSkipEvent = lastSkipEvent,
                 isShakeEnabled = isShakeEnabled,
                 showQueueInitially = openQueueOnNextPlayer,
-                lyrics = lyrics,
-                isLoadingLyrics = isLoadingLyrics,
-                onReloadLyrics = { lyricsReloadCount++ },
+                lyrics = lyricsUiState.songLyrics,
+                isLoadingLyrics = lyricsUiState.isLoading,
+                lyricsViewModel = lyricsViewModel,
                 queueSongs = controllerQueue,
                 librarySongs = songs,
                 onPlayHistorySong = { song ->
@@ -4802,6 +4860,7 @@ fun AuraApp(
                     val restoredStreamUrl = if (localUri != null) {
                         effectiveTrack.streamUrl.ifBlank { effectiveTrack.audioUrl }.ifBlank { record?.streamUrl.orEmpty() }.ifBlank { validUrl }
                     } else validUrl
+                    val stableRestoredId = effectiveTrack.stableMediaId(restoredStreamUrl, trackDurationMs)
                     val bundle = android.os.Bundle().apply {
                         putLong("duration_ms", trackDurationMs)
                         putString("source", effectiveTrack.source)
@@ -4812,10 +4871,11 @@ fun AuraApp(
                         putBoolean("is_downloadable", effectiveTrack.effectiveDownloadable)
                         putString("raw_track_id", effectiveTrack.rawTrackId)
                         putString("stream_url", restoredStreamUrl)
+                        putLong("online_id", stableRestoredId)
                     }
                     val item = MediaItem.Builder()
                         .setUri(validUrl)
-                        .setMediaId("online_${effectiveTrack.id}")
+                        .setMediaId(MediaIdentity.mediaItemId(stableRestoredId))
                         .setMediaMetadata(
                             MediaMetadata.Builder()
                                 .setTitle(effectiveTrack.title)
@@ -4827,7 +4887,7 @@ fun AuraApp(
                         )
                         .build()
                     currentMedia = MediaModel(
-                        id = -1L,
+                        id = stableRestoredId,
                         title = effectiveTrack.title,
                         artist = effectiveTrack.artist,
                         album = effectiveTrack.album,

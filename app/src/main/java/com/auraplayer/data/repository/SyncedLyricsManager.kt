@@ -339,6 +339,14 @@ class SyncedLyricsManager(
         resolved
     }
 
+    /** Guarda una letra elegida manualmente para que la pista la recuerde. */
+    fun cacheManualDocument(song: MediaModel, doc: LyricsDocument) {
+        if (doc.isEmpty) return
+        val rawSynced = doc.rawSynced
+        val rawPlain = doc.plainLines.takeIf { it.isNotEmpty() }?.joinToString("\n")
+        persistDocument(song, doc.copy(source = LyricsSource.MANUAL), rawSynced, rawPlain)
+    }
+
     /** Búsqueda manual por texto (artista/título) sin tocar la caché automática. */
     suspend fun searchLyricsDocument(artist: String, title: String): LyricsDocument =
         withContext(Dispatchers.IO) {
@@ -678,9 +686,9 @@ class SyncedLyricsManager(
 
     private fun sourcePriority(source: LyricsSource): Int = when (source) {
         LyricsSource.OFFLINE_SIDECAR -> 0
-        LyricsSource.LRCLIB_GET -> 1
-        LyricsSource.LRCLIB_SEARCH -> 2
-        LyricsSource.MANUAL -> 3
+        LyricsSource.MANUAL -> 1
+        LyricsSource.LRCLIB_GET -> 2
+        LyricsSource.LRCLIB_SEARCH -> 3
         LyricsSource.CACHE -> 4
     }
 
