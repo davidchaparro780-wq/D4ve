@@ -73,7 +73,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * 🕰️ Fonógrafo Steampunk Victoriano (Aura 1890)
+ *  Fonógrafo Steampunk Victoriano (Aura 1890)
  * Reproductor de música acústico-mecánico del siglo XIX con:
  * - Campana/Trompeta de latón pulido con vibración física reactiva al subwoofer.
  * - Disco de pizarra de 78 RPM con surcos concéntricos finos tallados y aguja de rubí.
@@ -169,7 +169,7 @@ fun SteampunkPhonographDialog(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "⚙️ AURA GRAMOPHONE No. 1890",
+                            text = "AURA GRAMOPHONE No. 1890",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Serif,

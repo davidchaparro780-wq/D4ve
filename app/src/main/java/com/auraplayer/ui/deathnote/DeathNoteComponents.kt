@@ -145,7 +145,7 @@ fun DeathNoteDeathTimer(
             if (timerState.sealed) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "✕",
+                        text = "SELLADO",
                         fontFamily = DeathNoteHudFamily,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,

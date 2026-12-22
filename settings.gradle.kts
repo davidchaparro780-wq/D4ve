@@ -22,3 +22,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "AuraPlayer"
 include(":app")
+include(":benchmark")

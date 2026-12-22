@@ -197,7 +197,7 @@ fun AudioCutterDialog(
                 withContext(Dispatchers.Main) {
                     try {
                         RingtoneManager.setActualDefaultRingtoneUri(context, type, targetUri)
-                        Toast.makeText(context, "¡'$label' actualizado con éxito! 🎉", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "¡'$label' actualizado con éxito!", Toast.LENGTH_SHORT).show()
                         onDismiss()
                     } catch (e: Exception) {
                         Toast.makeText(context, "Error al fijar tono: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
@@ -229,7 +229,7 @@ fun AudioCutterDialog(
 
                 withContext(Dispatchers.Main) {
                     isTrimming = false
-                    Toast.makeText(context, "Clip guardado en Música/DaVE_Cuts ✨", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, "Clip guardado en Música/DaVE_Cuts", Toast.LENGTH_LONG).show()
                     onDismiss()
                 }
             } catch (e: Exception) {
@@ -383,7 +383,7 @@ fun AudioCutterDialog(
                                 startSec = (endSec - 30f).coerceAtLeast(0f)
                             }
                         },
-                        label = { Text("🟢 Estado WA (30s)", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Estado WA (30s)", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFF25D366),
                             selectedLabelColor = Color.Black
@@ -502,7 +502,7 @@ fun AudioCutterDialog(
                                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                         type = "audio/*"
                                         putExtra(Intent.EXTRA_STREAM, contentUri)
-                                        putExtra(Intent.EXTRA_TEXT, "🎵 ${song.title} - ${song.artist}")
+                                        putExtra(Intent.EXTRA_TEXT, "${song.title} - ${song.artist}")
                                         setPackage("com.whatsapp")
                                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     }
@@ -510,7 +510,7 @@ fun AudioCutterDialog(
                                         isTrimming = false
                                         try {
                                             context.startActivity(shareIntent)
-                                            Toast.makeText(context, "🟢 Clip de 30s listo para tu Estado de WhatsApp", Toast.LENGTH_LONG).show()
+                                            Toast.makeText(context, "Clip de 30s listo para tu Estado de WhatsApp", Toast.LENGTH_LONG).show()
                                         } catch (_: Exception) {
                                             shareIntent.setPackage(null)
                                             context.startActivity(Intent.createChooser(shareIntent, "Compartir Clip a WhatsApp"))
@@ -530,7 +530,7 @@ fun AudioCutterDialog(
                         shape = RoundedCornerShape(12.dp),
                         enabled = !isTrimming
                     ) {
-                        Text("🟢 Compartir Estado en WhatsApp (30s)", color = Color.Black, fontWeight = FontWeight.Bold)
+                        Text("Compartir Estado en WhatsApp (30s)", color = Color.Black, fontWeight = FontWeight.Bold)
                     }
                 }
             }

@@ -113,7 +113,7 @@ fun PartyLinkDialog(
                     ) {
                         Column {
                             Text(
-                                text = "👑 TRANSMITIENDO COMO ANFITRIÓN",
+                                text = "TRANSMITIENDO COMO ANFITRIÓN",
                                 color = Color(0xFF10B981),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp
@@ -135,7 +135,7 @@ fun PartyLinkDialog(
                             .padding(14.dp)
                     ) {
                         Text(
-                            text = "🎧 CONECTADO A LA SALA: Sincronizando playback...",
+                            text = "CONECTADO A LA SALA: Sincronizando playback...",
                             color = Color(0xFF38BDF8),
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp

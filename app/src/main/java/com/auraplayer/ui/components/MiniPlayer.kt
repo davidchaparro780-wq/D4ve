@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -79,11 +80,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -92,6 +97,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
+import com.auraplayer.R
 import com.auraplayer.audio.AuraHaptic
 import com.auraplayer.data.model.MediaModel
 import com.auraplayer.ui.motion.rememberInfiniteTransition
@@ -156,6 +162,16 @@ fun MiniPlayer(
             }
             var artworkFailed by remember(currentMedia.id, currentMedia.artworkUri) { mutableStateOf(false) }
             val hasUsableArtwork = DiscoverHudLogic.miniArtworkHasUsableUri(currentMedia.artworkUri?.toString()) && !artworkFailed
+            val previousDescription = stringResource(R.string.action_previous)
+            val nextDescription = stringResource(R.string.action_next)
+            val queueDescription = stringResource(R.string.a11y_mini_queue)
+            val playDescription = stringResource(
+                if (isPlaying) R.string.a11y_mini_pause else R.string.a11y_mini_play
+            )
+            val playStateDescription = stringResource(
+                if (isPlaying) R.string.a11y_mini_state_playing else R.string.a11y_mini_state_paused
+            )
+            val progressDescription = stringResource(R.string.a11y_mini_progress)
 
             val scanProgressState = if (motionActive) {
                 val hudTransition = rememberInfiniteTransition(label = "mini_hud")
@@ -502,26 +518,39 @@ fun MiniPlayer(
                                 }
                             }
 
-                            // Anterior
+                            // Anterior (objetivo táctil 48 dp)
                             Box(
                                 modifier = Modifier
-                                    .size(34.dp)
-                                    .clickable { onPreviousClick() },
+                                    .size(48.dp)
+                                    .clickable { onPreviousClick() }
+                                    .semantics {
+                                        contentDescription = previousDescription
+                                        role = Role.Button
+                                    },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.SkipPrevious,
-                                    contentDescription = androidx.compose.ui.res.stringResource(com.auraplayer.R.string.action_previous),
-                                    tint = FuturisticHudColors.TextMuted,
-                                    modifier = Modifier.size(20.dp)
+                                    contentDescription = null,
+                                    tint = FuturisticHudColors.TextPrimary,
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
 
-                            // Play/Pausa con anillo de progreso holográfico
+                            // Play/Pausa con anillo de progreso holográfico y objetivo táctil 48 dp
                             Box(
                                 modifier = Modifier
-                                    .size(46.dp)
-                                    .notebookButtonScale(playInteraction),
+                                    .size(48.dp)
+                                    .notebookButtonScale(playInteraction)
+                                    .clickable(
+                                        interactionSource = playInteraction,
+                                        indication = null
+                                    ) { onPlayPauseClick() }
+                                    .semantics {
+                                        contentDescription = playDescription
+                                        stateDescription = playStateDescription
+                                        role = Role.Button
+                                    },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Canvas(modifier = Modifier.fillMaxSize()) {
@@ -550,15 +579,11 @@ fun MiniPlayer(
                                 }
                                 Box(
                                     modifier = Modifier
-                                        .size(34.dp)
+                                        .size(36.dp)
                                         .shadow(4.dp, CircleShape, spotColor = accent.copy(alpha = 0.55f))
                                         .clip(CircleShape)
                                         .background(playBg)
-                                        .border(1.5.dp, accent, CircleShape)
-                                        .clickable(
-                                            interactionSource = playInteraction,
-                                            indication = null
-                                        ) { onPlayPauseClick() },
+                                        .border(1.5.dp, accent, CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     AnimatedContent(
@@ -571,44 +596,51 @@ fun MiniPlayer(
                                     ) { playing ->
                                         Icon(
                                             imageVector = if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                            contentDescription = if (playing) "Pausar" else "Reproducir",
+                                            contentDescription = null,
                                             tint = playTint,
                                             modifier = Modifier
-                                                .size(20.dp)
+                                                .size(21.dp)
                                                 .graphicsLayer { rotationZ = miniIconRot.value }
                                         )
                                     }
                                 }
                             }
 
-                            // Siguiente
+                            // Siguiente (objetivo táctil 48 dp)
                             Box(
                                 modifier = Modifier
-                                    .size(34.dp)
-                                    .clickable { onNextClick() },
+                                    .size(48.dp)
+                                    .clickable { onNextClick() }
+                                    .semantics {
+                                        contentDescription = nextDescription
+                                        role = Role.Button
+                                    },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.SkipNext,
-                                    contentDescription = androidx.compose.ui.res.stringResource(com.auraplayer.R.string.action_next),
+                                    contentDescription = null,
                                     tint = FuturisticHudColors.TextPrimary,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
 
-                            // Cola de reproducción
+                            // Cola de reproducción (objetivo táctil 48 dp)
                             Box(
                                 modifier = Modifier
-                                    .size(32.dp)
-                                    .semantics { contentDescription = "Ver cola de reproducción" }
-                                    .clickable { onQueueClick() },
+                                    .size(48.dp)
+                                    .clickable { onQueueClick() }
+                                    .semantics {
+                                        contentDescription = queueDescription
+                                        role = Role.Button
+                                    },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                                    contentDescription = "Ver cola de reproducción",
-                                    tint = accent.copy(alpha = 0.85f),
-                                    modifier = Modifier.size(18.dp)
+                                    contentDescription = null,
+                                    tint = accent.copy(alpha = 0.95f),
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
@@ -619,7 +651,7 @@ fun MiniPlayer(
                                 .fillMaxWidth()
                                 .height(3.dp)
                                 .semantics {
-                                    contentDescription = "Progreso de reproducción"
+                                    contentDescription = progressDescription
                                     progressBarRangeInfo = ProgressBarRangeInfo(progressAnim.value.coerceIn(0f, 1f), 0f..1f)
                                 }
                         ) {
@@ -769,6 +801,7 @@ private fun MiniQuickActionTile(
 ) {
     Column(
         modifier = modifier
+            .heightIn(min = 48.dp)
             .clip(FuturisticCutShape)
             .background(
                 Brush.verticalGradient(
@@ -777,6 +810,7 @@ private fun MiniQuickActionTile(
             )
             .border(1.dp, accent.copy(alpha = 0.45f), FuturisticCutShape)
             .clickable(onClick = onClick)
+            .semantics { role = Role.Button }
             .padding(vertical = 12.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)

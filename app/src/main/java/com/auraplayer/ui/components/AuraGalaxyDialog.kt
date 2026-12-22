@@ -63,7 +63,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * 🌌 Aura DNA: La Galaxia Musical (Sonic Constellation Graph).
+ *  Aura DNA: La Galaxia Musical (Sonic Constellation Graph).
  * Proyecta la biblioteca de canciones como un mapa de estrellas interactivo en el cosmos,
  * donde cada canción es un nodo estelar conectado por líneas de constelación por álbum/género.
  */

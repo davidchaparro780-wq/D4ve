@@ -50,7 +50,7 @@ class KaraokeVocalManager private constructor() {
             eq.setVirtualizerStrength(900.toShort())
 
             context?.let {
-                Toast.makeText(it, "🎤 Modo Karaoke ACTIVO: Voz atenuada", Toast.LENGTH_SHORT).show()
+                Toast.makeText(it, "Modo Karaoke ACTIVO: Voz atenuada", Toast.LENGTH_SHORT).show()
             }
         } else {
             // Restore previous user bands
@@ -61,7 +61,7 @@ class KaraokeVocalManager private constructor() {
             eq.setVirtualizerStrength(previousVirtualizer)
 
             context?.let {
-                Toast.makeText(it, "🎤 Modo Karaoke DESACTIVADO", Toast.LENGTH_SHORT).show()
+                Toast.makeText(it, "Modo Karaoke DESACTIVADO", Toast.LENGTH_SHORT).show()
             }
         }
 

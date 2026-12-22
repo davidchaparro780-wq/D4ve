@@ -18,9 +18,9 @@ import kotlin.random.Random
 
 enum class CanvasLoopTheme(val label: String) {
     OFF("Apagado"),
-    RAIN("🌧️ Lluvia Lo-Fi"),
-    SYNTHWAVE("🌆 Olas Synthwave"),
-    STARFIELD("✨ Partículas Estelares")
+    RAIN("Lluvia Lo-Fi"),
+    SYNTHWAVE("Olas Synthwave"),
+    STARFIELD("Partículas Estelares")
 }
 
 /**

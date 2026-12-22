@@ -36,26 +36,26 @@ class TubeAmpManager(context: Context) {
         return when {
             combined.contains("reggaeton") || combined.contains("trap") || combined.contains("bad bunny") || combined.contains("feid") -> {
                 EqualizerManager.instance.applyGenrePreset("Urbano / Bajo Potente")
-                "🔥 Urbano & 808"
+                "Urbano & 808"
             }
             combined.contains("rock") || combined.contains("metal") || combined.contains("guitar") -> {
                 EqualizerManager.instance.applyGenrePreset("Rock Dinámico")
-                "🎸 Rock & Guitarras"
+                "Rock & Guitarras"
             }
             combined.contains("electronic") || combined.contains("edm") || combined.contains("techno") || combined.contains("house") -> {
                 EqualizerManager.instance.applyGenrePreset("Electro Punch")
-                "⚡ Electro Punch"
+                "Electro Punch"
             }
             combined.contains("acoustic") || combined.contains("piano") || combined.contains("classical") || combined.contains("jazz") -> {
                 EqualizerManager.instance.applyGenrePreset("Acústico Cristalino")
-                "🎻 Acústico Puro"
+                "Acústico Puro"
             }
             combined.contains("pop") || combined.contains("dance") -> {
                 EqualizerManager.instance.applyGenrePreset("Pop Radiante")
-                "✨ Pop Radiante"
+                "Pop Radiante"
             }
             else -> {
-                "🎵 DaVE Balanceado"
+                "DaVE Balanceado"
             }
         }
     }

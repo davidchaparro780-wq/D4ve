@@ -12,6 +12,43 @@ object DeathNoteHubLogic {
     const val CATEGORY_PARTY = "FIESTA & JUEGOS"
     const val CATEGORY_UTILITIES = "UTILIDADES"
     const val MAX_RECENTS = 5
+    const val MAX_PINNED = 8
+
+    /** Orden por defecto de accesos rápidos; también sirve para migrar el antiguo StringSet. */
+    val DEFAULT_PINNED_IDS: List<String> = listOf(
+        "diagnostic",
+        "headphones",
+        "folder_shield",
+        "flip_to_pause"
+    )
+
+    /** Sinónimos en español/inglés para que la búsqueda entienda la intención del usuario. */
+    private val SEARCH_SYNONYMS: Map<String, List<String>> = mapOf(
+        "descargar" to listOf("descarga", "descargas", "download", "bajar"),
+        "descarga" to listOf("descargar", "download"),
+        "download" to listOf("descargar", "descarga"),
+        "guardar" to listOf("descargar", "download", "guarda"),
+        "musica" to listOf("audio", "cancion", "canciones", "track"),
+        "cancion" to listOf("musica", "audio", "track"),
+        "audio" to listOf("musica", "sonido"),
+        "fiesta" to listOf("juego", "juegos", "party"),
+        "juego" to listOf("fiesta", "party"),
+        "linterna" to listOf("flash", "luz"),
+        "flash" to listOf("linterna", "luz"),
+        "luz" to listOf("linterna", "flash"),
+        "radio" to listOf("emisora", "dj", "locutor"),
+        "ecualizador" to listOf("eq", "sonido", "audio"),
+        "sueno" to listOf("dormir", "sleep", "inactividad"),
+        "dormir" to listOf("sueno", "sleep"),
+        "temporizador" to listOf("timer", "alarma"),
+        "alarma" to listOf("timer", "despertar"),
+        "diagnostico" to listOf("limpieza", "duplicados"),
+        "temas" to listOf("colores", "paleta", "atmosfera"),
+        "caratulas" to listOf("covers", "album"),
+        "ajustes" to listOf("configuracion", "settings"),
+        "bateria" to listOf("oled", "ahorro"),
+        "privacidad" to listOf("carpeta", "segura", "shield")
+    )
 
     /** Índice 0 = todas; el resto coincide con las categorías mostradas en chips. */
     val categoryKeys: List<String> = listOf(
@@ -40,8 +77,33 @@ object DeathNoteHubLogic {
         }
         val normalizedQuery = LibrarySearchLogic.normalize(trimmed)
         if (normalizedQuery.isEmpty()) return false
-        return LibrarySearchLogic.normalize(title).contains(normalizedQuery) ||
-            LibrarySearchLogic.normalize(subtitle).contains(normalizedQuery)
+        val haystack = LibrarySearchLogic.normalize("$title $subtitle")
+        if (haystack.contains(normalizedQuery)) return true
+        val terms = searchTerms(query)
+        if (terms.isEmpty()) return false
+        return terms.all { term ->
+            termVariants(term).any { variant -> variant.isNotEmpty() && haystack.contains(variant) }
+        }
+    }
+
+    /** Términos normalizados de una búsqueda; permite "descargar tiktok" en cualquier orden. */
+    fun searchTerms(query: String): List<String> =
+        LibrarySearchLogic.normalize(query)
+            .split(' ')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+
+    private fun termVariants(term: String): List<String> {
+        val variants = mutableListOf(term)
+        SEARCH_SYNONYMS[term]?.let { aliases ->
+            aliases.forEach { alias ->
+                LibrarySearchLogic.normalize(alias).split(' ').forEach { part ->
+                    if (part.isNotBlank()) variants += part
+                }
+            }
+        }
+        return variants.distinct()
     }
 
     fun <T> filterTools(
@@ -96,6 +158,65 @@ object DeathNoteHubLogic {
         if (items.isEmpty() || ids.isEmpty()) return emptyList()
         val byId = items.associateBy(idOf)
         return ids.mapNotNull { byId[it] }
+    }
+
+    /** Cuántas herramientas hay en cada categoría; índice 0 = total. */
+    fun <T> categoryCounts(items: List<T>, categoryOf: (T) -> String): List<Int> {
+        val counts = IntArray(categoryKeys.size)
+        counts[0] = items.size
+        items.forEach { item ->
+            val idx = categoryKeys.indexOf(categoryOf(item))
+            if (idx > 0) counts[idx] += 1
+        }
+        return counts.toList()
+    }
+
+    fun sanitizeOrder(ids: List<String>, max: Int = MAX_PINNED): List<String> =
+        ids.map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .take(max.coerceAtLeast(0))
+
+    fun parsePinned(raw: String?): List<String> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return sanitizeOrder(raw.split('|'))
+    }
+
+    fun serializePinned(ids: List<String>): String = sanitizeOrder(ids).joinToString("|")
+
+    /** Convierte el antiguo StringSet sin orden en una lista estable. */
+    fun legacyPinnedToOrder(legacy: Set<String>?): List<String> {
+        if (legacy == null) return DEFAULT_PINNED_IDS
+        val rank = DEFAULT_PINNED_IDS.withIndex().associate { it.value to it.index }
+        return sanitizeOrder(
+            legacy.map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .sortedWith(compareBy<String> { rank[it] ?: Int.MAX_VALUE }.thenBy { it })
+        )
+    }
+
+    fun togglePinned(
+        current: List<String>,
+        id: String,
+        max: Int = MAX_PINNED
+    ): List<String> {
+        val cleanId = id.trim()
+        val cleaned = sanitizeOrder(current, max)
+        if (cleanId.isEmpty() || max <= 0) return cleaned
+        if (cleaned.contains(cleanId)) return cleaned - cleanId
+        return (cleaned + cleanId).takeLast(max)
+    }
+
+    /** Mueve un fijo un lugar a la derecha; el último vuelve al inicio. */
+    fun rotatePinned(current: List<String>, id: String): List<String> {
+        val cleaned = sanitizeOrder(current)
+        val index = cleaned.indexOf(id)
+        if (index < 0 || cleaned.size <= 1) return cleaned
+        val next = cleaned.toMutableList()
+        next.removeAt(index)
+        val target = if (index == cleaned.lastIndex) 0 else index + 1
+        next.add(target.coerceIn(0, next.size), id)
+        return next
     }
 
     fun dailyCardLabel(illuminationPercent: Int): String =

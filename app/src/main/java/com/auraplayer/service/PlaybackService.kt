@@ -614,10 +614,10 @@ class PlaybackService : MediaLibraryService() {
             ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
                 if (parentId == "root") {
                     val items = listOf(
-                        buildBrowsableFolder("recent", "🕒 Recientes"),
-                        buildBrowsableFolder("favorites", "❤️ Favoritos"),
-                        buildBrowsableFolder("playlists", "📂 Playlists"),
-                        buildBrowsableFolder("songs", "🎵 Todas las Canciones")
+                        buildBrowsableFolder("recent", "Recientes"),
+                        buildBrowsableFolder("favorites", "Favoritos"),
+                        buildBrowsableFolder("playlists", "Playlists"),
+                        buildBrowsableFolder("songs", "Todas las Canciones")
                     )
                     return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(items), params))
                 }
@@ -720,7 +720,7 @@ class PlaybackService : MediaLibraryService() {
                                 android.os.Handler(android.os.Looper.getMainLooper()).post {
                                     android.widget.Toast.makeText(
                                         this@PlaybackService,
-                                        if (isFav) "❤️ Añadida a Favoritos" else "Eliminada de Favoritos",
+                                        if (isFav) "Añadida a Favoritos" else "Eliminada de Favoritos",
                                         android.widget.Toast.LENGTH_SHORT
                                     ).show()
                                 }
@@ -733,7 +733,7 @@ class PlaybackService : MediaLibraryService() {
                         android.os.Handler(android.os.Looper.getMainLooper()).post {
                             android.widget.Toast.makeText(
                                 this@PlaybackService,
-                                if (newMode) "🔀 Modo Aleatorio Activado" else "Modo Aleatorio Desactivado",
+                                if (newMode) "Modo Aleatorio Activado" else "Modo Aleatorio Desactivado",
                                 android.widget.Toast.LENGTH_SHORT
                             ).show()
                         }

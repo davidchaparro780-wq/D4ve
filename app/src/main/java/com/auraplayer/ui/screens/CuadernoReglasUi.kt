@@ -485,7 +485,7 @@ fun CuadernoReglaDetailDialog(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = "✕",
+                                text = "∅",
                                 fontFamily = DeathNoteHudFamily,
                                 fontSize = 26.sp,
                                 fontWeight = FontWeight.Bold,

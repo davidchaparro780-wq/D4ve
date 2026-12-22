@@ -154,7 +154,7 @@ object StoryShareHelper {
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
             }
-            canvas.drawText("🎵 DaVE Player • Hi-Fi", width / 2f, height * 0.88f + 56f, badgeTextPaint)
+            canvas.drawText("DaVE Player • Hi-Fi", width / 2f, height * 0.88f + 56f, badgeTextPaint)
 
             // Save Bitmap to cache directory (subcarpeta acotada por FileProvider)
             val storyDir = File(context.cacheDir, "story_cards").apply { if (!exists()) mkdirs() }
@@ -173,7 +173,7 @@ object StoryShareHelper {
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "image/png"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_TEXT, "Escuchando \"${song.title}\" en DaVE Player 🎶")
+                putExtra(Intent.EXTRA_TEXT, "Escuchando \"${song.title}\" en DaVE Player")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             context.startActivity(Intent.createChooser(shareIntent, "Compartir en Estado o Historia"))

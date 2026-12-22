@@ -71,7 +71,7 @@ fun UpdateAvailableDialog(
     AlertDialog(
         onDismissRequest = { if (!isDownloading && !isInstalling) onDismiss() },
         title = {
-            Text("🚀 Nueva versión disponible", fontWeight = FontWeight.Bold)
+            Text("Nueva versión disponible", fontWeight = FontWeight.Bold)
         },
         text = {
             Column {

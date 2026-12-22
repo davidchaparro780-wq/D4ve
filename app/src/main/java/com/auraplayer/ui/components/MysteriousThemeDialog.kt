@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
@@ -46,13 +44,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.auraplayer.R
 import com.auraplayer.audio.AuraHaptic
+import com.auraplayer.ui.deathnote.ChamferShape
+import com.auraplayer.ui.deathnote.DeathNoteBodyFamily
+import com.auraplayer.ui.deathnote.DeathNoteColors
+import com.auraplayer.ui.deathnote.DeathNoteHudFamily
 
 data class ThemeOption(
     val key: String,
@@ -75,10 +78,10 @@ fun MysteriousThemeDialog(
     var selectedAccent by remember(currentAccent) { mutableStateOf(currentAccent) }
 
     val allThemes = listOf(
-        // --- 🔮 TEMAS MISTERIOSOS & ENIGMÁTICOS ---
+        // --- TEMAS MISTERIOSOS & ENIGMÁTICOS ---
         ThemeOption(
             key = "MYSTIC_OBSIDIAN",
-            title = "Misterio Arcano 🔮",
+            title = "Misterio Arcano",
             subtitle = "Amatista eléctrica, cyan fantasmal y vacío de obsidiana",
             isMysterious = true,
             primaryColor = Color(0xFFB388FF),
@@ -87,7 +90,7 @@ fun MysteriousThemeDialog(
         ),
         ThemeOption(
             key = "MIDNIGHT_ECLIPSE",
-            title = "Eclipse Enigmático 🌑",
+            title = "Eclipse Enigmático",
             subtitle = "Luna de sangre carmesí, índigo cósmico y hielo estelar",
             isMysterious = true,
             primaryColor = Color(0xFFFF2A55),
@@ -96,7 +99,7 @@ fun MysteriousThemeDialog(
         ),
         ThemeOption(
             key = "PHANTOM_SPECTER",
-            title = "Espectro Abisal 👁️",
+            title = "Espectro Abisal",
             subtitle = "Verde bioluminiscente, jade oscuro y neblina fosforescente",
             isMysterious = true,
             primaryColor = Color(0xFF00FF9D),
@@ -105,7 +108,7 @@ fun MysteriousThemeDialog(
         ),
         ThemeOption(
             key = "NEBULA_ENIGMA",
-            title = "Nebulosa Misteriosa 🌌",
+            title = "Nebulosa Misteriosa",
             subtitle = "Magenta ultravioleta, polvo cósmico y resplandor estelar",
             isMysterious = true,
             primaryColor = Color(0xFFE040FB),
@@ -114,7 +117,7 @@ fun MysteriousThemeDialog(
         ),
         ThemeOption(
             key = "ABYSSAL_GOLD",
-            title = "Oro Abisal 🕯️",
+            title = "Oro Abisal",
             subtitle = "Oro ritual antiguo, amatista sombría y obsidiana catedral",
             isMysterious = true,
             primaryColor = Color(0xFFFFD166),
@@ -123,7 +126,7 @@ fun MysteriousThemeDialog(
         ),
         ThemeOption(
             key = "BLOOD_VELVET",
-            title = "Terciopelo Carmesí 🩸",
+            title = "Terciopelo Carmesí",
             subtitle = "Carmesí nocturno, púrpura gótico y sombra profunda",
             isMysterious = true,
             primaryColor = Color(0xFFFF1E42),
@@ -132,7 +135,7 @@ fun MysteriousThemeDialog(
         ),
         ThemeOption(
             key = "ASTRAL_TEAL",
-            title = "Velo Astral 🕸️",
+            title = "Velo Astral",
             subtitle = "Turquesa espectral, índigo abisal y bruma nocturna",
             isMysterious = true,
             primaryColor = Color(0xFF14F1D9),
@@ -141,7 +144,7 @@ fun MysteriousThemeDialog(
         ),
         ThemeOption(
             key = "VOID_ECLIPSE",
-            title = "Sombra del Vacío 🕳️",
+            title = "Sombra del Vacío",
             subtitle = "Negro abisal AMOLED, índigo espectral y plata lunar",
             isMysterious = true,
             primaryColor = Color(0xFF6366F1),
@@ -150,7 +153,7 @@ fun MysteriousThemeDialog(
         ),
         ThemeOption(
             key = "EMERALD_ALCHEMY",
-            title = "Alquimia Esmeralda 🧪",
+            title = "Alquimia Esmeralda",
             subtitle = "Verde alquímico profundo, oro antiguo y obsidiana nocturna",
             isMysterious = true,
             primaryColor = Color(0xFF10B981),
@@ -159,7 +162,7 @@ fun MysteriousThemeDialog(
         ),
         ThemeOption(
             key = "CRIMSON_ORACLE",
-            title = "Oráculo Carmesí 👁️‍🗨️",
+            title = "Oráculo Carmesí",
             subtitle = "Carmesí ritual, amatista oscura y sombra catedral",
             isMysterious = true,
             primaryColor = Color(0xFFE11D48),
@@ -167,10 +170,10 @@ fun MysteriousThemeDialog(
             tertiaryColor = Color(0xFFFDA4AF)
         ),
 
-        // --- ⚡ NEÓN & CLÁSICOS ---
+        // --- NEÓN & CLÁSICOS ---
         ThemeOption(
             key = "AMOLED",
-            title = "AMOLED Puro 🖤",
+            title = "AMOLED Puro",
             subtitle = "Negro absoluto para pantallas OLED y acentos neón puros",
             isMysterious = false,
             primaryColor = Color(0xFF38BDF8),
@@ -179,7 +182,7 @@ fun MysteriousThemeDialog(
         ),
         ThemeOption(
             key = "CYBERPUNK",
-            title = "Cyberpunk Neón ⚡",
+            title = "Cyberpunk Neón",
             subtitle = "Cyan eléctrico, magenta cálido y atmósfera futurista",
             isMysterious = false,
             primaryColor = Color(0xFF00F0FF),
@@ -188,7 +191,7 @@ fun MysteriousThemeDialog(
         ),
         ThemeOption(
             key = "SUNSET_GOLD",
-            title = "Sunset Gold 👑",
+            title = "Sunset Gold",
             subtitle = "Oro imperial, ámbar cálido y atmósfera de lujo",
             isMysterious = false,
             primaryColor = Color(0xFFFFD700),
@@ -197,7 +200,7 @@ fun MysteriousThemeDialog(
         ),
         ThemeOption(
             key = "PURPLE",
-            title = "Velvet Purple 💜",
+            title = "Velvet Purple",
             subtitle = "Púrpura terciopelo elegante y balanceado",
             isMysterious = false,
             primaryColor = Color(0xFFA855F7),
@@ -206,7 +209,7 @@ fun MysteriousThemeDialog(
         ),
         ThemeOption(
             key = "CYAN",
-            title = "Matrix Cyan 💎",
+            title = "Matrix Cyan",
             subtitle = "Cyan glacial y azul oceánico profundo",
             isMysterious = false,
             primaryColor = Color(0xFF06B6D4),
@@ -215,7 +218,7 @@ fun MysteriousThemeDialog(
         ),
         ThemeOption(
             key = "MAGENTA",
-            title = "Magenta Rouge 🌸",
+            title = "Magenta Rouge",
             subtitle = "Vibrante flor de neón y rosa profundo",
             isMysterious = false,
             primaryColor = Color(0xFFF43F5E),
@@ -224,7 +227,7 @@ fun MysteriousThemeDialog(
         ),
         ThemeOption(
             key = "GREEN",
-            title = "Emerald Jade 🌲",
+            title = "Emerald Jade",
             subtitle = "Verde esmeralda y menta energizante",
             isMysterious = false,
             primaryColor = Color(0xFF10B981),
@@ -235,8 +238,8 @@ fun MysteriousThemeDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(26.dp),
+        containerColor = DeathNoteColors.Void,
+        shape = ChamferShape(14.dp),
         title = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -247,21 +250,15 @@ fun MysteriousThemeDialog(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.radialGradient(
-                                    listOf(
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-                                        Color.Transparent
-                                    )
-                                )
-                            ),
+                            .clip(ChamferShape(7.dp))
+                            .background(DeathNoteColors.Panel)
+                            .border(1.dp, DeathNoteColors.ColdTeal.copy(alpha = 0.55f), ChamferShape(7.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.AutoAwesome,
+                            imageVector = Icons.Default.Palette,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = DeathNoteColors.Highlight,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -269,15 +266,16 @@ fun MysteriousThemeDialog(
                     Column {
                         Text(
                             text = "Atmósfera & Colores",
-                            style = MaterialTheme.typography.titleMedium,
+                            fontFamily = DeathNoteHudFamily,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = DeathNoteColors.HoloWhite,
+                            fontSize = 17.sp
                         )
                         Text(
                             text = "Paletas Misteriosas y Neón",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontSize = 11.sp
+                            fontFamily = DeathNoteBodyFamily,
+                            color = DeathNoteColors.Highlight,
+                            fontSize = 11.5.sp
                         )
                     }
                 }
@@ -285,7 +283,7 @@ fun MysteriousThemeDialog(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Cerrar",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = DeathNoteColors.Bone
                     )
                 }
             }
@@ -300,10 +298,10 @@ fun MysteriousThemeDialog(
             ) {
                 item {
                     Text(
-                        text = "🔮 PALETAS MISTERIOSAS & ENIGMÁTICAS",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFFB388FF),
+                        text = "PALETAS MISTERIOSAS & ENIGMÁTICAS",
+                        fontFamily = DeathNoteHudFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = DeathNoteColors.Highlight,
                         letterSpacing = 1.sp,
                         modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
                     )
@@ -318,7 +316,7 @@ fun MysteriousThemeDialog(
                             selectedAccent = theme.key
                             AuraHaptic.heavy(view)
                             onAccentChange(theme.key)
-                            android.widget.Toast.makeText(context, "🔮 Tema activado: ${theme.title}", android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(context, "Tema activado: ${theme.title}", android.widget.Toast.LENGTH_SHORT).show()
                         }
                     )
                 }
@@ -326,10 +324,10 @@ fun MysteriousThemeDialog(
                 item {
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "⚡ NEÓN & CLÁSICOS",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF38BDF8),
+                        text = "NEÓN & CLÁSICOS",
+                        fontFamily = DeathNoteHudFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = DeathNoteColors.Bone,
                         letterSpacing = 1.sp,
                         modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
                     )
@@ -344,7 +342,7 @@ fun MysteriousThemeDialog(
                             selectedAccent = theme.key
                             AuraHaptic.heavy(view)
                             onAccentChange(theme.key)
-                            android.widget.Toast.makeText(context, "⚡ Tema activado: ${theme.title}", android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(context, "Tema activado: ${theme.title}", android.widget.Toast.LENGTH_SHORT).show()
                         }
                     )
                 }
@@ -353,13 +351,14 @@ fun MysteriousThemeDialog(
         confirmButton = {
             Button(
                 onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                shape = RoundedCornerShape(14.dp)
+                colors = ButtonDefaults.buttonColors(containerColor = DeathNoteColors.BloodRed),
+                shape = ChamferShape(8.dp)
             ) {
                 Text(
                     text = "Listo",
+                    fontFamily = DeathNoteHudFamily,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = DeathNoteColors.HoloWhite
                 )
             }
         }
@@ -378,31 +377,24 @@ private fun ThemeCardItem(
         label = "theme_card_scale"
     )
 
+    val cardShape = ChamferShape(10.dp)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .scale(scale)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(cardShape)
             .clickable(onClick = onClick)
             .border(
                 width = if (isSelected) 2.dp else 1.dp,
-                brush = if (isSelected) {
-                    Brush.horizontalGradient(
-                        listOf(theme.primaryColor, theme.secondaryColor)
-                    )
-                } else {
-                    Brush.horizontalGradient(
-                        listOf(Color(0xFF1E293B), Color(0xFF0F172A))
-                    )
-                },
-                shape = RoundedCornerShape(16.dp)
+                color = if (isSelected) DeathNoteColors.BloodRed else DeathNoteColors.PanelBorder,
+                shape = cardShape
             ),
         color = if (isSelected) {
-            theme.primaryColor.copy(alpha = 0.12f)
+            DeathNoteColors.BloodRed.copy(alpha = 0.12f)
         } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+            DeathNoteColors.Panel
         },
-        shape = RoundedCornerShape(16.dp)
+        shape = cardShape
     ) {
         Row(
             modifier = Modifier
@@ -413,9 +405,9 @@ private fun ThemeCardItem(
             // Triple Swatch Bubbles
             Row(
                 modifier = Modifier
-                    .shadow(elevation = if (isSelected) 8.dp else 0.dp, shape = RoundedCornerShape(14.dp), spotColor = theme.primaryColor)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color.Black.copy(alpha = 0.45f))
+                    .clip(ChamferShape(6.dp))
+                    .background(DeathNoteColors.PanelElevated)
+                    .border(1.dp, DeathNoteColors.PanelBorderSoft, ChamferShape(6.dp))
                     .padding(6.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -423,19 +415,19 @@ private fun ThemeCardItem(
                 Box(
                     modifier = Modifier
                         .size(16.dp)
-                        .clip(CircleShape)
+                        .clip(ChamferShape(3.dp))
                         .background(theme.primaryColor)
                 )
                 Box(
                     modifier = Modifier
                         .size(13.dp)
-                        .clip(CircleShape)
+                        .clip(ChamferShape(3.dp))
                         .background(theme.secondaryColor)
                 )
                 Box(
                     modifier = Modifier
                         .size(11.dp)
-                        .clip(CircleShape)
+                        .clip(ChamferShape(3.dp))
                         .background(theme.tertiaryColor)
                 )
             }
@@ -445,16 +437,18 @@ private fun ThemeCardItem(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = theme.title,
+                    fontFamily = DeathNoteBodyFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    color = if (isSelected) theme.primaryColor else Color.White
+                    fontSize = 14.5.sp,
+                    color = if (isSelected) DeathNoteColors.Highlight else DeathNoteColors.HoloWhite
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = theme.subtitle,
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 14.sp
+                    fontFamily = DeathNoteBodyFamily,
+                    fontSize = 11.5.sp,
+                    color = DeathNoteColors.Bone.copy(alpha = 0.86f),
+                    lineHeight = 14.5.sp
                 )
             }
 
@@ -462,20 +456,17 @@ private fun ThemeCardItem(
                 Spacer(modifier = Modifier.width(8.dp))
                 Box(
                     modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(theme.primaryColor, theme.secondaryColor)
-                            )
-                        ),
+                        .size(28.dp)
+                        .clip(ChamferShape(6.dp))
+                        .background(DeathNoteColors.ColdTeal.copy(alpha = 0.18f))
+                        .border(1.dp, DeathNoteColors.ColdTeal, ChamferShape(6.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,
-                        contentDescription = "Seleccionado",
-                        tint = Color.Black,
-                        modifier = Modifier.size(15.dp)
+                        contentDescription = stringResource(R.string.a11y_selected),
+                        tint = DeathNoteColors.Highlight,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }

@@ -424,7 +424,7 @@ fun CarDriveModeDialog(
                     Spacer(modifier = Modifier.height(18.dp))
 
                     Text(
-                        text = "💡 Desliza en la pantalla para cambiar pista • Doble toque para Pausa",
+                        text = "Desliza en la pantalla para cambiar pista • Doble toque para Pausa",
                         fontSize = 11.sp,
                         color = Color(0xFFA9BEE3),
                         textAlign = TextAlign.Center

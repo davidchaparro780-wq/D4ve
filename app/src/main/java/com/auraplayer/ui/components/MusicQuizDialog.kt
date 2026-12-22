@@ -101,9 +101,9 @@ fun MusicQuizDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Psychology, contentDescription = null, tint = Color(0xFFE040FB), modifier = Modifier.size(28.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("DaVE Quiz 🎵", fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 20.sp)
+                    Text("DaVE Quiz", fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 20.sp)
                 }
-                Text("⭐ $score pts", color = Color(0xFFFFD700), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("$score pts", color = Color(0xFFFFD700), fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
         },
         text = {
@@ -116,7 +116,7 @@ fun MusicQuizDialog(
                 ) {
                     Text("⏳ Tiempo: ${timeLeft}s", color = if (timeLeft <= 3) Color(0xFFEF4444) else Color(0xFF00F0FF), fontWeight = FontWeight.Bold)
                     if (streak > 1) {
-                        Text("🔥 Racha: x$streak", color = Color(0xFFFF6600), fontWeight = FontWeight.ExtraBold)
+                        Text("Racha: x$streak", color = Color(0xFFFF6600), fontWeight = FontWeight.ExtraBold)
                     }
                 }
 
@@ -182,7 +182,7 @@ fun MusicQuizDialog(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00F0FF), contentColor = Color.Black),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Siguiente Canción ➔", fontWeight = FontWeight.Bold)
+                    Text("Siguiente Canción", fontWeight = FontWeight.Bold)
                 }
             }
         },

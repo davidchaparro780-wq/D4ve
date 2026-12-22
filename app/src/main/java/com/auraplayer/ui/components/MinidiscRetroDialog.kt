@@ -61,7 +61,7 @@ import com.auraplayer.audio.AuraHaptic
 import com.auraplayer.data.model.MediaModel
 
 /**
- * 💿 Minidisc Sony 2000s (Hi-MD Retro)
+ *  Minidisc Sony 2000s (Hi-MD Retro)
  * Clásico reproductor magneto-óptico de principios de los 2000s con:
  * - Carcasa cuadrada translúcida azul zafiro con persiana de aluminio grabado.
  * - Disco óptico giratorio con lectura láser ultravioleta dinámica desplazándose radialmente.
@@ -288,7 +288,7 @@ fun MinidiscRetroDialog(
                                 color = Color(0xFF6EE7B7)
                             )
                             Text(
-                                text = if (isPlaying) "▶ PLAY" else "❚❚ PAUSE",
+                                text = if (isPlaying) "▶ PLAY" else "PAUSE",
                                 fontSize = 8.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 fontFamily = FontFamily.Monospace,

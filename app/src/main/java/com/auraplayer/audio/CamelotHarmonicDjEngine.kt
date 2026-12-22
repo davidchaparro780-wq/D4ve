@@ -89,7 +89,7 @@ object CamelotHarmonicDjEngine {
             from == to -> HarmonicTransitionAdvice(
                 isHarmonicallyCompatible = true,
                 compatibilityRating = 5,
-                badgeLabel = "💎 Mezcla Armónica Perfecta",
+                badgeLabel = "Mezcla Armónica Perfecta",
                 description = "Misma tonalidad (${from.code} ${from.musicalKey}). Fusión acústica 100% natural sin choques armónicos.",
                 recommendedSweepFilter = "Crossfade suave con retención de graves"
             )
@@ -97,7 +97,7 @@ object CamelotHarmonicDjEngine {
             from.hour == to.hour && !sameMode -> HarmonicTransitionAdvice(
                 isHarmonicallyCompatible = true,
                 compatibilityRating = 5,
-                badgeLabel = "✨ Cambio Emocional Relativo",
+                badgeLabel = "Cambio Emocional Relativo",
                 description = "Transición entre mayor y menor relativo (${from.code} ⇄ ${to.code}). Mismas notas fundamentales con diferente matiz anímico.",
                 recommendedSweepFilter = "Corte progresivo de medios en compás 4"
             )
@@ -105,7 +105,7 @@ object CamelotHarmonicDjEngine {
             hourDiff == 1 && sameMode -> HarmonicTransitionAdvice(
                 isHarmonicallyCompatible = true,
                 compatibilityRating = 4,
-                badgeLabel = "⚡ Subida de Energía (+1)",
+                badgeLabel = "Subida de Energía (+1)",
                 description = "Sube la energía de la pista de baile. Muy fluido para sets de DJ continuos.",
                 recommendedSweepFilter = "High-Pass Filter Sweep en la pista saliente"
             )
@@ -113,7 +113,7 @@ object CamelotHarmonicDjEngine {
             hourDiff == 11 && sameMode -> HarmonicTransitionAdvice(
                 isHarmonicallyCompatible = true,
                 compatibilityRating = 4,
-                badgeLabel = "🌙 Descenso Armónico (-1)",
+                badgeLabel = "Descenso Armónico (-1)",
                 description = "Reduce suavemente la tensión armónica. Ideal para relajación o transiciones hacia temas más lentos.",
                 recommendedSweepFilter = "Low-Pass Filter Sweep con reverb"
             )
@@ -121,15 +121,15 @@ object CamelotHarmonicDjEngine {
             hourDiff == 2 && sameMode -> HarmonicTransitionAdvice(
                 isHarmonicallyCompatible = true,
                 compatibilityRating = 3,
-                badgeLabel = "🚀 Salto Energético Boost (+2)",
+                badgeLabel = "Salto Energético Boost (+2)",
                 description = "Modulación de energía dramática muy utilizada en drops de festivales de música electrónica.",
                 recommendedSweepFilter = "Drop instantáneo en el primer compás"
             )
             else -> HarmonicTransitionAdvice(
                 isHarmonicallyCompatible = false,
                 compatibilityRating = 2,
-                badgeLabel = "🎛️ Transición de Contraste",
-                description = "Tonalidades distantes (${from.code} ➔ ${to.code}). Se recomienda mezcla rápida con filtro DJ para no solapar acordes.",
+                badgeLabel = "Transición de Contraste",
+                description = "Tonalidades distantes (${from.code} ${to.code}). Se recomienda mezcla rápida con filtro DJ para no solapar acordes.",
                 recommendedSweepFilter = "Corte radical de graves (Bass Cut) a 3 segundos del final"
             )
         }

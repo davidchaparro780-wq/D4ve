@@ -72,7 +72,7 @@ class SmartSleepSensorManager(private val context: Context) : SensorEventListene
                     try {
                         Toast.makeText(
                             appContext,
-                            "💤 Inactividad detectada: música pausada suavemente",
+                            "Inactividad detectada: música pausada suavemente",
                             Toast.LENGTH_LONG
                         ).show()
                     } catch (_: Exception) {}
@@ -122,7 +122,7 @@ class SmartSleepSensorManager(private val context: Context) : SensorEventListene
         fadeOutJob = coroutineScope.launch {
             AppLog.i(TAG, "Iniciando desvanecimiento suave de volumen por sueño (3 minutos)...")
             try {
-                Toast.makeText(appContext, "😴 DaVE detectó inactividad: Desvaneciendo música suavemente...", Toast.LENGTH_LONG).show()
+                Toast.makeText(appContext, "DaVE detectó inactividad: Desvaneciendo música suavemente...", Toast.LENGTH_LONG).show()
             } catch (_: Exception) {}
 
             val player = PlaybackService.activePlayer

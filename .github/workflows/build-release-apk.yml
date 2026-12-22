@@ -12,6 +12,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: build-release-apk-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,15 +24,51 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Resolve release tag
+        id: tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.event.release.tag_name }}"
+          if [ -z "$TAG" ]; then TAG="${{ github.event.inputs.tag }}"; fi
+          if [ -z "$TAG" ]; then TAG=$(gh release list --limit 1 --json tagName --jq '.[0].tagName'); fi
+          if [ -z "$TAG" ] || [ "$TAG" = "null" ]; then echo "No se encontro release objetivo"; exit 1; fi
+          echo "TAG=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Release objetivo: $TAG"
+
+      - name: Intentar reutilizar artefactos publicados del release
+        id: reuse
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.tag.outputs.TAG }}"
+          mkdir -p "$RUNNER_TEMP/reused"
+          if gh release download "$TAG" --pattern app-release.apk --pattern app-debug.apk --dir "$RUNNER_TEMP/reused" --clobber 2>/dev/null \
+            && [ -f "$RUNNER_TEMP/reused/app-release.apk" ] \
+            && [ -f "$RUNNER_TEMP/reused/app-debug.apk" ]; then
+            mkdir -p app/build/outputs/apk/release app/build/outputs/apk/debug
+            cp "$RUNNER_TEMP/reused/app-release.apk" app/build/outputs/apk/release/app-release.apk
+            cp "$RUNNER_TEMP/reused/app-debug.apk" app/build/outputs/apk/debug/app-debug.apk
+            echo "reused=true" >> "$GITHUB_OUTPUT"
+            echo "Artefactos reutilizados desde el release $TAG; se omite reconstruir."
+          else
+            echo "reused=false" >> "$GITHUB_OUTPUT"
+            echo "No hay artefactos reutilizables; se construirán de nuevo."
+          fi
 
       - name: Accept Android SDK licenses
+        if: steps.reuse.outputs.reused != 'true'
         run: yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
 
       - name: Preparar firma permanente (app/dave.keystore)
@@ -42,10 +82,12 @@ jobs:
           echo "DAVE_KEYSTORE_PASSWORD=daveplayer" >> "$GITHUB_ENV"
 
       - name: Run Unit Tests
+        if: steps.reuse.outputs.reused != 'true'
         run: |
           ./gradlew testReleaseUnitTest --no-daemon
 
       - name: Build APKs (release firmado con app/dave.keystore)
+        if: steps.reuse.outputs.reused != 'true'
         run: |
           ./gradlew assembleDebug assembleRelease --no-daemon --stacktrace
           test -f app/build/outputs/apk/release/app-release.apk || {
@@ -61,18 +103,6 @@ jobs:
             echo "::error::El APK release no está firmado con la keystore permanente (SHA-256 110cd41e39fd3e3c66f225e8896a335c8945caacc021f14001bc21d4b5018634)."
             exit 1
           }
-
-      - name: Resolve release tag
-        id: tag
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG="${{ github.event.release.tag_name }}"
-          if [ -z "$TAG" ]; then TAG="${{ github.event.inputs.tag }}"; fi
-          if [ -z "$TAG" ]; then TAG=$(gh release list --limit 1 --json tagName --jq '.[0].tagName'); fi
-          if [ -z "$TAG" ] || [ "$TAG" = "null" ]; then echo "No se encontro release objetivo"; exit 1; fi
-          echo "TAG=$TAG" >> "$GITHUB_OUTPUT"
-          echo "Release objetivo: $TAG"
 
       - name: Upload app-debug.apk
         env:

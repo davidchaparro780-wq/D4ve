@@ -91,7 +91,7 @@ fun InstagramDownloaderDialog(
             isDownloading = false
             result.onSuccess { uri ->
                 completedUri = uri
-                Toast.makeText(context, "✅ Reel de Instagram guardado en Galería", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "Reel de Instagram guardado en Galería", Toast.LENGTH_LONG).show()
                 onDownloadCompleted(uri)
             }.onFailure { err ->
                 Toast.makeText(context, "Error al descargar: ${err.message}", Toast.LENGTH_LONG).show()
@@ -161,7 +161,7 @@ fun InstagramDownloaderDialog(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = if (autoDownload) "⚡ Descarga Automática" else "Instagram Reels & Videos",
+                            text = if (autoDownload) "Descarga Automática" else "Instagram Reels & Videos",
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 17.sp
@@ -297,7 +297,7 @@ fun InstagramDownloaderDialog(
                                             .background(Color(0xFFE1306C).copy(alpha = 0.2f))
                                             .padding(horizontal = 6.dp, vertical = 2.dp)
                                     ) {
-                                        Text("📸 INSTAGRAM REEL", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFF43F5E))
+                                        Text("INSTAGRAM REEL", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFF43F5E))
                                     }
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(

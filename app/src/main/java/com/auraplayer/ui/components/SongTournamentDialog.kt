@@ -94,7 +94,7 @@ fun SongTournamentDialog(
                 Icon(Icons.Default.Star, contentDescription = null,
                     tint = Color(0xFFFFD700), modifier = Modifier.size(28.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("🏆 Torneo de Canciones", fontWeight = FontWeight.ExtraBold,
+                Text("Torneo de Canciones", fontWeight = FontWeight.ExtraBold,
                     color = Color.White, fontSize = 19.sp)
             }
         },
@@ -115,7 +115,7 @@ fun SongTournamentDialog(
                                 shape = RoundedCornerShape(14.dp)
                             ) {
                                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(if (size == 8) "⚡" else if (size == 16) "🔥" else "🌋",
+                                    Text(if (size == 8) "♟" else if (size == 16) "♞" else "♛",
                                         fontSize = 28.sp)
                                     Spacer(Modifier.width(12.dp))
                                     Column {
@@ -160,7 +160,7 @@ fun SongTournamentDialog(
                 TournamentStage.WINNER -> {
                     val w = winner ?: return@AlertDialog
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("🏆", fontSize = 64.sp)
+                        Text("♛", fontSize = 64.sp)
                         Spacer(Modifier.height(8.dp))
                         Text("¡CAMPEONA ABSOLUTA!", color = Color(0xFFFFD700),
                             fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
@@ -181,7 +181,7 @@ fun SongTournamentDialog(
                             }
                         }
                         Spacer(Modifier.height(8.dp))
-                        Text("Esta es tu canción favorita oficial del mes 🎖️",
+                        Text("Esta es tu canción favorita oficial del mes",
                             color = Color(0xFFC5D2E0), textAlign = TextAlign.Center, fontSize = 12.sp)
                     }
                 }

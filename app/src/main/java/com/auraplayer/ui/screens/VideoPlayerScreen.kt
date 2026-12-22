@@ -284,7 +284,7 @@ fun VideoPlayerScreen(
     BackHandler {
         if (isScreenLocked) {
             isScreenLocked = false
-            Toast.makeText(context, "🔓 Pantalla desbloqueada", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Pantalla desbloqueada", Toast.LENGTH_SHORT).show()
         } else {
             onBack()
         }
@@ -459,9 +459,9 @@ fun VideoPlayerScreen(
                         onClick = {
                             resizeModeIndex = (resizeModeIndex + 1) % 3
                             val modeName = when (resizeModeIndex) {
-                                1 -> "🔲 Llenar Pantalla (Zoom sin franjas)"
-                                2 -> "↔️ Estirar Pantalla"
-                                else -> "📺 Ajustar Pantalla (Original)"
+                                1 -> "Llenar Pantalla (Zoom sin franjas)"
+                                2 -> "↔ Estirar Pantalla"
+                                else -> "Ajustar Pantalla (Original)"
                             }
                             Toast.makeText(context, modeName, Toast.LENGTH_SHORT).show()
                         },
@@ -489,7 +489,7 @@ fun VideoPlayerScreen(
                                     else -> 1.0f
                                 }
                                 exoPlayer.setPlaybackSpeed(videoSpeed)
-                                Toast.makeText(context, "⚡ Velocidad: ${videoSpeed}x", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Velocidad: ${videoSpeed}x", Toast.LENGTH_SHORT).show()
                             }
                             .padding(horizontal = 6.dp, vertical = 4.dp)
                     ) {
@@ -506,7 +506,7 @@ fun VideoPlayerScreen(
                         onClick = {
                             isScreenLocked = true
                             AuraHaptic.click(view)
-                            Toast.makeText(context, "🔒 Pantalla bloqueada contra toques", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Pantalla bloqueada contra toques", Toast.LENGTH_SHORT).show()
                         },
                         modifier = Modifier.size(34.dp)
                     ) {
@@ -525,7 +525,7 @@ fun VideoPlayerScreen(
                             if (isBackgroundAudio) {
                                 Toast.makeText(
                                     context,
-                                    "🎧 Modo audio en segundo plano activado: el video seguirá sonando con la pantalla apagada",
+                                    "Modo audio en segundo plano activado: el video seguirá sonando con la pantalla apagada",
                                     Toast.LENGTH_SHORT
                                 ).show()
                             } else {
@@ -613,7 +613,7 @@ fun VideoPlayerScreen(
                                 showResumePrompt = false
                                 Toast.makeText(
                                     context,
-                                    "⏮️ Reanudado desde ${formatMs(savedPos)}",
+                                    "⏮ Reanudado desde ${formatMs(savedPos)}",
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }
@@ -672,7 +672,7 @@ fun VideoPlayerScreen(
                     onClick = {
                         isScreenLocked = false
                         AuraHaptic.click(view)
-                        Toast.makeText(context, "🔓 Pantalla desbloqueada", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Pantalla desbloqueada", Toast.LENGTH_SHORT).show()
                     },
                     shape = RoundedCornerShape(24.dp),
                     color = Color(0xFF0F172A).copy(alpha = 0.90f),

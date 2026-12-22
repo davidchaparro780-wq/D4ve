@@ -1,6 +1,5 @@
 package com.auraplayer.ui.components
 
-import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,10 +34,12 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.auraplayer.data.preferences.HubPreferencesStore
 import com.auraplayer.R
 import com.auraplayer.audio.AuraHaptic
 import com.auraplayer.ui.deathnote.ChamferShape
@@ -67,6 +69,7 @@ import com.auraplayer.ui.deathnote.DeathNoteHubLogic
 import com.auraplayer.ui.deathnote.deathNoteCornerTicks
 import com.auraplayer.ui.deathnote.deathNoteGlitchPress
 import com.auraplayer.ui.theme.rememberReducedMotion
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -129,15 +132,27 @@ fun DaveMagicHubSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val view = LocalView.current
     val context = LocalContext.current
-    val hubPrefs = remember { context.getSharedPreferences("dave_hub_prefs", Context.MODE_PRIVATE) }
-    var pinnedToolIds by remember {
-        val saved = hubPrefs.getStringSet("pinned_tools", null)
-        mutableStateOf(saved ?: setOf("diagnostic", "headphones", "folder_shield", "flip_to_pause"))
+    val hubStore = remember(context) { HubPreferencesStore(context) }
+    val scope = rememberCoroutineScope()
+
+    var pinnedToolIds by remember { mutableStateOf(DeathNoteHubLogic.DEFAULT_PINNED_IDS) }
+    var selectedCategoryIndex by remember { mutableIntStateOf(0) }
+    var searchQuery by remember { mutableStateOf("") }
+    var recentToolIds by remember { mutableStateOf(emptyList<String>()) }
+
+    // La fuente de verdad es DataStore (con migración desde dave_hub_prefs).
+    LaunchedEffect(hubStore) {
+        hubStore.preferences.collect { prefs ->
+            pinnedToolIds = prefs.pinnedOrder
+            recentToolIds = prefs.recentIds
+            selectedCategoryIndex = prefs.lastCategory
+        }
     }
+
     fun togglePin(tool: HubToolItem) {
-        val next = if (pinnedToolIds.contains(tool.id)) pinnedToolIds - tool.id else pinnedToolIds + tool.id
+        val next = DeathNoteHubLogic.togglePinned(pinnedToolIds, tool.id)
         pinnedToolIds = next
-        hubPrefs.edit().putStringSet("pinned_tools", next).apply()
+        scope.launch { hubStore.setPinnedOrder(next) }
         val msg = if (next.contains(tool.id)) {
             context.getString(R.string.hub_pin_added, tool.title)
         } else {
@@ -146,27 +161,33 @@ fun DaveMagicHubSheet(
         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
     }
 
-    var selectedCategoryIndex by remember {
-        mutableIntStateOf(
-            DeathNoteHubLogic.sanitizeCategoryIndex(hubPrefs.getInt("last_category", 0))
-        )
+    fun reorderPin(tool: HubToolItem) {
+        val next = DeathNoteHubLogic.rotatePinned(pinnedToolIds, tool.id)
+        if (next == pinnedToolIds) return
+        pinnedToolIds = next
+        scope.launch { hubStore.setPinnedOrder(next) }
+        Toast.makeText(context, context.getString(R.string.hub_pin_moved, tool.title), Toast.LENGTH_SHORT).show()
     }
-    var searchQuery by remember { mutableStateOf("") }
-    var recentToolIds by remember {
-        mutableStateOf(DeathNoteHubLogic.parseRecents(hubPrefs.getString("recent_tools", null)))
-    }
+
     fun selectCategory(index: Int) {
         selectedCategoryIndex = index
-        hubPrefs.edit().putInt("last_category", index).apply()
+        scope.launch { hubStore.setLastCategory(index) }
     }
+
     fun clearFilters() {
         searchQuery = ""
         selectCategory(0)
     }
+
+    fun clearRecents() {
+        recentToolIds = emptyList()
+        scope.launch { hubStore.clearRecents() }
+    }
+
     fun openTool(tool: HubToolItem) {
         val next = DeathNoteHubLogic.recordRecent(recentToolIds, tool.id)
         recentToolIds = next
-        hubPrefs.edit().putString("recent_tools", DeathNoteHubLogic.serializeRecents(next)).apply()
+        scope.launch { hubStore.setRecents(next) }
         onDismiss()
         tool.onClick()
     }
@@ -179,56 +200,73 @@ fun DaveMagicHubSheet(
         stringResource(R.string.hub_category_utilities)
     )
 
-    val allTools = buildHubTools(
-        isFlashlightActive = isFlashlightActive,
-        isVirtualDjActive = isVirtualDjActive,
-        isWifiServerRunning = isWifiServerRunning,
-        isBubbleActive = isBubbleActive,
-        isAirGesturesActive = isAirGesturesActive,
-        isShakeActive = isShakeActive,
-        isSleepSensorActive = isSleepSensorActive,
-        isFlipToPauseActive = isFlipToPauseActive,
-        actions = HubToolActions(
-            onOpenAlarm = onOpenAlarm,
-            onOpenBatchCovers = onOpenBatchCovers,
-            onOpenBinaural = onOpenBinaural,
-            onOpenBpmWorkout = onOpenBpmWorkout,
-            onOpenDiagnostic = onOpenDiagnostic,
-            onOpenFacebook = onOpenFacebook,
-            onOpenFolderShield = onOpenFolderShield,
-            onOpenHeadphones = onOpenHeadphones,
-            onOpenInsights = onOpenInsights,
-            onOpenInstagram = onOpenInstagram,
-            onOpenJukebox = onOpenJukebox,
-            onOpenKaraoke = onOpenKaraoke,
-            onOpenMoodWheel = onOpenMoodWheel,
-            onOpenOledSaver = onOpenOledSaver,
-            onOpenPartyLink = onOpenPartyLink,
-            onOpenQuiz = onOpenQuiz,
-            onOpenRadar = onOpenRadar,
-            onOpenRelaxAmbience = onOpenRelaxAmbience,
-            onOpenRoulette = onOpenRoulette,
-            onOpenStemMixer = onOpenStemMixer,
-            onOpenStoryMaker = onOpenStoryMaker,
-            onOpenThemes = onOpenThemes,
-            onOpenTikTok = onOpenTikTok,
-            onOpenTimeCapsule = onOpenTimeCapsule,
-            onOpenTournament = onOpenTournament,
-            onOpenVideoExtractor = onOpenVideoExtractor,
-            onOpenViralStudio = onOpenViralStudio,
-            onOpenWhatsAppStatus = onOpenWhatsAppStatus,
-            onOpenZap = onOpenZap,
-            onToggleAirGestures = onToggleAirGestures,
-            onToggleBubble = onToggleBubble,
-            onToggleFlashlight = onToggleFlashlight,
-            onToggleFlipToPause = onToggleFlipToPause,
-            onToggleShake = onToggleShake,
-            onToggleSleepSensor = onToggleSleepSensor,
-            onToggleVirtualDj = onToggleVirtualDj,
-            onToggleWifiServer = onToggleWifiServer
-        ),
+    val toolActions = HubToolActions(
+        onOpenAlarm = onOpenAlarm,
+        onOpenBatchCovers = onOpenBatchCovers,
+        onOpenBinaural = onOpenBinaural,
+        onOpenBpmWorkout = onOpenBpmWorkout,
+        onOpenDiagnostic = onOpenDiagnostic,
+        onOpenFacebook = onOpenFacebook,
+        onOpenFolderShield = onOpenFolderShield,
+        onOpenHeadphones = onOpenHeadphones,
+        onOpenInsights = onOpenInsights,
+        onOpenInstagram = onOpenInstagram,
+        onOpenJukebox = onOpenJukebox,
+        onOpenKaraoke = onOpenKaraoke,
+        onOpenMoodWheel = onOpenMoodWheel,
+        onOpenOledSaver = onOpenOledSaver,
+        onOpenPartyLink = onOpenPartyLink,
+        onOpenQuiz = onOpenQuiz,
+        onOpenRadar = onOpenRadar,
+        onOpenRelaxAmbience = onOpenRelaxAmbience,
+        onOpenRoulette = onOpenRoulette,
+        onOpenStemMixer = onOpenStemMixer,
+        onOpenStoryMaker = onOpenStoryMaker,
+        onOpenThemes = onOpenThemes,
+        onOpenTikTok = onOpenTikTok,
+        onOpenTimeCapsule = onOpenTimeCapsule,
+        onOpenTournament = onOpenTournament,
+        onOpenVideoExtractor = onOpenVideoExtractor,
+        onOpenViralStudio = onOpenViralStudio,
+        onOpenWhatsAppStatus = onOpenWhatsAppStatus,
+        onOpenZap = onOpenZap,
+        onToggleAirGestures = onToggleAirGestures,
+        onToggleBubble = onToggleBubble,
+        onToggleFlashlight = onToggleFlashlight,
+        onToggleFlipToPause = onToggleFlipToPause,
+        onToggleShake = onToggleShake,
+        onToggleSleepSensor = onToggleSleepSensor,
+        onToggleVirtualDj = onToggleVirtualDj,
+        onToggleWifiServer = onToggleWifiServer
     )
-    
+    val stableActions = rememberUpdatedHubActions(toolActions)
+    val toolTexts = rememberHubToolTexts()
+    val allTools = remember(
+        isFlashlightActive,
+        isVirtualDjActive,
+        isWifiServerRunning,
+        isBubbleActive,
+        isAirGesturesActive,
+        isShakeActive,
+        isSleepSensorActive,
+        isFlipToPauseActive,
+        toolTexts,
+        stableActions
+    ) {
+        buildHubTools(
+            isFlashlightActive = isFlashlightActive,
+            isVirtualDjActive = isVirtualDjActive,
+            isWifiServerRunning = isWifiServerRunning,
+            isBubbleActive = isBubbleActive,
+            isAirGesturesActive = isAirGesturesActive,
+            isShakeActive = isShakeActive,
+            isSleepSensorActive = isSleepSensorActive,
+            isFlipToPauseActive = isFlipToPauseActive,
+            texts = toolTexts,
+            actions = stableActions
+        )
+    }
+
     val filteredTools = remember(allTools, selectedCategoryIndex, searchQuery) {
         DeathNoteHubLogic.filterTools(
             items = allTools,
@@ -242,8 +280,15 @@ fun DaveMagicHubSheet(
     val recentTools = remember(allTools, recentToolIds) {
         DeathNoteHubLogic.orderByIds(allTools, recentToolIds) { it.id }
     }
+    val pinnedTools = remember(allTools, pinnedToolIds) {
+        DeathNoteHubLogic.orderByIds(allTools, pinnedToolIds) { it.id }
+    }
+    val categoryCounts = remember(allTools) {
+        DeathNoteHubLogic.categoryCounts(allTools) { it.category }
+    }
 
     val reducedMotion = rememberReducedMotion()
+
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -396,6 +441,7 @@ fun DaveMagicHubSheet(
             // Search bar HUD.
             val inputShape = ChamferShape(8.dp)
             val clearDescription = stringResource(R.string.hub_clear_search)
+            val searchHint = stringResource(R.string.hub_search_placeholder)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -423,11 +469,13 @@ fun DaveMagicHubSheet(
                         fontSize = 13.sp
                     ),
                     cursorBrush = SolidColor(DeathNoteColors.BloodRed),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { contentDescription = searchHint },
                     decorationBox = { innerTextField ->
                         if (searchQuery.isEmpty()) {
                             Text(
-                                text = stringResource(R.string.hub_search_placeholder),
+                                text = searchHint,
                                 fontFamily = DeathNoteBodyFamily,
                                 color = DeathNoteColors.Bone.copy(alpha = 0.68f),
                                 fontSize = 12.5.sp
@@ -440,7 +488,7 @@ fun DaveMagicHubSheet(
                     val clearShape = ChamferShape(4.dp)
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(48.dp)
                             .clip(clearShape)
                             .background(DeathNoteColors.PanelElevated)
                             .border(1.dp, DeathNoteColors.PanelBorder, clearShape)
@@ -474,6 +522,13 @@ fun DaveMagicHubSheet(
                 items(DeathNoteHubLogic.categoryKeys.indices.toList()) { index ->
                     val isSelected = selectedCategoryIndex == index
                     val chipShape = ChamferShape(5.dp)
+                    val categoryCount = categoryCounts.getOrElse(index) { 0 }
+                    val chipLabel = "${categoryLabels[index]} · $categoryCount"
+                    val chipA11y = stringResource(
+                        R.string.hub_category_chip,
+                        categoryLabels[index],
+                        categoryCount
+                    )
                     Box(
                         modifier = Modifier
                             .heightIn(min = 48.dp)
@@ -493,6 +548,7 @@ fun DaveMagicHubSheet(
                                 selectCategory(index)
                             }
                             .semantics {
+                                contentDescription = chipA11y
                                 selected = isSelected
                                 role = Role.Button
                             }
@@ -500,7 +556,7 @@ fun DaveMagicHubSheet(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = categoryLabels[index],
+                            text = chipLabel,
                             fontFamily = DeathNoteHudFamily,
                             fontSize = 10.5.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
@@ -514,14 +570,27 @@ fun DaveMagicHubSheet(
             Spacer(modifier = Modifier.height(10.dp))
 
             // Pinned quick-access strip HUD.
-            val pinnedTools = remember(allTools, pinnedToolIds) {
-                allTools.filter { pinnedToolIds.contains(it.id) }
-            }
             if (searchQuery.isBlank() && pinnedTools.isNotEmpty()) {
-                HubSectionLabel(
-                    text = stringResource(R.string.hub_quick_access),
-                    accent = DeathNoteColors.ColdTeal
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HubSectionLabel(
+                        text = stringResource(R.string.hub_quick_access),
+                        accent = DeathNoteColors.ColdTeal,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (pinnedTools.size > 1) {
+                        Text(
+                            text = stringResource(R.string.hub_pinned_hint),
+                            fontFamily = DeathNoteHudFamily,
+                            fontSize = 9.sp,
+                            letterSpacing = 0.5.sp,
+                            color = DeathNoteColors.Bone.copy(alpha = 0.68f),
+                            maxLines = 1
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(6.dp))
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -533,7 +602,13 @@ fun DaveMagicHubSheet(
                             onClick = {
                                 AuraHaptic.click(view)
                                 openTool(tool)
-                            }
+                            },
+                            onLongClick = if (pinnedTools.size > 1) {
+                                {
+                                    AuraHaptic.heavy(view)
+                                    reorderPin(tool)
+                                }
+                            } else null
                         )
                     }
                 }
@@ -541,10 +616,42 @@ fun DaveMagicHubSheet(
             }
 
             if (searchQuery.isBlank() && recentTools.isNotEmpty()) {
-                HubSectionLabel(
-                    text = stringResource(R.string.hub_recents),
-                    accent = DeathNoteColors.ColdTeal
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HubSectionLabel(
+                        text = stringResource(R.string.hub_recents),
+                        accent = DeathNoteColors.ColdTeal,
+                        modifier = Modifier.weight(1f)
+                    )
+                    val clearRecentsLabel = stringResource(R.string.hub_clear_recents)
+                    val clearRecentsDesc = stringResource(R.string.hub_clear_recents_cd)
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clip(ChamferShape(5.dp))
+                            .clickable {
+                                AuraHaptic.click(view)
+                                clearRecents()
+                            }
+                            .semantics {
+                                contentDescription = clearRecentsDesc
+                                role = Role.Button
+                            }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = clearRecentsLabel,
+                            fontFamily = DeathNoteHudFamily,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            color = DeathNoteColors.Highlight
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(6.dp))
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),

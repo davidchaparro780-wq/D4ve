@@ -49,7 +49,7 @@ fun WifiServerDialog(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    "🌐 Control Remoto PC",
+                    "Control Remoto PC",
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White,
                     fontSize = 20.sp
@@ -107,7 +107,7 @@ fun WifiServerDialog(
                                 onClick = {
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     cm.setPrimaryClip(ClipData.newPlainText("DaVE URL", fullUrl))
-                                    Toast.makeText(context, "📋 Enlace copiado", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Enlace copiado", Toast.LENGTH_SHORT).show()
                                 },
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(12.dp),
@@ -174,7 +174,7 @@ fun WifiServerDialog(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column {
-                            Text("🔑 Código de invocación", color = Color(0xFFB388FF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("Código de invocación", color = Color(0xFFB388FF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             Text("Escríbelo en la web para controlar y descargar", color = Color(0xFFC5D2E0), fontSize = 11.sp)
                         }
                         Text(
@@ -197,7 +197,7 @@ fun WifiServerDialog(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text("💡 ¿No carga en tu PC?", color = Color(0xFFFFD700), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("¿No carga en tu PC?", color = Color(0xFFFFD700), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         Text("1. Tu PC y móvil deben estar en la misma red Wi-Fi.", color = Color(0xFFC5D2E0), fontSize = 12.sp)
                         Text("2. Escribe http:// y no https://.", color = Color(0xFFC5D2E0), fontSize = 12.sp)
                         Text("3. Si el router bloquea conexiones, activa la Zona Wi-Fi (Hotspot) del celular y conecta la PC a él.", color = Color(0xFFC5D2E0), fontSize = 12.sp)
@@ -222,7 +222,7 @@ fun WifiServerDialog(
                 },
                 colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFEF4444))
             ) {
-                Text("🛑 Apagar Servidor")
+                Text("Apagar Servidor")
             }
         }
     )

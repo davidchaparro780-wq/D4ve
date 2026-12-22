@@ -70,7 +70,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.sin
 
 /**
- * 🌊 Acuario Zen Bioluminiscente (Abyssal Glow)
+ *  Acuario Zen Bioluminiscente (Abyssal Glow)
  * Experiencia inmersiva marina relajante con:
  * - Ondas de agua físicas al tacto en cualquier punto de la pantalla.
  * - Medusas bioluminiscentes procedurales pulsando al ritmo de los graves.
@@ -326,7 +326,7 @@ fun AquaZenDialog(
                                 .background(biolumColor.copy(alpha = 0.15f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("🌊", fontSize = 48.sp)
+                            Text("≈", fontSize = 48.sp)
                         }
                     }
                 }

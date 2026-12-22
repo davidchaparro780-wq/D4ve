@@ -73,7 +73,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * 📻 Modo Boombox 80s: Experiencia inmersiva retro estilo Street Boombox / Ghetto Blaster.
+ *  Modo Boombox 80s: Experiencia inmersiva retro estilo Street Boombox / Ghetto Blaster.
  * Cuenta con:
  * - Doble vúmetro analógico estéreo (L/R) iluminado con agujas balísticas reactivas al audio en vivo.
  * - Pletina de cassette con doble carrete giratorio sincronizado y cinta magnética dinámica.

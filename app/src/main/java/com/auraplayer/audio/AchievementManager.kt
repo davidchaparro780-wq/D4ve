@@ -55,11 +55,11 @@ class AchievementManager(context: Context) {
     val listenerLevel: Int get() = (totalExp / 100) + 1
 
     val levelTitle: String get() = when {
-        listenerLevel >= 15 -> "Audiófilo Leyenda 👑"
-        listenerLevel >= 10 -> "Maestro del Sonido 🎧"
-        listenerLevel >= 5 -> "Melómano Experto 🎵"
-        listenerLevel >= 2 -> "Explorador Musical 🚀"
-        else -> "Novato Acústico 🐣"
+        listenerLevel >= 15 -> "Audiófilo Leyenda"
+        listenerLevel >= 10 -> "Maestro del Sonido"
+        listenerLevel >= 5 -> "Melómano Experto"
+        listenerLevel >= 2 -> "Explorador Musical"
+        else -> "Novato Acústico"
     }
 
     fun getAchievements(): List<Achievement> {
@@ -69,14 +69,14 @@ class AchievementManager(context: Context) {
         val quiz = prefs.getInt("quiz_high_score", 0)
 
         return listOf(
-            Achievement("first_step", "Primer Acorde", "Reproduce tu primera canción", "🎵", songs >= 1, (songs / 1f).coerceIn(0f, 1f)),
-            Achievement("marathon", "Maratón Sonora", "Reproduce 50 canciones", "🏃", songs >= 50, (songs / 50f).coerceIn(0f, 1f)),
-            Achievement("centurion", "El Centurión", "Alcanza 100 canciones escuchadas", "💯", songs >= 100, (songs / 100f).coerceIn(0f, 1f)),
-            Achievement("night_owl", "Noctámbulo de DaVE", "Escucha música entre 1 AM y 5 AM (5 veces)", "🦉", late >= 5, (late / 5f).coerceIn(0f, 1f)),
-            Achievement("audiophile", "Pureza Lossless", "Disfruta de 10 pistas FLAC en alta fidelidad", "💎", flacs >= 10, (flacs / 10f).coerceIn(0f, 1f)),
-            Achievement("quiz_master", "Genio Musical", "Consigue 50 puntos o más en DaVE Quiz", "🧠", quiz >= 50, (quiz / 50f).coerceIn(0f, 1f)),
-            Achievement("exp_hunter", "Coleccionista de EXP", "Acumula 500 puntos de experiencia", "⭐", totalExp >= 500, (totalExp / 500f).coerceIn(0f, 1f)),
-            Achievement("legend", "Nivel Legendario", "Alcanza el nivel 10 de oyente", "👑", listenerLevel >= 10, (listenerLevel / 10f).coerceIn(0f, 1f))
+            Achievement("first_step", "Primer Acorde", "Reproduce tu primera canción", "◆", songs >= 1, (songs / 1f).coerceIn(0f, 1f)),
+            Achievement("marathon", "Maratón Sonora", "Reproduce 50 canciones", "◈", songs >= 50, (songs / 50f).coerceIn(0f, 1f)),
+            Achievement("centurion", "El Centurión", "Alcanza 100 canciones escuchadas", "●", songs >= 100, (songs / 100f).coerceIn(0f, 1f)),
+            Achievement("night_owl", "Noctámbulo de DaVE", "Escucha música entre 1 AM y 5 AM (5 veces)", "▲", late >= 5, (late / 5f).coerceIn(0f, 1f)),
+            Achievement("audiophile", "Pureza Lossless", "Disfruta de 10 pistas FLAC en alta fidelidad", "■", flacs >= 10, (flacs / 10f).coerceIn(0f, 1f)),
+            Achievement("quiz_master", "Genio Musical", "Consigue 50 puntos o más en DaVE Quiz", "◇", quiz >= 50, (quiz / 50f).coerceIn(0f, 1f)),
+            Achievement("exp_hunter", "Coleccionista de EXP", "Acumula 500 puntos de experiencia", "○", totalExp >= 500, (totalExp / 500f).coerceIn(0f, 1f)),
+            Achievement("legend", "Nivel Legendario", "Alcanza el nivel 10 de oyente", "⬡", listenerLevel >= 10, (listenerLevel / 10f).coerceIn(0f, 1f))
         )
     }
 }

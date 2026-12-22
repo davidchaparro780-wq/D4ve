@@ -1092,7 +1092,7 @@ fun DiscoverScreen(
                                             .padding(horizontal = 8.dp, vertical = 4.dp)
                                     ) {
                                         Text(
-                                            text = "✕",
+                                            text = "×",
                                             fontSize = 10.sp,
                                             color = DeathNoteColors.Muted
                                         )

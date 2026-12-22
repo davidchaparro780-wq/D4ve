@@ -7,6 +7,7 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,8 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Close
@@ -42,10 +41,12 @@ import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,7 +57,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.auraplayer.data.preferences.HubPrefsBackup
+import com.auraplayer.data.preferences.HubPreferencesStore
 import com.auraplayer.data.repository.PlaylistManager
+import com.auraplayer.ui.deathnote.ChamferShape
+import com.auraplayer.ui.deathnote.DeathNoteBodyFamily
+import com.auraplayer.ui.deathnote.DeathNoteColors
+import com.auraplayer.ui.deathnote.DeathNoteHudFamily
+import kotlinx.coroutines.launch
 
 /**
  * Gestor de Copias de Seguridad & Restauración Completa de DaVE Player.
@@ -70,15 +78,23 @@ fun BackupRestoreDialog(
     onRestored: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val hubStore = remember(context) { HubPreferencesStore(context) }
     var selectedTab by remember { mutableIntStateOf(0) }
     var restoreJsonInput by remember { mutableStateOf("") }
 
-    val backupJson = remember { playlistManager.exportBackupJson() }
+    var backupJson by remember { mutableStateOf(playlistManager.exportBackupJson()) }
+    LaunchedEffect(hubStore) {
+        backupJson = HubPrefsBackup.mergeIntoBackup(
+            playlistManager.exportBackupJson(),
+            hubStore.snapshot()
+        )
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF101422),
-        shape = RoundedCornerShape(24.dp),
+        containerColor = DeathNoteColors.Void,
+        shape = ChamferShape(14.dp),
         title = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -89,30 +105,31 @@ fun BackupRestoreDialog(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF3B82F6)),
+                            .clip(ChamferShape(7.dp))
+                            .background(DeathNoteColors.PanelElevated)
+                            .border(1.dp, DeathNoteColors.ColdTeal.copy(alpha = 0.6f), ChamferShape(7.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Backup,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = DeathNoteColors.HoloWhite,
                             modifier = Modifier.size(20.dp)
                         )
                     }
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
                         text = "Copia de Seguridad",
-                        style = MaterialTheme.typography.titleMedium,
+                        fontFamily = DeathNoteHudFamily,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = DeathNoteColors.HoloWhite
                     )
                 }
                 IconButton(onClick = onDismiss) {
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Cerrar",
-                        tint = Color(0xFFC5D2E0)
+                        tint = DeathNoteColors.Bone
                     )
                 }
             }
@@ -122,11 +139,11 @@ fun BackupRestoreDialog(
                 TabRow(
                     selectedTabIndex = selectedTab,
                     containerColor = Color.Transparent,
-                    contentColor = Color(0xFF38BDF8),
+                    contentColor = DeathNoteColors.Highlight,
                     indicator = { tabPositions ->
                         TabRowDefaults.SecondaryIndicator(
                             modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                            color = Color(0xFF38BDF8)
+                            color = DeathNoteColors.Highlight
                         )
                     }
                 ) {
@@ -148,9 +165,9 @@ fun BackupRestoreDialog(
                     // TAB 1: EXPORTAR
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = "Tu copia incluye todas tus playlists, tags modificados, presets y configuraciones de DaVE Player.",
+                            text = "Tu copia incluye playlists, tags, presets, ajustes y las preferencias del Hub (fijados, recientes y categoría).",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFC5D2E0)
+                            color = DeathNoteColors.Bone
                         )
 
                         Spacer(modifier = Modifier.height(14.dp))
@@ -163,18 +180,18 @@ fun BackupRestoreDialog(
                                 clipboard.setPrimaryClip(clip)
                                 Toast.makeText(context, "¡Copia de seguridad copiada al portapapeles!", Toast.LENGTH_SHORT).show()
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B)),
+                            colors = ButtonDefaults.buttonColors(containerColor = DeathNoteColors.PanelElevated),
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = ChamferShape(8.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ContentCopy,
                                 contentDescription = null,
-                                tint = Color(0xFF38BDF8),
+                                tint = DeathNoteColors.Highlight,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Copiar Código JSON", color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text("Copiar Código JSON", color = DeathNoteColors.HoloWhite, fontWeight = FontWeight.SemiBold)
                         }
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -190,18 +207,18 @@ fun BackupRestoreDialog(
                                 val shareIntent = Intent.createChooser(sendIntent, "Exportar Copia DaVE Player")
                                 context.startActivity(shareIntent)
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6)),
+                            colors = ButtonDefaults.buttonColors(containerColor = DeathNoteColors.ColdTeal),
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = ChamferShape(8.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Share,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = DeathNoteColors.HoloWhite,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Compartir Archivo / Datos", color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text("Compartir Archivo / Datos", color = DeathNoteColors.HoloWhite, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 } else {
@@ -210,7 +227,7 @@ fun BackupRestoreDialog(
                         Text(
                             text = "Pega aquí el código JSON de tu copia de seguridad previa para restaurar todo al instante:",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFC5D2E0)
+                            color = DeathNoteColors.Bone
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -218,16 +235,16 @@ fun BackupRestoreDialog(
                         OutlinedTextField(
                             value = restoreJsonInput,
                             onValueChange = { restoreJsonInput = it },
-                            placeholder = { Text("Pega el JSON de respaldo aquí...", color = Color(0xFFA9BEE3)) },
+                            placeholder = { Text("Pega el JSON de respaldo aquí...", color = DeathNoteColors.Bone) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(120.dp),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = ChamferShape(8.dp),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = Color(0xFF38BDF8),
-                                unfocusedBorderColor = Color(0xFF1E293B),
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White
+                                focusedBorderColor = DeathNoteColors.Highlight,
+                                unfocusedBorderColor = DeathNoteColors.PanelElevated,
+                                focusedTextColor = DeathNoteColors.HoloWhite,
+                                unfocusedTextColor = DeathNoteColors.HoloWhite
                             ),
                             maxLines = 6
                         )
@@ -236,33 +253,38 @@ fun BackupRestoreDialog(
 
                         Button(
                             onClick = {
-                                if (restoreJsonInput.isNotBlank()) {
-                                    val success = playlistManager.importBackupJson(restoreJsonInput.trim())
-                                    if (success) {
-                                        Toast.makeText(context, "¡Copia restaurada exitosamente!", Toast.LENGTH_LONG).show()
-                                        onRestored()
-                                        onDismiss()
-                                    } else {
-                                        Toast.makeText(context, "Error: El formato de copia no es válido", Toast.LENGTH_SHORT).show()
+                                val pasted = restoreJsonInput.trim()
+                                if (pasted.isNotBlank()) {
+                                    scope.launch {
+                                        val importedHub = HubPrefsBackup.parseFromBackup(pasted)
+                                        val success = playlistManager.importBackupJson(pasted)
+                                        if (success) {
+                                            if (importedHub != null) hubStore.restore(importedHub)
+                                            Toast.makeText(context, "Copia restaurada exitosamente", Toast.LENGTH_LONG).show()
+                                            onRestored()
+                                            onDismiss()
+                                        } else {
+                                            Toast.makeText(context, "Error: El formato de copia no es válido", Toast.LENGTH_SHORT).show()
+                                        }
                                     }
                                 }
                             },
                             enabled = restoreJsonInput.isNotBlank(),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF059669),
-                                disabledContainerColor = Color(0xFF334155)
+                                containerColor = DeathNoteColors.ColdTeal,
+                                disabledContainerColor = DeathNoteColors.PanelBorder
                             ),
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = ChamferShape(8.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Restore,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = DeathNoteColors.HoloWhite,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Restaurar Ahora", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("Restaurar Ahora", color = DeathNoteColors.HoloWhite, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -270,7 +292,7 @@ fun BackupRestoreDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Listo", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold)
+                Text("Listo", color = DeathNoteColors.Highlight, fontWeight = FontWeight.Bold)
             }
         }
     )

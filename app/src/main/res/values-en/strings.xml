@@ -46,10 +46,10 @@
     <string name="discover_title">Discover &amp; Download</string>
     <string name="discover_subtitle">Top TikTok, Pop and HD MP3</string>
     <string name="discover_search_hint">Search song, artist or paste link...</string>
-    <string name="discover_social">📥 Social</string>
-    <string name="discover_source_all">🌐 All (Complete)</string>
-    <string name="discover_source_youtube">🔴 YouTube (RYT)</string>
-    <string name="discover_source_jamendo">⚡ Jamendo (Full)</string>
+    <string name="discover_social">Social</string>
+    <string name="discover_source_all">All (Complete)</string>
+    <string name="discover_source_youtube">YouTube (RYT)</string>
+    <string name="discover_source_jamendo">Jamendo (Full)</string>
 
     <!-- Permissions -->
     <string name="permission_required">Permissions are required to browse your music and video library.</string>
@@ -136,4 +136,16 @@
     <string name="shortcut_downloads_long">Open download queue</string>
     <string name="shortcut_vault_short">Vault</string>
     <string name="shortcut_vault_long">Open private Vault</string>
+    <string name="hub_clear_recents">CLEAR</string>
+    <string name="hub_clear_recents_cd">Clear recent tools history</string>
+    <string name="hub_pinned_hint">HOLD = REORDER</string>
+    <string name="hub_pin_moved">%1$s reordered in quick access</string>
+    <string name="hub_category_chip">%1$s, %2$d tools</string>
+    <string name="a11y_mini_play">Play</string>
+    <string name="a11y_mini_pause">Pause</string>
+    <string name="a11y_mini_state_playing">Playing</string>
+    <string name="a11y_mini_state_paused">Paused</string>
+    <string name="a11y_mini_queue">View playback queue</string>
+    <string name="a11y_mini_progress">Playback progress</string>
+    <string name="a11y_selected">Selected</string>
 </resources>

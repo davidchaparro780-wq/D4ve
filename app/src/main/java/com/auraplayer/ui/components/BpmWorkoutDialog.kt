@@ -37,7 +37,7 @@ fun BpmWorkoutDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.AutoMirrored.Filled.DirectionsRun, contentDescription = null, tint = Color(0xFF00F0FF), modifier = Modifier.size(28.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Playlists por Ritmo BPM 🏃", fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 20.sp)
+                Text("Playlists por Ritmo BPM", fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 20.sp)
             }
         },
         text = {

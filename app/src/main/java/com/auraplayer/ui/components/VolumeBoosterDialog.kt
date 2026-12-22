@@ -259,7 +259,7 @@ fun VolumeBoosterDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "🍿 Cine 3D",
+                            text = "Cine 3D",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (isCinema) Color.White else Color(0xFFCBD5E1)
@@ -287,7 +287,7 @@ fun VolumeBoosterDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "📢 Modo Calle",
+                            text = "Modo Calle",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (isStreet) Color.White else Color(0xFFCBD5E1)

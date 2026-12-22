@@ -40,7 +40,7 @@ fun PitchSpeedDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Speed, contentDescription = null, tint = Color(0xFFFFD700), modifier = Modifier.size(28.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Tono & Velocidad 🎚️", fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 20.sp)
+                Text("Tono & Velocidad", fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 20.sp)
             }
         },
         text = {
@@ -74,7 +74,7 @@ fun PitchSpeedDialog(
                                     updatePlayback()
                                 }
                             ) {
-                                Text("🔄 Normal", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text("Normal", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
                         item {
@@ -87,7 +87,7 @@ fun PitchSpeedDialog(
                                     updatePlayback()
                                 }
                             ) {
-                                Text("✨ Slowed (0.85x)", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text("Slowed (0.85x)", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
                         item {
@@ -100,7 +100,7 @@ fun PitchSpeedDialog(
                                     updatePlayback()
                                 }
                             ) {
-                                Text("⚡ Nightcore (1.25x)", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text("Nightcore (1.25x)", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
                         item {
@@ -113,7 +113,7 @@ fun PitchSpeedDialog(
                                     updatePlayback()
                                 }
                             ) {
-                                Text("🐿️ Ardilla (+4)", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text("Ardilla (+4)", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
                         item {
@@ -126,7 +126,7 @@ fun PitchSpeedDialog(
                                     updatePlayback()
                                 }
                             ) {
-                                Text("🎙️ Voz Grave (-4)", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text("Voz Grave (-4)", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
                         item {
@@ -139,7 +139,7 @@ fun PitchSpeedDialog(
                                     updatePlayback()
                                 }
                             ) {
-                                Text("🏎️ Rápido (1.5x)", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text("Rápido (1.5x)", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

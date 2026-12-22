@@ -66,7 +66,7 @@ import com.auraplayer.data.model.MediaModel
 import kotlinx.coroutines.delay
 
 /**
- * 🎮 Modo Retro Arcade 16-Bit (Pixel Boy)
+ *  Modo Retro Arcade 16-Bit (Pixel Boy)
  * Consola portátil retro nostálgica de los 90s con:
  * - Pantalla LCD matricial con scanlines CRT sutiles y 3 paletas de color retro intercambiables.
  * - Personaje animado en pixel art caminando y saltando reactivo al beat de la música.

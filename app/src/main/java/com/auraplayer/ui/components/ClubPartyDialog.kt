@@ -196,7 +196,7 @@ fun ClubPartyDialog(
                         Spacer(modifier = Modifier.height(24.dp))
 
                         Text(
-                            text = if (isFlashActive) "⚡ FLASH TRASERO DISPARANDO AL RITMO" else "PULSA PARA ACTIVAR FLASH LED",
+                            text = if (isFlashActive) "FLASH TRASERO DISPARANDO AL RITMO" else "PULSA PARA ACTIVAR FLASH LED",
                             fontWeight = FontWeight.Bold,
                             color = if (isFlashActive) Color(0xFFFBBF24) else Color(0xFFC5D2E0),
                             fontSize = 13.sp,

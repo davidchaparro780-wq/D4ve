@@ -13,12 +13,12 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 enum class AmbienceSound(val title: String, val emoji: String, val description: String) {
-    NONE("Silencio", "🔇", "Sonido ambiental desactivado"),
-    RAIN("Lluvia & Gotas", "🌧️", "Lluvia relajante con suaves gotas en la ventana"),
-    CAMPFIRE("Fogata Crepitante", "🔥", "Leña ardiendo con chispas y calidez nocturna"),
-    OCEAN("Olas del Mar", "🌊", "Oleaje suave y constante de marea oceánica"),
-    WIND("Viento de Bosque", "🍃", "Brisa fresca entre hojas y árboles"),
-    BROWN_NOISE("Ruido Marrón Profundo", "☕", "Frecuencias bajas ideales para concentración y estudio")
+    NONE("Silencio", "○", "Sonido ambiental desactivado"),
+    RAIN("Lluvia & Gotas", "≈", "Lluvia relajante con suaves gotas en la ventana"),
+    CAMPFIRE("Fogata Crepitante", "▲", "Leña ardiendo con chispas y calidez nocturna"),
+    OCEAN("Olas del Mar", "≈", "Oleaje suave y constante de marea oceánica"),
+    WIND("Viento de Bosque", "≈", "Brisa fresca entre hojas y árboles"),
+    BROWN_NOISE("Ruido Marrón Profundo", "■", "Frecuencias bajas ideales para concentración y estudio")
 }
 
 class RelaxAmbienceManager private constructor() {

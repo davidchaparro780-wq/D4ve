@@ -15,7 +15,7 @@ fun getAuraDarkPalette(accent: String): androidx.compose.material3.ColorScheme {
     val upper = accent.uppercase()
 
     val (primary, secondary, tertiary, bg, surf, surfVar, onSurf) = when (upper) {
-        // --- 🔮 COLORES MISTERIOSOS & ENIGMÁTICOS (Default: Cursed Notebook) ---
+        // ---  COLORES MISTERIOSOS & ENIGMÁTICOS (Default: Cursed Notebook) ---
         "MYSTIC_OBSIDIAN", "MYSTIC", "OBSIDIAN", "CURSED_NOTEBOOK", "DEATH_NOTE" -> PaletteDefinition(
             primary = CursedNotebookColors.Crimson,      // Blood Red #B31217 (actions/active/tension only)
             secondary = CursedNotebookColors.Bone,       // Aged Bone #E6DFD3
@@ -117,7 +117,7 @@ fun getAuraDarkPalette(accent: String): androidx.compose.material3.ColorScheme {
             onSurface = Color(0xFFFFF1F2)
         )
 
-        // --- ⚡ NEÓN & CLÁSICOS ---
+        // ---  NEÓN & CLÁSICOS ---
         "AMOLED", "AMOLED_BLACK" -> PaletteDefinition(
             primary = Color(0xFF38BDF8),
             secondary = Color(0xFFA855F7),

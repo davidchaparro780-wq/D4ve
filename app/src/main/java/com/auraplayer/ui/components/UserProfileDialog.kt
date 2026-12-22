@@ -413,7 +413,7 @@ fun UserProfileDialog(
                                         syncLoading = false
                                         val (toast, inline) = when (result) {
                                             is com.auraplayer.data.repository.CloudSyncResult.Synced ->
-                                                "☁️ Sincronizado con la nube" to
+                                                "Sincronizado con la nube" to
                                                     if (result.pushed) "Sincronización completada." else "Todo está al día."
                                             is com.auraplayer.data.repository.CloudSyncResult.OfflineFallback ->
                                                 "Sin conexión: datos guardados localmente" to

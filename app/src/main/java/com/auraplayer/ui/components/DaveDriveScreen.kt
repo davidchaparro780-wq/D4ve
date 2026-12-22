@@ -191,7 +191,7 @@ fun DaveDriveScreen(
                                     .background(Color(0xFF1F2937)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("🚗", fontSize = 72.sp)
+                                Text("◆", fontSize = 72.sp)
                             }
                         }
 
@@ -301,7 +301,7 @@ fun DaveDriveScreen(
 
                     // Instrucción rápida de gestos
                     Text(
-                        text = "💡 Desliza en cualquier parte para pasar canción • Doble toque para Pausa",
+                        text = "Desliza en cualquier parte para pasar canción • Doble toque para Pausa",
                         color = Color(0xFF6B7280),
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,

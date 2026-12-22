@@ -107,7 +107,7 @@ fun ViralAudioStudioDialog(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "Estudio Viral FX 🎛️",
+                            text = "Estudio Viral FX",
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp
@@ -133,7 +133,7 @@ fun ViralAudioStudioDialog(
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 // Grid de Presets Rápidos
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // 🌙 Slowed + Reverb
+                    //  Slowed + Reverb
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -148,7 +148,7 @@ fun ViralAudioStudioDialog(
                                 AuraHaptic.click(view)
                                 eqManager.setSpatial8DEnabled(true)
                                 applyPlayback(0.85f, -2)
-                                Toast.makeText(context, "🌙 Modo Slowed + Reverb Activo", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Modo Slowed + Reverb Activo", Toast.LENGTH_SHORT).show()
                             }
                             .padding(vertical = 10.dp, horizontal = 8.dp),
                         contentAlignment = Alignment.Center
@@ -161,7 +161,7 @@ fun ViralAudioStudioDialog(
                         }
                     }
 
-                    // ⚡ Sped Up
+                    //  Sped Up
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -176,7 +176,7 @@ fun ViralAudioStudioDialog(
                                 AuraHaptic.click(view)
                                 eqManager.setSpatial8DEnabled(false)
                                 applyPlayback(1.25f, 3)
-                                Toast.makeText(context, "⚡ Modo Sped Up & Nightcore Activo", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Modo Sped Up & Nightcore Activo", Toast.LENGTH_SHORT).show()
                             }
                             .padding(vertical = 10.dp, horizontal = 8.dp),
                         contentAlignment = Alignment.Center
@@ -189,7 +189,7 @@ fun ViralAudioStudioDialog(
                         }
                     }
 
-                    // 🌀 8D Audio
+                    //  8D Audio
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -204,7 +204,7 @@ fun ViralAudioStudioDialog(
                                 AuraHaptic.click(view)
                                 eqManager.setSpatial8DEnabled(true)
                                 applyPlayback(1.0f, 0)
-                                Toast.makeText(context, "🌀 Audio 8D Espacial Activo", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Audio 8D Espacial Activo", Toast.LENGTH_SHORT).show()
                             }
                             .padding(vertical = 10.dp, horizontal = 8.dp),
                         contentAlignment = Alignment.Center
@@ -220,7 +220,7 @@ fun ViralAudioStudioDialog(
 
                 // Fila 2: Lo-Fi y Restablecer
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // ☕ Lo-Fi
+                    //  Lo-Fi
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -235,7 +235,7 @@ fun ViralAudioStudioDialog(
                                 AuraHaptic.click(view)
                                 eqManager.setSpatial8DEnabled(false)
                                 applyPlayback(0.92f, -1)
-                                Toast.makeText(context, "☕ Modo Lo-Fi Chill Activo", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Modo Lo-Fi Chill Activo", Toast.LENGTH_SHORT).show()
                             }
                             .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
@@ -247,7 +247,7 @@ fun ViralAudioStudioDialog(
                         }
                     }
 
-                    // 🔄 Original / Reset
+                    //  Original / Reset
                     Box(
                         modifier = Modifier
                             .weight(1f)

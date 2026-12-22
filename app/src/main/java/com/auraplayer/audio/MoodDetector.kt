@@ -45,11 +45,11 @@ class MoodDetector(private val context: Context) {
     }
 
     fun getSupportMessages(): List<String> = listOf(
-        "Oye… ¿estás bien? DaVE está aquí contigo 💙",
-        "Las noches difíciles siempre terminan. Tú puedes 🌙✨",
-        "Escuchar música triste es válido. Pero también mereces canciones que te levanten 🎵",
-        "Recuerda: mañana es un día nuevo. Aquí estoy para acompañarte 💫",
-        "Eres más fuerte de lo que crees. DaVE cree en ti 🔥"
+        "Oye… ¿estás bien? DaVE está aquí contigo",
+        "Las noches difíciles siempre terminan. Tú puedes",
+        "Escuchar música triste es válido. Pero también mereces canciones que te levanten",
+        "Recuerda: mañana es un día nuevo. Aquí estoy para acompañarte",
+        "Eres más fuerte de lo que crees. DaVE cree en ti"
     )
 
     fun getRandomSupportMessage() = getSupportMessages().random()

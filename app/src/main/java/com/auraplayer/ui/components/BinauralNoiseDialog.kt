@@ -34,7 +34,7 @@ fun BinauralNoiseDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.SelfImprovement, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(28.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Ondas Binaurales & Ruido 🧠", fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 20.sp)
+                Text("Ondas Binaurales & Ruido", fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 20.sp)
             }
         },
         text = {

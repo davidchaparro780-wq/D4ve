@@ -38,11 +38,11 @@ enum class MoodCategory(
     val color: Color,
     val description: String
 ) {
-    PARTY("Fiesta & Euforia", "⚡", Color(0xFFF43F5E), "Ritmo acelerado y máxima energía"),
-    FOCUS("Focus & Estudio", "🧘", Color(0xFF38BDF8), "Concentración profunda e instrumental"),
-    MELANCHOLY("Melancolía & Noche", "🌧️", Color(0xFF818CF8), "Baladas emotivas y desahogo"),
-    CHILL("Chill & Relax", "🌴", Color(0xFF10B981), "Vibra suave, acústica y desconexión"),
-    GYM("Motivación & Gym", "🔥", Color(0xFFF59E0B), "Puro empuje para entrenar fuerte")
+    PARTY("Fiesta & Euforia", "◆", Color(0xFFF43F5E), "Ritmo acelerado y máxima energía"),
+    FOCUS("Focus & Estudio", "◈", Color(0xFF38BDF8), "Concentración profunda e instrumental"),
+    MELANCHOLY("Melancolía & Noche", "●", Color(0xFF818CF8), "Baladas emotivas y desahogo"),
+    CHILL("Chill & Relax", "○", Color(0xFF10B981), "Vibra suave, acústica y desconexión"),
+    GYM("Motivación & Gym", "▲", Color(0xFFF59E0B), "Puro empuje para entrenar fuerte")
 }
 
 /**

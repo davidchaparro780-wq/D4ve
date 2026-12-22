@@ -35,10 +35,10 @@ object QrPayloads {
         if (trackId > 0L) trackDeepLink(trackId) else trackTextPayload(title, artist, album)
 
     fun playlistQrPayload(playlistId: String, name: String): String =
-        if (playlistId.isNotBlank()) playlistDeepLink(playlistId) else "🎵 DaVE Playlist: ${name.trim()}"
+        if (playlistId.isNotBlank()) playlistDeepLink(playlistId) else "DaVE Playlist: ${name.trim()}"
 
     fun trackTextPayload(title: String, artist: String, album: String = ""): String = buildString {
-        append("🎵 DaVE Player: ${title.trim()} - ${artist.trim()}")
+        append("DaVE Player: ${title.trim()} - ${artist.trim()}")
         if (album.isNotBlank()) append("\nÁlbum: ${album.trim()}")
     }
 
@@ -48,7 +48,7 @@ object QrPayloads {
     }
 
     fun playlistShareText(playlistId: String, name: String): String {
-        val base = "🎵 DaVE Playlist: ${name.trim()}"
+        val base = "DaVE Playlist: ${name.trim()}"
         return if (playlistId.isNotBlank()) "$base\n${playlistDeepLink(playlistId)}" else base
     }
 

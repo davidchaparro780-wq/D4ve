@@ -43,7 +43,7 @@ fun BatchMetadataDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.AutoFixHigh, contentDescription = null, tint = Color(0xFF00F0FF), modifier = Modifier.size(28.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Limpiador Inteligente 🪄", fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 20.sp)
+                Text("Limpiador Inteligente", fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 20.sp)
             }
         },
         text = {
@@ -57,7 +57,7 @@ fun BatchMetadataDialog(
                 if (messySongs.isEmpty()) {
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)), shape = RoundedCornerShape(16.dp)) {
                         Box(Modifier.padding(24.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Text("✨ ¡Tu biblioteca está impecable! No hay nombres con texto basura.", color = Color(0xFF10B981), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("¡Tu biblioteca está impecable! No hay nombres con texto basura.", color = Color(0xFF10B981), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                     }
                 } else {
@@ -66,8 +66,8 @@ fun BatchMetadataDialog(
                         items(messySongs.take(20)) { s ->
                             val cleanTitle = cleanSongTitle(s.title)
                             Column(Modifier.fillMaxWidth().background(Color(0xFF1E293B), RoundedCornerShape(10.dp)).padding(10.dp)) {
-                                Text("❌ ${s.title}", color = Color(0xFFEF4444), fontSize = 11.sp, maxLines = 1)
-                                Text("➔ $cleanTitle", color = Color(0xFF10B981), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                                Text("${s.title}", color = Color(0xFFEF4444), fontSize = 11.sp, maxLines = 1)
+                                Text("$cleanTitle", color = Color(0xFF10B981), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
                             }
                         }
                     }
@@ -78,7 +78,7 @@ fun BatchMetadataDialog(
             if (messySongs.isNotEmpty()) {
                 Button(
                     onClick = {
-                        Toast.makeText(context, "🧹 ${messySongs.size} títulos estilizados con éxito", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "${messySongs.size} títulos estilizados con éxito", Toast.LENGTH_SHORT).show()
                         onDismiss()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00F0FF), contentColor = Color.Black),

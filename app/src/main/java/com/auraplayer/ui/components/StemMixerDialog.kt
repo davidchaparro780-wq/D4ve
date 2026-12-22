@@ -206,7 +206,7 @@ fun StemMixerDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PresetChip(
-                        title = "🎤 Karaoke",
+                        title = "Karaoke",
                         subtitle = "Sin Voz",
                         accentColor = Color(0xFFEC4899),
                         onClick = {
@@ -222,7 +222,7 @@ fun StemMixerDialog(
                     )
 
                     PresetChip(
-                        title = "🎙️ Acapella",
+                        title = "Acapella",
                         subtitle = "Solo Voz",
                         accentColor = Color(0xFF38BDF8),
                         onClick = {
@@ -238,7 +238,7 @@ fun StemMixerDialog(
                     )
 
                     PresetChip(
-                        title = "🔊 808 Bass",
+                        title = "808 Bass",
                         subtitle = "Bajo Club",
                         accentColor = Color(0xFF10B981),
                         onClick = {

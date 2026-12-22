@@ -224,7 +224,7 @@ fun DaveRadarDialog(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "DaVE Radar 🔍",
+                            text = "DaVE Radar",
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp
@@ -273,7 +273,7 @@ fun DaveRadarDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "🎧 Escuchar Radio",
+                            text = "Escuchar Radio",
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp,
                             color = if (selectedTab == 0) Color.White else Color(0xFFC5D2E0)
@@ -293,7 +293,7 @@ fun DaveRadarDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "🗣️ Tararear / Melodía",
+                            text = "Tararear / Melodía",
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp,
                             color = if (selectedTab == 1) Color.White else Color(0xFFC5D2E0)

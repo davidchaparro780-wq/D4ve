@@ -57,7 +57,7 @@ fun OracleCard(
         containerColor = Color(0xFF0C101D),
         shape = RoundedCornerShape(28.dp),
         title = {
-            Text("🔮 El Oráculo de DaVE",
+            Text("El Oráculo de DaVE",
                 fontWeight = FontWeight.ExtraBold, color = Color(0xFFFFD700),
                 fontSize = 20.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth())
@@ -105,7 +105,7 @@ fun OracleCard(
                         }
                     }
 
-                    Text("🔮", fontSize = 48.sp, modifier = Modifier.alpha(glowAlpha * 0.9f + 0.1f))
+                    Text("◈", fontSize = 48.sp, modifier = Modifier.alpha(glowAlpha * 0.9f + 0.1f))
                 }
 
                 Spacer(Modifier.height(16.dp))

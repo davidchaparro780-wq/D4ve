@@ -62,7 +62,7 @@ fun RelaxAmbienceDialog(
 
                 Column {
                     Text(
-                        text = "Modo Ambiente & Relax 🌧️",
+                        text = "Modo Ambiente & Relax",
                         fontWeight = FontWeight.ExtraBold,
                         color = Color.White,
                         fontSize = 17.sp

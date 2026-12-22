@@ -71,7 +71,7 @@ fun JukeboxScreen(
                     }
                     Spacer(Modifier.weight(1f))
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("🎰 DaVE JUKEBOX", fontFamily = FontFamily.Monospace,
+                        Text("DaVE JUKEBOX", fontFamily = FontFamily.Monospace,
                             fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
                             color = Color(0xFFFFD700))
                         Text("◆ SELECT YOUR SONG ◆", fontFamily = FontFamily.Monospace,

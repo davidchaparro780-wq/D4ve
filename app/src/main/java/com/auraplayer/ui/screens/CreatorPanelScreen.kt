@@ -779,9 +779,9 @@ fun CreatorPanelScreen(
                                     )
                                     Text(
                                         text = if (phoneLabel.isNotBlank()) {
-                                            "📱 $phoneLabel"
+                                            "$phoneLabel"
                                         } else {
-                                            "📱 Teléfono no registrado"
+                                            "Teléfono no registrado"
                                         },
                                         color = Color(0xFFCBD5E1),
                                         fontSize = 9.5.sp,

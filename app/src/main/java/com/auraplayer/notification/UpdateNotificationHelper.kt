@@ -104,11 +104,11 @@ object UpdateNotificationHelper {
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle("🚀 ¡Nueva versión de DaVE Player ${updateInfo.versionName}!")
+            .setContentTitle("¡Nueva versión de DaVE Player ${updateInfo.versionName}!")
             .setContentText("Toca para actualizar e instalar las últimas funciones.")
             .setStyle(
                 NotificationCompat.BigTextStyle()
-                    .bigText("🚀 ¡DaVE Player ${updateInfo.versionName} disponible!\n\n${updateInfo.changelog}\n\n📦 Tamaño: ~${updateInfo.fileSizeMb} MB\n⚡ Toca aquí para instalar.")
+                    .bigText("¡DaVE Player ${updateInfo.versionName} disponible!\n\n${updateInfo.changelog}\n\n Tamaño: ~${updateInfo.fileSizeMb} MB\n Toca aquí para instalar.")
             )
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
@@ -116,7 +116,7 @@ object UpdateNotificationHelper {
             .setContentIntent(pendingIntent)
             .addAction(
                 android.R.drawable.stat_sys_download,
-                "⚡ ACTUALIZAR AHORA",
+                "ACTUALIZAR AHORA",
                 actionPendingIntent
             )
             .setDefaults(NotificationCompat.DEFAULT_ALL)

@@ -458,7 +458,7 @@ internal fun FavoritesTabContent(
                                         color = dnAccent
                                     )
                                     Text(
-                                        text = "✕ ${favoriteSongs.size + judgedExtraSongs.size}",
+                                        text = "${favoriteSongs.size + judgedExtraSongs.size}",
                                         fontFamily = DeathNoteHudFamily,
                                         fontSize = 9.5.sp,
                                         letterSpacing = 0.8.sp,

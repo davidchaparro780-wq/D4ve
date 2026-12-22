@@ -3487,7 +3487,7 @@ fun PlayerScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text("", fontSize = 10.sp)
+                                Text("◆", fontSize = 10.sp)
                                 Text(
                                     text = activeHeadphoneProfile,
                                     color = activeAccent,
@@ -3525,7 +3525,7 @@ fun PlayerScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text("", fontSize = 10.sp)
+                                Text("◆", fontSize = 10.sp)
                                 Text(
                                     text = "${camelotKey.code} • ${camelotKey.musicalKey.take(6)}",
                                     color = Color(0xFFC4B5FD),
@@ -3562,7 +3562,7 @@ fun PlayerScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Text("", fontSize = 10.sp)
+                                    Text("◆", fontSize = 10.sp)
                                     Text(
                                         text = "$currentArcaneHz Hz • Armonía Sagrada",
                                         color = Color(0xFFE9D5FF),
@@ -6116,7 +6116,7 @@ fun PlayerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("", fontSize = 20.sp)
+                    Text("◆", fontSize = 20.sp)
                     Text(
                         text = "Calibración Acústica DSP",
                         style = MaterialTheme.typography.titleMedium,

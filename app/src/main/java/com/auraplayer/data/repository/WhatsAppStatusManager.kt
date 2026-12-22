@@ -683,7 +683,7 @@ object WhatsAppStatusManager {
             // sin importar en qué ruta los esté escribiendo la versión/mod de WhatsApp del usuario.
             // Se activa cuando NINGÚN archivo tiene mtime genuinamente fresco (carpeta congelada).
             if (list.none { it.genuinelyFresh } && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                log("⚠️ Ninguna carpeta contiene archivos modificados en las últimas 24h (carpeta congelada). Activando respaldo MediaStore...")
+                log("Ninguna carpeta contiene archivos modificados en las últimas 24h (carpeta congelada). Activando respaldo MediaStore...")
                 try {
                     val cutoffSec = ((now - (24L * 60 * 60 * 1000L)) / 1000L).toString()
                     val msProjection = arrayOf(
@@ -750,7 +750,7 @@ object WhatsAppStatusManager {
                         }
                     }
                     if (list.none { it.genuinelyFresh }) {
-                        log("⚠️ CONFIRMADO: ninguna ruta accesible contiene estados de las últimas 24h. Tu versión de WhatsApp está guardando los estados en almacenamiento privado (ningún visor de terceros puede leerlos). Opción: abre WhatsApp > Estados, mantén pulsado un estado > Compartir > DaVE Player.")
+                        log("CONFIRMADO: ninguna ruta accesible contiene estados de las últimas 24h. Tu versión de WhatsApp está guardando los estados en almacenamiento privado (ningún visor de terceros puede leerlos). Opción: abre WhatsApp > Estados, mantén pulsado un estado > Compartir > DaVE Player.")
                     }
                 } catch (e: Exception) {
                     AppLog.w(TAG, "Error en el respaldo MediaStore de estados: ${e.message}")
@@ -762,7 +762,7 @@ object WhatsAppStatusManager {
             val antesDelRecorte = list.size
             list.removeAll { (now - it.timestamp) > (7L * 24 * 60 * 60 * 1000L) }
             if (antesDelRecorte > list.size) {
-                log("🧹 Recortados por antigüedad (>7 días): ${antesDelRecorte - list.size}")
+                log("Recortados por antigüedad (>7 días): ${antesDelRecorte - list.size}")
             }
 
             log("Total estados: ${list.size} · Vigentes: ${list.count { it.isRecent24h }} · Frescos de verdad: ${list.count { it.genuinelyFresh }}")

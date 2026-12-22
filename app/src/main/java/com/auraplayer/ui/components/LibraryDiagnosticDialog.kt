@@ -60,7 +60,7 @@ fun LibraryDiagnosticDialog(
                 Icon(Icons.Default.Search, contentDescription = null,
                     tint = Color(0xFF00F0FF), modifier = Modifier.size(26.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("🧰 Diagnóstico", fontWeight = FontWeight.ExtraBold,
+                Text("Diagnóstico", fontWeight = FontWeight.ExtraBold,
                     color = Color.White, fontSize = 20.sp)
             }
         },
@@ -84,7 +84,7 @@ fun LibraryDiagnosticDialog(
                     }
                     Spacer(Modifier.height(12.dp))
                     val goodCount = (r.totalScanned - r.duplicates.size - r.corruptFiles.size - r.dirtyTitles.size).coerceAtLeast(0)
-                    Text("✅ $goodCount de ${r.totalScanned} archivos están perfectos",
+                    Text("$goodCount de ${r.totalScanned} archivos están perfectos",
                         color = Color(0xFF00C853), fontSize = 12.sp)
 
                     Spacer(Modifier.height(12.dp))
@@ -118,7 +118,7 @@ fun LibraryDiagnosticDialog(
                     LazyColumn(modifier = Modifier.height(200.dp)) {
                         if (listItems.isEmpty()) {
                             item {
-                                Text("✅ Nada encontrado aquí", color = Color(0xFF00C853),
+                                Text("Nada encontrado aquí", color = Color(0xFF00C853),
                                     modifier = Modifier.padding(16.dp))
                             }
                         }
@@ -152,7 +152,7 @@ fun LibraryDiagnosticDialog(
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("✨ Limpiar ${r.dirtyTitles.size} títulos (1 toque)",
+                            Text("Limpiar ${r.dirtyTitles.size} títulos (1 toque)",
                                 color = Color.White, fontWeight = FontWeight.Bold)
                         }
                         Spacer(Modifier.height(6.dp))
@@ -167,7 +167,7 @@ fun LibraryDiagnosticDialog(
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF4444)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("🗑 Limpiar archivos problemáticos",
+                            Text("Limpiar archivos problemáticos",
                                 color = Color.White, fontWeight = FontWeight.Bold)
                         }
                         Spacer(Modifier.height(4.dp))

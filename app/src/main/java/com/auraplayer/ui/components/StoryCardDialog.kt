@@ -87,7 +87,7 @@ fun StoryCardDialog(
                         modifier = Modifier.padding(16.dp).fillMaxSize(),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("🎵 ${song.title}", color = Color(0xFF00F0FF), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("${song.title}", color = Color(0xFF00F0FF), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text(lyricQuote, color = Color.White, fontSize = 13.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("— ${song.artist} • DaVE Player", color = Color(0xFFC084FC), fontSize = 12.sp)
@@ -226,7 +226,7 @@ private fun shareStoryCard(
             isFakeBoldText = true
             typeface = Typeface.DEFAULT_BOLD
         }
-        canvas.drawText("🎵 ${song.title.take(30)}", 160f, 680f, titlePaint)
+        canvas.drawText("${song.title.take(30)}", 160f, 680f, titlePaint)
 
         // Artist
         val artistPaint = Paint().apply {
@@ -291,7 +291,7 @@ private fun shareStoryCard(
             color = android.graphics.Color.parseColor("#94A3B8")
             textSize = 34f
         }
-        canvas.drawText("✨ DaVE Player • Experiencia Audiófila & Stories", 160f, 1340f, footerPaint)
+        canvas.drawText("DaVE Player • Experiencia Audiófila & Stories", 160f, 1340f, footerPaint)
 
         // Save to cache and share
         val cachePath = File(context.cacheDir, "story_cards")

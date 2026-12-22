@@ -166,7 +166,7 @@ class FloatingBubbleService : Service() {
         }
 
         val title = TextView(this).apply {
-            text = "🎵 DaVE Player"
+            text = "DaVE Player"
             setTextColor(Color.parseColor("#00F0FF"))
             textSize = 13f
             setPadding(dpToPx(8f), 0, dpToPx(12f), 0)
@@ -179,7 +179,7 @@ class FloatingBubbleService : Service() {
         }
 
         val btnPrev = TextView(this).apply {
-            text = "⏮️"
+            text = "⏮"
             textSize = 16f
             setPadding(dpToPx(6f), dpToPx(4f), dpToPx(6f), dpToPx(4f))
             setOnClickListener {
@@ -188,7 +188,7 @@ class FloatingBubbleService : Service() {
         }
 
         val btnPlay = TextView(this).apply {
-            text = if (PlaybackService.activePlayer?.isPlaying == true) "⏸️" else "▶️"
+            text = if (PlaybackService.activePlayer?.isPlaying == true) "⏸" else "▶"
             textSize = 18f
             setPadding(dpToPx(6f), dpToPx(4f), dpToPx(6f), dpToPx(4f))
             setOnClickListener {
@@ -196,11 +196,11 @@ class FloatingBubbleService : Service() {
                 if (p != null) {
                     if (p.isPlaying) {
                         p.pause()
-                        text = "▶️"
+                        text = "▶"
                         bubble.setImageResource(android.R.drawable.ic_media_play)
                     } else {
                         p.play()
-                        text = "⏸️"
+                        text = "⏸"
                         bubble.setImageResource(android.R.drawable.ic_media_pause)
                     }
                 } else {
@@ -213,7 +213,7 @@ class FloatingBubbleService : Service() {
         }
 
         val btnNext = TextView(this).apply {
-            text = "⏭️"
+            text = "⏭"
             textSize = 16f
             setPadding(dpToPx(6f), dpToPx(4f), dpToPx(6f), dpToPx(4f))
             setOnClickListener {
@@ -222,7 +222,7 @@ class FloatingBubbleService : Service() {
         }
 
         val btnClose = TextView(this).apply {
-            text = "✖"
+            text = "×"
             setTextColor(Color.parseColor("#EF4444"))
             textSize = 16f
             setPadding(dpToPx(10f), dpToPx(4f), dpToPx(6f), dpToPx(4f))
@@ -246,10 +246,10 @@ class FloatingBubbleService : Service() {
                 val p = PlaybackService.activePlayer
                 val currentTitle = p?.currentMediaItem?.mediaMetadata?.title?.toString()
                 if (!currentTitle.isNullOrBlank()) {
-                    title.text = "🎵 ${currentTitle.take(16)}"
+                    title.text = "${currentTitle.take(16)}"
                 }
                 val isPlaying = p?.isPlaying == true
-                btnPlay.text = if (isPlaying) "⏸️" else "▶️"
+                btnPlay.text = if (isPlaying) "⏸" else "▶"
                 bubble.setImageResource(if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
                 delay(1200)
             }

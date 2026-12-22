@@ -175,7 +175,7 @@ fun IpodClassicSkin(
                                             .background(Color(0xFF94A3B8)),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Text("🎵", fontSize = 32.sp)
+                                        Text("♫", fontSize = 32.sp)
                                     }
                                 }
 
@@ -320,7 +320,7 @@ fun IpodClassicSkin(
                                 .clickable { onTogglePlay() },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(text = "▶ ❚❚", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF64748B))
+                            Text(text = "▶", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF64748B))
                         }
 
                         // Botón Central Seleccionar (Center Button)

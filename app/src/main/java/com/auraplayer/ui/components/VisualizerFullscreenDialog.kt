@@ -108,7 +108,7 @@ fun VisualizerFullscreenDialog(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.padding(24.dp)
                     ) {
-                        Text("🌑 MODO OLED PURE BLACK", color = Color(0xFF334155), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("MODO OLED PURE BLACK", color = Color(0xFF334155), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(16.dp))
                         Text(song?.title ?: "Sin reproducción", color = Color(0xFFE2E8F0), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         Text(song?.artist ?: "", color = Color(0xFFA9BEE3), fontSize = 13.sp)

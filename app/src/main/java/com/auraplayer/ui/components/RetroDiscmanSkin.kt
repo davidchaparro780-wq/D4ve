@@ -53,7 +53,7 @@ import com.auraplayer.ui.theme.rememberReducedMotion
 import java.util.Locale
 
 /**
- * 💽 Skin Retro Discman CD 2000s para DaVE Player.
+ *  Skin Retro Discman CD 2000s para DaVE Player.
  * Simula un reproductor portátil de CD óptico con ventana acrílica transparente,
  * disco holográfico tornasol giratorio en tiempo real y pantalla LCD retro con ESP (Anti-Shock).
  */
@@ -291,7 +291,7 @@ fun RetroDiscmanSkin(
 
                 // Track y Estado
                 Text(
-                    text = if (isPlaying) "TRK 01 ▶" else "TRK 01 ❚❚",
+                    text = if (isPlaying) "TRK 01 ▶" else "TRK 01",
                     color = Color(0xFF5EEAD4),
                     fontSize = 10.sp,
                     fontFamily = FontFamily.Monospace,

@@ -4,9 +4,9 @@ import android.content.Context
 import androidx.media3.session.MediaController
 
 enum class ViralAudioMode(val displayName: String, val speed: Float, val tag: String) {
-    NORMAL("Normal", 1.0f, "✨ Original"),
-    SLOWED_REVERB("Slowed + Reverb", 0.85f, "🌊 Lo-Fi Chill"),
-    NIGHTCORE("Nightcore", 1.25f, "⚡ Sped Up")
+    NORMAL("Normal", 1.0f, "Original"),
+    SLOWED_REVERB("Slowed + Reverb", 0.85f, "Lo-Fi Chill"),
+    NIGHTCORE("Nightcore", 1.25f, "Sped Up")
 }
 
 /**

@@ -94,7 +94,7 @@ fun FacebookDownloaderDialog(
             isDownloading = false
             result.onSuccess { uri ->
                 completedUri = uri
-                val msg = if (extractAudio) "✅ Audio extraído en Música" else "✅ Video guardado en Galería"
+                val msg = if (extractAudio) "Audio extraído en Música" else "Video guardado en Galería"
                 Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                 onDownloadCompleted(uri)
             }.onFailure { err ->

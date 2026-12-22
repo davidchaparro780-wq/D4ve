@@ -424,7 +424,7 @@ fun SyncedLyricsDialog(
                                         .padding(horizontal = 8.dp, vertical = 24.dp)
                                 ) {
                                     Text(
-                                        text = "✕",
+                                        text = "∅",
                                         fontFamily = DeathNoteHudFamily,
                                         fontSize = 26.sp,
                                         fontWeight = FontWeight.Bold,

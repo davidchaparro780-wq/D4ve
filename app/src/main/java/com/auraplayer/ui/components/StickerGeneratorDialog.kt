@@ -38,8 +38,8 @@ fun StickerGeneratorDialog(
     var isGenerating by remember { mutableStateOf(false) }
     var isDone by remember { mutableStateOf(false) }
 
-    val emojis = listOf("🎵", "🔥", "🎧", "💎", "⚡", "🌟", "🎶", "❤️")
-    var selectedEmoji by remember { mutableStateOf("🎵") }
+    val emojis = listOf("◆", "◈", "●", "▲", "■", "◇", "○", "⬡")
+    var selectedEmoji by remember { mutableStateOf("◆") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -50,7 +50,7 @@ fun StickerGeneratorDialog(
                 Icon(Icons.Default.EmojiEmotions, contentDescription = null,
                     tint = Color(0xFF00F0FF), modifier = Modifier.size(26.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("💬 Generar Sticker", fontWeight = FontWeight.ExtraBold,
+                Text("Generar Sticker", fontWeight = FontWeight.ExtraBold,
                     color = Color.White, fontSize = 20.sp)
             }
         },
@@ -62,7 +62,7 @@ fun StickerGeneratorDialog(
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2035)),
                     shape = RoundedCornerShape(14.dp)) {
                     Column(Modifier.padding(14.dp)) {
-                        Text("🎵 ${song.title}", color = Color.White,
+                        Text("${song.title}", color = Color.White,
                             fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
                         Text(song.artist, color = Color(0xFFC5D2E0), fontSize = 12.sp, maxLines = 1)
                     }
@@ -86,7 +86,7 @@ fun StickerGeneratorDialog(
                 if (isDone) {
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF00C853).copy(0.2f)),
                         shape = RoundedCornerShape(12.dp)) {
-                        Text("✅ ¡Sticker generado! Escoge la app para compartir.",
+                        Text("¡Sticker generado! Escoge la app para compartir.",
                             color = Color(0xFF00C853), modifier = Modifier.padding(12.dp), fontSize = 13.sp)
                     }
                 }
@@ -117,7 +117,7 @@ fun StickerGeneratorDialog(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (isGenerating) "Generando… ⏳" else "📤 Crear y Compartir",
+                    Text(if (isGenerating) "Generando… ⏳" else "Crear y Compartir",
                         color = Color.White, fontWeight = FontWeight.ExtraBold)
                 }
                 Spacer(Modifier.height(4.dp))
@@ -196,7 +196,7 @@ private fun generateStickerBitmap(context: Context, song: MediaModel, emoji: Str
 
         // DaVE watermark
         val wmPaint = Paint().apply { color = 0xFF6C63FF.toInt(); textSize = 22f; isAntiAlias = true }
-        canvas.drawText("DaVE Player 🎵", 24f, size * 0.94f, wmPaint)
+        canvas.drawText("DaVE Player", 24f, size * 0.94f, wmPaint)
 
         // Save to cache (limpiando stickers anteriores) en subcarpeta acotada por FileProvider
         val stickerDir = File(context.cacheDir, "stickers").apply { if (!exists()) mkdirs() }

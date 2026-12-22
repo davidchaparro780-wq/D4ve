@@ -153,6 +153,18 @@
     <string name="hub_pin_added">%1$s fijado en Accesos Rápidos</string>
     <string name="hub_pin_removed">%1$s desfijado de Accesos Rápidos</string>
     <string name="hub_play_daily_cd">Reproducir canción del día: %1$s</string>
+    <string name="hub_clear_recents">BORRAR</string>
+    <string name="hub_clear_recents_cd">Borrar historial de herramientas recientes</string>
+    <string name="hub_pinned_hint">MANTÉN = REORDENAR</string>
+    <string name="hub_pin_moved">%1$s reordenado en accesos rápidos</string>
+    <string name="hub_category_chip">%1$s, %2$d herramientas</string>
+    <string name="a11y_mini_play">Reproducir</string>
+    <string name="a11y_mini_pause">Pausar</string>
+    <string name="a11y_mini_state_playing">Reproduciendo</string>
+    <string name="a11y_mini_state_paused">En pausa</string>
+    <string name="a11y_mini_queue">Ver cola de reproducción</string>
+    <string name="a11y_mini_progress">Progreso de reproducción</string>
+    <string name="a11y_selected">Seleccionado</string>
     <string name="shortcut_shuffle_short">Aleatorio</string>
     <string name="shortcut_shuffle_long">Reproducir biblioteca en aleatorio</string>
     <string name="shortcut_search_short">Buscar</string>

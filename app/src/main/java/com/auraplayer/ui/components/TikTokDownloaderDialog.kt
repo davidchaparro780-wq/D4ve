@@ -144,7 +144,7 @@ fun TikTokDownloaderDialog(
                 completedUri = uri
                 Toast.makeText(
                     context,
-                    if (asAudioOnly) "🎵 Audio guardado en Música" else "🎬 Video guardado en Galería (Listo para WhatsApp)",
+                    if (asAudioOnly) "Audio guardado en Música" else "Video guardado en Galería (Listo para WhatsApp)",
                     Toast.LENGTH_LONG
                 ).show()
                 onDownloadCompleted(uri, !asAudioOnly)
@@ -228,7 +228,7 @@ fun TikTokDownloaderDialog(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = if (autoDownload) "⚡ Descarga Automática" else "TikTok Sin Marca",
+                            text = if (autoDownload) "Descarga Automática" else "TikTok Sin Marca",
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 17.sp
@@ -407,7 +407,7 @@ fun TikTokDownloaderDialog(
                                             .padding(horizontal = 6.dp, vertical = 2.dp)
                                     ) {
                                         Text(
-                                            text = "✨ SIN MARCA DE AGUA",
+                                            text = "SIN MARCA DE AGUA",
                                             fontSize = 9.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = Color(0xFF38BDF8)

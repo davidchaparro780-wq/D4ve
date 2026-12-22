@@ -182,28 +182,28 @@ fun SoundboardDialog(
         SoundEffectItem(
             title = "Airhorn DJ",
             subtitle = "Bocina de reggaetón",
-            icon = "🚨",
+            icon = "♫",
             gradient = listOf(Color(0xFFFF0055), Color(0xFFFF5252)),
             onPlay = { DjSynthSoundPlayer.playAirhorn() }
         ),
         SoundEffectItem(
             title = "Vinilo Scratch",
             subtitle = "Giro de disco",
-            icon = "💽",
+            icon = "◆",
             gradient = listOf(Color(0xFF00F0FF), Color(0xFF38BDF8)),
             onPlay = { DjSynthSoundPlayer.playScratch() }
         ),
         SoundEffectItem(
             title = "808 Bass Boom",
             subtitle = "Bajo profundo",
-            icon = "💣",
+            icon = "◈",
             gradient = listOf(Color(0xFF8B5CF6), Color(0xFF6366F1)),
             onPlay = { DjSynthSoundPlayer.playBassDrop() }
         ),
         SoundEffectItem(
             title = "Aplausos",
             subtitle = "Ovación de fiesta",
-            icon = "👏",
+            icon = "●",
             gradient = listOf(Color(0xFFFFD700), Color(0xFFFF9100)),
             onPlay = { DjSynthSoundPlayer.playApplause() }
         )

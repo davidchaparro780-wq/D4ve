@@ -312,6 +312,11 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Hub con DataStore y respaldo" to "Fijados, recientes y última categoría del Hub viven en DataStore con migración automática desde SharedPreferences y se incluyen en la copia de seguridad.",
+        "Hub más rápido y completo" to "El catálogo se memoriza, la búsqueda admite varios términos y sinónimos, los chips muestran conteos, los fijados se reordenan con pulsación larga y los recientes se pueden borrar.",
+        "Pruebas visuales y rendimiento" to "Tests Compose con Robolectric generan capturas del Hub y un módulo Macrobenchmark mide arranque y desplazamiento en dispositivo.",
+        "Versión centralizada y presupuesto" to "Los tests leen la versión desde Gradle, la CI publica capturas y vigila el tamaño del APK y AAB, y la tienda puede publicarse de forma interna.",
+        "Accesibilidad MiniPlayer" to "Los controles del mini-reproductor amplían su zona táctil a 48 dp con roles, descripciones y estado para TalkBack.",
         "Hub accesible y reciente" to "El Hub usa objetivos táctiles de 48 dp, tipografía más legible, semántica de estado para TalkBack, herramientas recientes, última categoría recordada, búsqueda sin tildes y botón para limpiar filtros.",
         "Contraste global y movimiento" to "Se aclaran los grises secundarios de los HUD y diálogos, se añade resalte ámbar al HUD futurista y una auditoría automática verifica que todo bucle infinito pase por MotionGate.",
         "Workflows sin duplicados" to "Cada push a main ejecuta una sola validación y cada tag publica un único release con tests, APK debug/release, AAB y version.json.",

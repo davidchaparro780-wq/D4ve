@@ -137,7 +137,7 @@ fun ZapDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "⚡ ZAP ACTIVO: Saltando de tema en tema...",
+                            text = "ZAP ACTIVO: Saltando de tema en tema...",
                             color = Color(0xFFF59E0B),
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp

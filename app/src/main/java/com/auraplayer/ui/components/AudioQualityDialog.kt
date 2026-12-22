@@ -139,7 +139,7 @@ fun AudioQualityDialog(
 
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "💡 ${rep.technicalVerdict}",
+                        text = "${rep.technicalVerdict}",
                         color = Color(0xFFC5D2E0),
                         fontSize = 12.sp
                     )

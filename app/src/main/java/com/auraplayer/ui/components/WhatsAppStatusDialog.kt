@@ -22,9 +22,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
@@ -58,6 +57,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import coil.compose.AsyncImage
 import com.auraplayer.data.repository.WhatsAppStatusItem
+import com.auraplayer.ui.deathnote.ChamferShape
+import com.auraplayer.ui.deathnote.DeathNoteColors
+import com.auraplayer.ui.deathnote.DeathNoteHudFamily
 import com.auraplayer.data.repository.WhatsAppStatusManager
 import com.auraplayer.util.AppLog
 import com.auraplayer.util.findActivity
@@ -151,7 +153,7 @@ fun WhatsAppStatusDialog(
                 }
                 WhatsAppStatusManager.saveTreeUri(context, uri)
                 hasSaf = true
-                Toast.makeText(context, "✅ Carpeta de WhatsApp vinculada con éxito", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Carpeta de WhatsApp vinculada con éxito", Toast.LENGTH_SHORT).show()
                 load()
             } catch (e: Exception) {
                 Toast.makeText(context, "Error vinculando carpeta: ${e.message}", Toast.LENGTH_SHORT).show()
@@ -187,16 +189,16 @@ fun WhatsAppStatusDialog(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFF0F172A))
-                    .border(1.dp, Color(0xFF25D366).copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                    .clip(ChamferShape(10.dp))
+                    .background(DeathNoteColors.Void)
+                    .border(1.dp, DeathNoteColors.ColdTeal.copy(alpha = 0.4f), ChamferShape(10.dp))
                     .padding(16.dp)
             ) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "Diagnóstico de escaneo",
-                            color = Color(0xFF25D366),
+                            color = DeathNoteColors.ColdTeal,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
                             modifier = Modifier.weight(1f)
@@ -205,18 +207,18 @@ fun WhatsAppStatusDialog(
                             val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
                             clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("dave_status_debug", debugReport))
                         }) {
-                            Text("Copiar", fontSize = 12.sp, color = Color(0xFF25D366))
+                            Text("Copiar", fontSize = 12.sp, color = DeathNoteColors.ColdTeal)
                         }
                     }
                     Text(
                         text = debugReport,
-                        color = Color(0xFFC5D2E0),
+                        color = DeathNoteColors.Bone,
                         fontSize = 10.sp,
                         fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     TextButton(onClick = { showDebugReport = false }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Cerrar", color = Color.White)
+                        Text("Cerrar", color = DeathNoteColors.HoloWhite)
                     }
                 }
             }
@@ -230,7 +232,7 @@ fun WhatsAppStatusDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF0B101E))
+                .background(DeathNoteColors.Void)
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
@@ -245,18 +247,18 @@ fun WhatsAppStatusDialog(
                         Box(
                             modifier = Modifier
                                 .size(42.dp)
-                                .clip(CircleShape)
-                                .background(Brush.linearGradient(listOf(Color(0xFF25D366), Color(0xFF128C7E)))),
+                                .clip(ChamferShape(7.dp))
+                                .background(DeathNoteColors.ColdTeal),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.Download, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                            Icon(Icons.Default.Download, contentDescription = null, tint = DeathNoteColors.HoloWhite, modifier = Modifier.size(24.dp))
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
-                            Text("Estados de WhatsApp", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            Text("Estados de WhatsApp", fontFamily = DeathNoteHudFamily, color = DeathNoteColors.HoloWhite, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                             Text(
-                                if (selectedFilter == 0) "⚡ Estados recientes de las últimas 24h" else "Guardar fotos y videos de tus contactos",
-                                color = Color(0xFF25D366),
+                                if (selectedFilter == 0) "Estados recientes de las últimas 24h" else "Guardar fotos y videos de tus contactos",
+                                color = DeathNoteColors.ColdTeal,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium
                             )
@@ -277,20 +279,25 @@ fun WhatsAppStatusDialog(
                                     }
                                 }
                             ) {
-                                Icon(Icons.Default.FolderOpen, contentDescription = "Cambiar Carpeta", tint = Color(0xFFC5D2E0))
+                                Icon(Icons.Default.FolderOpen, contentDescription = "Cambiar Carpeta", tint = DeathNoteColors.Bone)
                             }
                         }
                         IconButton(onClick = {
                             load()
                             showDebugReport = true
                         }) {
-                            Text("🔍", fontSize = 15.sp)
+                            Icon(
+                                imageVector = Icons.Default.BugReport,
+                                contentDescription = "Diagnóstico de escaneo",
+                                tint = DeathNoteColors.ColdTeal,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                         IconButton(onClick = { load() }) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Recargar", tint = Color(0xFFC5D2E0))
+                            Icon(Icons.Default.Refresh, contentDescription = "Recargar", tint = DeathNoteColors.Bone)
                         }
                         IconButton(onClick = onDismiss) {
-                            Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color.White)
+                            Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = DeathNoteColors.HoloWhite)
                         }
                     }
                 }
@@ -304,26 +311,26 @@ fun WhatsAppStatusDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .shadow(8.dp, RoundedCornerShape(16.dp))
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Brush.verticalGradient(listOf(Color(0xFF1E293B), Color(0xFF0F172A))))
+                            .shadow(8.dp, ChamferShape(10.dp))
+                            .clip(ChamferShape(10.dp))
+                            .background(DeathNoteColors.Panel)
                             .padding(14.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier = Modifier
                                     .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF25D366).copy(alpha = 0.2f)),
+                                    .clip(ChamferShape(7.dp))
+                                    .background(DeathNoteColors.ColdTeal.copy(alpha = 0.2f)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFF25D366), modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.Lock, contentDescription = null, tint = DeathNoteColors.ColdTeal, modifier = Modifier.size(20.dp))
                             }
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Permiso Requerido (Estilo Snaptube)",
-                                    color = Color.White,
+                                    color = DeathNoteColors.HoloWhite,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp
                                 )
@@ -333,7 +340,7 @@ fun WhatsAppStatusDialog(
                                     } else {
                                         "Se requiere permiso de lectura de almacenamiento para mostrar los estados de WhatsApp."
                                     },
-                                    color = Color(0xFFC5D2E0),
+                                    color = DeathNoteColors.Bone,
                                     fontSize = 11.sp,
                                     lineHeight = 15.sp
                                 )
@@ -361,8 +368,8 @@ fun WhatsAppStatusDialog(
                                 }
                             },
                             modifier = Modifier.fillMaxWidth().height(38.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366))
+                            shape = ChamferShape(7.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = DeathNoteColors.ColdTeal)
                         ) {
                             Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
@@ -383,7 +390,7 @@ fun WhatsAppStatusDialog(
                             ) {
                                 Text(
                                     if (showSafAlternative) "Ocultar opción manual" else "¿Problemas con el permiso? Vincular con SAF",
-                                    color = Color(0xFFA9BEE3),
+                                    color = DeathNoteColors.Bone,
                                     fontSize = 10.sp
                                 )
                             }
@@ -401,11 +408,11 @@ fun WhatsAppStatusDialog(
                                             }
                                         },
                                         modifier = Modifier.weight(1f).height(34.dp),
-                                        shape = RoundedCornerShape(8.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF334155)),
+                                        shape = ChamferShape(6.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = DeathNoteColors.PanelBorder),
                                         contentPadding = PaddingValues(horizontal = 4.dp)
                                     ) {
-                                        Text("Vincular WhatsApp", fontSize = 10.sp, color = Color.White)
+                                        Text("Vincular WhatsApp", fontSize = 10.sp, color = DeathNoteColors.HoloWhite)
                                     }
                                     Button(
                                         onClick = {
@@ -417,11 +424,11 @@ fun WhatsAppStatusDialog(
                                             }
                                         },
                                         modifier = Modifier.weight(1f).height(34.dp),
-                                        shape = RoundedCornerShape(8.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF334155)),
+                                        shape = ChamferShape(6.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = DeathNoteColors.PanelBorder),
                                         contentPadding = PaddingValues(horizontal = 4.dp)
                                     ) {
-                                        Text("Vincular Business", fontSize = 10.sp, color = Color.White)
+                                        Text("Vincular Business", fontSize = 10.sp, color = DeathNoteColors.HoloWhite)
                                     }
                                 }
                             }
@@ -442,30 +449,30 @@ fun WhatsAppStatusDialog(
                         onClick = { selectedFilter = 0 },
                         label = {
                             Text(
-                                text = "⚡ Recientes 24h (${recentStatuses.size})",
+                                text = "Recientes 24h (${recentStatuses.size})",
                                 fontSize = 12.sp,
                                 fontWeight = if (selectedFilter == 0) FontWeight.Bold else FontWeight.Normal
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFF25D366).copy(alpha = 0.25f),
-                            selectedLabelColor = Color(0xFF25D366)
+                            selectedContainerColor = DeathNoteColors.ColdTeal.copy(alpha = 0.25f),
+                            selectedLabelColor = DeathNoteColors.ColdTeal
                         )
                     )
                     FilterChip(
                         selected = selectedFilter == 1,
                         onClick = { selectedFilter = 1 },
-                        label = { Text("📁 Todos (${statuses.size})", fontSize = 12.sp) }
+                        label = { Text("Todos (${statuses.size})", fontSize = 12.sp) }
                     )
                     FilterChip(
                         selected = selectedFilter == 2,
                         onClick = { selectedFilter = 2 },
-                        label = { Text("🎬 Videos (${statuses.count { it.isVideo }})", fontSize = 12.sp) }
+                        label = { Text("Videos (${statuses.count { it.isVideo }})", fontSize = 12.sp) }
                     )
                     FilterChip(
                         selected = selectedFilter == 3,
                         onClick = { selectedFilter = 3 },
-                        label = { Text("🖼️ Fotos (${statuses.count { !it.isVideo }})", fontSize = 12.sp) }
+                        label = { Text("Fotos (${statuses.count { !it.isVideo }})", fontSize = 12.sp) }
                     )
                 }
 
@@ -484,7 +491,7 @@ fun WhatsAppStatusDialog(
                     ) {
                         Text(
                             text = "${filteredList.size} estados disponibles",
-                            color = Color(0xFFC5D2E0),
+                            color = DeathNoteColors.Bone,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -510,26 +517,26 @@ fun WhatsAppStatusDialog(
                                         savedSet = savedSet + newlySaved
                                         isBatchSaving = false
                                         if (successCount > 0) {
-                                            Toast.makeText(context, "✅ $successCount estados guardados en tu Galería", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, "$successCount estados guardados en tu Galería", Toast.LENGTH_SHORT).show()
                                         } else {
                                             Toast.makeText(context, "No se pudieron guardar los estados", Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 },
                                 enabled = !isBatchSaving,
-                                shape = RoundedCornerShape(10.dp),
+                                shape = ChamferShape(7.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF25D366),
+                                    containerColor = DeathNoteColors.ColdTeal,
                                     contentColor = Color.Black,
-                                    disabledContainerColor = Color(0xFF1E293B),
-                                    disabledContentColor = Color(0xFFC5D2E0)
+                                    disabledContainerColor = DeathNoteColors.PanelElevated,
+                                    disabledContentColor = DeathNoteColors.Bone
                                 ),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                 modifier = Modifier.height(30.dp)
                             ) {
                                 if (isBatchSaving) {
                                     CircularProgressIndicator(
-                                        color = Color(0xFF25D366),
+                                        color = DeathNoteColors.ColdTeal,
                                         strokeWidth = 2.dp,
                                         modifier = Modifier.size(13.dp)
                                     )
@@ -557,20 +564,20 @@ fun WhatsAppStatusDialog(
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0xFF25D366).copy(alpha = 0.12f))
+                                    .clip(ChamferShape(6.dp))
+                                    .background(DeathNoteColors.ColdTeal.copy(alpha = 0.12f))
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.CheckCircle,
                                     contentDescription = null,
-                                    tint = Color(0xFF25D366),
+                                    tint = DeathNoteColors.ColdTeal,
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = "Todos guardados",
-                                    color = Color(0xFF25D366),
+                                    color = DeathNoteColors.ColdTeal,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -583,7 +590,7 @@ fun WhatsAppStatusDialog(
 
                 if (isLoading) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = Color(0xFF25D366))
+                        CircularProgressIndicator(color = DeathNoteColors.ColdTeal)
                     }
                 } else if (filteredList.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -595,18 +602,18 @@ fun WhatsAppStatusDialog(
                                 Box(
                                     modifier = Modifier
                                         .size(60.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFF25D366).copy(alpha = 0.15f)),
+                                        .clip(ChamferShape(7.dp))
+                                        .background(DeathNoteColors.ColdTeal.copy(alpha = 0.15f)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Default.Download, contentDescription = null, tint = Color(0xFF25D366), modifier = Modifier.size(30.dp))
+                                    Icon(Icons.Default.Download, contentDescription = null, tint = DeathNoteColors.ColdTeal, modifier = Modifier.size(30.dp))
                                 }
                                 Spacer(modifier = Modifier.height(14.dp))
-                                Text("⚡ Sin estados en las últimas 24h", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text("Sin estados en las últimas 24h", color = DeathNoteColors.HoloWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     "Tienes ${statuses.size} estados en tu historial antiguo.\n\nWhatsApp solo descarga a tu celular los estados que abres y miras. Abre WhatsApp, mira los estados de tus contactos, y luego regresa aquí.",
-                                    color = Color(0xFFC5D2E0),
+                                    color = DeathNoteColors.Bone,
                                     fontSize = 13.sp,
                                     textAlign = TextAlign.Center,
                                     lineHeight = 18.sp
@@ -614,19 +621,19 @@ fun WhatsAppStatusDialog(
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Button(
                                     onClick = { WhatsAppStatusManager.openWhatsApp(context) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366)),
-                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = DeathNoteColors.ColdTeal),
+                                    shape = ChamferShape(9.dp),
                                     modifier = Modifier.fillMaxWidth().height(44.dp)
                                 ) {
-                                    Icon(Icons.Default.PlayCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.PlayCircle, contentDescription = null, tint = DeathNoteColors.HoloWhite, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Abrir WhatsApp para Mirar Estados", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text("Abrir WhatsApp para Mirar Estados", color = DeathNoteColors.HoloWhite, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }
                                 Spacer(modifier = Modifier.height(10.dp))
                                 OutlinedButton(
                                     onClick = { load() },
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF86EFAC)),
+                                    shape = ChamferShape(9.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DeathNoteColors.ColdTeal),
                                     modifier = Modifier.fillMaxWidth().height(40.dp)
                                 ) {
                                     Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -636,8 +643,8 @@ fun WhatsAppStatusDialog(
                                 Spacer(modifier = Modifier.height(10.dp))
                                 OutlinedButton(
                                     onClick = { selectedFilter = 1 },
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFC5D2E0)),
-                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DeathNoteColors.Bone),
+                                    shape = ChamferShape(9.dp),
                                     modifier = Modifier.fillMaxWidth().height(38.dp)
                                 ) {
                                     Text("Ver Historial Antiguo (${statuses.size})", fontWeight = FontWeight.Medium, fontSize = 12.sp)
@@ -646,18 +653,18 @@ fun WhatsAppStatusDialog(
                                 Box(
                                     modifier = Modifier
                                         .size(60.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFF25D366).copy(alpha = 0.15f)),
+                                        .clip(ChamferShape(7.dp))
+                                        .background(DeathNoteColors.ColdTeal.copy(alpha = 0.15f)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Default.Download, contentDescription = null, tint = Color(0xFF25D366), modifier = Modifier.size(30.dp))
+                                    Icon(Icons.Default.Download, contentDescription = null, tint = DeathNoteColors.ColdTeal, modifier = Modifier.size(30.dp))
                                 }
                                 Spacer(modifier = Modifier.height(14.dp))
-                                Text("👀 No hay estados descargados aún", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text("No hay estados descargados aún", color = DeathNoteColors.HoloWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     "WhatsApp solo guarda los estados en la memoria de tu teléfono cuando los abres y los miras completos en la app de WhatsApp.",
-                                    color = Color(0xFFC5D2E0),
+                                    color = DeathNoteColors.Bone,
                                     fontSize = 13.sp,
                                     textAlign = TextAlign.Center,
                                     lineHeight = 18.sp
@@ -672,13 +679,13 @@ fun WhatsAppStatusDialog(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(if (hasStoragePermission) Color(0xFF14532D) else Color(0xFF7F1D1D))
+                                            .clip(ChamferShape(6.dp))
+                                            .background(if (hasStoragePermission) DeathNoteColors.ColdTeal else DeathNoteColors.BloodRed)
                                             .padding(horizontal = 8.dp, vertical = 4.dp)
                                     ) {
                                         Text(
-                                            if (hasStoragePermission) "🛡️ Acceso a Archivos: Activo" else "⚠️ Acceso a Archivos: Inactivo",
-                                            color = if (hasStoragePermission) Color(0xFF86EFAC) else Color(0xFFFCA5A5),
+                                            if (hasStoragePermission) "Acceso a Archivos: Activo" else "Acceso a Archivos: Inactivo",
+                                            color = if (hasStoragePermission) DeathNoteColors.ColdTeal else DeathNoteColors.Bone,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Medium
                                         )
@@ -689,8 +696,8 @@ fun WhatsAppStatusDialog(
 
                                 Button(
                                     onClick = { WhatsAppStatusManager.openWhatsApp(context) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366)),
-                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = DeathNoteColors.ColdTeal),
+                                    shape = ChamferShape(9.dp),
                                     modifier = Modifier.fillMaxWidth().height(44.dp)
                                 ) {
                                     Icon(Icons.Default.PlayCircle, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
@@ -720,8 +727,8 @@ fun WhatsAppStatusDialog(
                                                 legacyPermissionLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
                                             }
                                         },
-                                        shape = RoundedCornerShape(14.dp),
-                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFF59E0B)),
+                                        shape = ChamferShape(9.dp),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = DeathNoteColors.Highlight),
                                         modifier = Modifier.fillMaxWidth().height(40.dp)
                                     ) {
                                         Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -734,8 +741,8 @@ fun WhatsAppStatusDialog(
 
                                 OutlinedButton(
                                     onClick = { load() },
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFC5D2E0)),
+                                    shape = ChamferShape(9.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DeathNoteColors.Bone),
                                     modifier = Modifier.fillMaxWidth().height(38.dp)
                                 ) {
                                     Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -762,7 +769,7 @@ fun WhatsAppStatusDialog(
                                         val res = WhatsAppStatusManager.saveStatusToGallery(context, item)
                                         if (res.isSuccess) {
                                             savedSet = savedSet + item.path
-                                            Toast.makeText(context, "✅ Guardado en tu Galería", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, "Guardado en tu Galería", Toast.LENGTH_SHORT).show()
                                         } else {
                                             Toast.makeText(context, "Error al guardar: ${res.exceptionOrNull()?.message ?: ""}", Toast.LENGTH_SHORT).show()
                                         }
@@ -825,7 +832,7 @@ fun WhatsAppStatusDialog(
                             contentDescription = null,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp)),
+                                .clip(ChamferShape(11.dp)),
                             contentScale = ContentScale.Fit
                         )
                     } else if (!pItem.isVideo) {
@@ -834,7 +841,7 @@ fun WhatsAppStatusDialog(
                             contentDescription = null,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp)),
+                                .clip(ChamferShape(11.dp)),
                             contentScale = ContentScale.Fit
                         )
                     } else {
@@ -842,14 +849,14 @@ fun WhatsAppStatusDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .aspectRatio(16f / 9f)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(Color(0xFF1E293B)),
+                                .clip(ChamferShape(11.dp))
+                                .background(DeathNoteColors.PanelElevated),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.PlayCircle,
                                 contentDescription = null,
-                                tint = Color(0xFF25D366),
+                                tint = DeathNoteColors.ColdTeal,
                                 modifier = Modifier.size(56.dp)
                             )
                         }
@@ -859,7 +866,7 @@ fun WhatsAppStatusDialog(
                         Box(
                             modifier = Modifier
                                 .size(64.dp)
-                                .clip(CircleShape)
+                                .clip(ChamferShape(7.dp))
                                 .background(Color.Black.copy(alpha = 0.65f))
                                 .clickable {
                                     if (onPlayVideo != null) {
@@ -882,7 +889,7 @@ fun WhatsAppStatusDialog(
                             Icon(
                                 imageVector = Icons.Default.PlayCircle,
                                 contentDescription = "Reproducir",
-                                tint = Color(0xFF25D366),
+                                tint = DeathNoteColors.ColdTeal,
                                 modifier = Modifier.size(44.dp)
                             )
                         }
@@ -900,13 +907,13 @@ fun WhatsAppStatusDialog(
                 ) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(ChamferShape(6.dp))
                             .background(Color.Black.copy(alpha = 0.6f))
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = if (pItem.isVideo) "🎬 Video de Estado" else "📷 Foto de Estado",
-                            color = Color.White,
+                            text = if (pItem.isVideo) "Video de Estado" else "Foto de Estado",
+                            color = DeathNoteColors.HoloWhite,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -916,10 +923,10 @@ fun WhatsAppStatusDialog(
                         onClick = { previewItem = null },
                         modifier = Modifier
                             .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.2f))
+                            .clip(ChamferShape(7.dp))
+                            .background(DeathNoteColors.HoloWhite.copy(alpha = 0.2f))
                     ) {
-                        Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color.White)
+                        Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = DeathNoteColors.HoloWhite)
                     }
                 }
 
@@ -935,8 +942,8 @@ fun WhatsAppStatusDialog(
                     OutlinedButton(
                         onClick = { WhatsAppStatusManager.shareStatus(context, pItem) },
                         modifier = Modifier.weight(1f).height(48.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                        shape = ChamferShape(9.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = DeathNoteColors.HoloWhite)
                     ) {
                         Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
@@ -953,26 +960,26 @@ fun WhatsAppStatusDialog(
                                 val res = WhatsAppStatusManager.saveStatusToGallery(context, pItem)
                                 if (res.isSuccess) {
                                     savedSet = savedSet + pItem.path
-                                    Toast.makeText(context, "✅ Guardado en tu Galería", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Guardado en tu Galería", Toast.LENGTH_SHORT).show()
                                 } else {
                                     Toast.makeText(context, "Error al guardar", Toast.LENGTH_SHORT).show()
                                 }
                             }
                         },
                         modifier = Modifier.weight(1f).height(48.dp),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = ChamferShape(9.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isItemSaved) Color(0xFF10B981) else Color(0xFF25D366)
+                            containerColor = if (isItemSaved) DeathNoteColors.ColdTeal else DeathNoteColors.ColdTeal
                         )
                     ) {
                         Icon(
                             imageVector = if (isItemSaved) Icons.Default.CheckCircle else Icons.Default.Download,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = DeathNoteColors.HoloWhite,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(if (isItemSaved) "Guardado" else "Descargar", fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(if (isItemSaved) "Guardado" else "Descargar", fontWeight = FontWeight.Bold, color = DeathNoteColors.HoloWhite)
                     }
                 }
             }
@@ -1001,9 +1008,9 @@ private fun WhatsAppStatusCard(
     Box(
         modifier = Modifier
             .aspectRatio(0.75f)
-            .shadow(8.dp, RoundedCornerShape(16.dp))
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF182032))
+            .shadow(8.dp, ChamferShape(10.dp))
+            .clip(ChamferShape(10.dp))
+            .background(DeathNoteColors.Panel)
             .clickable(onClick = onClick)
     ) {
         val thumb = thumbState.value
@@ -1026,9 +1033,7 @@ private fun WhatsAppStatusCard(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
-                        Brush.verticalGradient(
-                            listOf(Color(0xFF1E293B), Color(0xFF0F172A))
-                        )
+                        DeathNoteColors.Panel
                     ),
                 contentAlignment = Alignment.Center
             ) {
@@ -1039,21 +1044,21 @@ private fun WhatsAppStatusCard(
                     Box(
                         modifier = Modifier
                             .size(46.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF25D366).copy(alpha = 0.2f)),
+                            .clip(ChamferShape(7.dp))
+                            .background(DeathNoteColors.ColdTeal.copy(alpha = 0.2f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.PlayCircle,
                             contentDescription = "Video",
-                            tint = Color(0xFF25D366),
+                            tint = DeathNoteColors.ColdTeal,
                             modifier = Modifier.size(32.dp)
                         )
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Video",
-                        color = Color(0xFFC5D2E0),
+                        color = DeathNoteColors.Bone,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -1079,7 +1084,7 @@ private fun WhatsAppStatusCard(
             modifier = Modifier
                 .padding(8.dp)
                 .align(Alignment.TopStart)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(ChamferShape(5.dp))
                 .background(Color.Black.copy(alpha = 0.65f))
                 .padding(horizontal = 6.dp, vertical = 2.dp)
         ) {
@@ -1087,13 +1092,13 @@ private fun WhatsAppStatusCard(
                 Icon(
                     imageVector = if (item.isVideo) Icons.Default.PlayCircle else Icons.Default.Image,
                     contentDescription = null,
-                    tint = if (item.isVideo) Color(0xFF25D366) else Color(0xFF38BDF8),
+                    tint = if (item.isVideo) DeathNoteColors.ColdTeal else DeathNoteColors.Highlight,
                     modifier = Modifier.size(13.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = if (item.isVideo) "VIDEO" else "FOTO",
-                    color = Color.White,
+                    color = DeathNoteColors.HoloWhite,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -1105,16 +1110,16 @@ private fun WhatsAppStatusCard(
             modifier = Modifier
                 .padding(8.dp)
                 .align(Alignment.TopEnd)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(ChamferShape(5.dp))
                 .background(
-                    if (item.isRecent24h) Color(0xFF059669).copy(alpha = 0.9f)
+                    if (item.isRecent24h) DeathNoteColors.ColdTeal.copy(alpha = 0.9f)
                     else Color.Black.copy(alpha = 0.65f)
                 )
                 .padding(horizontal = 6.dp, vertical = 2.dp)
         ) {
             Text(
                 text = item.getRelativeTimeSpan(),
-                color = Color.White,
+                color = DeathNoteColors.HoloWhite,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -1136,7 +1141,7 @@ private fun WhatsAppStatusCard(
                 Icon(
                     Icons.Default.Share,
                     contentDescription = "Compartir",
-                    tint = Color.White,
+                    tint = DeathNoteColors.HoloWhite,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -1144,16 +1149,16 @@ private fun WhatsAppStatusCard(
             Button(
                 onClick = onSave,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isSaved) Color(0xFF10B981) else Color(0xFF25D366)
+                    containerColor = if (isSaved) DeathNoteColors.ColdTeal else DeathNoteColors.ColdTeal
                 ),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                shape = RoundedCornerShape(10.dp),
+                shape = ChamferShape(7.dp),
                 modifier = Modifier.height(32.dp)
             ) {
                 Icon(
                     imageVector = if (isSaved) Icons.Default.CheckCircle else Icons.Default.Download,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = DeathNoteColors.HoloWhite,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
@@ -1161,7 +1166,7 @@ private fun WhatsAppStatusCard(
                     text = if (isSaved) "Guardado" else "Guardar",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = DeathNoteColors.HoloWhite
                 )
             }
         }

@@ -76,8 +76,9 @@ class V765HubAccessibilityTest {
     fun `hub tiene objetivos tactiles de 48dp semantica y fuentes legibles`() {
         val hub = mainSource("com/auraplayer/ui/components/DaveMagicHubSheet.kt")
         val components = mainSource("com/auraplayer/ui/components/HubHudComponents.kt")
+        val store = mainSource("com/auraplayer/data/preferences/HubPreferencesStore.kt")
         val strings = rootFile("app/src/main/res/values/strings.xml").readText()
-        val combined = hub + "\n" + components
+        val combined = hub + "\n" + components + "\n" + store
 
         listOf(
             ".size(48.dp)",

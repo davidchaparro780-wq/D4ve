@@ -35,7 +35,7 @@ fun AchievementsDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = Color(0xFFFFD700), modifier = Modifier.size(28.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Nivel & Logros 🏆", fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 20.sp)
+                Text("Nivel & Logros", fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 20.sp)
             }
         },
         text = {

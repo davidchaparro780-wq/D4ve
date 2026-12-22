@@ -108,7 +108,7 @@ fun CarModeScreen(
                 val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
                 if (level >= 0 && scale > 0) {
                     val pct = (level * 100 / scale.toFloat()).toInt()
-                    batteryText = "🔋 $pct%"
+                    batteryText = "$pct%"
                 }
             } catch (_: Exception) {}
             delay(30000L)
@@ -270,7 +270,7 @@ fun CarModeScreen(
                                 onTap = {
                                     AuraHaptic.heavy(view)
                                     onPlayPause()
-                                    gestureFeedbackText = if (isPlaying) "⏸ Pausa" else "▶️ Reproduciendo"
+                                    gestureFeedbackText = if (isPlaying) "⏸ Pausa" else "▶ Reproduciendo"
                                 }
                             )
                         }
@@ -368,7 +368,7 @@ fun CarModeScreen(
                         Spacer(modifier = Modifier.height(10.dp))
 
                         Text(
-                            text = "👆 Toca la tarjeta para pausar / reanudar",
+                            text = "Toca la tarjeta para pausar / reanudar",
                             fontSize = 11.sp,
                             color = Color(0xFFA9BEE3),
                             fontWeight = FontWeight.Medium
@@ -383,7 +383,7 @@ fun CarModeScreen(
                 ) {
                     // Gesture Hint Pill
                     Text(
-                        text = "👈 Desliza para cambiar • Controles táctiles gigantes",
+                        text = "Desliza para cambiar • Controles táctiles gigantes",
                         color = Color(0xFFA9BEE3),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,

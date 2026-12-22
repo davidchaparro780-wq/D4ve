@@ -77,14 +77,17 @@ internal fun Modifier.hubBackdrop(): Modifier = drawBehind {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun HubQuickToolChip(
     tool: HubToolItem,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null
 ) {
     val shape = ChamferShape(6.dp)
     val active = tool.isActive
+    val activeLabel = stringResource(R.string.hub_a11y_active)
     val iconTint = if (active) DeathNoteColors.Highlight else DeathNoteColors.ColdTeal
     val borderColor = if (active) {
         DeathNoteColors.BloodRed.copy(alpha = 0.7f)
@@ -97,8 +100,11 @@ internal fun HubQuickToolChip(
             .clip(shape)
             .background(DeathNoteColors.Panel)
             .border(1.dp, borderColor, shape)
-            .clickable(onClick = onClick)
-            .semantics { role = Role.Button }
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .semantics {
+                role = Role.Button
+                if (active) stateDescription = activeLabel
+            }
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

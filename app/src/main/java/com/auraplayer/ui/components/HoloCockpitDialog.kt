@@ -67,7 +67,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * 🚀 Aura Holo-Cockpit 2077 (Nave Espacial Sci-Fi)
+ *  Aura Holo-Cockpit 2077 (Nave Espacial Sci-Fi)
  * Interfaz holográfica de mando interestelar con:
  * - Esfera holográfica cuántica central con 3 anillos orbitales giroscópicos en rotación continua.
  * - Carátula suspendida en levitación con halo de energía pulsante reactivo al beat.
@@ -264,7 +264,7 @@ fun HoloCockpitDialog(
                             .clip(CircleShape)
                     )
                 } else {
-                    Text("🚀", fontSize = 42.sp)
+                    Text("◈", fontSize = 42.sp)
                 }
             }
 

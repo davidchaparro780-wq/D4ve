@@ -234,8 +234,8 @@ fun TagEditorDialog(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = when {
-                                removeCoverRequested -> "🗑️ Carátula eliminada"
-                                selectedWebCoverUrl != null || customCoverUri != null -> "✨ Carátula seleccionada"
+                                removeCoverRequested -> "Carátula eliminada"
+                                selectedWebCoverUrl != null || customCoverUri != null -> "Carátula seleccionada"
                                 else -> "Carátula de la pista"
                             },
                             style = MaterialTheme.typography.bodyMedium,
@@ -254,7 +254,7 @@ fun TagEditorDialog(
                                 modifier = Modifier.height(32.dp)
                             ) {
                                 Text(
-                                    text = "Galería 🖼️",
+                                    text = "Galería",
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -387,7 +387,7 @@ fun TagEditorDialog(
                                 if (cleaned.artist != null) {
                                     artist = cleaned.artist
                                 }
-                                android.widget.Toast.makeText(context, "✨ Título limpiado con 1 toque", android.widget.Toast.LENGTH_SHORT).show()
+                                android.widget.Toast.makeText(context, "Título limpiado con 1 toque", android.widget.Toast.LENGTH_SHORT).show()
                             }
                         ) {
                             Icon(

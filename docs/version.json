@@ -1,8 +1,8 @@
 {
-    "versionCode": 294,
-    "versionName": "7.6.5",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.5/app-release.apk",
-    "changelog": "v7.6.5:\n- Hub accessibility, global contrast and workflow cleanup",
-    "fileSizeMb": 9.1,
-    "sha256": "01fac2bf2eeee5ae6ca7c82179995005cbd218c1016c2df341be06efb836b011"
+    "versionCode": 295,
+    "versionName": "7.6.6",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.6/app-release.apk",
+    "changelog": "v7.6.6:\n- Hub con DataStore, busqueda con sinonimos, conteos y respaldo\n- Fijados reordenables, accesibilidad MiniPlayer y objetivos 48 dp\n- Dialogos unificados al HUD y limpieza de emojis\n- Pruebas UI con capturas, Macrobenchmark, CI con cache y presupuesto de tamano\n- Version centralizada en tests",
+    "fileSizeMb": 9.2,
+    "sha256": "412e00af5ca52dad6c238759e826dc8a760b713c3ee192c7175201f7955c7605"
 }

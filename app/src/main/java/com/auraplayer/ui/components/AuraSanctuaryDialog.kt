@@ -70,7 +70,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.sin
 
 /**
- * 🕯️ Santuario Nocturno (Llama Viva Contemplativa)
+ *  Santuario Nocturno (Llama Viva Contemplativa)
  * Experiencia zen de meditación y descanso nocturno con:
  * - Llama de vela procedural viva que danza, oscila y titila al compás de la música.
  * - Resplandor cálido difuso y humo sutil ascendente en penumbra.

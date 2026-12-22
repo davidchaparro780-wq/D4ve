@@ -49,7 +49,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * 📻 Skin Vintage Hi-Fi: Vúmetros Analógicos de Aguja Mecánica.
+ *  Skin Vintage Hi-Fi: Vúmetros Analógicos de Aguja Mecánica.
  * Réplica de los amplificadores de bulbos de alta fidelidad de los años 70 (McIntosh / Marantz):
  * - Dos cuadrantes analógicos estéreo (Canal L y Canal R) iluminados en ámbar cálido.
  * - Agujas balísticas con amortiguación física de resorte que reaccionan a la energía del audio.

@@ -86,6 +86,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.NovaPlayer">
 
+        <!-- Perfila la app de release para Macrobenchmark sin afectar compilaciones normales -->
+        <profileable
+            android:shell="true"
+            tools:targetApi="q" />
+
         <activity
             android:name="com.auraplayer.MainActivity"
             android:exported="true"

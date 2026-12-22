@@ -2,7 +2,6 @@ package com.auraplayer.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.RestartAlt
@@ -22,10 +21,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.media3.common.PlaybackParameters
 import com.auraplayer.audio.EqualizerManager
+import com.auraplayer.ui.deathnote.ChamferShape
+import com.auraplayer.ui.deathnote.DeathNoteBodyFamily
+import com.auraplayer.ui.deathnote.DeathNoteColors
+import com.auraplayer.ui.deathnote.DeathNoteHudFamily
 import com.auraplayer.audio.LoudnessNormalizerManager
 import com.auraplayer.audio.SilenceTrimmerManager
 import com.auraplayer.data.repository.PlaylistManager
@@ -65,16 +71,16 @@ fun QuickEqDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF0C101D),
-        shape = RoundedCornerShape(26.dp),
+        containerColor = DeathNoteColors.Void,
+        shape = ChamferShape(14.dp),
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Default.Equalizer, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(24.dp))
+                Icon(Icons.Default.Equalizer, contentDescription = null, tint = DeathNoteColors.Highlight, modifier = Modifier.size(24.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Consola DJ & Ecualizador 🎚️", fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 18.sp)
+                Text("Consola DJ & Ecualizador", fontFamily = DeathNoteHudFamily, fontWeight = FontWeight.Bold, color = DeathNoteColors.HoloWhite, fontSize = 18.sp)
             }
         },
         text = {
@@ -88,41 +94,39 @@ fun QuickEqDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .shadow(4.dp, RoundedCornerShape(16.dp), spotColor = Color.Black.copy(alpha = 0.5f))
-                        .clip(RoundedCornerShape(16.dp))
+                        .shadow(4.dp, ChamferShape(10.dp), spotColor = Color.Black.copy(alpha = 0.5f))
+                        .clip(ChamferShape(10.dp))
                         .background(
-                            Brush.verticalGradient(
-                                listOf(Color(0xFF1B2338), Color(0xFF101524))
-                            )
+                            DeathNoteColors.Panel
                         )
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         EqSliderRow(
-                            label = "Graves & Sub-Bajos 🔊",
+                            label = "Graves & Sub-Bajos",
                             value = bassBoost,
                             valueRange = 0f..1000f,
-                            color = Color(0xFF8B5CF6),
+                            color = DeathNoteColors.ColdTeal,
                             onValueChange = {
                                 bassBoost = it
                                 eq.setBassBoostStrength(it.toInt().toShort())
                             }
                         )
                         EqSliderRow(
-                            label = "Espacio Sonoro 3D 🌌",
+                            label = "Espacio Sonoro 3D",
                             value = virtualizer,
                             valueRange = 0f..1000f,
-                            color = Color(0xFF00F0FF),
+                            color = DeathNoteColors.ColdTeal,
                             onValueChange = {
                                 virtualizer = it
                                 eq.setVirtualizerStrength(it.toInt().toShort())
                             }
                         )
                         EqSliderRow(
-                            label = "Potencia / Brillo ⚡",
+                            label = "Potencia / Brillo",
                             value = loudness,
                             valueRange = 0f..1000f,
-                            color = Color(0xFFFFD700),
+                            color = DeathNoteColors.Highlight,
                             onValueChange = {
                                 loudness = it
                                 eq.setLoudnessGain(it.toInt())
@@ -135,12 +139,10 @@ fun QuickEqDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .shadow(4.dp, RoundedCornerShape(16.dp), spotColor = Color.Black.copy(alpha = 0.5f))
-                        .clip(RoundedCornerShape(16.dp))
+                        .shadow(4.dp, ChamferShape(10.dp), spotColor = Color.Black.copy(alpha = 0.5f))
+                        .clip(ChamferShape(10.dp))
                         .background(
-                            Brush.verticalGradient(
-                                listOf(Color(0xFF1B2338), Color(0xFF101524))
-                            )
+                            DeathNoteColors.Panel
                         )
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
@@ -150,23 +152,23 @@ fun QuickEqDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Efectos Virales & Acústica DJ 🎛️", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text("Efectos Virales & Acústica DJ", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = DeathNoteColors.HoloWhite)
                             Text(
                                 text = when (activeDjEffect) {
-                                    1 -> "🐢 SLOWED"
-                                    2 -> "⚡ NIGHTCORE"
-                                    3 -> "🗣️ VOZ CLARA"
-                                    4 -> "🏛️ CONCIERTO"
-                                    else -> "🎵 ORIGINAL"
+                                    1 -> "SLOWED"
+                                    2 -> "NIGHTCORE"
+                                    3 -> "VOZ CLARA"
+                                    4 -> "CONCIERTO"
+                                    else -> "ORIGINAL"
                                 },
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = when (activeDjEffect) {
-                                    1 -> Color(0xFF8B5CF6)
-                                    2 -> Color(0xFFEC4899)
-                                    3 -> Color(0xFF10B981)
-                                    4 -> Color(0xFF00F0FF)
-                                    else -> Color(0xFF38BDF8)
+                                    1 -> DeathNoteColors.ColdTeal
+                                    2 -> DeathNoteColors.BloodRed
+                                    3 -> DeathNoteColors.ColdTeal
+                                    4 -> DeathNoteColors.ColdTeal
+                                    else -> DeathNoteColors.Highlight
                                 }
                             )
                         }
@@ -176,31 +178,26 @@ fun QuickEqDialog(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             val effects = listOf(
-                                Triple(0, "🎵 Original", "1.0x Hi-Fi"),
-                                Triple(1, "🐢 Slowed", "0.85x + Reverb"),
-                                Triple(2, "⚡ Nightcore", "1.25x Sped Up"),
-                                Triple(3, "🗣️ Voz Clara", "Vocal Boost"),
-                                Triple(4, "🏛️ Concierto", "3D Space")
+                                Triple(0, "Original", "1.0x Hi-Fi"),
+                                Triple(1, "Slowed", "0.85x + Reverb"),
+                                Triple(2, "Nightcore", "1.25x Sped Up"),
+                                Triple(3, "Voz Clara", "Vocal Boost"),
+                                Triple(4, "Concierto", "3D Space")
                             )
                             items(effects) { (modeIdx, label, sub) ->
                                 val isSelected = activeDjEffect == modeIdx
                                 Box(
                                     modifier = Modifier
-                                        .shadow(if (isSelected) 4.dp else 2.dp, RoundedCornerShape(8.dp))
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .shadow(if (isSelected) 4.dp else 2.dp, ChamferShape(6.dp))
+                                        .clip(ChamferShape(6.dp))
                                         .background(
                                             if (isSelected) {
-                                                when (modeIdx) {
-                                                    1 -> Brush.verticalGradient(listOf(Color(0xFF7C3AED), Color(0xFF6D28D9)))
-                                                    2 -> Brush.verticalGradient(listOf(Color(0xFFDB2777), Color(0xFFBE185D)))
-                                                    3 -> Brush.verticalGradient(listOf(Color(0xFF059669), Color(0xFF047857)))
-                                                    4 -> Brush.verticalGradient(listOf(Color(0xFF0891B2), Color(0xFF0E7490)))
-                                                    else -> Brush.verticalGradient(listOf(Color(0xFF0284C7), Color(0xFF0369A1)))
-                                                }
+                                                DeathNoteColors.ColdTeal.copy(alpha = 0.24f)
                                             } else {
-                                                Brush.verticalGradient(listOf(Color(0xFF222B42), Color(0xFF141926)))
+                                                DeathNoteColors.PanelElevated
                                             }
                                         )
+                                        .heightIn(min = 48.dp)
                                         .clickable {
                                             activeDjEffect = modeIdx
                                             when (modeIdx) {
@@ -257,19 +254,23 @@ fun QuickEqDialog(
                                                 }
                                             }
                                         }
-                                        .padding(vertical = 7.dp, horizontal = 10.dp),
+                                        .semantics {
+                                            selected = isSelected
+                                            role = Role.Button
+                                        }
+                                        .padding(vertical = 8.dp, horizontal = 10.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(
                                             text = label,
-                                            color = if (isSelected) Color.White else Color(0xFFC5D2E0),
+                                            color = if (isSelected) DeathNoteColors.HoloWhite else DeathNoteColors.Bone,
                                             fontSize = 10.5.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                         )
                                         Text(
                                             text = sub,
-                                            color = if (isSelected) Color.White.copy(alpha = 0.85f) else Color(0xFFA9BEE3),
+                                            color = if (isSelected) DeathNoteColors.HoloWhite.copy(alpha = 0.85f) else DeathNoteColors.Bone,
                                             fontSize = 8.5.sp
                                         )
                                     }
@@ -283,12 +284,10 @@ fun QuickEqDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .shadow(4.dp, RoundedCornerShape(16.dp), spotColor = Color.Black.copy(alpha = 0.5f))
-                        .clip(RoundedCornerShape(16.dp))
+                        .shadow(4.dp, ChamferShape(10.dp), spotColor = Color.Black.copy(alpha = 0.5f))
+                        .clip(ChamferShape(10.dp))
                         .background(
-                            Brush.verticalGradient(
-                                listOf(Color(0xFF1B2338), Color(0xFF101524))
-                            )
+                            DeathNoteColors.Panel
                         )
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
@@ -298,12 +297,12 @@ fun QuickEqDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Mezcla DJ / Crossfade 🎧", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text("Mezcla DJ / Crossfade", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = DeathNoteColors.HoloWhite)
                             Text(
                                 text = if (crossfadeSec == 0) "OFF" else "${crossfadeSec}s",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF10B981)
+                                color = DeathNoteColors.ColdTeal
                             )
                         }
                         Spacer(modifier = Modifier.height(8.dp))
@@ -316,22 +315,27 @@ fun QuickEqDialog(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .shadow(if (isSelected) 4.dp else 2.dp, RoundedCornerShape(8.dp))
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .shadow(if (isSelected) 4.dp else 2.dp, ChamferShape(6.dp))
+                                        .clip(ChamferShape(6.dp))
                                         .background(
-                                            if (isSelected) Brush.verticalGradient(listOf(Color(0xFF10B981), Color(0xFF059669)))
-                                            else Brush.verticalGradient(listOf(Color(0xFF222B42), Color(0xFF141926)))
+                                            if (isSelected) DeathNoteColors.PanelElevated
+                                            else DeathNoteColors.PanelElevated
                                         )
+                                        .heightIn(min = 48.dp)
                                         .clickable {
                                             crossfadeSec = sec
                                             playlistManager.setCrossfadeSeconds(sec)
                                         }
-                                        .padding(vertical = 7.dp),
+                                        .semantics {
+                                            selected = isSelected
+                                            role = Role.Button
+                                        }
+                                        .padding(vertical = 10.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = label,
-                                        color = if (isSelected) Color.White else Color(0xFFC5D2E0),
+                                        color = if (isSelected) DeathNoteColors.HoloWhite else DeathNoteColors.Bone,
                                         fontSize = 11.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                     )
@@ -345,12 +349,10 @@ fun QuickEqDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .shadow(4.dp, RoundedCornerShape(16.dp), spotColor = Color.Black.copy(alpha = 0.5f))
-                        .clip(RoundedCornerShape(16.dp))
+                        .shadow(4.dp, ChamferShape(10.dp), spotColor = Color.Black.copy(alpha = 0.5f))
+                        .clip(ChamferShape(10.dp))
                         .background(
-                            Brush.verticalGradient(
-                                listOf(Color(0xFF1B2338), Color(0xFF101524))
-                            )
+                            DeathNoteColors.Panel
                         )
                         .padding(horizontal = 14.dp, vertical = 8.dp)
                 ) {
@@ -359,7 +361,7 @@ fun QuickEqDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Audio Espacial 8D 🌀", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text("Audio Espacial 8D", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = DeathNoteColors.HoloWhite)
                         Switch(
                             checked = is8D,
                             onCheckedChange = {
@@ -367,8 +369,8 @@ fun QuickEqDialog(
                                 eq.setSpatial8DEnabled(it)
                             },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = Color(0xFF38BDF8)
+                                checkedThumbColor = DeathNoteColors.HoloWhite,
+                                checkedTrackColor = DeathNoteColors.Highlight
                             )
                         )
                     }
@@ -378,12 +380,10 @@ fun QuickEqDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .shadow(4.dp, RoundedCornerShape(16.dp), spotColor = Color.Black.copy(alpha = 0.5f))
-                        .clip(RoundedCornerShape(16.dp))
+                        .shadow(4.dp, ChamferShape(10.dp), spotColor = Color.Black.copy(alpha = 0.5f))
+                        .clip(ChamferShape(10.dp))
                         .background(
-                            Brush.verticalGradient(
-                                listOf(Color(0xFF1B2338), Color(0xFF101524))
-                            )
+                            DeathNoteColors.Panel
                         )
                         .padding(horizontal = 14.dp, vertical = 8.dp)
                 ) {
@@ -392,7 +392,7 @@ fun QuickEqDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Modo Karaoke (Atenuar Voz) 🎤", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text("Modo Karaoke (Atenuar Voz)", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = DeathNoteColors.HoloWhite)
                         Switch(
                             checked = isKaraoke,
                             onCheckedChange = {
@@ -400,8 +400,8 @@ fun QuickEqDialog(
                                 eq.setKaraokeMode(it)
                             },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = Color(0xFFEC4899)
+                                checkedThumbColor = DeathNoteColors.HoloWhite,
+                                checkedTrackColor = DeathNoteColors.BloodRed
                             )
                         )
                     }
@@ -411,12 +411,10 @@ fun QuickEqDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .shadow(4.dp, RoundedCornerShape(16.dp), spotColor = Color.Black.copy(alpha = 0.5f))
-                        .clip(RoundedCornerShape(16.dp))
+                        .shadow(4.dp, ChamferShape(10.dp), spotColor = Color.Black.copy(alpha = 0.5f))
+                        .clip(ChamferShape(10.dp))
                         .background(
-                            Brush.verticalGradient(
-                                listOf(Color(0xFF1B2338), Color(0xFF101524))
-                            )
+                            DeathNoteColors.Panel
                         )
                         .padding(horizontal = 14.dp, vertical = 8.dp)
                 ) {
@@ -426,8 +424,8 @@ fun QuickEqDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text("Normalizador de Volumen 🔊", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            Text("Nivela a -14 LUFS para evitar saltos de volumen", fontSize = 10.5.sp, color = Color(0xFFC5D2E0))
+                            Text("Normalizador de Volumen", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = DeathNoteColors.HoloWhite)
+                            Text("Nivela a -14 LUFS para evitar saltos de volumen", fontSize = 10.5.sp, color = DeathNoteColors.Bone)
                         }
                         Switch(
                             checked = isLoudnessNormalized,
@@ -436,8 +434,8 @@ fun QuickEqDialog(
                                 loudnessManager.isEnabled = it
                             },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = Color(0xFF10B981)
+                                checkedThumbColor = DeathNoteColors.HoloWhite,
+                                checkedTrackColor = DeathNoteColors.ColdTeal
                             )
                         )
                     }
@@ -447,12 +445,10 @@ fun QuickEqDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .shadow(4.dp, RoundedCornerShape(16.dp), spotColor = Color.Black.copy(alpha = 0.5f))
-                        .clip(RoundedCornerShape(16.dp))
+                        .shadow(4.dp, ChamferShape(10.dp), spotColor = Color.Black.copy(alpha = 0.5f))
+                        .clip(ChamferShape(10.dp))
                         .background(
-                            Brush.verticalGradient(
-                                listOf(Color(0xFF1B2338), Color(0xFF101524))
-                            )
+                            DeathNoteColors.Panel
                         )
                         .padding(horizontal = 14.dp, vertical = 8.dp)
                 ) {
@@ -462,8 +458,8 @@ fun QuickEqDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text("Recorte de Silencios ✂️", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            Text("Salta intros y outros inaudibles", fontSize = 10.5.sp, color = Color(0xFFC5D2E0))
+                            Text("Recorte de Silencios", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = DeathNoteColors.HoloWhite)
+                            Text("Salta intros y outros inaudibles", fontSize = 10.5.sp, color = DeathNoteColors.Bone)
                         }
                         Switch(
                             checked = isSilenceTrimmed,
@@ -473,8 +469,8 @@ fun QuickEqDialog(
                                 com.auraplayer.service.PlaybackService.activePlayer?.skipSilenceEnabled = it
                             },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = Color(0xFFF59E0B)
+                                checkedThumbColor = DeathNoteColors.HoloWhite,
+                                checkedTrackColor = DeathNoteColors.Highlight
                             )
                         )
                     }
@@ -509,17 +505,17 @@ fun QuickEqDialog(
                         com.auraplayer.service.PlaybackService.activePlayer?.playbackParameters = PlaybackParameters(1.0f, 1.0f)
                     }
                 ) {
-                    Icon(Icons.Default.RestartAlt, contentDescription = null, tint = Color(0xFFC5D2E0), modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.RestartAlt, contentDescription = null, tint = DeathNoteColors.Bone, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Reiniciar", color = Color(0xFFC5D2E0), fontSize = 12.sp)
+                    Text("Reiniciar", color = DeathNoteColors.Bone, fontSize = 12.sp)
                 }
 
                 Button(
                     onClick = onDismiss,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B5CF6))
+                    shape = ChamferShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = DeathNoteColors.ColdTeal)
                 ) {
-                    Text("Listo", fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("Listo", fontWeight = FontWeight.Bold, color = DeathNoteColors.HoloWhite)
                 }
             }
         }
@@ -540,7 +536,7 @@ private fun EqSliderRow(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = DeathNoteColors.HoloWhite)
             val percent = ((value / valueRange.endInclusive) * 100).toInt()
             Text("$percent%", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = color)
         }
@@ -551,7 +547,7 @@ private fun EqSliderRow(
             colors = SliderDefaults.colors(
                 thumbColor = color,
                 activeTrackColor = color,
-                inactiveTrackColor = Color(0xFF1E293B)
+                inactiveTrackColor = DeathNoteColors.PanelBorder
             )
         )
     }

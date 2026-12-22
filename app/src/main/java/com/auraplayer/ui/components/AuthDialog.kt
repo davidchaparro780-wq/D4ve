@@ -209,7 +209,7 @@ fun AuthDialog(
                 res.onSuccess { profile -> handleProfileResult(profile, isRegistration = false) }
                     .onFailure { errorMessage = authErrorMessage(it.localizedMessage) }
             } else {
-                val res = userManager.register(name, email, password, "🎧")
+                val res = userManager.register(name, email, password, "◆")
                 isLoading = false
                 res.onSuccess { profile -> handleProfileResult(profile, isRegistration = true) }
                     .onFailure { errorMessage = authErrorMessage(it.localizedMessage) }

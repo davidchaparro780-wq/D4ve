@@ -6,10 +6,10 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 
 enum class AudioVibe(val label: String, val icon: String, val speed: Float, val pitch: Float) {
-    NORMAL("Normal", "🎵", 1.0f, 1.0f),
-    SLOWED_REVERB("Slowed + Reverb", "🌙", 0.85f, 0.85f),
-    NIGHTCORE("Nightcore", "⚡", 1.25f, 1.25f),
-    VOCAL_BOOST("Vocal Boost", "🎤", 1.0f, 1.05f)
+    NORMAL("Normal", "●", 1.0f, 1.0f),
+    SLOWED_REVERB("Slowed + Reverb", "○", 0.85f, 0.85f),
+    NIGHTCORE("Nightcore", "◆", 1.25f, 1.25f),
+    VOCAL_BOOST("Vocal Boost", "◈", 1.0f, 1.05f)
 }
 
 /**

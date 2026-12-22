@@ -71,7 +71,7 @@ object TikTokDownloader {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
             val notif = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.stat_sys_download)
-                .setContentTitle("📥 Descargando TikTok sin marca ($progress%)")
+                .setContentTitle("Descargando TikTok sin marca ($progress%)")
                 .setContentText("@$author: ${title.take(45)}")
                 .setProgress(100, progress, progress == 0)
                 .setOngoing(true)
@@ -102,7 +102,7 @@ object TikTokDownloader {
 
             val notif = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                .setContentTitle("🎬 TikTok Descargado sin marca")
+                .setContentTitle("TikTok Descargado sin marca")
                 .setContentText("@$author: ${title.take(45)} • Toca para reproducir o enviar a WhatsApp")
                 .setAutoCancel(true)
                 .setContentIntent(pi)

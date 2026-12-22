@@ -409,7 +409,7 @@ object PlaylistPortability {
 
     fun shareText(name: String, tracks: List<PortablePlaylistTrack>): String {
         val sb = StringBuilder()
-        sb.append("🎵 ").append(name).append(" — DaVE Player\n")
+        sb.append("◆ ").append(name).append(" — DaVE Player\n")
         tracks.forEachIndexed { index, track ->
             sb.append(index + 1).append(". ").append(track.title)
             if (track.artist.isNotBlank()) sb.append(" — ").append(track.artist)

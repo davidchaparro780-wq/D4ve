@@ -87,9 +87,9 @@ object AudioQualityInspector {
         val isHighQuality = bitrate >= 256 || sampleRate >= 48000
 
         val badge = when {
-            isHiRes -> "💎 Auténtico Hi-Res Lossless"
-            isHighQuality -> "✨ Calidad Estudio 320k"
-            else -> "⚠️ Calidad Estándar / Comprimido"
+            isHiRes -> "Auténtico Hi-Res Lossless"
+            isHighQuality -> "Calidad Estudio 320k"
+            else -> "Calidad Estándar / Comprimido"
         }
 
         val verdict = when {

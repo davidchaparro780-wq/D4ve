@@ -114,7 +114,7 @@ fun KaraokeDjDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "🎤 Modo Karaoke (Reductor Vocal)",
+                            text = "Modo Karaoke (Reductor Vocal)",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White
@@ -154,13 +154,13 @@ fun KaraokeDjDialog(
                                 val file = voiceStudio.stopRecording()
                                 isRecordingVoice = false
                                 if (file != null) {
-                                    android.widget.Toast.makeText(context, "Cover guardado en DaVE_Recordings 🎉", android.widget.Toast.LENGTH_LONG).show()
+                                    android.widget.Toast.makeText(context, "Cover guardado en DaVE_Recordings", android.widget.Toast.LENGTH_LONG).show()
                                 }
                             } else {
                                 val file = voiceStudio.startRecording("MiCover")
                                 if (file != null) {
                                     isRecordingVoice = true
-                                    android.widget.Toast.makeText(context, "🎙️ Grabando voz con micrófono... ¡Canta!", android.widget.Toast.LENGTH_SHORT).show()
+                                    android.widget.Toast.makeText(context, "Grabando voz con micrófono... ¡Canta!", android.widget.Toast.LENGTH_SHORT).show()
                                 } else {
                                     android.widget.Toast.makeText(context, "Verifica el permiso de Micrófono", android.widget.Toast.LENGTH_SHORT).show()
                                 }
@@ -172,7 +172,7 @@ fun KaraokeDjDialog(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = if (isRecordingVoice) "🔴 Grabando Cover..." else "🎙️ Grabar Cover sobre la Música",
+                            text = if (isRecordingVoice) "Grabando Cover..." else "Grabar Cover sobre la Música",
                             color = if (isRecordingVoice) Color(0xFFEF4444) else Color(0xFF38BDF8),
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
@@ -195,7 +195,7 @@ fun KaraokeDjDialog(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "🎧 Balance Estéreo (L / R)",
+                            text = "Balance Estéreo (L / R)",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White

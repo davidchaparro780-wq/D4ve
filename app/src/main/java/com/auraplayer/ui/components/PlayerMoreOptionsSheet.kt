@@ -325,7 +325,7 @@ fun PlayerMoreOptionsSheet(
                 PlayerToolItem(
                     icon = Icons.Default.AutoAwesome,
                     iconTint = Color(0xFFA855F7),
-                    title = "🔮 Dimensión Arcana & Temas Misteriosos",
+                    title = "Dimensión Arcana & Temas Misteriosos",
                     subtitle = "Vacío cósmico, amatista de obsidiana, runas y espectro abisal",
                     onClick = {
                         AuraHaptic.heavy(view)
@@ -340,7 +340,7 @@ fun PlayerMoreOptionsSheet(
                 PlayerToolItem(
                     icon = Icons.Default.Tune,
                     iconTint = Color(0xFF00E5FF),
-                    title = "🎚️ Frecuencias Sagradas Solfeggio",
+                    title = "Frecuencias Sagradas Solfeggio",
                     subtitle = "Sintonizador de resonancia 432Hz, 528Hz ADN y armónicos",
                     onClick = {
                         AuraHaptic.heavy(view)
@@ -355,7 +355,7 @@ fun PlayerMoreOptionsSheet(
                 PlayerToolItem(
                     icon = Icons.Default.Star,
                     iconTint = Color(0xFFFFD700),
-                    title = "👁️ El Oráculo de DaVE",
+                    title = "El Oráculo de DaVE",
                     subtitle = "Predicción esotérica y lectura del destino sonoro del día",
                     onClick = {
                         AuraHaptic.heavy(view)

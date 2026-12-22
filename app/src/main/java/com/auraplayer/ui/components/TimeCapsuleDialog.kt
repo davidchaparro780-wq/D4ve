@@ -97,7 +97,7 @@ fun TimeCapsuleDialog(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD700), contentColor = Color.Black),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("🔒 Sellar Cápsula", fontWeight = FontWeight.Bold)
+                    Text("Sellar Cápsula", fontWeight = FontWeight.Bold)
                 }
             } else {
                 TextButton(

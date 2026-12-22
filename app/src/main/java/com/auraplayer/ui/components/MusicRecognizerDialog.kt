@@ -120,7 +120,7 @@ fun MusicRecognizerDialog(
                     letterSpacing = 0.8.sp
                 )
                 IconButton(onClick = { if (!listening) onDismiss() }) {
-                    Text("✕", color = DeathNoteColors.Muted, fontWeight = FontWeight.Bold)
+                    Text("×", color = DeathNoteColors.Muted, fontWeight = FontWeight.Bold)
                 }
             }
         },

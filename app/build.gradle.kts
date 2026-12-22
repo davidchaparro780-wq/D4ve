@@ -16,8 +16,8 @@ android {
         applicationId = "com.auraplayer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 294
-        versionName = "7.6.5"
+        versionCode = 295
+        versionName = "7.6.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -93,6 +93,7 @@ android {
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
     }
 }
 
@@ -141,6 +142,9 @@ dependencies {
     // Storage Access Framework (SAF) DocumentFile for Android 11+ WhatsApp Statuses
     implementation("androidx.documentfile:documentfile:1.0.1")
 
+    // DataStore Preferences para el estado del Hub con migración desde SharedPreferences (v7.6.6)
+    implementation("androidx.datastore:datastore-preferences:1.1.4")
+
     // Firebase Authentication, Firestore, Analytics & Crashlytics (BoM 33.7.0)
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-auth")
@@ -155,6 +159,12 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext.junit)
+    debugImplementation(libs.androidx.ui.test.manifest)
 }
 
 // Firestore 25.1.1 (BoM 33.7.0) espera protobuf-javalite 3.25.x y protolite-well-known-types 18.x.

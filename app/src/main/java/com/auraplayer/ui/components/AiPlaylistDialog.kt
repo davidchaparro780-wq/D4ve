@@ -66,11 +66,11 @@ fun AiPlaylistDialog(
     var prompt by remember { mutableStateOf("") }
 
     val presetVibes = listOf(
-        "🔥 Gimnasio & Motivación" to listOf("rock", "trap", "gym", "workout", "metal", "pump", "power", "hard", "beat"),
-        "🌙 Noche Chill & Relax" to listOf("chill", "lofi", "acoustic", "slow", "piano", "calm", "night", "relax", "rain"),
-        "⚡ Fiesta & Perreo" to listOf("reggaeton", "party", "dance", "fiesta", "club", "remix", "bass", "techno", "disco"),
-        "🚗 Carretera & Viaje" to listOf("road", "pop", "electronic", "drive", "travel", "summer", "vibes"),
-        "🎻 Clásico & Acústico" to listOf("acoustic", "guitar", "piano", "classic", "jazz", "instrumental", "unplugged")
+        "Gimnasio & Motivación" to listOf("rock", "trap", "gym", "workout", "metal", "pump", "power", "hard", "beat"),
+        "Noche Chill & Relax" to listOf("chill", "lofi", "acoustic", "slow", "piano", "calm", "night", "relax", "rain"),
+        "Fiesta & Perreo" to listOf("reggaeton", "party", "dance", "fiesta", "club", "remix", "bass", "techno", "disco"),
+        "Carretera & Viaje" to listOf("road", "pop", "electronic", "drive", "travel", "summer", "vibes"),
+        "Clásico & Acústico" to listOf("acoustic", "guitar", "piano", "classic", "jazz", "instrumental", "unplugged")
     )
 
     // Filtrador inteligente por palabras clave y patrones semánticos
@@ -229,7 +229,7 @@ fun AiPlaylistDialog(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "🎯 Coincidencias encontradas",
+                                text = "Coincidencias encontradas",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFFA78BFA)

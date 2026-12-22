@@ -23,7 +23,7 @@ fun AlarmSetupDialog(
 ) {
     var selectedHour by remember { mutableIntStateOf(7) }
     var selectedMinute by remember { mutableIntStateOf(0) }
-    var alarmLabel by remember { mutableStateOf("Despertar con música 🎵") }
+    var alarmLabel by remember { mutableStateOf("Despertar con música") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -34,7 +34,7 @@ fun AlarmSetupDialog(
                 Icon(Icons.Default.Timer, contentDescription = null,
                     tint = Color(0xFFFFD700), modifier = Modifier.size(28.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("🌅 Alarma Musical", fontWeight = FontWeight.ExtraBold,
+                Text("Alarma Musical", fontWeight = FontWeight.ExtraBold,
                     color = Color.White, fontSize = 20.sp)
             }
         },

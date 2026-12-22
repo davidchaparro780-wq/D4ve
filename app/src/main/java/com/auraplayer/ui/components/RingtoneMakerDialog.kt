@@ -40,7 +40,7 @@ fun RingtoneMakerDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.ContentCut, contentDescription = null, tint = Color(0xFF00F0FF), modifier = Modifier.size(28.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Creador de Tonos ✂️", fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 20.sp)
+                Text("Creador de Tonos", fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 20.sp)
             }
         },
         text = {
@@ -80,7 +80,7 @@ fun RingtoneMakerDialog(
                 }
 
                 Text(
-                    "💡 Podrás establecerlo como Tono de Llamada oficial de tu teléfono.",
+                    "Podrás establecerlo como Tono de Llamada oficial de tu teléfono.",
                     color = Color(0xFFA9BEE3),
                     fontSize = 12.sp
                 )
@@ -95,7 +95,7 @@ fun RingtoneMakerDialog(
                             RingtoneManager.TYPE_RINGTONE,
                             song.uri
                         )
-                        Toast.makeText(context, "🔔 Tono de llamada actualizado a ${song.title}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, "Tono de llamada actualizado a ${song.title}", Toast.LENGTH_LONG).show()
                     } catch (e: Exception) {
                         Toast.makeText(context, "Se requiere permiso de Ajustes de Sistema para cambiar tono", Toast.LENGTH_LONG).show()
                     }

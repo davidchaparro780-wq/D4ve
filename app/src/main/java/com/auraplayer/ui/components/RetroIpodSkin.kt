@@ -88,7 +88,7 @@ private fun RetroIpodTimeRow(
 }
 
 /**
- * 🕹️ Skin Retro iPod Classic con Click Wheel Táctil Háptica.
+ *  Skin Retro iPod Classic con Click Wheel Táctil Háptica.
  * Réplica interactiva del icónico reproductor con rueda de clic giratoria física:
  * - Detección angular polar con rotación 360°.
  * - Micro-vibraciones mecánicas (AuraHaptic.tick) al girar el pulgar.
@@ -156,7 +156,7 @@ fun RetroIpodSkin(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (isPlaying) "▶ DaVE Pod" else "❚❚ DaVE Pod",
+                            text = if (isPlaying) "▶ DaVE Pod" else "DaVE Pod",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF38BDF8),

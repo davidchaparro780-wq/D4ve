@@ -92,7 +92,7 @@ class HeadphoneManager(private val context: Context) {
             EqualizerManager.instance.applyPreset(targetPreset)
             android.widget.Toast.makeText(
                 context,
-                "🎧 AutoEQ aplicado para $name",
+                "AutoEQ aplicado para $name",
                 android.widget.Toast.LENGTH_SHORT
             ).show()
         } catch (e: Exception) {

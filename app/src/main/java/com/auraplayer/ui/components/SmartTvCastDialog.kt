@@ -123,7 +123,7 @@ fun SmartTvCastDialog(
                                             isCastingToId = null
                                             Toast.makeText(
                                                 context,
-                                                if (ok) "📺 Transmitiendo a ${tv.friendlyName}" else "No se pudo conectar con ${tv.friendlyName}",
+                                                if (ok) "Transmitiendo a ${tv.friendlyName}" else "No se pudo conectar con ${tv.friendlyName}",
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                             if (ok) onDismiss()

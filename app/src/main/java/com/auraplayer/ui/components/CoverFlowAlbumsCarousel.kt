@@ -70,7 +70,7 @@ data class AlbumModel(
 )
 
 /**
- * 🌌 3D Cover Flow Carousel para la Pestaña Álbumes.
+ *  3D Cover Flow Carousel para la Pestaña Álbumes.
  * Recrea la experiencia icónica de navegación en perspectiva 3D con reflejos en suelo de cristal,
  * inercia física de resorte y retroalimentación háptica.
  */

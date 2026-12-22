@@ -58,7 +58,7 @@ fun MusicRouletteDialog(
                 Icon(Icons.Default.Shuffle, contentDescription = null,
                     tint = Color(0xFFFFD700), modifier = Modifier.size(28.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("🎲 Ruleta Musical", fontWeight = FontWeight.ExtraBold,
+                Text("Ruleta Musical", fontWeight = FontWeight.ExtraBold,
                     color = Color.White, fontSize = 20.sp)
             }
         },
@@ -130,7 +130,7 @@ fun MusicRouletteDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("🎯 ¡Cayó en!", color = Color(0xFFFFD700),
+                            Text("¡Cayó en!", color = Color(0xFFFFD700),
                                 fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             Spacer(Modifier.height(4.dp))
                             Text(song.title, color = Color.White,
@@ -173,7 +173,7 @@ fun MusicRouletteDialog(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD700)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (isSpinning) "Girando… 🌀" else "🎲 ¡GIRAR!",
+                    Text(if (isSpinning) "Girando…" else "¡GIRAR!",
                         color = Color.Black, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                 }
                 Spacer(Modifier.height(8.dp))

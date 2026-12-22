@@ -74,6 +74,7 @@ import coil.compose.AsyncImage
 import com.auraplayer.audio.AuraHaptic
 import com.auraplayer.data.model.MediaModel
 import com.auraplayer.data.model.formatDurationMs
+import com.auraplayer.ui.deathnote.DeathNoteColors
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -139,7 +140,7 @@ fun StandByScreen(
                 val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
                 if (level >= 0 && scale > 0) {
                     val pct = (level * 100) / scale
-                    batteryText = if (isCharging) "⚡ $pct%" else "🔋 $pct%"
+                    batteryText = if (isCharging) "CARGANDO $pct%" else "$pct%"
                 }
             } catch (_: Exception) {}
             delay(15000L)
@@ -242,7 +243,7 @@ fun StandByScreen(
                                 fontSize = 10.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                color = if (batteryText.startsWith("⚡")) Color(0xFF38BDF8) else Color(0xFFC5D2E0)
+                                color = if (batteryText.startsWith("CARGANDO")) DeathNoteColors.Highlight else DeathNoteColors.Bone
                             )
                         }
                     }

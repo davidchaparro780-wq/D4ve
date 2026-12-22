@@ -25,7 +25,7 @@ import kotlin.coroutines.resumeWithException
 data class UserProfile(
     val email: String,
     val name: String,
-    val avatarEmoji: String = "🎧",
+    val avatarEmoji: String = "◆",
     val memberTier: String = "DaVE VIP Melómano",
     val memberSince: String = "Septiembre 2026",
     val isGuest: Boolean = false,
@@ -333,7 +333,7 @@ class UserManager(
         val since = store.getString("since_$key") ?: formatCurrentMonth().also {
             store.putString("since_$key", it)
         }
-        val emoji = store.getString("emoji_$key") ?: if (isGuest) "🎵" else "🎧"
+        val emoji = store.getString("emoji_$key") ?: if (isGuest) "○" else "◆"
         val rawDisplayName = authUser.displayName?.trim()?.takeIf { it.isNotBlank() }
         val safeNonCreatorName = rawDisplayName?.takeUnless {
             it.equals(CREATOR_DISPLAY_NAME, ignoreCase = true)
@@ -399,7 +399,7 @@ class UserManager(
         }
     }
 
-    suspend fun register(name: String, email: String, password: String, emoji: String = "🎧"): Result<UserProfile> {
+    suspend fun register(name: String, email: String, password: String, emoji: String = "◆"): Result<UserProfile> {
         val cleanName = name.trim()
         val cleanEmail = email.trim()
         if (cleanName.isEmpty()) return Result.failure(IllegalArgumentException("Ingresa tu nombre o apodo"))

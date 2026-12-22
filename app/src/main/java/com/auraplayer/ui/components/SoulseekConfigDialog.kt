@@ -191,7 +191,7 @@ fun SoulseekConfigDialog(
 
                 testMessage?.let { (ok, msg) ->
                     Text(
-                        text = (if (ok) "✅ " else "⚠️ ") + msg,
+                        text = (if (ok) "OK: " else "ERROR: ") + msg,
                         color = if (ok) Color(0xFF34D399) else Color(0xFFF87171),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium

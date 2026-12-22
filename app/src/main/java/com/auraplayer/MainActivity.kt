@@ -454,14 +454,14 @@ class MainActivity : ComponentActivity() {
                         volumeLongPressed = true
                         ctrl.seekToNextMediaItem()
                         AuraHaptic.heavy(window.decorView)
-                        Toast.makeText(this, "⏭️ Siguiente pista", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "⏭ Siguiente pista", Toast.LENGTH_SHORT).show()
                         return true
                     }
                     android.view.KeyEvent.KEYCODE_VOLUME_DOWN -> {
                         volumeLongPressed = true
                         ctrl.seekToPreviousMediaItem()
                         AuraHaptic.heavy(window.decorView)
-                        Toast.makeText(this, "⏮️ Pista anterior", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "⏮ Pista anterior", Toast.LENGTH_SHORT).show()
                         return true
                     }
                 }
@@ -1528,7 +1528,7 @@ fun AuraApp(
                 val info = updateManager.checkForUpdate()
                 if (info != null) {
                     updateInfo = info.copy(
-                        changelog = "⚡ YouTube actualizó su reproductor. Esta nueva versión de DaVE corrige la descarga:\n" + info.changelog
+                        changelog = "YouTube actualizó su reproductor. Esta nueva versión de DaVE corrige la descarga:\n" + info.changelog
                     )
                     showUpdateDialog = true
                 }
@@ -2113,7 +2113,7 @@ fun AuraApp(
                         vibrator?.vibrate(70)
                     }
                 } catch (_: Exception) {}
-                Toast.makeText(context, "📴 Pausado al colocar boca abajo", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Pausado al colocar boca abajo", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -2183,7 +2183,7 @@ fun AuraApp(
         val pending = pendingVaultVideoToHide
         pendingVaultVideoToHide = null
         if (result.resultCode == Activity.RESULT_OK) {
-            Toast.makeText(context, "🔒 Video ocultado de la galería y protegido en Bóveda", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Video ocultado de la galería y protegido en Bóveda", Toast.LENGTH_SHORT).show()
             scope.launch {
                 pending?.let { (path, _) ->
                     try {
@@ -2660,7 +2660,7 @@ fun AuraApp(
                 prepare()
                 play()
             }
-            Toast.makeText(context, "🔀 Mezclando ${shuffled.size} canciones", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Mezclando ${shuffled.size} canciones", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -2688,7 +2688,7 @@ fun AuraApp(
                 prepare()
                 play()
             }
-            val msg = if (shuffle) "🔀 Mezclando ${ordered.size} canciones" else "▶ ${ordered.size} canciones en cola"
+            val msg = if (shuffle) "Mezclando ${ordered.size} canciones" else "▶ ${ordered.size} canciones en cola"
             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
         }
     }
@@ -2920,7 +2920,7 @@ fun AuraApp(
                     val upd = cleanedMap[s.id]
                     if (upd != null) s.copy(title = upd.first, artist = upd.second) else s
                 }
-                Toast.makeText(context, "✨ ${dirtyList.size} títulos limpiados con 1 toque", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "${dirtyList.size} títulos limpiados con 1 toque", Toast.LENGTH_SHORT).show()
             },
             onDismiss = { showDiagnosticDialog = false }
         )
@@ -4071,7 +4071,7 @@ fun AuraApp(
                                 updateInfo = info
                                 showUpdateDialog = true
                             } else {
-                                Toast.makeText(context, "¡DaVE está al día! Tienes la última versión (${updateManager.currentVersionName}) 🎉", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, "¡DaVE está al día! Tienes la última versión (${updateManager.currentVersionName})", Toast.LENGTH_LONG).show()
                             }
                         }
                     },
@@ -4140,28 +4140,28 @@ fun AuraApp(
                         isAirGesturesActive = !isAirGesturesActive
                         if (isAirGesturesActive) {
                             airGestureManager.start()
-                            Toast.makeText(context, "✋ Gestos en el Aire ACTIVADOS (Pasa la mano para pasar canción)", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, "Gestos en el Aire ACTIVADOS (Pasa la mano para pasar canción)", Toast.LENGTH_LONG).show()
                         } else {
                             airGestureManager.stop()
-                            Toast.makeText(context, "✋ Gestos en el Aire DESACTIVADOS", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Gestos en el Aire DESACTIVADOS", Toast.LENGTH_SHORT).show()
                         }
                     },
                     isAirGesturesActive = isAirGesturesActive,
                     onToggleShake = {
                         isShakeEnabled = !isShakeEnabled
-                        val msg = if (isShakeEnabled) "📳 Agitar para cambiar pista ACTIVADO" else "📳 Agitar para cambiar pista DESACTIVADO"
+                        val msg = if (isShakeEnabled) "Agitar para cambiar pista ACTIVADO" else "Agitar para cambiar pista DESACTIVADO"
                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                     },
                     isShakeActive = isShakeEnabled,
                     onToggleFlashlight = {
                         isFlashlightActive = flashlightManager.toggle()
-                        Toast.makeText(context, if (isFlashlightActive) "🔦 Linterna Rítmica ACTIVADA" else "🔦 Linterna Rítmica DESACTIVADA", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, if (isFlashlightActive) "Linterna Rítmica ACTIVADA" else "Linterna Rítmica DESACTIVADA", Toast.LENGTH_SHORT).show()
                     },
                     isFlashlightActive = isFlashlightActive,
                     onToggleVirtualDj = {
                         isVirtualDjActive = !isVirtualDjActive
                         virtualDjManager.setDjEnabled(isVirtualDjActive)
-                        Toast.makeText(context, if (isVirtualDjActive) "📻 Locutor DJ DaVE ACTIVADO" else "📻 Locutor DJ DaVE DESACTIVADO", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, if (isVirtualDjActive) "Locutor DJ DaVE ACTIVADO" else "Locutor DJ DaVE DESACTIVADO", Toast.LENGTH_SHORT).show()
                     },
                     isVirtualDjActive = isVirtualDjActive,
                     onOpenHeadphones = { showHeadphonesDialog = true },
@@ -4432,7 +4432,7 @@ fun AuraApp(
                             isVideo = true
                         )
                         if (deleted) {
-                            Toast.makeText(context, "🔒 Video ocultado de la galería y protegido en Bóveda", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Video ocultado de la galería y protegido en Bóveda", Toast.LENGTH_SHORT).show()
                             try {
                                 android.media.MediaScannerConnection.scanFile(context, arrayOf(videoToHide.path), null, null)
                             } catch (e: Exception) { AppLog.d(TAG, "No se pudo reescanear la galería tras borrar el original", e) }
@@ -4454,7 +4454,7 @@ fun AuraApp(
                                     Toast.makeText(context, "Para borrar de tu galería, activa el permiso de archivos", Toast.LENGTH_LONG).show()
                                     vaultManager.openAllFilesAccessSettings(context)
                                 } else {
-                                    Toast.makeText(context, "🔒 Video protegido en la Bóveda", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Video protegido en la Bóveda", Toast.LENGTH_SHORT).show()
                                 }
                                 videos = mediaRepository.loadVideoFiles()
                             }
@@ -4696,7 +4696,7 @@ fun AuraApp(
                 isWaveEnabled = isWaveEnabled,
                 onToggleWave = {
                     isWaveEnabled = !isWaveEnabled
-                    val msg = if (isWaveEnabled) "🌊 Control por gestos (Wave Control): ACTIVADO" else "Control por gestos (Wave Control): DESACTIVADO"
+                    val msg = if (isWaveEnabled) "Control por gestos (Wave Control): ACTIVADO" else "Control por gestos (Wave Control): DESACTIVADO"
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 },
                 onOpenWrapped = {
@@ -4717,7 +4717,7 @@ fun AuraApp(
                         isHapticBass = !isHapticBass
                         hapticBassManager.isEnabled = isHapticBass
                         if (isHapticBass) hapticBassManager.triggerBassPulse()
-                        val msg = if (isHapticBass) "📳 Bajos Hápticos: ACTIVADO" else "Bajos Hápticos: DESACTIVADO"
+                        val msg = if (isHapticBass) "Bajos Hápticos: ACTIVADO" else "Bajos Hápticos: DESACTIVADO"
                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                     } catch (t: Throwable) {
                         com.auraplayer.util.AppLog.e("MainActivity", "Error toggling haptic bass", t)
@@ -4726,7 +4726,7 @@ fun AuraApp(
                 isFlashlightActive = isFlashlightActive,
                 onToggleFlashlight = {
                     isFlashlightActive = flashlightManager.toggle()
-                    Toast.makeText(context, if (isFlashlightActive) "🔦 Linterna Rítmica ACTIVADA" else "🔦 Linterna Rítmica DESACTIVADA", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, if (isFlashlightActive) "Linterna Rítmica ACTIVADA" else "Linterna Rítmica DESACTIVADA", Toast.LENGTH_SHORT).show()
                 },
                 onAudioFxChange = { speed, pitch ->
                     playbackSpeed = speed
@@ -5044,7 +5044,7 @@ fun AuraApp(
                         updateInfo = info
                         showUpdateDialog = true
                     } else {
-                        Toast.makeText(context, "¡DaVE está al día! Tienes la última versión (${updateManager.currentVersionName}) 🎉", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, "¡DaVE está al día! Tienes la última versión (${updateManager.currentVersionName})", Toast.LENGTH_LONG).show()
                     }
                 }
             },

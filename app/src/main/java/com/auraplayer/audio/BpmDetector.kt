@@ -50,9 +50,9 @@ object BpmDetector {
         }
 
         return listOf(
-            BpmGroup("Cardio & Running", "⚡", 145, 180, "Ritmo rápido para correr y zancadas activas", cardio),
-            BpmGroup("Gimnasio & Motivación", "💪", 115, 144, "Golpe constante y energía para entrenamiento de fuerza", gym),
-            BpmGroup("Relax & Caminata", "🧘", 60, 114, "Tempo suave para estudiar, calmarse o caminar", chill)
+            BpmGroup("Cardio & Running", "▲", 145, 180, "Ritmo rápido para correr y zancadas activas", cardio),
+            BpmGroup("Gimnasio & Motivación", "◆", 115, 144, "Golpe constante y energía para entrenamiento de fuerza", gym),
+            BpmGroup("Relax & Caminata", "○", 60, 114, "Tempo suave para estudiar, calmarse o caminar", chill)
         )
     }
 }

@@ -72,12 +72,12 @@ object AudioQualityAnalyzer {
             val durationMs = song.duration
 
             val (label, color) = when {
-                codec == "FLAC" || codec == "WAV PCM" -> Pair("Lossless 🏆", 0xFF00E5FF)
-                bitrate >= 256 -> Pair("Excelente ⭐", 0xFF00C853)
-                bitrate >= 192 -> Pair("Muy Buena ✅", 0xFF76FF03)
-                bitrate >= 128 -> Pair("Buena 👍", 0xFFFFD600)
-                bitrate >= 64 -> Pair("Baja ⚠️", 0xFFFF6D00)
-                else -> Pair("Muy Baja ❌", 0xFFD50000)
+                codec == "FLAC" || codec == "WAV PCM" -> Pair("Lossless", 0xFF00E5FF)
+                bitrate >= 256 -> Pair("Excelente", 0xFF00C853)
+                bitrate >= 192 -> Pair("Muy Buena", 0xFF76FF03)
+                bitrate >= 128 -> Pair("Buena", 0xFFFFD600)
+                bitrate >= 64 -> Pair("Baja", 0xFFFF6D00)
+                else -> Pair("Muy Baja", 0xFFD50000)
             }
 
             AudioQualityInfo(

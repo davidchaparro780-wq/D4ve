@@ -255,7 +255,7 @@ fun RytDownloadBottomSheet(
 
             // 3. Formatos reales (sin calidad simulada): lo que se descarga es lo que se anuncia.
             Text(
-                text = "🎵 CALIDAD REAL DE DESCARGA",
+                text = "CALIDAD REAL DE DESCARGA",
                 color = Color(0xFFC5D2E0),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,

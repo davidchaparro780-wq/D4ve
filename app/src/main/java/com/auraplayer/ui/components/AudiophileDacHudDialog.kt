@@ -223,7 +223,7 @@ fun AudiophileDacHudDialog(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Column {
                                         Text(
-                                            text = if (isHiRes) "💎 Bit-Perfect Hi-Res Direct Audio" else "✨ High-Fidelity 48kHz Stream",
+                                            text = if (isHiRes) "Bit-Perfect Hi-Res Direct Audio" else "High-Fidelity 48kHz Stream",
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 12.sp,
                                             color = Color.White

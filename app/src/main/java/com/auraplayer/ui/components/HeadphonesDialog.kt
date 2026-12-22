@@ -93,7 +93,7 @@ fun HeadphonesDialog(
                         fontSize = 18.sp
                     )
                     Text(
-                        text = if (isConnected) "🟢 Dispositivo Conectado" else "🔊 Altavoz Integrado Activo",
+                        text = if (isConnected) "Dispositivo Conectado" else "Altavoz Integrado Activo",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (isConnected) Color(0xFF10B981) else Color(0xFFC5D2E0)
@@ -307,13 +307,13 @@ fun HeadphonesDialog(
                             Button(
                                 onClick = {
                                     EqualizerManager.instance.applyPreset(device.recommendedPresetIndex)
-                                    Toast.makeText(context, "✨ Calibración aplicada: ${device.recommendedPresetName}", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Calibración aplicada: ${device.recommendedPresetName}", Toast.LENGTH_SHORT).show()
                                 },
                                 modifier = Modifier.fillMaxWidth().height(40.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B5CF6))
                             ) {
-                                Text("Aplicar Calibración Óptima ✨", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White)
+                                Text("Aplicar Calibración Óptima", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White)
                             }
                         }
                     }
@@ -347,7 +347,7 @@ fun HeadphonesDialog(
                             OutlinedButton(
                                 onClick = {
                                     headphoneManager.playTestTone(isLeft = true)
-                                    Toast.makeText(context, "🔈 Sonando en canal IZQUIERDO (L)", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Sonando en canal IZQUIERDO (L)", Toast.LENGTH_SHORT).show()
                                 },
                                 modifier = Modifier.weight(1f).height(44.dp),
                                 shape = RoundedCornerShape(12.dp),
@@ -362,7 +362,7 @@ fun HeadphonesDialog(
                             OutlinedButton(
                                 onClick = {
                                     headphoneManager.playTestTone(isLeft = false)
-                                    Toast.makeText(context, "🔉 Sonando en canal DERECHO (R)", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Sonando en canal DERECHO (R)", Toast.LENGTH_SHORT).show()
                                 },
                                 modifier = Modifier.weight(1f).height(44.dp),
                                 shape = RoundedCornerShape(12.dp),
@@ -398,7 +398,7 @@ fun HeadphonesDialog(
                 ) {
                     Icon(Icons.Default.Bluetooth, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Bluetooth ⚙️", color = Color(0xFF38BDF8), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    Text("Bluetooth", color = Color(0xFF38BDF8), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                 }
 
                 Button(

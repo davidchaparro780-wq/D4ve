@@ -260,7 +260,7 @@ fun VinylTurntableSkin(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "✧",
+                    text = "◈",
                     color = accentColor,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold

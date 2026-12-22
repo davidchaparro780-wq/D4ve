@@ -63,7 +63,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * 🏎️ Modo Supercar Cockpit (Dashboard Deportivo GT)
+ *  Modo Supercar Cockpit (Dashboard Deportivo GT)
  * Cuadro de instrumentos digital de superdeportivo con:
  * - Tacómetro gigante analógico central de 9,000 RPM con aguja reactiva al subwoofer.
  * - Zona roja (Redline) con indicador shift-light parpadeante en drops de graves.

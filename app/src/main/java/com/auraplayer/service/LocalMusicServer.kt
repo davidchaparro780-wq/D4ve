@@ -351,7 +351,7 @@ class LocalMusicServer {
             "<td><b>${escHtml(song.title)}</b></td>" +
             "<td>${escHtml(song.artist)}</td>" +
             "<td><button class='btn-play' onclick='playSong(${song.id})'>▶ Reproducir</button></td>" +
-            "<td><a class='btn-dl' href='/stream/${song.id}?code=$pairingCode' download='${escHtml(song.title)}.mp3'>⬇ Descargar</a></td>" +
+            "<td><a class='btn-dl' href='/stream/${song.id}?code=$pairingCode' download='${escHtml(song.title)}.mp3'> Descargar</a></td>" +
             "</tr>"
         }
 
@@ -360,7 +360,7 @@ class LocalMusicServer {
 <head>
 <meta charset='UTF-8'>
 <meta name='viewport' content='width=device-width,initial-scale=1'>
-<title>🎵 DaVE Player — Control Remoto WiFi & Cloud</title>
+<title> DaVE Player — Control Remoto WiFi & Cloud</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#0a0e1a;color:#e2e8f0;font-family:system-ui,-apple-system,BlinkMacSystemFont,sans-serif;padding:20px;max-width:960px;margin:0 auto}
@@ -394,11 +394,11 @@ footer{text-align:center;color:#64748b;font-size:13px;margin-top:30px}
 <body>
 <header>
 <div>
-<h1 id='pageHeaderTitle'>🎵 DaVE Player</h1>
+<h1 id='pageHeaderTitle'> DaVE Player</h1>
 <p id='pageHeaderSub' style='color:#64748b;font-size:14px;margin-top:2px;'>Consola de Control Remoto WiFi • ${songList.size} canciones sincronizadas</p>
 </div>
 <div style='display:flex;align-items:center;gap:10px;'>
-<div id='connectionBadge' class='badge'>🟢 Conectado</div>
+<div id='connectionBadge' class='badge'> Conectado</div>
 </div>
 </header>
 
@@ -406,14 +406,14 @@ footer{text-align:center;color:#64748b;font-size:13px;margin-top:30px}
 <div class='now-title' id='nowTitle'>Conectando a DaVE Player...</div>
 <div class='now-artist' id='nowArtist'>Celular vinculado</div>
 <div class='controls'>
-<button class='btn-ctrl' onclick='sendCmd("prev")'>⏮️ Anterior</button>
-<button class='btn-ctrl btn-main' id='btnPlayPause' onclick='togglePlayback()'>⏯️ Play / Pausa</button>
-<button class='btn-ctrl' onclick='sendCmd("next")'>⏭️ Siguiente</button>
+<button class='btn-ctrl' onclick='sendCmd("prev")'>⏮ Anterior</button>
+<button class='btn-ctrl btn-main' id='btnPlayPause' onclick='togglePlayback()'>⏯ Play / Pausa</button>
+<button class='btn-ctrl' onclick='sendCmd("next")'>⏭ Siguiente</button>
 </div>
 </div>
 
 <div class='search-container'>
-<input type='text' id='searchBox' class='search-box' placeholder='🔍 Buscar en tus canciones...' oninput='filterSongs()'>
+<input type='text' id='searchBox' class='search-box' placeholder=' Buscar en tus canciones...' oninput='filterSongs()'>
 </div>
 
 <table>
@@ -489,7 +489,7 @@ updateStatus();
 <head>
 <meta charset='UTF-8'>
 <meta name='viewport' content='width=device-width,initial-scale=1'>
-<title>🎉 DaVE Party Sync — Discoteca Silenciosa</title>
+<title> DaVE Party Sync — Discoteca Silenciosa</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#05070e;color:#fff;font-family:system-ui,sans-serif;text-align:center;padding:30px 20px}
@@ -506,13 +506,13 @@ audio{width:100%;margin-top:20px;outline:none}
 </head>
 <body>
 <div class='disco-card'>
-<h1>🎉 DaVE Party Sync</h1>
+<h1> DaVE Party Sync</h1>
 <p class='sub'>Discoteca Silenciosa WiFi • Sintonizado con el DJ</p>
 <div class='song-box'>
 <div class='title' id='title'>Cargando pista...</div>
 <div class='artist' id='artist'>DaVE Player</div>
 </div>
-<button class='btn-join' id='btnJoin' onclick='joinParty()'>🔊 Unirse al Audio en Vivo</button>
+<button class='btn-join' id='btnJoin' onclick='joinParty()'> Unirse al Audio en Vivo</button>
 <audio id='partyAudio' controls style='display:none'></audio>
 </div>
 <script>
@@ -522,7 +522,7 @@ function joinParty(){
   audio.style.display = 'block';
   audio.src = '/stream/current?code=$pairingCode&t=' + Date.now();
   audio.play();
-  document.getElementById('btnJoin').innerText = '🟢 En Sintonía';
+  document.getElementById('btnJoin').innerText = ' En Sintonía';
 }
 function checkSong(){
   fetch('/api/status?code=$pairingCode').then(r=>r.json()).then(data=>{

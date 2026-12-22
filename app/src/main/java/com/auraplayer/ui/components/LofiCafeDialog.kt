@@ -69,7 +69,7 @@ import java.util.Locale
 import kotlin.math.sin
 
 /**
- * ☕ Modo Lofi Chill Cafe: Pantalla completa de estudio, relajación y concentración.
+ *  Modo Lofi Chill Cafe: Pantalla completa de estudio, relajación y concentración.
  * Cuenta con ventana con lluvia procedural animada, lámpara cálida, taza con vapor ascendente,
  * reloj retro de mesa y controles minimalistas.
  */
@@ -388,10 +388,10 @@ fun LofiCafeDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val ambienceOptions = listOf(
-                        Pair("🌧️ Lluvia", com.auraplayer.audio.AmbienceSound.RAIN),
-                        Pair("🔥 Fogata", com.auraplayer.audio.AmbienceSound.CAMPFIRE),
-                        Pair("☕ Marrón", com.auraplayer.audio.AmbienceSound.BROWN_NOISE),
-                        Pair("🍃 Viento", com.auraplayer.audio.AmbienceSound.WIND)
+                        Pair("Lluvia", com.auraplayer.audio.AmbienceSound.RAIN),
+                        Pair("Fogata", com.auraplayer.audio.AmbienceSound.CAMPFIRE),
+                        Pair("Marrón", com.auraplayer.audio.AmbienceSound.BROWN_NOISE),
+                        Pair("Viento", com.auraplayer.audio.AmbienceSound.WIND)
                     )
 
                     ambienceOptions.forEach { (label, sound) ->
