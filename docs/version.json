@@ -2,7 +2,7 @@
     "versionCode": 293,
     "versionName": "7.6.4",
     "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.4/app-release.apk",
-    "changelog": "v7.6.4:\n- Texto HUD de alto contraste en DaVE Hub y Carta del Dia con ambar Highlight y hueso brillante\n- Vector Death Note HUD de 7.6.3 y fluidez 7.6.2 incluidas",
+    "changelog": "v7.6.4:\n- high-contrast HUD highlight color for Hub and Carta del Dia",
     "fileSizeMb": 9.1,
-    "sha256": "4b12bf2b9e0b39655bff65efb3ac8a6ac65e84978fcb3605f76e98b35e1faa1c"
+    "sha256": "ab7597bfc4eb465d1df66cc3d1c9e8e362668d70ec9a5dc536a323b9972519aa"
 }
