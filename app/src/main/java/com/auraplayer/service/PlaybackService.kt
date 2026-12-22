@@ -74,6 +74,7 @@ class PlaybackService : MediaLibraryService() {
     private var isOverlapActive = false
     private var isPerformingCrossfadeHandoff = false
     private var overlapSourceMediaId: String? = null
+    private var overlapSourceIndex: Int = -1
     @Volatile
     private var currentEffectiveFactor = 1f
     @Volatile
@@ -126,6 +127,27 @@ class PlaybackService : MediaLibraryService() {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /** Cierra el solapamiento actual y entrega el control a la pista siguiente en el deck principal. */
+    private fun handoffCrossfadeToNext() {
+        val deck = crossfadeDeckPlayer ?: return
+        val nextIdx = player.nextMediaItemIndex
+        val deckPos = runCatching { deck.currentPosition }.getOrDefault(0L)
+        val resumeMs = PlaybackPolishLogic.crossfadeResumePositionMs(deckPos, player.duration)
+        isOverlapActive = false
+        overlapSourceMediaId = null
+        overlapSourceIndex = -1
+        try { deck.pause() } catch (_: Exception) {}
+        try { deck.stop() } catch (_: Exception) {}
+        if (nextIdx in 0 until player.mediaItemCount) {
+            isPerformingCrossfadeHandoff = true
+            try {
+                player.seekTo(nextIdx, resumeMs)
+            } catch (_: Exception) {
+                isPerformingCrossfadeHandoff = false
             }
         }
     }
@@ -236,10 +258,29 @@ class PlaybackService : MediaLibraryService() {
 
             override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
                 if (isOverlapActive && !isPerformingCrossfadeHandoff) {
+                    val deck = crossfadeDeckPlayer
+                    val deckPos = if (reason == androidx.media3.common.Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                        runCatching { deck?.currentPosition ?: 0L }.getOrDefault(0L)
+                    } else 0L
                     isOverlapActive = false
                     overlapSourceMediaId = null
-                    try { crossfadeDeckPlayer?.stop() } catch (_: Exception) {}
+                    overlapSourceIndex = -1
+                    try { deck?.pause() } catch (_: Exception) {}
+                    try { deck?.stop() } catch (_: Exception) {}
                     player.volume = currentEffectiveFactor
+                    // Si la pista entrante ya sonó en el deck durante el crossfade, continuar
+                    // desde esa posición en vez de repetir su introducción desde 0.
+                    if (reason == androidx.media3.common.Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                        val resumeMs = PlaybackPolishLogic.crossfadeResumePositionMs(deckPos, player.duration)
+                        if (resumeMs > 0L) {
+                            isPerformingCrossfadeHandoff = true
+                            try {
+                                player.seekTo(resumeMs)
+                            } catch (_: Exception) {
+                                isPerformingCrossfadeHandoff = false
+                            }
+                        }
+                    }
                 }
                 isPerformingCrossfadeHandoff = false
                 EqualizerManager.instance.setReplayGainEnabled(playlistManager.isReplayGainEnabled())
@@ -251,7 +292,6 @@ class PlaybackService : MediaLibraryService() {
                 if (startTrimMs > 0 && player.currentPosition < startTrimMs) {
                     player.seekTo(startTrimMs)
                 }
-                com.auraplayer.audio.VibeModeManager.setVibe(com.auraplayer.audio.VibeModeManager.currentVibe, player)
                 com.auraplayer.widget.DaVEAppWidgetProvider.updateWidgetFromPlayer(this@PlaybackService, player)
             }
 
@@ -263,6 +303,7 @@ class PlaybackService : MediaLibraryService() {
                 if (!isPlaying && isOverlapActive) {
                     isOverlapActive = false
                     overlapSourceMediaId = null
+                    overlapSourceIndex = -1
                     try { crossfadeDeckPlayer?.stop() } catch (_: Exception) {}
                 }
                 if (!isPlaying) {
@@ -380,46 +421,60 @@ class PlaybackService : MediaLibraryService() {
                     val crossfadeMs = crossfadeSec * 1000L
                     val remainingMs = (player.duration - player.currentPosition).coerceAtLeast(0L)
                     val currentId = player.currentMediaItem?.mediaId
+                    val currentIndex = player.currentMediaItemIndex
                     val deck = crossfadeDeckPlayer
 
                     if (remainingMs in 1..crossfadeMs && deck != null) {
-                        if (!isOverlapActive && overlapSourceMediaId != currentId) {
+                        if (!isOverlapActive && !(overlapSourceMediaId == currentId && overlapSourceIndex == currentIndex)) {
                             val nextIdx = player.nextMediaItemIndex
                             if (nextIdx in 0 until player.mediaItemCount) {
                                 val nextItem = player.getMediaItemAt(nextIdx)
                                 isOverlapActive = true
                                 overlapSourceMediaId = currentId
-                                deck.setMediaItem(nextItem)
-                                deck.prepare()
-                                deck.volume = 0f
-                                deck.play()
+                                overlapSourceIndex = currentIndex
+                                try {
+                                    deck.volume = 0f
+                                    deck.playbackParameters = player.playbackParameters
+                                    deck.setMediaItem(nextItem)
+                                    deck.prepare()
+                                    deck.play()
+                                } catch (_: Exception) {
+                                    isOverlapActive = false
+                                    overlapSourceMediaId = null
+                                    overlapSourceIndex = -1
+                                }
                             }
                         }
                         if (isOverlapActive) {
+                            // Ambos decks deben sonar a la misma velocidad/tono.
+                            runCatching { deck.playbackParameters = player.playbackParameters }
                             val progress = (1f - (remainingMs.toFloat() / crossfadeMs.toFloat())).coerceIn(0f, 1f)
-                            val fadeAngle = progress * (Math.PI / 2.0)
-                            player.volume = (kotlin.math.cos(fadeAngle).toFloat() * effectiveFactor).coerceIn(0f, 1f)
-                            deck.volume = (kotlin.math.sin(fadeAngle).toFloat() * effectiveFactor).coerceIn(0f, 1f)
+                            val (outGain, inGain) = PlaybackPolishLogic.crossfadeGains(progress)
+                            player.volume = (outGain * effectiveFactor).coerceIn(0f, 1f)
+                            deck.volume = (inGain * effectiveFactor).coerceIn(0f, 1f)
 
-                            if (remainingMs <= 350L) {
-                                val nextIdx = player.nextMediaItemIndex
-                                val deckPos = deck.currentPosition.coerceAtLeast(0L)
-                                isOverlapActive = false
-                                overlapSourceMediaId = null
-                                deck.pause()
-                                deck.stop()
-                                if (nextIdx in 0 until player.mediaItemCount) {
-                                    isPerformingCrossfadeHandoff = true
-                                    player.seekTo(nextIdx, deckPos)
-                                }
+                            if (remainingMs <= PlaybackPolishLogic.CROSSFADE_HANDOFF_REMAINING_MS) {
+                                handoffCrossfadeToNext()
                                 player.volume = effectiveFactor
                             }
                         }
                     } else {
                         if (isOverlapActive) {
-                            isOverlapActive = false
+                            if (remainingMs <= 0L) {
+                                // La pista actual terminó justo antes de que el bucle hiciera el handoff:
+                                // continuar la siguiente desde donde la dejó el deck, no desde 0.
+                                handoffCrossfadeToNext()
+                                player.volume = effectiveFactor
+                            } else {
+                                isOverlapActive = false
+                                overlapSourceMediaId = null
+                                overlapSourceIndex = -1
+                                try { deck?.stop() } catch (_: Exception) {}
+                            }
+                        } else if (remainingMs > crossfadeMs) {
+                            // Al alejarse del final (seek hacia atrás) se permite un nuevo crossfade.
                             overlapSourceMediaId = null
-                            try { deck?.stop() } catch (_: Exception) {}
+                            overlapSourceIndex = -1
                         }
                         player.volume = effectiveFactor
                     }
@@ -427,7 +482,11 @@ class PlaybackService : MediaLibraryService() {
                     if (isOverlapActive) {
                         isOverlapActive = false
                         overlapSourceMediaId = null
+                        overlapSourceIndex = -1
                         try { crossfadeDeckPlayer?.stop() } catch (_: Exception) {}
+                    } else {
+                        overlapSourceMediaId = null
+                        overlapSourceIndex = -1
                     }
                     player.volume = effectiveFactor
                 }

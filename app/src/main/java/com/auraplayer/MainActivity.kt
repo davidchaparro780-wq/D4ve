@@ -615,8 +615,16 @@ fun AuraApp(
     var durationMs by remember { mutableLongStateOf(0L) }
     var isShuffle by remember { mutableStateOf(false) }
     var repeatMode by remember { mutableStateOf(RepeatMode.OFF) }
-    var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
-    var playbackPitch by remember { mutableFloatStateOf(1.0f) }
+    var playbackSpeed by remember {
+        mutableFloatStateOf(
+            runCatching { PlaybackService.activePlayer?.playbackParameters?.speed }.getOrNull() ?: 1.0f
+        )
+    }
+    var playbackPitch by remember {
+        mutableFloatStateOf(
+            runCatching { PlaybackService.activePlayer?.playbackParameters?.pitch }.getOrNull() ?: 1.0f
+        )
+    }
     var favoritesTrigger by remember { mutableIntStateOf(0) }
     var queueVersion by remember { mutableIntStateOf(0) }
 
@@ -2214,8 +2222,19 @@ fun AuraApp(
         controllerFuture.addListener({
             val mediaCtrl = controllerFuture.get()
             controller = mediaCtrl
+            // Sincroniza la UI con la velocidad real del reproductor (evita mostrar 1.0x
+            // cuando un efecto o el servicio ya cambiaron los PlaybackParameters).
+            runCatching { mediaCtrl.playbackParameters }.getOrNull()?.let { params ->
+                playbackSpeed = params.speed
+                playbackPitch = params.pitch
+            }
 
             mediaCtrl.addListener(object : Player.Listener {
+                override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+                    playbackSpeed = playbackParameters.speed
+                    playbackPitch = playbackParameters.pitch
+                }
+
                 override fun onIsPlayingChanged(playing: Boolean) {
                     isPlaying = playing
                     if (!playing && sleepTimerManager.state.value.sleepTimerEndOfTrack) {
@@ -4515,8 +4534,11 @@ fun AuraApp(
                 },
                 vibeMode = vibeMode,
                 onCycleVibe = {
-                    val next = com.auraplayer.audio.VibeModeManager.cycleNext(controller)
+                    val next = com.auraplayer.audio.VibeModeManager.cycleNext(controller ?: PlaybackService.activePlayer)
                     vibeMode = next
+                    playbackSpeed = next.speed
+                    playbackPitch = next.pitch
+                    playerViewModel?.setAudioFx(next.speed, next.pitch)
                     next
                 },
                 isHapticBass = isHapticBass,

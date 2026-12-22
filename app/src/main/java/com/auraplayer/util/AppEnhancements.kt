@@ -312,6 +312,9 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Velocidad estable" to "El gesto de 2x temporal vuelve a su velocidad anterior al soltar y los efectos Slowed/Nightcore ya no quedan activos entre sesiones.",
+        "Crossfade sin repetir" to "El fundido entre canciones mantiene la misma velocidad en ambos reproductores y continúa la pista siguiente sin reiniciar su introducción.",
+        "Reverb temporal limpio" to "La reverberación 8D que activa Slowed + Reverb se desactiva al cambiar de modo y se limpia la configuración heredada.",
         "Mini-reproductor futurista" to "HUD de vidrio con neón, anillo de progreso, doble toque para reproducir o pausar y pulsación larga para acciones rápidas.",
         "Cola arrastrable" to "Reordena la cola con el tirador vertical y guárdala como playlist local desde el botón de guardar.",
         "AutoEQ por dispositivo" to "Consulta la salida activa, aplica o vincula un preset del ecualizador a tus audífonos o DAC y decide si se aplica al conectar.",

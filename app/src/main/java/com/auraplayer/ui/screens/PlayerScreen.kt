@@ -1096,6 +1096,8 @@ fun PlayerScreen(
             .pointerInput(isPocketLocked) {
                 if (isPocketLocked) return@pointerInput
                 var boosted = false
+                var preBoostSpeed = 1.0f
+                var preBoostPitch = 1.0f
                 detectTapGestures(
                     onDoubleTap = { offset ->
                         val seekBack = offset.x < size.width / 2f
@@ -1107,8 +1109,14 @@ fun PlayerScreen(
                         AuraHaptic.click(view)
                     },
                     onLongPress = {
+                        // Captura la velocidad previa antes de cambiar a 2x: al soltar
+                        // debe restaurarse esa velocidad, no el 2x recién aplicado.
+                        if (!boosted) {
+                            preBoostSpeed = latestSpeedForGestures
+                            preBoostPitch = latestPitchForGestures
+                        }
                         boosted = true
-                        onAudioFxChange(2.0f, latestPitchForGestures)
+                        onAudioFxChange(2.0f, preBoostPitch)
                         hudIcon = Icons.Default.FastForward
                         hudPercent = 0.8f
                         hudText = "Velocidad 2x (mantén pulsado)"
@@ -1121,8 +1129,8 @@ fun PlayerScreen(
                         } finally {
                             if (boosted) {
                                 boosted = false
-                                onAudioFxChange(latestSpeedForGestures, latestPitchForGestures)
-                                hudText = "Velocidad ${"%.1f".format(latestSpeedForGestures)}x"
+                                onAudioFxChange(preBoostSpeed, preBoostPitch)
+                                hudText = "Velocidad ${"%.1f".format(preBoostSpeed)}x"
                                 isHudVisible = true
                             }
                         }
@@ -3760,7 +3768,9 @@ fun PlayerScreen(
                                 else Brush.verticalGradient(if (isMysteriousTheme) listOf(Color(0xFF190E30), Color(0xFF0A0414)) else listOf(Color(0xFF222B42), Color(0xFF131826)))
                             )
                             .clickable {
-                                currentViralMode = viralEffectsManager.cycleMode(MainActivity.activeController)
+                                val nextMode = viralEffectsManager.cycleMode(null)
+                                currentViralMode = nextMode
+                                onAudioFxChange(nextMode.speed, nextMode.speed)
                                 Toast.makeText(context, "Efecto: ${currentViralMode.displayName} (${currentViralMode.tag})", Toast.LENGTH_SHORT).show()
                             }
                             .padding(horizontal = 9.dp, vertical = 6.dp)

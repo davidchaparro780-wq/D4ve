@@ -1,7 +1,6 @@
 package com.auraplayer.audio
 
 import android.content.Context
-import android.content.SharedPreferences
 import androidx.media3.session.MediaController
 
 enum class ViralAudioMode(val displayName: String, val speed: Float, val tag: String) {
@@ -13,24 +12,12 @@ enum class ViralAudioMode(val displayName: String, val speed: Float, val tag: St
 /**
  * Gestor de Efectos Virales en 1 Toque: Slowed + Reverb & Nightcore / Sped Up.
  * Modula la velocidad de reproducción, reverberación espacial y ecualización Lo-Fi al compás.
+ * El modo es temporal y no se guarda entre sesiones.
  */
-class ViralAudioEffectsManager private constructor(context: Context) {
+class ViralAudioEffectsManager private constructor() {
 
-    private val prefs: SharedPreferences =
-        context.getSharedPreferences("dave_viral_audio_effects", Context.MODE_PRIVATE)
-
-    var currentMode: ViralAudioMode
-        get() {
-            val name = prefs.getString("viral_mode", ViralAudioMode.NORMAL.name) ?: ViralAudioMode.NORMAL.name
-            return try {
-                ViralAudioMode.valueOf(name)
-            } catch (_: Exception) {
-                ViralAudioMode.NORMAL
-            }
-        }
-        set(value) {
-            prefs.edit().putString("viral_mode", value.name).apply()
-        }
+    var currentMode: ViralAudioMode = ViralAudioMode.NORMAL
+        private set
 
     fun applyMode(mode: ViralAudioMode, controller: MediaController?) {
         currentMode = mode
@@ -67,9 +54,9 @@ class ViralAudioEffectsManager private constructor(context: Context) {
         @Volatile
         private var instance: ViralAudioEffectsManager? = null
 
-        fun getInstance(context: Context): ViralAudioEffectsManager {
+        fun getInstance(@Suppress("UNUSED_PARAMETER") context: Context): ViralAudioEffectsManager {
             return instance ?: synchronized(this) {
-                instance ?: ViralAudioEffectsManager(context.applicationContext).also { instance = it }
+                instance ?: ViralAudioEffectsManager().also { instance = it }
             }
         }
     }

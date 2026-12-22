@@ -12,11 +12,32 @@ object PlaybackPolishLogic {
     const val DEFAULT_CROSSFADE_SECONDS = 1
     const val MIN_CROSSFADE_SECONDS = 0
     const val MAX_CROSSFADE_SECONDS = 3
+    const val CROSSFADE_HANDOFF_REMAINING_MS = 350L
+    const val CROSSFADE_MIN_HANDOFF_RESUME_MS = 150L
     const val MIN_GAIN_DB = -15f
     const val MAX_GAIN_DB = 15f
     const val MIN_LINEAR_GAIN = 0.25f
     const val MAX_LINEAR_GAIN = 4.0f
     const val REPLAYGAIN_TAG_KEYS = "replaygain_track_gain,REPLAYGAIN_TRACK_GAIN,replaygain_album_gain,REPLAYGAIN_ALBUM_GAIN"
+
+    /** Ganancias (saliente, entrante) del fundido cruzado para un progreso 0..1. */
+    fun crossfadeGains(progress: Float): Pair<Float, Float> {
+        val p = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
+        val angle = p * (Math.PI / 2.0)
+        val outgoing = kotlin.math.cos(angle).toFloat().coerceIn(0f, 1f)
+        val incoming = kotlin.math.sin(angle).toFloat().coerceIn(0f, 1f)
+        return outgoing to incoming
+    }
+
+    /**
+     * Posición desde la que debe continuar la pista entrante tras el crossfade.
+     * Si el deck apenas alcanzó a sonar se empieza desde 0 para evitar saltos.
+     */
+    fun crossfadeResumePositionMs(deckPositionMs: Long, durationMs: Long): Long {
+        if (deckPositionMs <= CROSSFADE_MIN_HANDOFF_RESUME_MS) return 0L
+        val safe = if (durationMs > 0L && deckPositionMs > durationMs) durationMs else deckPositionMs
+        return safe.coerceAtLeast(0L)
+    }
 
     fun normalizeCrossfadeSeconds(value: Int): Int =
         value.coerceIn(MIN_CROSSFADE_SECONDS, MAX_CROSSFADE_SECONDS)

@@ -12,29 +12,50 @@ enum class AudioVibe(val label: String, val icon: String, val speed: Float, val 
     VOCAL_BOOST("Vocal Boost", "🎤", 1.0f, 1.05f)
 }
 
+/**
+ * Modos de vibe (Slowed/Nightcore/Vocal). Son efectos temporales: no se restauran
+ * entre sesiones para que la música nunca arranque acelerada o con reverb pegado.
+ */
 object VibeModeManager {
     private const val PREFS_NAME = "aura_vibe_settings"
     private const val KEY_VIBE = "current_vibe"
     private var prefs: SharedPreferences? = null
+    private var vibeForcedSpatial8D = false
 
     var currentVibe: AudioVibe = AudioVibe.NORMAL
         private set
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val saved = prefs?.getString(KEY_VIBE, AudioVibe.NORMAL.name) ?: AudioVibe.NORMAL.name
-        currentVibe = try { AudioVibe.valueOf(saved) } catch (_: Exception) { AudioVibe.NORMAL }
+        val saved = prefs?.getString(KEY_VIBE, null)
+        val legacyViralPrefs = context.getSharedPreferences("dave_viral_audio_effects", Context.MODE_PRIVATE)
+        val savedViral = legacyViralPrefs.getString("viral_mode", null)
+        // Migración: si una versión anterior dejó Slowed + Reverb activo (vibe o viral),
+        // limpiar también el 8D/reverb que activaba automáticamente.
+        if ((saved == AudioVibe.SLOWED_REVERB.name || savedViral == "SLOWED_REVERB") &&
+            EqualizerManager.instance.isSpatial8DEnabled
+        ) {
+            EqualizerManager.instance.setSpatial8DEnabled(false)
+        }
+        currentVibe = AudioVibe.NORMAL
+        vibeForcedSpatial8D = false
+        prefs?.edit()?.remove(KEY_VIBE)?.apply()
+        legacyViralPrefs.edit().remove("viral_mode").apply()
     }
 
     fun setVibe(vibe: AudioVibe, player: Player?) {
         currentVibe = vibe
-        prefs?.edit()?.putString(KEY_VIBE, vibe.name)?.apply()
-
         player?.playbackParameters = PlaybackParameters(vibe.speed, vibe.pitch)
 
-        // When in SLOWED_REVERB, boost concert hall reverb and virtualizer
+        // Slowed + Reverb activa el espacio 8D solo mientras ese vibe está vigente.
         if (vibe == AudioVibe.SLOWED_REVERB) {
-            EqualizerManager.instance.setSpatial8DEnabled(true)
+            if (!EqualizerManager.instance.isSpatial8DEnabled) {
+                vibeForcedSpatial8D = true
+                EqualizerManager.instance.setSpatial8DEnabled(true)
+            }
+        } else if (vibeForcedSpatial8D) {
+            vibeForcedSpatial8D = false
+            EqualizerManager.instance.setSpatial8DEnabled(false)
         }
     }
 
