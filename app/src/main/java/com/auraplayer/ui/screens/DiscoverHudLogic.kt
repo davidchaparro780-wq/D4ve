@@ -53,9 +53,14 @@ object DiscoverHudLogic {
         return clean.isNotEmpty() && !clean.equals("null", ignoreCase = true)
     }
 
-    fun resultsTitle(isSearch: Boolean, genre: String): String =
-        if (isSearch) "RESULTADOS // BÚSQUEDA"
-        else "TENDENCIAS // ${genre.trim().ifBlank { "TRENDING" }.uppercase()}"
+    fun resultsTitle(isSearch: Boolean, genre: String, playlistTitle: String? = null): String =
+        when {
+            isSearch -> "RESULTADOS // BÚSQUEDA"
+            !playlistTitle.isNullOrBlank() -> "PLAYLIST // ${playlistTitle.trim().uppercase()}"
+            else -> "TENDENCIAS // ${genre.trim().ifBlank { "TRENDING" }.uppercase()}"
+        }
+
+    const val PLAYLISTS_TITLE = "PLAYLISTS // YOUTUBE"
 
     fun downloadButtonLabel(): String = "DESCARGAR TODO"
 

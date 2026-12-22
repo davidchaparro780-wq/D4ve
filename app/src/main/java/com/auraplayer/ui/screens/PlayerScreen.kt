@@ -88,6 +88,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Visibility
@@ -440,14 +441,14 @@ fun PlayerScreen(
         val nextMode = (centerVisualizerMode + 1) % 8
         setVisualizerSkin(nextMode)
         val label = when (nextMode) {
-            0 -> "🖼️ Carátula Cuadrada Completa HD"
-            1 -> "💿 Vinilo Giratorio Hi-Fi"
-            2 -> "📼 Cassette Tape Retro"
-            3 -> "💿 CD Discman 2000s"
-            4 -> "⚡ Espectro FFT en Vivo"
-            5 -> "📱 iPod Classic"
-            6 -> "🎛️ Vúmetros Analógicos Hi-Fi"
-            else -> "🗿 Monolito Arcano"
+            0 -> "Carátula Cuadrada Completa HD"
+            1 -> "Vinilo Giratorio Hi-Fi"
+            2 -> "Cassette Tape Retro"
+            3 -> "CD Discman 2000s"
+            4 -> "Espectro FFT en Vivo"
+            5 -> "iPod Classic"
+            6 -> "Vúmetros Analógicos Hi-Fi"
+            else -> "Monolito Arcano"
         }
         Toast.makeText(context, label, Toast.LENGTH_SHORT).show()
     }
@@ -500,7 +501,7 @@ fun PlayerScreen(
     fun setComfortView(enabled: Boolean) {
         isComfortView = enabled
         comfortPrefs.edit().putBoolean("is_comfort_view", enabled).apply()
-        val msg = if (enabled) "🌿 Vista Cómoda activada" else "🎛️ Vista Pro Completa (Herramientas FX y VIP)"
+        val msg = if (enabled) "Vista Cómoda activada" else "Vista Pro Completa (Herramientas FX y VIP)"
         try {
             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
         } catch (_: Exception) {}
@@ -511,9 +512,9 @@ fun PlayerScreen(
         eyeComfortMode = next
         comfortPrefs.edit().putInt("eye_comfort_mode", next).apply()
         val msg = when (next) {
-            0 -> "🎨 Visual: Dinámico Natural"
-            1 -> "🌙 Visual: Luz Cálida Nocturna (Descanso Ocular)"
-            else -> "⬛ Visual: OLED Negro Puro (0% Fatiga)"
+            0 -> "Visual: Dinámico Natural"
+            1 -> "Visual: Luz Cálida Nocturna (Descanso Ocular)"
+            else -> "Visual: OLED Negro Puro (0% Fatiga)"
         }
         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
     }
@@ -679,7 +680,7 @@ fun PlayerScreen(
             isVideoCoverEnabled = true
             videoCoverManager.isVideoCoverEnabled = true
             resolvedVideoCover = com.auraplayer.data.repository.ResolvedVideoCover(uri, "Video Elegido")
-            Toast.makeText(context, "🎬 Video asignado a la carátula", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Video asignado a la carátula", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -913,13 +914,13 @@ fun PlayerScreen(
     val audioBadgeText = remember(currentMedia.path) {
         val ext = File(currentMedia.path).extension.lowercase()
         when (ext) {
-            "flac" -> "FLAC • 24-BIT / 96kHz LOSSLESS"
-            "wav" -> "WAV • 1411 KBPS LOSSLESS"
-            "ape" -> "APE • MONKEY'S AUDIO"
-            "dsf", "dff" -> "DSD • DIRECT STREAM DIGITAL"
-            "m4a", "alac" -> "ALAC / M4A • LOSSLESS"
-            "aac" -> "AAC • 256 KBPS VBR"
-            "ogg", "opus" -> "OPUS • HI-RES STEREO"
+            "flac" ->"FLAC • 24-BIT / 96kHz LOSSLESS"
+            "wav" ->"WAV • 1411 KBPS LOSSLESS"
+            "ape" ->"APE • MONKEY'S AUDIO"
+            "dsf","dff" ->"DSD • DIRECT STREAM DIGITAL"
+            "m4a","alac" ->"ALAC / M4A • LOSSLESS"
+            "aac" ->"AAC • 256 KBPS VBR"
+            "ogg","opus" ->"OPUS • HI-RES STEREO"
             else -> "MP3 • 320 KBPS HQ AUDIO"
         }
     }
@@ -1282,7 +1283,7 @@ fun PlayerScreen(
                                 modifier = Modifier.bounceClick()
                             ) {
                                 Text(
-                                    text = if (isComfortView) "🌿 Cómoda" else "🎛️ Pro",
+                                    text = if (isComfortView) "Cómoda" else "Pro",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isComfortView) Color(0xFF10B981) else MaterialTheme.colorScheme.primary,
@@ -1292,14 +1293,14 @@ fun PlayerScreen(
 
                             // Pill 2: Selector de Skin (Carátula / Vinilo / Cassette / CD...)
                             val currentSkinLabel = when (centerVisualizerMode) {
-                                0 -> "🖼️ Carátula"
-                                1 -> "💿 Vinilo"
-                                2 -> "📼 Cassette"
-                                3 -> "💿 CD"
-                                4 -> "⚡ Espectro"
-                                5 -> "📱 iPod"
-                                6 -> "🎛️ Vúmetros"
-                                else -> "🗿 Monolito"
+                                0 -> "Carátula"
+                                1 -> "Vinilo"
+                                2 -> "Cassette"
+                                3 -> "CD"
+                                4 -> "Espectro"
+                                5 -> "iPod"
+                                6 -> "Vúmetros"
+                                else -> "Monolito"
                             }
                             Surface(
                                 onClick = {
@@ -1340,7 +1341,7 @@ fun PlayerScreen(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 ) {
                                     Text(
-                                        text = if (isMysteriousTheme) "🔮 Arcano: ON" else "🔮 Enigma",
+                                        text = if (isMysteriousTheme) "Arcano: ON" else "Enigma",
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isMysteriousTheme) Color(0xFFE9D5FF) else MaterialTheme.colorScheme.primary
@@ -1362,7 +1363,7 @@ fun PlayerScreen(
                                 isZenMode = !isZenMode
                                 Toast.makeText(
                                     context,
-                                    if (isZenMode) "🧘 Modo Zen activado" else "✨ Controles completos",
+                                    if (isZenMode) "Modo Zen activado" else "Controles completos",
                                     Toast.LENGTH_SHORT
                                 ).show()
                             },
@@ -1447,7 +1448,7 @@ fun PlayerScreen(
                         }
                     }
                 }
-                // YouTube Music Style Switcher: [ 🎵 Canción | 🎬 Video ] (solo si la pista contiene video o está en modo video)
+                // YouTube Music Style Switcher: [ Canción | Video ] (solo si la pista contiene video o está en modo video)
                 val hasVideoContent = remember(currentMedia.id, currentMedia.path, isVideoMode) {
                     isVideoMode || currentMedia.isVideo ||
                         currentMedia.path.endsWith(".mp4", ignoreCase = true) ||
@@ -1473,7 +1474,7 @@ fun PlayerScreen(
                             .padding(3.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // 🎵 Canción Tab
+                        // Canción Tab
                         Box(
                             modifier = Modifier
                                 .shadow(if (!isVideoMode) 3.dp else 0.dp, RoundedCornerShape(16.dp))
@@ -1509,7 +1510,7 @@ fun PlayerScreen(
                             }
                         }
 
-                        // 🎬 Video Tab
+                        // Video Tab
                         Box(
                             modifier = Modifier
                                 .shadow(if (isVideoMode) 3.dp else 0.dp, RoundedCornerShape(16.dp))
@@ -1897,7 +1898,7 @@ fun PlayerScreen(
                                                 cycleVisualizerSkin()
                                             },
                                             onLongPress = {
-                                                Toast.makeText(context, "🖼️ Carátula Cuadrada Completa HD", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, "Carátula Cuadrada Completa HD", Toast.LENGTH_SHORT).show()
                                             },
                                             onSwipeNext = onNextClick,
                                             onSwipePrevious = onPreviousClick,
@@ -1993,7 +1994,7 @@ fun PlayerScreen(
                                                             val next = !isVideoCoverEnabled
                                                             isVideoCoverEnabled = next
                                                             videoCoverManager.isVideoCoverEnabled = next
-                                                            val msg = if (next) "🎬 Video en Carátula activado" else "🖼️ Carátula clásica activada"
+                                                            val msg = if (next) "Video en Carátula activado" else "Carátula clásica activada"
                                                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                                         },
                                                         onLongClick = {
@@ -2001,12 +2002,12 @@ fun PlayerScreen(
                                                                 AuraHaptic.heavy(view)
                                                                 videoCoverManager.clearCustomVideoCover(currentMedia.id)
                                                                 resolvedVideoCover = null
-                                                                Toast.makeText(context, "🗑️ Video personalizado quitado", Toast.LENGTH_SHORT).show()
+                                                                Toast.makeText(context, "Video personalizado quitado", Toast.LENGTH_SHORT).show()
                                                             } else if (videoCoverManager.hasOfflineVideoCover(currentMedia.id)) {
                                                                 AuraHaptic.heavy(view)
                                                                 videoCoverManager.deleteOfflineVideoCover(currentMedia.id)
                                                                 resolvedVideoCover = null
-                                                                Toast.makeText(context, "🗑️ Video offline eliminado", Toast.LENGTH_SHORT).show()
+                                                                Toast.makeText(context, "Video offline eliminado", Toast.LENGTH_SHORT).show()
                                                             }
                                                         }
                                                     )
@@ -2028,9 +2029,9 @@ fun PlayerScreen(
                                                     )
                                                 } else {
                                                     val label = when {
-                                                        !isVideoCoverEnabled -> "🖼️ Foto"
-                                                        resolvedVideoCover != null -> "🎬 ${resolvedVideoCover!!.sourceLabel}"
-                                                        else -> "🎬 Sin video"
+                                                        !isVideoCoverEnabled -> "Foto"
+                                                        resolvedVideoCover != null -> "${resolvedVideoCover!!.sourceLabel}"
+                                                        else -> "Sin video"
                                                     }
                                                     Text(
                                                         text = label,
@@ -2058,9 +2059,9 @@ fun PlayerScreen(
                                                                 isSavingVideoOffline = false
                                                                 if (saved != null) {
                                                                     resolvedVideoCover = saved
-                                                                    Toast.makeText(context, "💾 Video guardado para modo offline", Toast.LENGTH_SHORT).show()
+                                                                    Toast.makeText(context, "Video guardado para modo offline", Toast.LENGTH_SHORT).show()
                                                                 } else {
-                                                                    Toast.makeText(context, "⚠️ No se pudo guardar el video offline", Toast.LENGTH_SHORT).show()
+                                                                    Toast.makeText(context, "No se pudo guardar el video offline", Toast.LENGTH_SHORT).show()
                                                                 }
                                                             }
                                                         },
@@ -2175,7 +2176,7 @@ fun PlayerScreen(
                                             cycleVisualizerSkin()
                                         },
                                         onLongPress = {
-                                            Toast.makeText(context, "🔮 Resonancia Arcana: Ecos del Vacío Estelar", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, "Resonancia Arcana: Ecos del Vacío Estelar", Toast.LENGTH_SHORT).show()
                                             showMysteriousThemeDialog = true
                                         },
                                         onDoubleTap = { offset ->
@@ -2376,7 +2377,7 @@ fun PlayerScreen(
                                     }
 
                                     Text(
-                                        text = "⚡ ESPECTRO CYBER EN VIVO (Toca para iPod Classic)",
+                                        text = "ESPECTRO CYBER EN VIVO (Toca para iPod Classic)",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Color(0xFF00F0FF).copy(alpha = 0.85f),
                                         fontWeight = FontWeight.Bold,
@@ -2553,7 +2554,7 @@ fun PlayerScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = if (lyrics.lines.isNotEmpty()) "✨ Sincronizado en Vivo" else "📄 Texto Completo",
+                                            text = if (lyrics.lines.isNotEmpty()) "Sincronizado en Vivo" else "Texto Completo",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = Color(0xFFEC4899),
                                             fontWeight = FontWeight.Bold
@@ -2565,7 +2566,7 @@ fun PlayerScreen(
                                                 modifier = Modifier.size(28.dp)
                                             ) {
                                                 Text(
-                                                    text = if (isPlayerTranslationEnabled) "🌐 ES" else "🌐 TR",
+                                                    text = if (isPlayerTranslationEnabled) "ES" else "TR",
                                                     color = if (isPlayerTranslationEnabled) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant,
                                                     fontWeight = FontWeight.Black,
                                                     fontSize = 11.sp
@@ -2931,7 +2932,7 @@ fun PlayerScreen(
                         },
                         label = "artistAnim"
                     ) { a ->
-                        val artistDisplay = "$a • ${currentMedia.album.ifEmpty { "Archivo Local" }}".uppercase()
+                        val artistDisplay = "$a • ${currentMedia.album.ifEmpty {"Archivo Local" }}".uppercase()
                         Text(
                             text = artistDisplay,
                             fontFamily = CursedCondensedFamily,
@@ -3012,7 +3013,12 @@ fun PlayerScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text("💎", fontSize = 10.sp)
+                                Icon(
+                                    imageVector = Icons.Default.Diamond,
+                                    contentDescription = null,
+                                    tint = badgeColor,
+                                    modifier = Modifier.size(12.dp)
+                                )
                                 Text(
                                     text = audioBadge,
                                     color = badgeColor,
@@ -3048,7 +3054,7 @@ fun PlayerScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text("🎧", fontSize = 10.sp)
+                                Text("", fontSize = 10.sp)
                                 Text(
                                     text = activeHeadphoneProfile,
                                     color = activeAccent,
@@ -3070,7 +3076,7 @@ fun PlayerScreen(
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable {
                                     AuraHaptic.click(view)
-                                    Toast.makeText(context, "🎛️ Tonalidad Armónica DJ: ${camelotKey.code} (${camelotKey.musicalKey})", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Tonalidad Armónica DJ: ${camelotKey.code} (${camelotKey.musicalKey})", Toast.LENGTH_SHORT).show()
                                 },
                             color = Color(0xFF8B5CF6).copy(alpha = 0.18f),
                             shape = RoundedCornerShape(12.dp),
@@ -3086,7 +3092,7 @@ fun PlayerScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text("🎛️", fontSize = 10.sp)
+                                Text("", fontSize = 10.sp)
                                 Text(
                                     text = "${camelotKey.code} • ${camelotKey.musicalKey.take(6)}",
                                     color = Color(0xFFC4B5FD),
@@ -3123,7 +3129,7 @@ fun PlayerScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Text("🔮", fontSize = 10.sp)
+                                    Text("", fontSize = 10.sp)
                                     Text(
                                         text = "$currentArcaneHz Hz • Armonía Sagrada",
                                         color = Color(0xFFE9D5FF),
@@ -3258,12 +3264,12 @@ fun PlayerScreen(
                 ) {
                     // Audio FX Studio pill
                     val fxLabel = when {
-                        playbackSpeed == 0.85f && playbackPitch == 0.85f -> "🌌 SLOWED"
-                        playbackSpeed == 1.25f && playbackPitch == 1.25f -> "⚡ NIGHTCORE"
-                        playbackSpeed == 0.75f && playbackPitch == 0.75f -> "📼 VAPORWAVE"
-                        playbackSpeed == 1.35f && playbackPitch == 1.0f -> "🚀 SPED UP"
-                        playbackSpeed == 1.0f && playbackPitch == 1.0f -> "🎵 ORIGINAL"
-                        else -> "🎛️ ${playbackSpeed}x"
+                        playbackSpeed == 0.85f && playbackPitch == 0.85f -> "SLOWED"
+                        playbackSpeed == 1.25f && playbackPitch == 1.25f -> "NIGHTCORE"
+                        playbackSpeed == 0.75f && playbackPitch == 0.75f -> "VAPORWAVE"
+                        playbackSpeed == 1.35f && playbackPitch == 1.0f -> "SPED UP"
+                        playbackSpeed == 1.0f && playbackPitch == 1.0f -> "ORIGINAL"
+                        else -> "${playbackSpeed}x"
                     }
 
                     Box(
@@ -3328,7 +3334,7 @@ fun PlayerScreen(
                                     }
                                     abLoopB = targetB
                                     isAbLoopActive = true
-                                    Toast.makeText(context, "🔁 Bucle A-B activado: ${PlayerFormatTime(abLoopA!!)} ➔ ${PlayerFormatTime(abLoopB!!)}", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Bucle A-B activado: ${PlayerFormatTime(abLoopA!!)} ${PlayerFormatTime(abLoopB!!)}", Toast.LENGTH_SHORT).show()
                                 } else {
                                     abLoopA = null
                                     abLoopB = null
@@ -3340,9 +3346,9 @@ fun PlayerScreen(
                     ) {
                         Text(
                             text = when {
-                                isAbLoopSet -> "🔂 A-B [${PlayerFormatTime(abLoopA!!)}-${PlayerFormatTime(abLoopB!!)}]"
-                                isASetOnly -> "🅰️ [${PlayerFormatTime(abLoopA!!)}] ➔ [B?]"
-                                else -> "🔁 BUCLE A-B"
+                                isAbLoopSet -> "A-B [${PlayerFormatTime(abLoopA!!)}-${PlayerFormatTime(abLoopB!!)}]"
+                                isASetOnly -> "[${PlayerFormatTime(abLoopA!!)}] [B?]"
+                                else -> "BUCLE A-B"
                             },
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
@@ -3371,7 +3377,7 @@ fun PlayerScreen(
                             .padding(horizontal = 9.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = if (isNightDrcActive) "🌙 DRC NOCHE" else "🌙 DRC",
+                            text = if (isNightDrcActive) "DRC NOCHE" else "DRC",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = if (isNightDrcActive) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -3396,12 +3402,12 @@ fun PlayerScreen(
                                 isKaraokeActive = !isKaraokeActive
                                 gaplessManager.toggleVocalReducer(isKaraokeActive)
                                 com.auraplayer.audio.EqualizerManager.instance.setKaraokeMode(isKaraokeActive)
-                                Toast.makeText(context, if (isKaraokeActive) "🎤 Modo Karaoke ACTIVADO (Voz Atenuada)" else "🎤 Modo Karaoke DESACTIVADO", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, if (isKaraokeActive) "Modo Karaoke ACTIVADO (Voz Atenuada)" else "Modo Karaoke DESACTIVADO", Toast.LENGTH_SHORT).show()
                             }
                             .padding(horizontal = 9.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = if (isKaraokeActive) "🎤 KARAOKE" else "🎙️ VOCAL",
+                            text = if (isKaraokeActive) "KARAOKE" else "VOCAL",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = if (isKaraokeActive) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -3426,9 +3432,9 @@ fun PlayerScreen(
                     ) {
                         Text(
                             text = when (currentViralMode) {
-                                ViralAudioMode.NORMAL -> "⚡ VIRAL"
-                                ViralAudioMode.SLOWED_REVERB -> "🌊 SLOWED"
-                                ViralAudioMode.NIGHTCORE -> "⚡ NIGHTCORE"
+                                ViralAudioMode.NORMAL -> "VIRAL"
+                                ViralAudioMode.SLOWED_REVERB -> "SLOWED"
+                                ViralAudioMode.NIGHTCORE -> "NIGHTCORE"
                             },
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
@@ -3471,7 +3477,7 @@ fun PlayerScreen(
                             .padding(horizontal = 9.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = "🕹️ iPOD",
+                            text = "iPOD",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFE2E8F0),
@@ -3500,7 +3506,7 @@ fun PlayerScreen(
                             .padding(horizontal = 9.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = if (currentCanvasLoop != CanvasLoopTheme.OFF) "🌌 ${currentCanvasLoop.name}" else "🌌 CANVAS",
+                            text = if (currentCanvasLoop != CanvasLoopTheme.OFF) "${currentCanvasLoop.name}" else "CANVAS",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = if (currentCanvasLoop != CanvasLoopTheme.OFF) Color(0xFFE879F9) else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -3592,7 +3598,7 @@ fun PlayerScreen(
                         },
                         label = {
                             Text(
-                                text = if (currentArcaneHz != 440) "🔮 $currentArcaneHz Hz Solfeggio" else "🔮 Frecuencias 432Hz",
+                                text = if (currentArcaneHz != 440) "$currentArcaneHz Hz Solfeggio" else "Frecuencias 432Hz",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -3643,7 +3649,7 @@ fun PlayerScreen(
                                     if (curIdx + 1 <= ctrl.mediaItemCount) {
                                         ctrl.replaceMediaItems(curIdx + 1, ctrl.mediaItemCount, items)
                                     }
-                                    Toast.makeText(context, "📻 Radio de '${currentMedia.title}' activada (${radioSongs.size} pistas)", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Radio de '${currentMedia.title}' activada (${radioSongs.size} pistas)", Toast.LENGTH_SHORT).show()
                                 } else {
                                     Toast.makeText(context, "No hay suficientes pistas para generar radio", Toast.LENGTH_SHORT).show()
                                 }
@@ -3651,7 +3657,7 @@ fun PlayerScreen(
                         },
                         label = {
                             Text(
-                                text = "📻 Radio Mix",
+                                text = "Radio Mix",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -3670,7 +3676,7 @@ fun PlayerScreen(
                         },
                         label = {
                             Text(
-                                text = "👁️ Oráculo Arcano",
+                                text = "Oráculo Arcano",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -3686,12 +3692,12 @@ fun PlayerScreen(
                         onClick = {
                             AuraHaptic.click(view)
                             isSilenceTrimmerActive = silenceTrimmerMgr.toggle()
-                            val msg = if (isSilenceTrimmerActive) "✂️ Omitir Silencios ACTIVADO (transición continua)" else "Recorte de silencios desactivado"
+                            val msg = if (isSilenceTrimmerActive) "Omitir Silencios ACTIVADO (transición continua)" else "Recorte de silencios desactivado"
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         },
                         label = {
                             Text(
-                                text = if (isSilenceTrimmerActive) "✂️ Sin Silencios: ON" else "✂️ Omitir Silencios",
+                                text = if (isSilenceTrimmerActive) "Sin Silencios: ON" else "Omitir Silencios",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -3709,12 +3715,12 @@ fun PlayerScreen(
                         onClick = {
                             AuraHaptic.click(view)
                             isLoudnessNormalizerActive = loudnessNormMgr.toggle()
-                            val msg = if (isLoudnessNormalizerActive) "⚖️ Normalizador ACTIVADO (-14 LUFS uniforme)" else "Normalizador desactivado"
+                            val msg = if (isLoudnessNormalizerActive) "Normalizador ACTIVADO (-14 LUFS uniforme)" else "Normalizador desactivado"
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         },
                         label = {
                             Text(
-                                text = if (isLoudnessNormalizerActive) "⚖️ Normalizado (-14dB)" else "⚖️ Normalizador",
+                                text = if (isLoudnessNormalizerActive) "Normalizado (-14dB)" else "Normalizador",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -3751,13 +3757,13 @@ fun PlayerScreen(
                                         context.startService(bubbleIntent)
                                     }
                                     isBubbleActive = true
-                                    Toast.makeText(context, "🏝️ Burbuja Flotante ACTIVA en pantalla", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Burbuja Flotante ACTIVA en pantalla", Toast.LENGTH_SHORT).show()
                                 }
                             }
                         },
                         label = {
                             Text(
-                                text = if (isBubbleActive) "🏝️ Burbuja: ON" else "🏝️ Burbuja Flotante",
+                                text = if (isBubbleActive) "Burbuja: ON" else "Burbuja Flotante",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -3778,7 +3784,7 @@ fun PlayerScreen(
                         },
                         label = {
                             Text(
-                                text = if (zapManager.isZapActive) "⚡ ZAP Activo (${zapManager.previewDurationSeconds}s)" else "⚡ Modo ZAP (15s)",
+                                text = if (zapManager.isZapActive) "ZAP Activo (${zapManager.previewDurationSeconds}s)" else "Modo ZAP (15s)",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -3799,7 +3805,7 @@ fun PlayerScreen(
                         },
                         label = {
                             Text(
-                                text = "📻 Fiesta Wi-Fi",
+                                text = "Fiesta Wi-Fi",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -3818,10 +3824,10 @@ fun PlayerScreen(
                             val rep = com.auraplayer.audio.ABRepeatManager.instance
                             if (abPointA == null) {
                                 rep.setPointA(currentPositionMs)
-                                Toast.makeText(context, "🅰️ Punto A marcado en ${PlayerFormatTime(currentPositionMs)}", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Punto A marcado en ${PlayerFormatTime(currentPositionMs)}", Toast.LENGTH_SHORT).show()
                             } else if (abPointB == null) {
                                 rep.setPointB(currentPositionMs)
-                                Toast.makeText(context, "🅱️ Punto B marcado en ${PlayerFormatTime(currentPositionMs)} (Bucle Activo)", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Punto B marcado en ${PlayerFormatTime(currentPositionMs)} (Bucle Activo)", Toast.LENGTH_SHORT).show()
                             } else {
                                 rep.clear()
                                 Toast.makeText(context, "Bucle A-B reiniciado", Toast.LENGTH_SHORT).show()
@@ -3830,10 +3836,10 @@ fun PlayerScreen(
                         label = {
                             Text(
                                 text = when {
-                                    abPointA == null -> "🔁 Bucle A-B"
-                                    abPointB == null -> "🔁 Marcar B (${PlayerFormatTime(abPointA!!)})"
-                                    isAbActive -> "🔁 [${com.auraplayer.audio.ABRepeatManager.instance.formatTime(abPointA)} - ${com.auraplayer.audio.ABRepeatManager.instance.formatTime(abPointB)}]"
-                                    else -> "🔁 A-B Pausado"
+                                    abPointA == null -> "Bucle A-B"
+                                    abPointB == null -> "Marcar B (${PlayerFormatTime(abPointA!!)})"
+                                    isAbActive -> "[${com.auraplayer.audio.ABRepeatManager.instance.formatTime(abPointA)} - ${com.auraplayer.audio.ABRepeatManager.instance.formatTime(abPointB)}]"
+                                    else -> "A-B Pausado"
                                 },
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
@@ -3850,7 +3856,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = false,
                         onClick = { showCarDriveModeDialog = true },
-                        label = { Text("🚗 Modo Auto", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Modo Auto", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFF38BDF8)
                         )
@@ -3863,12 +3869,12 @@ fun PlayerScreen(
                             val newState = !isKaraokeVocalRemoved
                             isKaraokeVocalRemoved = newState
                             EqualizerManager.instance.setKaraokeMode(newState)
-                            val msg = if (newState) "🎤 Modo Karaoke: Voz principal atenuada" else "Voz restaurada"
+                            val msg = if (newState) "Modo Karaoke: Voz principal atenuada" else "Voz restaurada"
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         },
                         label = {
                             Text(
-                                text = if (isKaraokeVocalRemoved) "🎤 Voz: MUTE" else "🎤 Quitar Voz",
+                                text = if (isKaraokeVocalRemoved) "Voz: MUTE" else "Quitar Voz",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -3884,7 +3890,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = false,
                         onClick = { showSongHunterDialog = true },
-                        label = { Text("👂 Cazador Musical", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Cazador Musical", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFF00F0FF)
                         )
@@ -3897,12 +3903,12 @@ fun PlayerScreen(
                             val newState = !isSmartDj
                             isSmartDj = newState
                             smartDjManager.isSmartDjEnabled = newState
-                            val msg = if (newState) "🎛️ Transición DJ: ACTIVADA" else "Transición DJ: DESACTIVADA"
+                            val msg = if (newState) "Transición DJ: ACTIVADA" else "Transición DJ: DESACTIVADA"
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         },
                         label = {
                             Text(
-                                text = if (isSmartDj) "🎛️ Smart DJ: ON" else "🎛️ Smart DJ",
+                                text = if (isSmartDj) "Smart DJ: ON" else "Smart DJ",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -3918,7 +3924,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = false,
                         onClick = { showMoodAuraDialog = true },
-                        label = { Text("🌈 Mood Aura", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Mood Aura", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFFA855F7)
                         )
@@ -3928,7 +3934,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = stemManager.isEnabled,
                         onClick = { showStemMixerDialog = true },
-                        label = { Text("🎛️ AI Stem Mixer", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("AI Stem Mixer", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFF38BDF8).copy(alpha = 0.25f),
                             selectedLabelColor = Color(0xFF38BDF8),
@@ -3945,7 +3951,7 @@ fun PlayerScreen(
                         },
                         label = {
                             Text(
-                                text = if (isFlashlightActive) "⚡ Linterna Beat: ON" else "⚡ Linterna Beat",
+                                text = if (isFlashlightActive) "Linterna Beat: ON" else "Linterna Beat",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -3963,12 +3969,12 @@ fun PlayerScreen(
                         onClick = {
                             AuraHaptic.click(view)
                             isGyro3dEnabled = !isGyro3dEnabled
-                            val msg = if (isGyro3dEnabled) "🛸 Giroscopio 3D: ACTIVADO (inclina el teléfono)" else "Giroscopio 3D: Desactivado"
+                            val msg = if (isGyro3dEnabled) "Giroscopio 3D: ACTIVADO (inclina el teléfono)" else "Giroscopio 3D: Desactivado"
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         },
                         label = {
                             Text(
-                                text = if (isGyro3dEnabled) "🛸 Giroscopio 3D: ON" else "🛸 Giroscopio 3D",
+                                text = if (isGyro3dEnabled) "Giroscopio 3D: ON" else "Giroscopio 3D",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -3987,7 +3993,7 @@ fun PlayerScreen(
                             AuraHaptic.click(view)
                             showClubPartyDialog = true
                         },
-                        label = { Text("🔦 Modo Club RGB", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Modo Club RGB", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFFFBBF24)
                         )
@@ -3997,7 +4003,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = false,
                         onClick = { showStealthCalculator = true },
-                        label = { Text("🕵️ Calculadora Secreta", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Calculadora Secreta", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFF94A3B8)
                         )
@@ -4010,10 +4016,10 @@ fun PlayerScreen(
                             val newState = !isSpatial8D
                             isSpatial8D = newState
                             EqualizerManager.instance.setSpatial8DEnabled(newState)
-                            val msg = if (newState) "🎧 Sonido Espacial 8D: ACTIVADO" else "Sonido Espacial 8D: DESACTIVADO"
+                            val msg = if (newState) "Sonido Espacial 8D: ACTIVADO" else "Sonido Espacial 8D: DESACTIVADO"
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         },
-                        label = { Text("🎧 8D Espacial", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("8D Espacial", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFF00F0FF).copy(alpha = 0.25f),
                             selectedLabelColor = Color(0xFF00F0FF)
@@ -4024,7 +4030,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = isWaveEnabled,
                         onClick = onToggleWave,
-                        label = { Text("🌊 Wave Control", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Wave Control", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFF10B981).copy(alpha = 0.25f),
                             selectedLabelColor = Color(0xFF10B981)
@@ -4036,10 +4042,10 @@ fun PlayerScreen(
                         selected = isEdgeLightingEnabled,
                         onClick = {
                             isEdgeLightingEnabled = !isEdgeLightingEnabled
-                            val msg = if (isEdgeLightingEnabled) "🌈 Borde Neón: ACTIVADO" else "Borde Neón: DESACTIVADO"
+                            val msg = if (isEdgeLightingEnabled) "Borde Neón: ACTIVADO" else "Borde Neón: DESACTIVADO"
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         },
-                        label = { Text("🌈 Borde Neón", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Borde Neón", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFFFF0055).copy(alpha = 0.25f),
                             selectedLabelColor = Color(0xFFFF0055)
@@ -4050,7 +4056,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = false,
                         onClick = { StoryShareHelper.shareMusicStory(context, currentMedia) },
-                        label = { Text("📸 Estado / Historia", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Estado / Historia", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFFEC4899)
                         )
@@ -4067,7 +4073,7 @@ fun PlayerScreen(
                                 lMode = lMode
                             )
                         },
-                        label = { Text("🃏 Tarjeta Kira", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Tarjeta Kira", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = DeathNoteColors.BloodRed
                         )
@@ -4077,7 +4083,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = false,
                         onClick = { showSoundboardDialog = true },
-                        label = { Text("📢 DJ Soundboard", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("DJ Soundboard", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFFFFD700)
                         )
@@ -4087,7 +4093,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = false,
                         onClick = onOpenWrapped,
-                        label = { Text("🏆 Wrapped", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Wrapped", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFF38BDF8)
                         )
@@ -4111,7 +4117,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = isHapticBass,
                         onClick = onToggleHapticBass,
-                        label = { Text("📳 Bajos Hápticos", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Bajos Hápticos", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFFF59E0B).copy(alpha = 0.25f),
                             selectedLabelColor = Color(0xFFF59E0B)
@@ -4122,7 +4128,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = false,
                         onClick = { showStickerDialog = true },
-                        label = { Text("💬 Crear Sticker", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Crear Sticker", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFF25D366)
                         )
@@ -4134,7 +4140,7 @@ fun PlayerScreen(
                         onClick = {
                             isKaraokeActive = com.auraplayer.audio.KaraokeVocalManager.instance.toggleKaraoke(context)
                         },
-                        label = { Text(if (isKaraokeActive) "🎤 Karaoke: ACTIVO" else "🎤 Modo Karaoke", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text(if (isKaraokeActive) "Karaoke: ACTIVO" else "Modo Karaoke", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFFE040FB).copy(alpha = 0.25f),
                             selectedLabelColor = Color(0xFFE040FB),
@@ -4146,7 +4152,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = false,
                         onClick = { showPitchSpeedDialog = true },
-                        label = { Text("🎚️ Tono & Temp", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Tono & Temp", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFF38BDF8)
                         )
@@ -4164,10 +4170,10 @@ fun PlayerScreen(
                             } else {
                                 val pitchMultiplier = Math.pow(2.0, -2.0 / 12.0).toFloat()
                                 onAudioFxChange(0.85f, pitchMultiplier)
-                                Toast.makeText(context, "🌙 Modo Slowed Activado (0.85x)", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Modo Slowed Activado (0.85x)", Toast.LENGTH_SHORT).show()
                             }
                         },
-                        label = { Text(if (isSlowedActive) "🌙 Slowed: ON" else "🌙 Slowed", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text(if (isSlowedActive) "Slowed: ON" else "Slowed", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFF8B5CF6).copy(alpha = 0.35f),
                             selectedLabelColor = Color(0xFFA78BFA),
@@ -4187,10 +4193,10 @@ fun PlayerScreen(
                             } else {
                                 val pitchMultiplier = Math.pow(2.0, 2.0 / 12.0).toFloat()
                                 onAudioFxChange(1.25f, pitchMultiplier)
-                                Toast.makeText(context, "⚡ Modo Nightcore Activado (1.25x)", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Modo Nightcore Activado (1.25x)", Toast.LENGTH_SHORT).show()
                             }
                         },
-                        label = { Text(if (isNightcoreActive) "⚡ Nightcore: ON" else "⚡ Nightcore", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text(if (isNightcoreActive) "Nightcore: ON" else "Nightcore", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFFEC4899).copy(alpha = 0.35f),
                             selectedLabelColor = Color(0xFFF472B6),
@@ -4202,7 +4208,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = false,
                         onClick = { showStoryCardDialog = true },
-                        label = { Text("📱 Historia 9:16", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Historia 9:16", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFFEC4899)
                         )
@@ -4212,7 +4218,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = false,
                         onClick = { showFullscreenVisualizer = true },
-                        label = { Text("🌌 Visualizador 3D", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Visualizador 3D", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFF00F0FF)
                         )
@@ -4236,9 +4242,9 @@ fun PlayerScreen(
                         label = {
                             Text(
                                 when {
-                                    looper.pointAMs == null -> "🔂 Marcar A-B"
-                                    looper.pointBMs == null -> "🔂 Marcar Fin B"
-                                    else -> "🔂 Bucle Activo [A-B]"
+                                    looper.pointAMs == null -> "Marcar A-B"
+                                    looper.pointBMs == null -> "Marcar Fin B"
+                                    else -> "Bucle Activo [A-B]"
                                 },
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
@@ -4258,7 +4264,7 @@ fun PlayerScreen(
                             AuraHaptic.click(view)
                             showQuickEqDialog = true
                         },
-                        label = { Text("🎚️ EQ Rápido", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("EQ Rápido", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFF38BDF8)
                         )
@@ -4276,7 +4282,7 @@ fun PlayerScreen(
                             Text(
                                 if (ambienceMgr.currentSound != com.auraplayer.audio.AmbienceSound.NONE)
                                     "${ambienceMgr.currentSound.emoji} ${ambienceMgr.currentSound.title}"
-                                else "🌧️ Relax & Ambiente",
+                                else "Relax & Ambiente",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -4711,12 +4717,12 @@ fun PlayerScreen(
 
                     // Preset Buttons Grid
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PlayerFxPresetButton("Original", "1.0x", tempSpeed == 1.0f && tempPitch == 1.0f, Modifier.weight(1f)) {
+                        PlayerFxPresetButton("Original","1.0x", tempSpeed == 1.0f && tempPitch == 1.0f, Modifier.weight(1f)) {
                             tempSpeed = 1.0f
                             tempPitch = 1.0f
                             onAudioFxChange(1.0f, 1.0f)
                         }
-                        PlayerFxPresetButton("Slowed", "0.85x", tempSpeed == 0.85f && tempPitch == 0.85f, Modifier.weight(1f)) {
+                        PlayerFxPresetButton("Slowed","0.85x", tempSpeed == 0.85f && tempPitch == 0.85f, Modifier.weight(1f)) {
                             tempSpeed = 0.85f
                             tempPitch = 0.85f
                             onAudioFxChange(0.85f, 0.85f)
@@ -4724,12 +4730,12 @@ fun PlayerScreen(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PlayerFxPresetButton("Nightcore", "1.25x", tempSpeed == 1.25f && tempPitch == 1.25f, Modifier.weight(1f)) {
+                        PlayerFxPresetButton("Nightcore","1.25x", tempSpeed == 1.25f && tempPitch == 1.25f, Modifier.weight(1f)) {
                             tempSpeed = 1.25f
                             tempPitch = 1.25f
                             onAudioFxChange(1.25f, 1.25f)
                         }
-                        PlayerFxPresetButton("Vaporwave", "0.75x", tempSpeed == 0.75f && tempPitch == 0.75f, Modifier.weight(1f)) {
+                        PlayerFxPresetButton("Vaporwave","0.75x", tempSpeed == 0.75f && tempPitch == 0.75f, Modifier.weight(1f)) {
                             tempSpeed = 0.75f
                             tempPitch = 0.75f
                             onAudioFxChange(0.75f, 0.75f)
@@ -5177,7 +5183,7 @@ fun PlayerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("🎧", fontSize = 20.sp)
+                    Text("", fontSize = 20.sp)
                     Text(
                         text = "Calibración Acústica DSP",
                         style = MaterialTheme.typography.titleMedium,
@@ -5190,16 +5196,16 @@ fun PlayerScreen(
                 val dspManager = com.auraplayer.audio.EqualizerManager.instance
                 val currentIdx = dspManager.currentPresetIndex
                 val presets = listOf(
-                    Triple(13, "Beats Studio & Solo", "Graves profundos y pegada contundente"),
-                    Triple(14, "Sennheiser Momentum / HD", "Escena amplia audiófila y agudos cristalinos"),
-                    Triple(15, "Altavoz Bluetooth Party", "Volumen y dinámica para exteriores"),
-                    Triple(8, "AirPods / AirPods Pro", "Bajos cálidos y firma balanceada"),
-                    Triple(9, "Sony WH-1000XM / WF", "Sub-bajos y cancelación acústica"),
-                    Triple(10, "Samsung Galaxy Buds", "Firma Harman Neutra y voces claras"),
-                    Triple(11, "JBL Pure Bass Series", "Graves de club y alta pegada"),
-                    Triple(1, "Super Bass Booster", "Realce masivo de frecuencias graves"),
-                    Triple(7, "Vocal Pop & Acústico", "Claridad vocal y medios detallados"),
-                    Triple(0, "Referencia Plana (Flat)", "Curva neutra de estudio sin coloración")
+                    Triple(13, "Beats Studio & Solo","Graves profundos y pegada contundente"),
+                    Triple(14, "Sennheiser Momentum / HD","Escena amplia audiófila y agudos cristalinos"),
+                    Triple(15, "Altavoz Bluetooth Party","Volumen y dinámica para exteriores"),
+                    Triple(8, "AirPods / AirPods Pro","Bajos cálidos y firma balanceada"),
+                    Triple(9, "Sony WH-1000XM / WF","Sub-bajos y cancelación acústica"),
+                    Triple(10, "Samsung Galaxy Buds","Firma Harman Neutra y voces claras"),
+                    Triple(11, "JBL Pure Bass Series","Graves de club y alta pegada"),
+                    Triple(1, "Super Bass Booster","Realce masivo de frecuencias graves"),
+                    Triple(7, "Vocal Pop & Acústico","Claridad vocal y medios detallados"),
+                    Triple(0, "Referencia Plana (Flat)","Curva neutra de estudio sin coloración")
                 )
 
                 LazyColumn(
@@ -5553,7 +5559,7 @@ fun PlayerScreen(
                 zapManager.previewDurationSeconds = seconds
                 zapManager.startZap(com.auraplayer.MainActivity.activeController, coroutineScope)
                 showZapDialog = false
-                Toast.makeText(context, "⚡ Modo ZAP Activo: Explorando cada ${seconds}s", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Modo ZAP Activo: Explorando cada ${seconds}s", Toast.LENGTH_SHORT).show()
             },
             onStopZap = {
                 zapManager.stopZap()
@@ -5573,7 +5579,7 @@ fun PlayerScreen(
             currentPosMs = currentPosState,
             isPlaying = isPlaying,
             onSyncPlay = { title, pos, playing ->
-                Toast.makeText(context, "📻 Sincronizando con Party Link: $title", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Sincronizando con Party Link: $title", Toast.LENGTH_SHORT).show()
             },
             onDismiss = { showPartyLinkDialog = false }
         )

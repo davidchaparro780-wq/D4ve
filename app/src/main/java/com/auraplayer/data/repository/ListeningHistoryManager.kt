@@ -3,6 +3,7 @@ package com.auraplayer.data.repository
 import android.content.Context
 import android.content.SharedPreferences
 import com.auraplayer.util.AppLog
+import com.auraplayer.util.IncognitoMode
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -20,8 +21,9 @@ class ListeningHistoryManager(context: Context) {
         private const val LISTENED_NOTIFY_INTERVAL_MS = 30_000L
     }
 
+    private val appContext = context.applicationContext
     private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     @Synchronized
     fun getHistory(): List<ListeningHistoryItem> {
@@ -77,6 +79,8 @@ class ListeningHistoryManager(context: Context) {
         source: String,
         playedAt: Long = System.currentTimeMillis()
     ): ListeningHistoryItem? {
+        // Modo incógnito: no registrar nada mientras esté activo.
+        if (IncognitoMode.isEnabled(appContext)) return null
         val cleanId = trackId.trim()
         if (cleanId.isBlank()) return null
         val current = getHistory().toMutableList()
@@ -112,6 +116,7 @@ class ListeningHistoryManager(context: Context) {
         deltaMs: Long,
         forceNotify: Boolean = false
     ): ListeningHistoryItem? {
+        if (IncognitoMode.isEnabled(appContext)) return null
         if (trackId.isBlank() || deltaMs <= 0L) return null
         val current = getHistory().toMutableList()
         val idx = current.indexOfLast { it.trackId == trackId }

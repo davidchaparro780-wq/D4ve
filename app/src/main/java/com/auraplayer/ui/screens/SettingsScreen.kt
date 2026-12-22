@@ -31,6 +31,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.PrivacyTip
+import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.NewReleases
+import androidx.compose.material.icons.filled.Troubleshoot
+import androidx.compose.material.icons.filled.AutoDelete
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ColorLens
@@ -85,6 +91,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -128,6 +139,17 @@ fun SettingsScreen(
     val silenceTrimmer = remember { com.auraplayer.audio.SilenceTrimmerManager.getInstance(context) }
     var isSilenceTrimmerEnabled by remember { mutableStateOf(silenceTrimmer.isEnabled) }
     var isFloatingBubbleRunning by remember { mutableStateOf(com.auraplayer.service.FloatingBubbleService.isRunning) }
+    val coroutineScope = rememberCoroutineScope()
+    var incognitoEnabled by remember { mutableStateOf(com.auraplayer.util.IncognitoMode.isEnabled(context)) }
+    var autoCleanCache by remember { mutableStateOf(settings.autoCleanCacheEnabled) }
+    var cacheLimitMb by remember { mutableIntStateOf(settings.cacheLimitMb) }
+    var cacheSizeLabel by remember {
+        mutableStateOf(com.auraplayer.util.CacheMaintenance.formatBytes(com.auraplayer.util.CacheMaintenance.currentCacheBytes(context)))
+    }
+    var autoBackupEnabled by remember { mutableStateOf(settings.autoBackupEnabled) }
+    var showWhatsNewDialog by remember { mutableStateOf(false) }
+    val isWideScreen = LocalConfiguration.current.screenWidthDp >= 700
+    val horizontalScreenPadding = if (isWideScreen) 88.dp else 16.dp
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -140,7 +162,7 @@ fun SettingsScreen(
     }
 
     BackHandler(
-        enabled = !showShortAudioDialog && !showSensitivityDialog && !showCrossfadeDialog && !showBackupDialog && !showSoulseekDialog && !showAppQrDialog
+        enabled = !showShortAudioDialog && !showSensitivityDialog && !showCrossfadeDialog && !showBackupDialog && !showSoulseekDialog && !showAppQrDialog && !showWhatsNewDialog
     ) {
         onDismiss()
     }
@@ -223,9 +245,124 @@ fun SettingsScreen(
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 140.dp),
+                contentPadding = PaddingValues(start = horizontalScreenPadding, end = horizontalScreenPadding, top = 8.dp, bottom = 140.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                // Acceso rápido: lo que más se cambia en el día a día
+                item {
+                    SettingsSectionHeader(title = "ACCESO RÁPIDO", icon = Icons.Default.Troubleshoot)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    SettingsGroupCard {
+                        SettingsToggleRow(
+                            title = "Modo incógnito",
+                            subtitle = "No guarda historial, contadores ni reanudación mientras escuchas",
+                            icon = Icons.Default.VisibilityOff,
+                            checked = incognitoEnabled,
+                            onCheckedChange = { enabled ->
+                                AuraHaptic.click(view)
+                                incognitoEnabled = enabled
+                                com.auraplayer.util.IncognitoMode.setEnabled(context, enabled)
+                                Toast.makeText(
+                                    context,
+                                    if (enabled) "Modo incógnito activado" else "Modo incógnito desactivado",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Limpieza automática de caché",
+                            subtitle = "Borra la caché al abrir la app si supera ${cacheLimitMb} MB",
+                            icon = Icons.Default.AutoDelete,
+                            checked = autoCleanCache,
+                            onCheckedChange = { enabled ->
+                                AuraHaptic.click(view)
+                                autoCleanCache = enabled
+                                settings.setAutoCleanCache(enabled)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Copia de seguridad automática",
+                            subtitle = "Guarda una copia local semanal (se conservan las 3 últimas)",
+                            icon = Icons.Default.Backup,
+                            checked = autoBackupEnabled,
+                            onCheckedChange = { enabled ->
+                                AuraHaptic.click(view)
+                                autoBackupEnabled = enabled
+                                settings.setAutoBackup(enabled)
+                                if (enabled) {
+                                    com.auraplayer.worker.AutoBackupWorker.schedule(context)
+                                    Toast.makeText(context, "Copia automática semanal activada", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    com.auraplayer.worker.AutoBackupWorker.cancel(context)
+                                    Toast.makeText(context, "Copia automática desactivada", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        )
+                    }
+                }
+
+                // Sección de mantenimiento y diagnóstico
+                item {
+                    SettingsSectionHeader(title = "MANTENIMIENTO & DATOS", icon = Icons.Default.CleaningServices)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    SettingsGroupCard {
+                        SettingsActionRow(
+                            title = "Limpiar caché ahora",
+                            subtitle = "Caché actual: $cacheSizeLabel",
+                            icon = Icons.Default.CleaningServices,
+                            actionText = "LIMPIAR",
+                            onClick = {
+                                AuraHaptic.click(view)
+                                coroutineScope.launch {
+                                    val freed = withContext(Dispatchers.IO) {
+                                        com.auraplayer.util.CacheMaintenance.cleanCache(context)
+                                    }
+                                    cacheSizeLabel = com.auraplayer.util.CacheMaintenance.formatBytes(
+                                        com.auraplayer.util.CacheMaintenance.currentCacheBytes(context)
+                                    )
+                                    Toast.makeText(
+                                        context,
+                                        "Caché liberada: ${com.auraplayer.util.CacheMaintenance.formatBytes(freed)}",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsActionRow(
+                            title = "Límite de caché automática",
+                            subtitle = "Se limpia al superar este tamaño",
+                            icon = Icons.Default.AutoDelete,
+                            actionText = "${cacheLimitMb} MB",
+                            onClick = {
+                                AuraHaptic.click(view)
+                                val options = listOf(100, 200, 500, 1000)
+                                val next = options[(options.indexOf(cacheLimitMb).coerceAtLeast(0) + 1) % options.size]
+                                cacheLimitMb = next
+                                settings.setCacheLimit(next)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsActionRow(
+                            title = "Compartir diagnóstico",
+                            subtitle = "Versión, dispositivo, estado de fuentes y última copia",
+                            icon = Icons.Default.PrivacyTip,
+                            actionText = "ENVIAR",
+                            onClick = {
+                                AuraHaptic.click(view)
+                                val report = com.auraplayer.util.DiagnosticReport.build(
+                                    context = context,
+                                    songsCount = -1,
+                                    extraLines = listOf("Playlists: ${runCatching { playlistManager.getPlaylists().size }.getOrDefault(0)}")
+                                )
+                                com.auraplayer.util.DiagnosticReport.share(context, report)
+                            }
+                        )
+                    }
+                }
+
                 // Section 1: Audio & Reproducción
                 item {
                     SettingsSectionHeader(title = "AUDIO & REPRODUCCIÓN", icon = Icons.Default.Audiotrack)
@@ -328,7 +465,7 @@ fun SettingsScreen(
                             title = "Soulseek P2P / API",
                             subtitle = when {
                                 !settings.soulseekEnabled -> "Desactivado"
-                                settings.soulseekMode == "slskd" -> "Servidor slskd · ${settings.slskdUrl}"
+                                settings.soulseekMode == "slskd" ->"Servidor slskd · ${settings.slskdUrl}"
                                 settings.soulseekUsername.isBlank() || settings.soulseekPassword.isBlank() -> "Configura tu cuenta"
                                 else -> "P2P directo · ${settings.soulseekUsername}"
                             },
@@ -634,6 +771,19 @@ fun SettingsScreen(
                 item {
                     Spacer(modifier = Modifier.height(6.dp))
                     SettingsSectionHeader(title = "ACERCA DE", icon = Icons.Default.Info)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    SettingsGroupCard {
+                        SettingsActionRow(
+                            title = "Novedades de esta versión",
+                            subtitle = "Lo nuevo en DaVE $appVersion",
+                            icon = Icons.Default.NewReleases,
+                            actionText = "VER",
+                            onClick = {
+                                AuraHaptic.click(view)
+                                showWhatsNewDialog = true
+                            }
+                        )
+                    }
                 }
 
                 item {
@@ -675,7 +825,7 @@ fun SettingsScreen(
                                         fontSize = 16.sp
                                     )
                                     Text(
-                                        text = "Versión $appVersion • Desarrollado con 💙 por David",
+                                        text = "Versión $appVersion • Desarrollado por David",
                                         color = Color(0xFF94A3B8),
                                         fontSize = 12.sp
                                     )
@@ -716,7 +866,7 @@ fun SettingsScreen(
             onDismissRequest = { showShortAudioDialog = false },
             title = {
                 Text(
-                    text = "🧹 Ocultar audios cortos",
+                    text = "Ocultar audios cortos",
                     color = Color.White,
                     fontWeight = FontWeight.Bold
                 )
@@ -784,16 +934,16 @@ fun SettingsScreen(
     // Modal para seleccionar sensibilidad del visualizador
     if (showSensitivityDialog) {
         val options = listOf(
-            0.6f to "🌊 Suave (Movimiento relajado)",
-            1.0f to "⚡ Normal (Respuesta equilibrada)",
-            1.5f to "🔥 Intensa (Máxima potencia reactiva)"
+            0.6f to "Suave (Movimiento relajado)",
+            1.0f to "Normal (Respuesta equilibrada)",
+            1.5f to "Intensa (Máxima potencia reactiva)"
         )
 
         AlertDialog(
             onDismissRequest = { showSensitivityDialog = false },
             title = {
                 Text(
-                    text = "🌊 Sensibilidad del Visualizador",
+                    text = "Sensibilidad del Visualizador",
                     color = Color.White,
                     fontWeight = FontWeight.Bold
                 )
@@ -853,17 +1003,17 @@ fun SettingsScreen(
     // Modal para seleccionar tiempo de Crossfade (Fundido Cruzado)
     if (showCrossfadeDialog) {
         val crossfadeOptions = listOf(
-            0 to "🚫 Desactivado (Gapless activo)",
-            1 to "🎵 1 segundo (Recomendado)",
-            2 to "✨ 2 segundos (Transición suave)",
-            3 to "🌊 3 segundos (Fundido máximo)"
+            0 to "Desactivado (Gapless activo)",
+            1 to "1 segundo (Recomendado)",
+            2 to "2 segundos (Transición suave)",
+            3 to "3 segundos (Fundido máximo)"
         )
 
         AlertDialog(
             onDismissRequest = { showCrossfadeDialog = false },
             title = {
                 Text(
-                    text = "🎛️ Fundido Cruzado",
+                    text = "Fundido Cruzado",
                     color = Color.White,
                     fontWeight = FontWeight.Bold
                 )
@@ -939,6 +1089,13 @@ fun SettingsScreen(
     if (showAppQrDialog) {
         com.auraplayer.ui.components.AppUpdateQrDialog(
             onDismiss = { showAppQrDialog = false }
+        )
+    }
+
+    if (showWhatsNewDialog) {
+        com.auraplayer.ui.components.WhatsNewDialog(
+            versionName = appVersion,
+            onDismiss = { showWhatsNewDialog = false }
         )
     }
 }

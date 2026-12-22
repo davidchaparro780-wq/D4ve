@@ -32,7 +32,8 @@ class DeezerFallbackRepository {
             return@withContext emptyList()
         }
         val encoded = URLEncoder.encode(trimmed, "UTF-8")
-        fetchList("$API_BASE/search?q=$encoded&limit=${limit.coerceIn(1, 25)}", isChart = false)
+        val requestLimit = (limit * 2).coerceIn(1, 25)
+        fetchList("$API_BASE/search?q=$encoded&limit=$requestLimit", isChart = false, queryFilter = trimmed)
     }
 
     suspend fun getCharts(limit: Int = 25): List<OnlineTrack> = withContext(Dispatchers.IO) {
@@ -47,7 +48,7 @@ class DeezerFallbackRepository {
         var conn: HttpURLConnection? = null
         return try {
             val encoded = URLEncoder.encode("$artist $title".trim(), "UTF-8")
-            conn = (URL("$API_BASE/search?q=$encoded&limit=1").openConnection() as HttpURLConnection).apply {
+            conn = (URL("$API_BASE/search?q=$encoded&limit=5").openConnection() as HttpURLConnection).apply {
                 connectTimeout = 2800
                 readTimeout = 3000
                 requestMethod = "GET"
@@ -56,10 +57,24 @@ class DeezerFallbackRepository {
             if (conn.responseCode == 200) {
                 val root = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
                 val data = root.optJSONArray("data")
-                val preview = data?.optJSONObject(0)?.optString("preview", "")
-                if (!preview.isNullOrBlank()) {
+                var matchedPreview: String? = null
+                if (data != null) {
+                    for (i in 0 until data.length()) {
+                        val item = data.optJSONObject(i) ?: continue
+                        val itemTitle = item.optString("title", "").trim()
+                        val itemArtist = item.optJSONObject("artist")?.optString("name", "")?.trim().orEmpty()
+                        // Nunca sustituir la pista por el preview de un resultado distinto.
+                        if (!TrackMatchPolicy.matches(itemTitle, itemArtist, title, artist)) continue
+                        val preview = item.optString("preview", "").trim()
+                        if (preview.isNotBlank()) {
+                            matchedPreview = preview
+                            break
+                        }
+                    }
+                }
+                if (matchedPreview != null) {
                     SourceChainConfig.recordSourceUsed("Deezer")
-                    preview
+                    matchedPreview
                 } else null
             } else {
                 if (conn.responseCode == 429 || conn.responseCode == 403) {
@@ -75,7 +90,7 @@ class DeezerFallbackRepository {
         }
     }
 
-    private fun fetchList(urlStr: String, isChart: Boolean): List<OnlineTrack> {
+    private fun fetchList(urlStr: String, isChart: Boolean, queryFilter: String? = null): List<OnlineTrack> {
         val list = mutableListOf<OnlineTrack>()
         var conn: HttpURLConnection? = null
         try {
@@ -107,7 +122,9 @@ class DeezerFallbackRepository {
                 val duration = item.optInt("duration", 0)
                 val preview = item.optString("preview", "")
                 val cover = albumObj?.optString("cover_big", "")?.ifBlank { albumObj.optString("cover_medium", "") } ?: ""
-                if (title.isNotBlank() && preview.isNotBlank()) {
+                if (title.isNotBlank() && preview.isNotBlank() &&
+                    (queryFilter.isNullOrBlank() || TrackMatchPolicy.isRelevantToQuery(title, artist, queryFilter))
+                ) {
                     list.add(
                         OnlineTrack(
                             id = if (isChart) "dz_chart_$id" else "dz_$id",

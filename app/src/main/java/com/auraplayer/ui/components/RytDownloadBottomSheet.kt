@@ -66,15 +66,9 @@ import coil.request.ImageRequest
 import com.auraplayer.audio.AuraHaptic
 import com.auraplayer.data.model.OnlineTrack
 import com.auraplayer.data.repository.DownloadEngine
+import com.auraplayer.data.repository.DownloadFormatPlanner
 import com.auraplayer.data.repository.DownloadStatus
 import kotlinx.coroutines.launch
-
-enum class RytDownloadFormat {
-    AUDIO_HQ_320,
-    AUDIO_LITE_128,
-    VIDEO_HD_720,
-    VIDEO_SD_360
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,10 +84,13 @@ fun RytDownloadBottomSheet(
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    var selectedFormat by remember { mutableStateOf(RytDownloadFormat.VIDEO_HD_720) }
+    var selectedFormat by remember(track.id) { mutableStateOf(DownloadFormatPlanner.CHOICE_AUDIO) }
     val downloadStates by downloadEngine.downloadStates.collectAsState()
+    val choices = remember(track) { DownloadFormatPlanner.choices(track) }
+    val audioChoice = choices.first { it.id == DownloadFormatPlanner.CHOICE_AUDIO }
+    val videoChoice = choices.first { it.id == DownloadFormatPlanner.CHOICE_VIDEO_HD }
 
-    val isVideoSelected = selectedFormat == RytDownloadFormat.VIDEO_HD_720 || selectedFormat == RytDownloadFormat.VIDEO_SD_360
+    val isVideoSelected = selectedFormat == DownloadFormatPlanner.CHOICE_VIDEO_HD
     val currentDownloadKey = if (isVideoSelected) "vid_${track.id}" else track.id
     val currentStatus = downloadStates[currentDownloadKey] ?: DownloadStatus.Idle
 
@@ -256,9 +253,9 @@ fun RytDownloadBottomSheet(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // 3. Section Title: Formatos de Audio
+            // 3. Formatos reales (sin calidad simulada): lo que se descarga es lo que se anuncia.
             Text(
-                text = "🎵 AUDIO (Música para escuchar)",
+                text = "🎵 CALIDAD REAL DE DESCARGA",
                 color = Color(0xFF94A3B8),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
@@ -267,81 +264,31 @@ fun RytDownloadBottomSheet(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Option 1: Audio HQ 320k
-            val dur = track.durationSec.coerceAtLeast(60)
-            val sizeHq = String.format("%.1f MB", ((dur * 320) / 8000.0).coerceAtLeast(3.2))
             FormatSelectionTile(
-                title = "Audio Alta Fidelidad (HQ)",
-                subtitle = "MP3/M4A 320 kbps • Sonido nítido para auriculares",
-                badgeText = "💎 HQ 320k",
-                sizeText = sizeHq,
+                title = audioChoice.title,
+                subtitle = audioChoice.subtitle,
+                badgeText = audioChoice.badgeText,
+                sizeText = audioChoice.sizeText,
                 badgeColor = Color(0xFF38BDF8),
-                isSelected = selectedFormat == RytDownloadFormat.AUDIO_HQ_320,
+                isSelected = selectedFormat == DownloadFormatPlanner.CHOICE_AUDIO,
                 onClick = {
                     AuraHaptic.tick(view)
-                    selectedFormat = RytDownloadFormat.AUDIO_HQ_320
+                    selectedFormat = DownloadFormatPlanner.CHOICE_AUDIO
                 }
             )
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Option 2: Audio Ligero 128k
-            val sizeLite = String.format("%.1f MB", ((dur * 128) / 8000.0).coerceAtLeast(1.4))
             FormatSelectionTile(
-                title = "Audio Ligero (Ahorro de Datos)",
-                subtitle = "AAC 128 kbps • Descarga instantánea y poco peso",
-                badgeText = "⚡ 128k",
-                sizeText = sizeLite,
-                badgeColor = Color(0xFF10B981),
-                isSelected = selectedFormat == RytDownloadFormat.AUDIO_LITE_128,
-                onClick = {
-                    AuraHaptic.tick(view)
-                    selectedFormat = RytDownloadFormat.AUDIO_LITE_128
-                }
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // 4. Section Title: Formatos de Video
-            Text(
-                text = "🎬 VIDEO (Películas y Videos Musicales)",
-                color = Color(0xFF94A3B8),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Option 3: Video HD 720p
-            val sizeHd = String.format("%.1f MB", ((dur * 1800) / 8000.0).coerceAtLeast(16.0))
-            FormatSelectionTile(
-                title = "Canción con Video HD (Recomendada)",
-                subtitle = "MP4 720p • Audio HQ + videoclip sincronizado para escuchar y ver",
-                badgeText = "⭐ DUAL HD",
-                sizeText = sizeHd,
+                title = videoChoice.title,
+                subtitle = videoChoice.subtitle,
+                badgeText = videoChoice.badgeText,
+                sizeText = videoChoice.sizeText,
                 badgeColor = Color(0xFF8B5CF6),
-                isSelected = selectedFormat == RytDownloadFormat.VIDEO_HD_720,
+                isSelected = selectedFormat == DownloadFormatPlanner.CHOICE_VIDEO_HD,
                 onClick = {
                     AuraHaptic.tick(view)
-                    selectedFormat = RytDownloadFormat.VIDEO_HD_720
-                }
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Option 4: Video SD 360p
-            val sizeSd = String.format("%.1f MB", ((dur * 650) / 8000.0).coerceAtLeast(6.5))
-            FormatSelectionTile(
-                title = "Video Rápido / Reducido (SD)",
-                subtitle = "MP4 360p • Tamaño compacto, ideal para compartir",
-                badgeText = "📱 SD 360p",
-                sizeText = sizeSd,
-                badgeColor = Color(0xFFF59E0B),
-                isSelected = selectedFormat == RytDownloadFormat.VIDEO_SD_360,
-                onClick = {
-                    AuraHaptic.tick(view)
-                    selectedFormat = RytDownloadFormat.VIDEO_SD_360
+                    selectedFormat = DownloadFormatPlanner.CHOICE_VIDEO_HD
                 }
             )
 
@@ -371,18 +318,29 @@ fun RytDownloadBottomSheet(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = if (isVideoSelected) "Descargando video MP4..." else "Descargando música HQ...",
+                                    text = if (isVideoSelected) "Descargando video MP4..." else "Descargando audio (${audioChoice.badgeText})...",
                                     color = Color.White,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
-                            Text(
-                                text = "$progress%",
-                                color = Color(0xFF38BDF8),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = "$progress%",
+                                    color = Color(0xFF38BDF8),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                val speedText = DownloadFormatPlanner.formatSpeed(currentStatus.speedBytesPerSec)
+                                if (speedText.isNotBlank()) {
+                                    Text(
+                                        text = speedText,
+                                        color = Color(0xFF94A3B8),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         LinearProgressIndicator(
@@ -495,11 +453,25 @@ fun RytDownloadBottomSheet(
                         Button(
                             onClick = {
                                 AuraHaptic.click(view)
-                                scope.launch {
-                                    if (isVideoSelected) {
-                                        downloadEngine.downloadVideo(track)
-                                    } else {
-                                        downloadEngine.downloadTrack(track)
+                                if (isVideoSelected) {
+                                    scope.launch {
+                                        downloadEngine.downloadVideo(
+                                            track = track,
+                                            onComplete = {
+                                                Toast.makeText(context, "✓ Canción con video guardada: ${track.title}", Toast.LENGTH_LONG).show()
+                                                onDownloadCompleted(track)
+                                            },
+                                            onError = { err ->
+                                                Toast.makeText(context, "Error en video: $err", Toast.LENGTH_LONG).show()
+                                            }
+                                        )
+                                    }
+                                } else {
+                                    val queued = downloadEngine.enqueueDownload(track)
+                                    if (!queued) {
+                                        val err = (downloadEngine.downloadStates.value[track.id] as? DownloadStatus.Error)?.message
+                                            ?: "Ya hay una descarga activa para esta canción"
+                                        Toast.makeText(context, err, Toast.LENGTH_LONG).show()
                                     }
                                 }
                             },
@@ -521,17 +493,12 @@ fun RytDownloadBottomSheet(
                     Button(
                         onClick = {
                             AuraHaptic.click(view)
-                            val formatLabel = when (selectedFormat) {
-                                RytDownloadFormat.AUDIO_HQ_320 -> "Audio HQ (320 kbps)"
-                                RytDownloadFormat.AUDIO_LITE_128 -> "Audio Ligero (128 kbps)"
-                                RytDownloadFormat.VIDEO_HD_720 -> "Video HD (720p)"
-                                RytDownloadFormat.VIDEO_SD_360 -> "Video SD (360p)"
-                            }
+                            val formatLabel = if (isVideoSelected) videoChoice.badgeText else audioChoice.badgeText
                             Toast.makeText(context, "Iniciando descarga: ${track.title} ($formatLabel)", Toast.LENGTH_SHORT).show()
 
-                            scope.launch {
-                                try {
-                                    if (isVideoSelected) {
+                            if (isVideoSelected) {
+                                scope.launch {
+                                    try {
                                         downloadEngine.downloadVideo(
                                             track = track,
                                             onComplete = {
@@ -542,20 +509,17 @@ fun RytDownloadBottomSheet(
                                                 Toast.makeText(context, "Error en video: $err", Toast.LENGTH_LONG).show()
                                             }
                                         )
-                                    } else {
-                                        downloadEngine.downloadTrack(
-                                            track = track,
-                                            onComplete = {
-                                                Toast.makeText(context, "✓ Música guardada en Music/DaVEPlayer: ${track.title}", Toast.LENGTH_LONG).show()
-                                                onDownloadCompleted(track)
-                                            },
-                                            onError = { err ->
-                                                Toast.makeText(context, "Error en audio: $err", Toast.LENGTH_LONG).show()
-                                            }
-                                        )
+                                    } catch (e: Exception) {
+                                        Toast.makeText(context, "Fallo al iniciar descarga: ${e.message}", Toast.LENGTH_SHORT).show()
                                     }
-                                } catch (e: Exception) {
-                                    Toast.makeText(context, "Fallo al iniciar descarga: ${e.message}", Toast.LENGTH_SHORT).show()
+                                }
+                            } else {
+                                // Audio: cola durable (WorkManager) con reanudación .part/Range.
+                                val queued = downloadEngine.enqueueDownload(track)
+                                if (!queued) {
+                                    val err = (downloadEngine.downloadStates.value[track.id] as? DownloadStatus.Error)?.message
+                                        ?: "Ya hay una descarga activa para esta canción"
+                                    Toast.makeText(context, err, Toast.LENGTH_LONG).show()
                                 }
                             }
                         },
@@ -591,7 +555,7 @@ fun RytDownloadBottomSheet(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = if (isVideoSelected) "Descargar Canción con Video (MP4 HD)" else "Descargar Solo Audio",
+                                    text = if (isVideoSelected) "Descargar Canción con Video (${videoChoice.badgeText})" else "Descargar Solo Audio (${audioChoice.badgeText})",
                                     color = Color.Black,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 14.sp

@@ -46,4 +46,34 @@ class MediaTitleCleanerTest {
         val r1 = MediaTitleCleaner.clean("Imagine Dragons - Believer (Official Music Video)", "Imagine Dragons")
         assertEquals("Believer", r1.title)
     }
+
+    @Test
+    fun `limpia titulos de YouTube con canal VEVO o Topic`() {
+        val r1 = MediaTitleCleaner.cleanTrack("MALUMA - SOBRIO (OFFICIAL VIDEO)", "Maluma")
+        assertEquals("SOBRIO", r1.title)
+        assertEquals("Maluma", r1.artist)
+
+        val r2 = MediaTitleCleaner.cleanTrack("Maluma - COCO LOCO (Official Video)", "MalumaVEVO")
+        assertEquals("COCO LOCO", r2.title)
+        assertEquals("Maluma", r2.artist)
+
+        val r3 = MediaTitleCleaner.cleanTrack("Anuel AA - Arcangel Es Chota (Video Oficial)", "Anuel AA - Topic")
+        assertEquals("Arcangel Es Chota", r3.title)
+        assertEquals("Anuel AA", r3.artist)
+    }
+
+    @Test
+    fun `cleanArtistName quita sufijos de canal`() {
+        assertEquals("Maluma", MediaTitleCleaner.cleanArtistName("MalumaVEVO"))
+        assertEquals("Bad Bunny", MediaTitleCleaner.cleanArtistName("Bad Bunny - Topic"))
+        assertEquals("VEVO", MediaTitleCleaner.cleanArtistName("VEVO"))
+        assertEquals("", MediaTitleCleaner.cleanArtistName(null))
+    }
+
+    @Test
+    fun `cleanTrack conserva titulos limpios y bonitos`() {
+        val r = MediaTitleCleaner.cleanTrack("Sobrio", "Maluma")
+        assertEquals("Sobrio", r.title)
+        assertEquals("Maluma", r.artist)
+    }
 }

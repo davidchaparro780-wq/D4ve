@@ -29,11 +29,13 @@ class PlaylistManager(context: Context) {
         private const val TAG = "PlaylistManager"
     }
 
-    private val prefs: SharedPreferences = context.getSharedPreferences("aura_playlists_store", Context.MODE_PRIVATE)
+    private val appContext: Context = context.applicationContext
+    private val prefs: SharedPreferences = appContext.getSharedPreferences("aura_playlists_store", Context.MODE_PRIVATE)
 
     // --- PLAY COUNT & HISTORY (AIMP / Pulsar Smart Playlists) ---
 
     fun recordPlay(songId: Long) {
+        if (com.auraplayer.util.IncognitoMode.isEnabled(appContext)) return
         val currentCount = prefs.getInt("count_$songId", 0)
         prefs.edit().putInt("count_$songId", currentCount + 1).apply()
 

@@ -98,6 +98,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -176,11 +177,16 @@ fun DiscoverScreen(
     val lMode = dnSettings.lModeEnabled
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var selectedSource by rememberSaveable { mutableStateOf("Todas") } // "Todas", "Jamendo", "Deezer", "Archive"
+    var selectedSource by rememberSaveable { mutableStateOf("Todas") } //"Todas","Jamendo","Deezer","Archive"
     var selectedGenre by rememberSaveable { mutableStateOf("Trending") }
     var trackList by remember { mutableStateOf<List<OnlineTrack>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
     var searchError by remember { mutableStateOf<String?>(null) }
+    var searchSuggestions by remember { mutableStateOf<List<String>>(emptyList()) }
+    var searchFieldFocused by remember { mutableStateOf(false) }
+    var activePlaylistTitle by remember { mutableStateOf<String?>(null) }
+    var trendingRequest by remember { mutableIntStateOf(0) }
+    val curatedPlaylists = remember { searchService.getCuratedYouTubePlaylists() }
 
     // Estado real de pausa de YouTube: misma fuente de verdad que YouTubeMusicRepository.
     val sourceRevision by SourceChainConfig.revision.collectAsState()
@@ -205,7 +211,7 @@ fun DiscoverScreen(
     var showBatchConfirmDialog by remember { mutableStateOf(false) }
 
     val appPrefs = remember { context.getSharedPreferences("dave_app_prefs", Context.MODE_PRIVATE) }
-    var downloadQuality by remember { mutableStateOf(appPrefs.getString("download_quality", "320") ?: "320") }
+    var downloadQuality by remember { mutableStateOf(appPrefs.getString("download_quality","320") ?:"320") }
     var trackForDownloadChoice by remember { mutableStateOf<OnlineTrack?>(null) }
     var showTikTokDialog by remember { mutableStateOf(false) }
     var tiktokInitialUrl by remember { mutableStateOf("") }
@@ -219,17 +225,12 @@ fun DiscoverScreen(
     var showSoulseekConfig by remember { mutableStateOf(false) }
 
     // When searching or viewing specific genre, BackHandler resets to Trending
-    BackHandler(enabled = searchQuery.isNotBlank() || selectedGenre != "Trending") {
-        if (searchQuery.isNotBlank()) {
-            searchQuery = ""
-        }
+    BackHandler(enabled = searchQuery.isNotBlank() || selectedGenre != "Trending" || activePlaylistTitle != null) {
+        searchQuery = ""
+        searchSuggestions = emptyList()
+        activePlaylistTitle = null
         selectedGenre = "Trending"
-        scope.launch {
-            searchError = null
-            isLoading = true
-            trackList = searchService.getTrending("Trending", selectedSource)
-            isLoading = false
-        }
+        trendingRequest++
     }
 
     val downloadStates by downloadEngine.downloadStates.collectAsState()
@@ -243,8 +244,8 @@ fun DiscoverScreen(
             "Todas" -> sourceAllLabel
             "YouTube" -> sourceYouTubeLabel
             "Jamendo" -> sourceJamendoLabel
-            "Soulseek" -> "Soulseek"
-            "Local" -> "Local"
+            "Soulseek" ->"Soulseek"
+            "Local" ->"Local"
             else -> key
         }
     }
@@ -261,6 +262,8 @@ fun DiscoverScreen(
             return
         }
         Diagnostics.trail.record(TraceEvent.SEARCH)
+        activePlaylistTitle = null
+        searchSuggestions = emptyList()
         searchJob?.cancel()
         searchJob = scope.launch {
             isLoading = true
@@ -277,7 +280,7 @@ fun DiscoverScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                searchError = if (selectedSource == "Soulseek") e.message ?: "Error de Soulseek" else "Hubo un problema al procesar los resultados"
+                searchError = if (selectedSource == "Soulseek") e.message ?:"Error de Soulseek" else "Hubo un problema al procesar los resultados"
             } finally {
                 if (coroutineContext[Job]?.isActive == true) isLoading = false
             }
@@ -286,6 +289,7 @@ fun DiscoverScreen(
 
     fun executeSearch() {
         if (searchQuery.isBlank()) return
+        searchSuggestions = emptyList()
         focusManager.clearFocus()
         searchError = null
         if (TikTokDownloader.isTikTokUrl(searchQuery)) {
@@ -307,6 +311,20 @@ fun DiscoverScreen(
         runSearch()
     }
 
+    // Sugerencias de búsqueda de YouTube (autocompletado) con debounce mientras el campo está enfocado
+    LaunchedEffect(searchQuery, searchFieldFocused) {
+        val q = searchQuery.trim()
+        if (!searchFieldFocused || q.length < 2) {
+            searchSuggestions = emptyList()
+            return@LaunchedEffect
+        }
+        delay(250L)
+        val suggestions = searchService.getYouTubeSuggestions(q)
+        if (searchFieldFocused && searchQuery.trim() == q) {
+            searchSuggestions = suggestions
+        }
+    }
+
     LaunchedEffect(pendingSearchQuery) {
         val q = pendingSearchQuery
         if (!q.isNullOrBlank()) {
@@ -317,14 +335,19 @@ fun DiscoverScreen(
     }
 
     // Load initial trending tracks
-    LaunchedEffect(selectedGenre, selectedSource) {
+    LaunchedEffect(selectedGenre, selectedSource, trendingRequest) {
+        activePlaylistTitle = null
         if (selectedSource == "Local") {
+            searchJob?.cancel()
+            searchJob = null
             trackList = emptyList()
             searchError = null
             isLoading = false
             return@LaunchedEffect
         }
         if (searchQuery.isBlank()) {
+            searchJob?.cancel()
+            searchJob = null
             searchError = null
             isLoading = true
             try {
@@ -453,7 +476,7 @@ fun DiscoverScreen(
                                 appPrefs.edit().putString("download_quality", next).apply()
                                 Toast.makeText(
                                     context,
-                                    if (next == "320") "Calidad: 320 kbps" else "Calidad: 160 kbps",
+                                    if (next == "320")"Calidad: 320 kbps" else "Calidad: 160 kbps",
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }
@@ -535,7 +558,9 @@ fun DiscoverScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { searchFieldFocused = it.isFocused },
                     placeholder = {
                         Text(
                             stringResource(R.string.discover_search_hint),
@@ -564,12 +589,9 @@ fun DiscoverScreen(
                                 IconButton(onClick = {
                                     AuraHaptic.click(view)
                                     searchQuery = ""
-                                    scope.launch {
-                                        searchError = null
-                                        isLoading = true
-                                        trackList = searchService.getTrending(selectedGenre, selectedSource)
-                                        isLoading = false
-                                    }
+                                    searchSuggestions = emptyList()
+                                    activePlaylistTitle = null
+                                    trendingRequest++
                                 }) {
                                     Icon(
                                         imageVector = Icons.Default.Clear,
@@ -651,6 +673,41 @@ fun DiscoverScreen(
                         executeSearch()
                     })
                 )
+            }
+
+            if (searchFieldFocused && searchSuggestions.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items(searchSuggestions) { suggestion ->
+                        val suggestionShape = ChamferShape(5.dp)
+                        Box(
+                            modifier = Modifier
+                                .clip(suggestionShape)
+                                .background(DeathNoteColors.Panel)
+                                .border(1.dp, accent.copy(alpha = 0.45f), suggestionShape)
+                                .clickable {
+                                    AuraHaptic.click(view)
+                                    searchQuery = suggestion
+                                    executeSearch()
+                                }
+                                .padding(horizontal = 9.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = suggestion,
+                                fontFamily = DeathNoteBodyFamily,
+                                fontSize = 10.5.sp,
+                                color = DeathNoteColors.Bone.copy(alpha = 0.85f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -1004,10 +1061,11 @@ fun DiscoverScreen(
                                             )
                                             .clickable {
                                                 AuraHaptic.tick(view)
+                                                searchQuery = ""
+                                                searchSuggestions = emptyList()
+                                                activePlaylistTitle = null
                                                 selectedGenre = key
-                                                if (searchQuery.isNotBlank()) {
-                                                    searchQuery = ""
-                                                }
+                                                trendingRequest++
                                             }
                                             .padding(horizontal = 10.dp, vertical = 6.dp),
                                         contentAlignment = Alignment.Center
@@ -1051,7 +1109,11 @@ fun DiscoverScreen(
                                         modifier = Modifier.weight(1.2f).height(58.dp),
                                         onClick = {
                                             AuraHaptic.click(view)
+                                            searchQuery = ""
+                                            searchSuggestions = emptyList()
+                                            activePlaylistTitle = null
                                             selectedGenre = "TikTok"
+                                            trendingRequest++
                                         }
                                     )
                                     BentoCard(
@@ -1061,7 +1123,11 @@ fun DiscoverScreen(
                                         modifier = Modifier.weight(1f).height(58.dp),
                                         onClick = {
                                             AuraHaptic.click(view)
+                                            searchQuery = ""
+                                            searchSuggestions = emptyList()
+                                            activePlaylistTitle = null
                                             selectedGenre = "Reggaeton"
+                                            trendingRequest++
                                         }
                                     )
                                 }
@@ -1077,7 +1143,11 @@ fun DiscoverScreen(
                                         modifier = Modifier.weight(1f).height(58.dp),
                                         onClick = {
                                             AuraHaptic.click(view)
+                                            searchQuery = ""
+                                            searchSuggestions = emptyList()
+                                            activePlaylistTitle = null
                                             selectedGenre = "Lofi"
+                                            trendingRequest++
                                         }
                                     )
                                     BentoCard(
@@ -1087,9 +1157,76 @@ fun DiscoverScreen(
                                         modifier = Modifier.weight(1f).height(58.dp),
                                         onClick = {
                                             AuraHaptic.click(view)
+                                            searchQuery = ""
+                                            searchSuggestions = emptyList()
+                                            activePlaylistTitle = null
                                             selectedGenre = "Electronic"
+                                            trendingRequest++
                                         }
                                     )
+                                }
+                            }
+                        }
+
+                        if (curatedPlaylists.isNotEmpty() &&
+                            (selectedSource == "Todas" || selectedSource =="YouTube") &&
+                            SourceChainConfig.isEnabled("YouTube")
+                        ) {
+                            item(key = "youtube_playlists_hub") {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 2.dp)
+                                ) {
+                                    Text(
+                                        text = DiscoverHudLogic.PLAYLISTS_TITLE,
+                                        fontFamily = DeathNoteHudFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 10.sp,
+                                        letterSpacing = 1.1.sp,
+                                        color = accent
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    LazyRow(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 0.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        items(curatedPlaylists, key = { it.key }) { playlist ->
+                                            val selected = activePlaylistTitle == playlist.title
+                                            BentoCard(
+                                                title = playlist.title,
+                                                subtitle = playlist.subtitle,
+                                                accent = if (selected) accent else DeathNoteColors.ColdTeal,
+                                                highlighted = selected,
+                                                modifier = Modifier.width(152.dp).height(58.dp),
+                                                onClick = {
+                                                    AuraHaptic.click(view)
+                                                    focusManager.clearFocus()
+                                                    searchQuery = ""
+                                                    searchSuggestions = emptyList()
+                                                    searchError = null
+                                                    activePlaylistTitle = playlist.title
+                                                    searchJob?.cancel()
+                                                    searchJob = scope.launch {
+                                                        isLoading = true
+                                                        try {
+                                                            trackList = emptyList()
+                                                            trackList = searchService.loadCuratedYouTubePlaylist(playlist.playlistId)
+                                                        } catch (e: CancellationException) {
+                                                            throw e
+                                                        } catch (e: Exception) {
+                                                            trackList = emptyList()
+                                                            searchError = "No se pudo cargar la playlist. Revisa tu conexión."
+                                                        } finally {
+                                                            if (coroutineContext[Job]?.isActive == true) isLoading = false
+                                                        }
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1175,7 +1312,11 @@ fun DiscoverScreen(
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Text(
-                                        text = DiscoverHudLogic.resultsTitle(searchQuery.isNotBlank(), selectedGenre),
+                                        text = DiscoverHudLogic.resultsTitle(
+                                            isSearch = searchQuery.isNotBlank(),
+                                            genre = selectedGenre,
+                                            playlistTitle = activePlaylistTitle
+                                        ),
                                         fontFamily = DeathNoteHudFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 10.5.sp,
@@ -1282,7 +1423,7 @@ fun DiscoverScreen(
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "DESCARGANDO // ${batchCurrentTitle.ifBlank { "audio..." }}",
+                                    text = "DESCARGANDO // ${batchCurrentTitle.ifBlank {"audio..." }}",
                                     fontFamily = DeathNoteBodyFamily,
                                     fontSize = 9.5.sp,
                                     color = DeathNoteColors.Muted,
@@ -1416,7 +1557,7 @@ fun DiscoverScreen(
                                         downloadEngine.downloadTrack(
                                             track = track,
                                             onComplete = { onDownloadComplete() },
-                                            onError = { msg -> Toast.makeText(context, "⚠️ $msg", Toast.LENGTH_SHORT).show() }
+                                            onError = { msg -> Toast.makeText(context, "$msg", Toast.LENGTH_SHORT).show() }
                                         )
                                     }
                                 } else {
@@ -1501,7 +1642,7 @@ fun DiscoverScreen(
         )
     }
 
-    // Modal de Descarga Estilo RYT Music: Música (HQ 320k / Ligero 128k) o Video (MP4 HD 720p / SD 360p)
+    // Modal de Descarga Estilo RYT Music: Audio real (AAC ~128–160k / formato declarado) o Video (MP4 ≤720p)
     if (trackForDownloadChoice != null) {
         val targetTrack = trackForDownloadChoice!!
         RytDownloadBottomSheet(
@@ -1549,22 +1690,22 @@ fun DiscoverScreen(
 
                     val socialRowShape = ChamferShape(7.dp)
                     val socialRows = listOf(
-                        Triple("TikTok", "Sin marca de agua en MP4 o MP3", DeathNoteColors.BloodRed) to {
+                        Triple("TikTok","Sin marca de agua en MP4 o MP3", DeathNoteColors.BloodRed) to {
                             showSocialDownloaderSheet = false
                             tiktokInitialUrl = if (TikTokDownloader.isTikTokUrl(searchQuery)) searchQuery.trim() else ""
                             showTikTokDialog = true
                         },
-                        Triple("Instagram", "Reels, audios y publicaciones HD", DeathNoteColors.ColdTeal) to {
+                        Triple("Instagram","Reels, audios y publicaciones HD", DeathNoteColors.ColdTeal) to {
                             showSocialDownloaderSheet = false
                             instagramInitialUrl = if (InstagramDownloader.isInstagramUrl(searchQuery)) searchQuery.trim() else ""
                             showInstagramDialog = true
                         },
-                        Triple("Facebook", "Videos y reels públicos en HD", DeathNoteColors.PanelBorder) to {
+                        Triple("Facebook","Videos y reels públicos en HD", DeathNoteColors.PanelBorder) to {
                             showSocialDownloaderSheet = false
                             facebookInitialUrl = if (FacebookDownloader.isFacebookUrl(searchQuery)) searchQuery.trim() else ""
                             showFacebookDialog = true
                         },
-                        Triple("DaVE Radar", "Buscador global multi-plataforma", DeathNoteColors.ColdTeal) to {
+                        Triple("DaVE Radar","Buscador global multi-plataforma", DeathNoteColors.ColdTeal) to {
                             showSocialDownloaderSheet = false
                             showRadarDialog = true
                         }
@@ -1653,14 +1794,19 @@ fun BentoCard(
     subtitle: String,
     accent: Color,
     modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
     onClick: () -> Unit
 ) {
     val shape = ChamferShape(8.dp)
     Box(
         modifier = modifier
             .clip(shape)
-            .background(DeathNoteColors.Panel)
-            .border(1.dp, DeathNoteColors.PanelBorder, shape)
+            .background(if (highlighted) accent.copy(alpha = 0.12f) else DeathNoteColors.Panel)
+            .border(
+                1.dp,
+                if (highlighted) accent.copy(alpha = 0.85f) else DeathNoteColors.PanelBorder,
+                shape
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         contentAlignment = Alignment.BottomStart
@@ -2198,7 +2344,7 @@ fun OnlineTrackCard(
                             showMenu = false
                             AuraHaptic.tick(view)
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            val clip = ClipData.newPlainText("song_title", "${track.title} - ${track.artist}")
+                            val clip = ClipData.newPlainText("song_title","${track.title} - ${track.artist}")
                             clipboard?.setPrimaryClip(clip)
                             Toast.makeText(context, "Copiado: ${track.title}", Toast.LENGTH_SHORT).show()
                         }

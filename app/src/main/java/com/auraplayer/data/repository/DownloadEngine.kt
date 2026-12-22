@@ -16,6 +16,7 @@ import com.auraplayer.data.model.MediaModel
 import com.auraplayer.data.model.OnlineTrack
 import com.auraplayer.util.AppLog
 import com.auraplayer.data.model.inferIsPreview
+import com.auraplayer.data.model.isPreviewAudioUrl
 import com.auraplayer.data.model.mimeTypeForAudioFormat
 import com.auraplayer.data.model.normalizeRealSourceName
 import kotlinx.coroutines.CancellationException
@@ -45,22 +46,58 @@ import java.util.concurrent.ConcurrentHashMap
 
 sealed class DownloadStatus {
     object Idle : DownloadStatus()
-    data class Downloading(val progress: Int) : DownloadStatus()
+    data class Downloading(
+        val progress: Int,
+        val speedBytesPerSec: Long = 0L,
+        val downloadedBytes: Long = 0L,
+        val totalBytes: Long = 0L
+    ) : DownloadStatus()
     data class Paused(val progress: Int, val message: String = "Descarga en pausa") : DownloadStatus()
     object Tagging : DownloadStatus()
     object Completed : DownloadStatus()
     data class Error(val message: String) : DownloadStatus()
 }
 
+/** Resumen de la limpieza/migración automática de descargas inválidas o previews antiguos. */
+data class OfflineCleanupState(
+    val migratedInvalidRecords: Int = 0,
+    val removedOrphanPreviews: Int = 0,
+    val messages: List<String> = emptyList()
+) {
+    val hasChanges: Boolean
+        get() = migratedInvalidRecords > 0 || removedOrphanPreviews > 0
+
+    fun summaryText(): String {
+        val parts = buildList {
+            if (migratedInvalidRecords > 0) {
+                add("$migratedInvalidRecords descarga(s) inválida(s) de la biblioteca offline fueron retiradas")
+            }
+            if (removedOrphanPreviews > 0) {
+                add("$removedOrphanPreviews archivo(s) preview de 30 s huérfano(s) fueron eliminados")
+            }
+        }
+        return if (parts.isEmpty()) "" else parts.joinToString(". ") + ". Vuelve a descargar las pistas afectadas desde una fuente completa."
+    }
+}
+
 private class DownloadControlException(val paused: Boolean, val progress: Int) :
     IllegalStateException(if (paused) "Descarga pausada" else "Descarga cancelada")
+
+private class InvalidDownloadException(message: String) : IllegalStateException(message)
 
 internal data class SavedDownload(
     val uri: Uri?,
     val filePath: String?,
     val fileName: String,
     val mimeType: String,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    /** Tamaño total esperado según Content-Length/Content-Range (-1 si desconocido). */
+    val expectedBytes: Long = sizeBytes
+)
+
+private data class FallbackUrlResult(
+    val url: String?,
+    val previewRejected: Boolean = false
 )
 
 class DownloadEngine(
@@ -69,8 +106,7 @@ class DownloadEngine(
     private val lyricsManager: LyricsManager,
     val youtubeRepo: YouTubeMusicRepository = YouTubeMusicRepository(),
     val altRepo: AlternativeMusicRepository = AlternativeMusicRepository(),
-    private val ccMixterRepo: CcMixterRepository = CcMixterRepository(),
-    private val deezerRepo: DeezerFallbackRepository = DeezerFallbackRepository()
+    private val ccMixterRepo: CcMixterRepository = CcMixterRepository()
 ) {
     // Costuras internas de testabilidad (sin efecto en producción).
     internal var streamResolverOverride: (suspend (String) -> String?)? = null
@@ -78,7 +114,6 @@ class DownloadEngine(
     internal var openFallbackResolverOverride: (suspend (String, String) -> OnlineTrack?)? = null
     internal var jamendoFallbackResolverOverride: (suspend (String, String) -> OnlineTrack?)? = null
     internal var ccMixterFallbackResolverOverride: (suspend (String, String) -> OnlineTrack?)? = null
-    internal var deezerPreviewResolverOverride: ((String, String) -> String?)? = null
     internal var lyricsFetcher: suspend (MediaModel) -> Unit = { lyricsManager.getLyrics(it) }
     internal var downloadDirectoryOverride: File? = null
 
@@ -87,15 +122,60 @@ class DownloadEngine(
         return if (override != null) override(videoId) else youtubeRepo.resolveAudioStream(videoId)
     }
 
-    private suspend fun resolveFallbackAudioUrl(artist: String, title: String): String? {
+    private suspend fun resolveFallbackAudioUrlResult(artist: String, title: String): FallbackUrlResult {
         val override = fallbackUrlResolverOverride
-        return if (override != null) override(artist, title) else searchFallbackAudioUrl(artist, title)
+        val candidate = if (override != null) override(artist, title) else searchFallbackAudioUrl(artist, title)
+        if (!candidate.isNullOrBlank() && isPreviewAudioUrl(candidate)) {
+            AppLog.w(TAG, "Alternativa descartada: es un preview corto de 30s, no una canción completa")
+            return FallbackUrlResult(url = null, previewRejected = true)
+        }
+        return FallbackUrlResult(url = candidate?.takeIf { it.isNotBlank() })
+    }
+
+    private fun extractYouTubeVideoId(track: OnlineTrack, currentUrl: String = ""): String {
+        if (track.id.startsWith("yt_")) return track.id.removePrefix("yt_")
+        val raw = track.rawTrackId.trim()
+        if ((track.source.contains("YouTube", ignoreCase = true) ||
+                track.realSourceName.contains("youtube", ignoreCase = true)) &&
+            raw.isNotBlank() && !raw.startsWith("online_") && raw != track.id
+        ) {
+            return raw.removePrefix("yt_").takeIf { it.isNotBlank() } ?: ""
+        }
+        val candidates = listOf(track.audioUrl, track.streamUrl, currentUrl)
+        for (candidate in candidates) {
+            val url = candidate.trim()
+            if (url.isBlank()) continue
+            when {
+                url.contains("v=") -> return url.substringAfter("v=").substringBefore("&").substringBefore("#")
+                url.contains("youtu.be/") -> return url.substringAfter("youtu.be/").substringBefore("?").substringBefore("#")
+                url.contains("/shorts/") -> return url.substringAfter("/shorts/").substringBefore("?").substringBefore("#")
+                url.contains("/embed/") -> return url.substringAfter("/embed/").substringBefore("?").substringBefore("#")
+            }
+        }
+        return ""
     }
 
     companion object {
         private const val TAG = "DownloadEngine"
         private const val CHANNEL_COMPLETED_ID = "dave_downloads_channel"
         private const val CHANNEL_PROGRESS_ID = "dave_active_downloads_channel"
+        private const val PREVIEW_ONLY_MESSAGE =
+            "Solo se encontró una muestra de 30 segundos (preview) y no se puede descargar como canción completa. Elige una pista completa o cambia de fuente."
+
+        @Volatile
+        private var sharedInstance: DownloadEngine? = null
+
+        /** Instancia única por proceso para compartir cola/estado entre UI y WorkManager. */
+        fun getInstance(context: Context): DownloadEngine {
+            val app = context.applicationContext ?: context
+            return sharedInstance ?: synchronized(this) {
+                sharedInstance ?: DownloadEngine(
+                    context = app,
+                    coverArtManager = CoverArtManager(app),
+                    lyricsManager = LyricsManager(app)
+                ).also { sharedInstance = it }
+            }
+        }
     }
 
     var onUpdateNeeded: (() -> Unit)? = null
@@ -129,6 +209,16 @@ class DownloadEngine(
     private val _offlineRecords = MutableStateFlow<Map<String, OfflineDownloadRecord>>(emptyMap())
     val offlineRecords: StateFlow<Map<String, OfflineDownloadRecord>> = _offlineRecords.asStateFlow()
 
+    private val _offlineCleanupNotice = MutableStateFlow<OfflineCleanupState?>(null)
+    val offlineCleanupNotice: StateFlow<OfflineCleanupState?> = _offlineCleanupNotice.asStateFlow()
+
+    fun dismissOfflineCleanupNotice() {
+        _offlineCleanupNotice.value = null
+    }
+
+    private val pendingQueueTracks = ConcurrentHashMap<String, OnlineTrack>()
+    private val pendingQueueLock = Any()
+
     private val offlineDir: File
         get() = File(context.filesDir, "offline_library").apply { if (!exists()) mkdirs() }
     private val offlineIndexFile: File
@@ -138,6 +228,7 @@ class DownloadEngine(
 
     init {
         loadPersistedRegistry()
+        loadPendingQueue()
         loadPersistedOfflineIndex()
     }
 
@@ -233,20 +324,137 @@ class DownloadEngine(
             AppLog.w(TAG, "No se pudo leer el índice offline", e)
             emptyList()
         }
-        if (records.isEmpty()) return
-        val valid = records.filter { record -> isLocalUriAvailable(record.localUri, record.localPath) }
-        _offlineRecords.value = valid.associateBy { it.trackId }
-        // Mantiene el registro de descargas sincronizado con el índice real.
-        val tracks = _trackRegistry.value.toMutableMap()
-        val states = _downloadStates.value.toMutableMap()
-        valid.forEach { record ->
-            tracks[record.trackId] = record.toOnlineTrack()
-            states[record.trackId] = DownloadStatus.Completed
+        cleanupInvalidOfflineDownloads(records, persistOnChange = true, publishNotice = true)
+    }
+
+    private fun probeOfflineRecord(record: OfflineDownloadRecord): OfflineFileProbe {
+        val expected = record.sizeBytes.takeIf { it > 0L }
+        return OfflineFileInspector.probe(
+            context = context,
+            path = record.localPath.takeIf { it.isNotBlank() },
+            uriString = record.localUri.takeIf { it.isNotBlank() },
+            expectedBytes = expected
+        )
+    }
+
+    private fun candidateLegacyDirectories(): List<File> = buildList {
+        downloadDirectoryOverride?.let { add(it) }
+        runCatching {
+            val pub = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "DaVEPlayer")
+            if (pub.exists()) add(pub)
         }
-        if (tracks.isNotEmpty()) {
-            _trackRegistry.value = tracks
-            _downloadStates.value = states
+        runCatching {
+            val ext = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC)?.let { File(it, "DaVEPlayer") }
+            if (ext != null && ext.exists()) add(ext)
         }
+        runCatching {
+            val internal = File(context.filesDir, "downloads/DaVEPlayer")
+            if (internal.exists()) add(internal)
+        }
+    }.distinctBy { entry -> runCatching { entry.canonicalPath }.getOrElse { entry.absolutePath } }
+
+    private fun scanOrphanLegacyPreviews(protectedRecords: Collection<OfflineDownloadRecord>): Int {
+        val protectedPaths = protectedRecords.mapNotNull { rec ->
+            val raw = rec.localPath.ifBlank { runCatching { Uri.parse(rec.localUri).path }.getOrNull().orEmpty() }
+            raw.takeIf { it.isNotBlank() }?.let { rawPath ->
+                runCatching { File(rawPath).canonicalPath }.getOrElse { File(rawPath).absolutePath }
+            }
+        }.toSet()
+        val protectedNames = protectedRecords.map { it.fileName }.filter { it.isNotBlank() }.toSet()
+        var removed = 0
+        candidateLegacyDirectories().forEach { dir ->
+            val files = runCatching { dir.listFiles() }.getOrNull() ?: return@forEach
+            files.forEach { file ->
+                if (!file.isFile) return@forEach
+                val name = file.name
+                if (name.endsWith(".part", true) || name.endsWith(".json", true)) return@forEach
+                val canonical = runCatching { file.canonicalPath }.getOrElse { file.absolutePath }
+                val protected = canonical in protectedPaths || name in protectedNames
+                val size = runCatching { file.length() }.getOrDefault(0L)
+                if (size !in 465_000L..495_000L) return@forEach
+                val probe = runCatching {
+                    OfflineFileInspector.probe(context = context, path = file.absolutePath)
+                }.getOrNull()
+                if (LegacyPreviewFilePolicy.shouldDelete(size, probe?.durationMs, protected, name)) {
+                    if (runCatching { file.delete() }.getOrDefault(false)) removed++
+                }
+            }
+        }
+        return removed
+    }
+
+    /**
+     * Revisa la biblioteca offline y los archivos de Music/DaVEPlayer:
+     * retira registros/archivos truncados, HTML o previews de 30s guardados por error
+     * y marca las pistas afectadas como Error para que el usuario pueda reintentar.
+     */
+    fun cleanupInvalidOfflineDownloads(): OfflineCleanupState {
+        val records = _offlineRecords.value.values.toList()
+        return cleanupInvalidOfflineDownloads(records, persistOnChange = true, publishNotice = true)
+    }
+
+    private fun cleanupInvalidOfflineDownloads(
+        records: Collection<OfflineDownloadRecord>,
+        persistOnChange: Boolean,
+        publishNotice: Boolean
+    ): OfflineCleanupState {
+        val byId = records.associateBy { it.trackId }
+        val migration = OfflineIntegrityPolicy.migrate(byId) { probeOfflineRecord(it) }
+        val messages = mutableListOf<String>()
+        val newStates = _downloadStates.value.toMutableMap()
+        val newTracks = _trackRegistry.value.toMutableMap()
+
+        migration.valid.forEach { (trackId, record) ->
+            newTracks[trackId] = record.toOnlineTrack()
+            newStates[trackId] = DownloadStatus.Completed
+        }
+
+        migration.invalid.forEach { (trackId, record) ->
+            val verdict = migration.verdicts[trackId]
+            val msg = verdict?.let { OfflineIntegrityPolicy.userMessage(it) } ?: "Archivo offline inválido"
+            deleteOfflineArtifacts(record)
+            messages += msg
+            val track = newTracks[trackId] ?: _trackRegistry.value[trackId] ?: record.toOnlineTrack()
+            newTracks[trackId] = track
+            newStates[trackId] = DownloadStatus.Error(msg)
+            if (record.rawTrackId.isNotBlank() && record.rawTrackId != trackId) {
+                _offlineRecords.value[record.rawTrackId]?.takeIf { it.trackId != trackId }?.let { other ->
+                    deleteOfflineArtifacts(other)
+                    newStates.remove(record.rawTrackId)
+                    newTracks.remove(record.rawTrackId)
+                }
+            }
+        }
+
+        // Limpia sidecars huérfanos (sin registro válido).
+        val validIds = migration.valid.keys
+        runCatching {
+            offlineSidecarDir.listFiles()?.forEach { sidecar ->
+                if (!sidecar.isFile || !sidecar.name.endsWith(".json")) return@forEach
+                val validSidecar = validIds.any { OfflineMediaNaming.sidecarFileName(it) == sidecar.name }
+                if (!validSidecar) sidecar.delete()
+            }
+        }
+
+        val removedOrphans = scanOrphanLegacyPreviews(migration.valid.values)
+
+        _offlineRecords.value = migration.valid
+        if (migration.valid.isNotEmpty() || migration.invalid.isNotEmpty()) {
+            _downloadStates.value = newStates
+            _trackRegistry.value = newTracks
+            persistRegistry()
+        }
+        if (persistOnChange) persistOfflineIndex()
+
+        val state = OfflineCleanupState(
+            migratedInvalidRecords = migration.invalid.size,
+            removedOrphanPreviews = removedOrphans,
+            messages = messages.distinct()
+        )
+        if (publishNotice && state.hasChanges) {
+            _offlineCleanupNotice.value = state
+        }
+        return state
     }
 
     private fun persistOfflineIndex() {
@@ -304,14 +512,18 @@ class DownloadEngine(
         return fromQuery.coerceAtLeast(0L)
     }
 
-    private fun registerOfflineRecord(track: OnlineTrack, saved: SavedDownload, extraFileName: String? = null) {
+    private fun buildOfflineRecord(
+        track: OnlineTrack,
+        saved: SavedDownload,
+        extraFileName: String? = null
+    ): OfflineDownloadRecord {
         val resolvedFormat = track.audioFormat.ifBlank {
             com.auraplayer.data.model.inferAudioFormat(track.format, track.audioUrl)
         }.lowercase()
         val resolvedSource = normalizeRealSourceName(track.source, track.audioUrl)
         val fileName = extraFileName ?: saved.fileName
         val sizeBytes = if (saved.sizeBytes > 0L) saved.sizeBytes else fileSizeOf(saved.uri, saved.filePath)
-        val record = OfflineDownloadRecord(
+        return OfflineDownloadRecord(
             trackId = track.id,
             rawTrackId = track.rawTrackId.ifBlank { track.id },
             title = track.title,
@@ -334,6 +546,44 @@ class DownloadEngine(
             sizeBytes = sizeBytes,
             downloadedAt = System.currentTimeMillis()
         )
+    }
+
+    private fun deleteSavedArtifacts(saved: SavedDownload) {
+        saved.uri?.let { uri ->
+            if (uri.scheme.equals("content", ignoreCase = true)) {
+                runCatching { context.contentResolver.delete(uri, null, null) }
+            }
+        }
+        val path = saved.filePath ?: runCatching { saved.uri?.path }.getOrNull()
+        if (!path.isNullOrBlank()) {
+            runCatching { File(path).delete() }
+        }
+    }
+
+    /**
+     * Verifica el archivo recién descargado antes de registrarlo como Completed:
+     * rechaza cuerpos truncados (Content-Length), HTML/JSON, previews de 30 s y
+     * archivos que el sistema multimedia no puede leer, eliminándolos de inmediato.
+     */
+    private fun validateSavedOrThrow(track: OnlineTrack, saved: SavedDownload): OfflineFileProbe {
+        val record = buildOfflineRecord(track, saved)
+        val expected = saved.expectedBytes.takeIf { it > 0L } ?: record.sizeBytes.takeIf { it > 0L }
+        val probe = OfflineFileInspector.probe(
+            context = context,
+            path = saved.filePath,
+            uriString = saved.uri?.toString(),
+            expectedBytes = expected
+        )
+        val verdict = OfflineIntegrityPolicy.evaluate(record, probe)
+        if (verdict is OfflineIntegrityVerdict.Invalid) {
+            deleteSavedArtifacts(saved)
+            throw InvalidDownloadException(OfflineIntegrityPolicy.userMessage(verdict))
+        }
+        return probe
+    }
+
+    private fun registerOfflineRecord(track: OnlineTrack, saved: SavedDownload, extraFileName: String? = null) {
+        val record = buildOfflineRecord(track, saved, extraFileName)
         _offlineRecords.value = OfflineIndexLogic.merge(_offlineRecords.value, record)
         persistOfflineIndex()
         persistSidecar(record)
@@ -435,6 +685,115 @@ class DownloadEngine(
         return "La fuente $label está desactivada desde el Panel del Creador."
     }
 
+    private fun loadPendingQueue() {
+        try {
+            val decoded = DownloadQueueCodec.decode(registryPrefs.getString("queue_tracks_v1", null))
+            decoded.forEach { track -> pendingQueueTracks[track.id] = track }
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo restaurar la cola durable de descargas", e)
+        }
+    }
+
+    private fun persistPendingQueue() {
+        try {
+            val snapshot = pendingQueueTracks.values.toList()
+            registryPrefs.edit()
+                .putString("queue_tracks_v1", DownloadQueueCodec.encode(snapshot))
+                .apply()
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo persistir la cola durable de descargas", e)
+        }
+    }
+
+    private fun addPendingQueueTrack(track: OnlineTrack) {
+        synchronized(pendingQueueLock) {
+            pendingQueueTracks[track.id] = track
+            persistPendingQueue()
+        }
+    }
+
+    private fun removePendingQueueTrack(trackId: String) {
+        synchronized(pendingQueueLock) {
+            if (pendingQueueTracks.remove(trackId) != null) {
+                persistPendingQueue()
+            }
+        }
+    }
+
+    /**
+     * Procesa la cola pendiente persistida (usada por DownloadQueueWorker tras
+     * una interrupción del proceso). Reanuda cada pista con el .part existente.
+     */
+    suspend fun processPendingQueue(): Int {
+        val pending = synchronized(pendingQueueLock) { pendingQueueTracks.values.toList() }
+        var processed = 0
+        for (track in pending) {
+            if (activeJobs.containsKey(track.id)) continue
+            var attemptError = false
+            try {
+                if (!track.effectiveDownloadable) {
+                    removePendingQueueTrack(track.id)
+                    continue
+                }
+                downloadTrack(
+                    track = track,
+                    onComplete = { removePendingQueueTrack(track.id) },
+                    onError = { attemptError = true }
+                )
+                processed++
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Fallo procesando cola durable para ${track.id}: ${e.message}")
+                attemptError = true
+            } finally {
+                if (!attemptError || getStatus(track.id) !is DownloadStatus.Downloading) {
+                    removePendingQueueTrack(track.id)
+                }
+            }
+        }
+        return processed
+    }
+
+    internal fun hasPendingQueueTracks(): Boolean =
+        synchronized(pendingQueueLock) { pendingQueueTracks.isNotEmpty() }
+
+    /** Reintenta todas las descargas en estado Error usando la cola/WorkManager. */
+    fun retryAllFailed(): Int {
+        val errorEntries = DownloadQueueLogic.errorEntries(_downloadStates.value, _trackRegistry.value)
+        if (errorEntries.isEmpty()) return 0
+        var retried = 0
+        errorEntries.forEach { (key, track) ->
+            if (DownloadQueueLogic.isVideoKey(key)) {
+                val videoKey = key
+                updateState(videoKey, DownloadStatus.Downloading(0, 0L, 0L, 0L))
+                engineScope.launch {
+                    downloadVideo(track = track)
+                }
+                retried++
+            } else {
+                if (enqueueDownload(track)) retried++
+            }
+        }
+        return retried
+    }
+
+    /** Quita de la lista y del registro todas las entradas en estado Error. */
+    fun clearErrors(): Int {
+        val keys = DownloadQueueLogic.clearErrorKeys(_downloadStates.value)
+        if (keys.isEmpty()) return 0
+        val newStates = _downloadStates.value.toMutableMap()
+        val newRegistry = _trackRegistry.value.toMutableMap()
+        keys.forEach { key ->
+            newStates.remove(key)
+            newRegistry.remove(key)
+        }
+        _downloadStates.value = newStates
+        _trackRegistry.value = newRegistry
+        persistRegistry()
+        return keys.size
+    }
+
     fun enqueueDownload(track: OnlineTrack): Boolean {
         if (!track.effectiveDownloadable) {
             val restrictedMsg = if (track.isPreview) {
@@ -461,6 +820,8 @@ class DownloadEngine(
             controlFlags.remove(track.id)
             currentProgress.remove(track.id)
             _trackRegistry.value = _trackRegistry.value + (track.id to track)
+            addPendingQueueTrack(track)
+            runCatching { com.auraplayer.worker.DownloadQueueWorker.enqueue(context) }
             val job = engineScope.launch(start = CoroutineStart.LAZY) {
                 try {
                     downloadTrack(track = track)
@@ -468,6 +829,7 @@ class DownloadEngine(
                     val self = currentCoroutineContext()[Job]
                     var streamToClose: java.io.InputStream? = null
                     var connectionToClose: HttpURLConnection? = null
+                    var clearPending = false
                     synchronized(jobLock) {
                         if (activeJobs[track.id] === self) {
                             activeJobs.remove(track.id)
@@ -476,8 +838,10 @@ class DownloadEngine(
                             currentProgress.remove(track.id)
                             streamToClose = activeStreams.remove(track.id)
                             connectionToClose = activeConnections.remove(track.id)
+                            clearPending = true
                         }
                     }
+                    if (clearPending) removePendingQueueTrack(track.id)
                     streamToClose?.let { runCatching { it.close() } }
                     connectionToClose?.let { runCatching { it.disconnect() } }
                 }
@@ -678,12 +1042,16 @@ class DownloadEngine(
             if (isDeezerPreview) {
                 try {
                     val openMatch = altRepo.searchAndResolveFullTrack(track.artist, track.title, requireDownloadable = true)
-                    if (openMatch != null && openMatch.audioUrl.isNotBlank()) {
+                    if (openMatch != null && openMatch.audioUrl.isNotBlank() &&
+                        TrackMatchPolicy.matches(openMatch.title, openMatch.artist, track.title, track.artist)
+                    ) {
                         resolvedAudioUrl = openMatch.audioUrl
                         AppLog.d(TAG, "Preview de Deezer actualizado a pista abierta ${openMatch.source} para ${track.title}")
                     } else if (!youtubeRepo.isInCooldown("youtube_search") && !youtubeRepo.isInCooldown("youtube_player")) {
                         val ytMatches = youtubeRepo.searchYouTube("${track.artist} ${track.title}")
-                        val bestYt = ytMatches.firstOrNull()
+                        val bestYt = ytMatches.firstOrNull {
+                            TrackMatchPolicy.matches(it.title, it.artist, track.title, track.artist)
+                        }
                         if (bestYt != null) {
                             val videoId = bestYt.id.removePrefix("yt_")
                             val fullStream = resolveYouTubeStream(videoId)
@@ -713,31 +1081,36 @@ class DownloadEngine(
 
             if (needsYouTubeResolution) {
                 AppLog.d(TAG, "URL de YouTube detectada, resolviendo stream para: ${track.title}")
-                val videoId = when {
-                    track.id.startsWith("yt_") -> track.id.removePrefix("yt_")
-                    resolvedAudioUrl.contains("v=") -> resolvedAudioUrl.substringAfter("v=").substringBefore("&")
-                    resolvedAudioUrl.contains("youtu.be/") -> resolvedAudioUrl.substringAfter("youtu.be/").substringBefore("?")
-                    else -> ""
-                }
+                val videoId = extractYouTubeVideoId(track, resolvedAudioUrl)
 
                 var directUrl: String? = null
+                var fallbackPreviewRejected = false
                 if (videoId.isNotBlank()) {
                     directUrl = resolveYouTubeStream(videoId)
                 }
                 if (directUrl.isNullOrBlank()) {
-                    directUrl = resolveFallbackAudioUrl(track.artist, track.title)
+                    val fallback = resolveFallbackAudioUrlResult(track.artist, track.title)
+                    directUrl = fallback.url
+                    fallbackPreviewRejected = fallback.previewRejected
                 }
                 if (directUrl.isNullOrBlank()) {
-                    val msg = if (youtubeRepo.lastBlockReason != null) {
-                        YouTubeMusicRepository.formatUserFriendlyBlockMessage(youtubeRepo.lastBlockReason)
-                    } else {
-                        "No se pudo obtener el audio. Verifica tu conexión o intenta con Audius, Jamendo o Archive."
+                    val msg = when {
+                        fallbackPreviewRejected -> PREVIEW_ONLY_MESSAGE
+                        youtubeRepo.lastBlockReason != null ->
+                            YouTubeMusicRepository.formatUserFriendlyBlockMessage(youtubeRepo.lastBlockReason)
+                        else ->
+                            "No se pudo obtener el audio. Verifica tu conexión o intenta con Audius, Jamendo o Archive."
                     }
                     throw IllegalStateException(msg)
                 }
                 resolvedAudioUrl = directUrl
             } else if (isAlreadyDirectStream) {
                 AppLog.d(TAG, "La URL ya es un stream directo, se omite re-resolución: ${resolvedAudioUrl.take(80)}...")
+            }
+
+            // Ningún preview corto (Deezer 30s, etc.) puede guardarse como canción completa.
+            if (isPreviewAudioUrl(resolvedAudioUrl)) {
+                throw IllegalStateException(PREVIEW_ONLY_MESSAGE)
             }
 
             // 2. Download with retry (max 3 attempts for network / 403 anti-block recovery)
@@ -785,39 +1158,46 @@ class DownloadEngine(
                     lastException = e
                     AppLog.w(TAG, "Intento de descarga $attempt falló: ${e.message}", e)
 
-                    // On failure (403 / 429 / 410 / connection errors), avoid hammering blocked YouTube endpoints; fall back to open sources
-                    if (attempt < 3 && (track.source == "YouTube" || track.id.startsWith("yt_") || resolvedAudioUrl.contains("googlevideo.com"))) {
-                        val isBlockedOrRateLimited = YouTubeMusicRepository.isBotBlockOrRateLimit(e.message)
-                        if (isBlockedOrRateLimited) {
-                            youtubeRepo.recordCooldown("youtube_player", YouTubeMusicRepository.RATE_LIMIT_COOLDOWN_MS, e.message ?: "HTTP 403/429")
-                            val altUrl = resolveFallbackAudioUrl(track.artist, track.title)
-                            if (!altUrl.isNullOrBlank() && altUrl != resolvedAudioUrl) {
-                                resolvedAudioUrl = altUrl
-                                AppLog.d(TAG, "YouTube limitado/bloqueado; usando fuente alternativa abierta para reintento ${attempt + 1}")
-                                continue
+                    // Un 403/429 de descarga es un fallo de URL/formato (no bloqueo global):
+                    // no intoxicar el cooldown de YouTube. Reintentar con URL fresca validada
+                    // o con una fuente abierta completa; los previews nunca se usan aquí.
+                    val isYouTubeBacked = track.source == "YouTube" ||
+                        track.id.startsWith("yt_") ||
+                        track.realSourceName.contains("youtube", ignoreCase = true) ||
+                        track.audioUrl.contains("youtube.com", ignoreCase = true) ||
+                        track.audioUrl.contains("youtu.be/", ignoreCase = true) ||
+                        resolvedAudioUrl.contains("googlevideo.com", ignoreCase = true) ||
+                        resolvedAudioUrl.contains("youtube.com", ignoreCase = true)
+                    if (isYouTubeBacked) {
+                        val failedCode = Regex("código\\s+(\\d{3})")
+                            .find(e.message.orEmpty())
+                            ?.groupValues?.getOrNull(1)?.toIntOrNull()
+                        if (failedCode in setOf(403, 410, 416)) {
+                            val failedVideoId = extractYouTubeVideoId(track, resolvedAudioUrl)
+                            if (failedVideoId.isNotBlank()) {
+                                youtubeRepo.invalidateVerifiedStreamCaches(failedVideoId)
                             }
-                            break
                         }
-                        val videoId = if (track.id.startsWith("yt_")) {
-                            track.id.removePrefix("yt_")
-                        } else if (resolvedAudioUrl.contains("v=")) {
-                            resolvedAudioUrl.substringAfter("v=").substringBefore("&")
-                        } else {
-                            ""
-                        }
-                        if (videoId.isNotBlank() && !youtubeRepo.isInCooldown("youtube_player")) {
+                    }
+                    if (attempt < 3 && isYouTubeBacked) {
+                        val videoId = extractYouTubeVideoId(track, resolvedAudioUrl)
+                        if (videoId.isNotBlank()) {
                             val freshUrl = resolveYouTubeStream(videoId)
                             if (!freshUrl.isNullOrBlank() && freshUrl != resolvedAudioUrl) {
                                 resolvedAudioUrl = freshUrl
-                                AppLog.d(TAG, "Stream de audio re-resuelto exitosamente para intento ${attempt + 1}")
+                                AppLog.d(TAG, "Stream de audio re-resuelto y verificado para intento ${attempt + 1}")
                                 continue
                             }
                         }
-                        val altUrl = resolveFallbackAudioUrl(track.artist, track.title)
+                        val fallback = resolveFallbackAudioUrlResult(track.artist, track.title)
+                        val altUrl = fallback.url
                         if (!altUrl.isNullOrBlank() && altUrl != resolvedAudioUrl) {
                             resolvedAudioUrl = altUrl
-                            AppLog.d(TAG, "Usando alternativa abierta/ccMixter/Deezer para el reintento ${attempt + 1}")
+                            AppLog.d(TAG, "Usando alternativa abierta/ccMixter verificada para el reintento ${attempt + 1}")
                             continue
+                        }
+                        if (fallback.previewRejected) {
+                            throw IllegalStateException(PREVIEW_ONLY_MESSAGE)
                         }
                     }
                 }
@@ -856,7 +1236,11 @@ class DownloadEngine(
                 e.message?.contains("410") == true -> "El enlace de audio expiró. Intenta de nuevo."
                 e.message?.contains("timeout", ignoreCase = true) == true -> "Tiempo agotado. Verifica tu conexión."
                 e.message?.contains("audio", ignoreCase = true) == true -> e.localizedMessage ?: "Error de audio"
-                else -> e.localizedMessage ?: "Error de descarga"
+                else -> e.localizedMessage?.takeIf {
+                    it.contains("preview", ignoreCase = true) ||
+                        it.contains("muestra", ignoreCase = true) ||
+                        it.contains("30 seg", ignoreCase = true)
+                } ?: com.auraplayer.util.FriendlyErrors.forThrowable(e, "No se pudo descargar la pista. Inténtalo de nuevo.")
             }
             cancelProgressNotification(track.id)
             controlFlags.remove(track.id)
@@ -951,13 +1335,16 @@ class DownloadEngine(
                     try { context.contentResolver.delete(uri, null, null) } catch (_: Exception) {}
                     throw IllegalStateException("No se pudo finalizar el archivo de audio")
                 }
-                return SavedDownload(
+                val saved = SavedDownload(
                     uri = uri,
                     filePath = null,
                     fileName = safeFileName,
                     mimeType = mimeType,
-                    sizeBytes = fileSizeOf(uri, null)
+                    sizeBytes = fileSizeOf(uri, null),
+                    expectedBytes = ready?.length()?.takeIf { it > 0L } ?: -1L
                 )
+                validateSavedOrThrow(track, saved)
+                return saved
             } catch (e: Exception) {
                 try { context.contentResolver.delete(uri, null, null) } catch (_: Exception) {}
                 throw e
@@ -984,13 +1371,16 @@ class DownloadEngine(
                 throw e
             }
             MediaScannerConnection.scanFile(context, arrayOf(targetFile.absolutePath), arrayOf(mimeType), null)
-            return SavedDownload(
+            val saved = SavedDownload(
                 uri = Uri.fromFile(targetFile),
                 filePath = targetFile.absolutePath,
                 fileName = safeFileName,
                 mimeType = mimeType,
-                sizeBytes = targetFile.length()
+                sizeBytes = targetFile.length(),
+                expectedBytes = ready?.length()?.takeIf { it > 0L } ?: targetFile.length()
             )
+            validateSavedOrThrow(track, saved)
+            return saved
         }
     }
 
@@ -1006,6 +1396,36 @@ class DownloadEngine(
         var redirectCount = 0
         var useRangeHeader = true
 
+        val usePartResume = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+        val resumeDir: File? = if (usePartResume) {
+            downloadDirectoryOverride?.apply { if (!exists()) mkdirs() } ?: run {
+                val publicMusicDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "DaVEPlayer")
+                if (publicMusicDir.exists() || publicMusicDir.mkdirs()) {
+                    publicMusicDir
+                } else {
+                    File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "DaVEPlayer").apply { mkdirs() }
+                }
+            }
+        } else null
+        val provisionalExt = when {
+            currentUrl.contains("mime=audio%2fmp4", ignoreCase = true) ||
+                currentUrl.contains("mime=audio/mp4", ignoreCase = true) ||
+                currentUrl.contains("mime=video%2fmp4", ignoreCase = true) ||
+                currentUrl.contains("mime=video/mp4", ignoreCase = true) ||
+                currentUrl.contains(".m4a", ignoreCase = true) ||
+                currentUrl.contains(".mp4", ignoreCase = true) -> ".m4a"
+            currentUrl.contains("mime=audio%2fwebm", ignoreCase = true) ||
+                currentUrl.contains("mime=audio/webm", ignoreCase = true) ||
+                currentUrl.contains("webm", ignoreCase = true) ||
+                currentUrl.contains("opus", ignoreCase = true) -> ".opus"
+            else -> ".mp3"
+        }
+        val provisionalName = OfflineMediaNaming.safeFileName(safeArtist, safeTitle, provisionalExt.trimStart('.'))
+        val provisionalPart = resumeDir?.let { File(it, "$provisionalName.part") }
+        var requestedOffset = provisionalPart?.takeIf { it.exists() }?.length()?.coerceAtLeast(0L) ?: 0L
+        var effectiveRangeStart = 0L
+        val speedMeter = DownloadSpeedMeter()
+
         while (true) {
             val url = URL(currentUrl)
             val isGoogleVideo = currentUrl.contains("googlevideo.com", ignoreCase = true)
@@ -1019,13 +1439,16 @@ class DownloadEngine(
                 isGoogleVideo && currentUrl.contains("c=IOS", ignoreCase = true) ->
                     YouTubeMusicRepository.IOS_USER_AGENT
                 isGoogleVideo && currentUrl.contains("c=TVHTML5", ignoreCase = true) ->
-                    "Mozilla/5.0 (SMART-TV; Linux; Tizen 5.0) AppleWebKit/538.1 (KHTML, like Gecko) Version/5.0 TV Safari/538.1"
+                    YouTubeInnerTubeClient.TV_USER_AGENT
+                isGoogleVideo && currentUrl.contains("c=WEB", ignoreCase = true) ->
+                    YouTubeMusicRepository.WEB_USER_AGENT
                 isGoogleVideo ->
                     YouTubeMusicRepository.ANDROID_USER_AGENT
                 else ->
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+                    YouTubeMusicRepository.WEB_USER_AGENT
             }
 
+            val requestOffset = if (useRangeHeader && usePartResume) requestedOffset else 0L
             connection = (url.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 25000
                 readTimeout = 30000
@@ -1040,8 +1463,8 @@ class DownloadEngine(
                     setRequestProperty(header, value)
                 }
                 if (useRangeHeader) {
-                    // Range header helps resume and tells server we want the full body
-                    setRequestProperty("Range", "bytes=0-")
+                    // Range reanuda un .part existente y también obtiene el tamaño total.
+                    setRequestProperty("Range", HttpRangeResumeLogic.rangeHeader(requestOffset))
                 }
             }
             val code = connection.responseCode
@@ -1055,10 +1478,13 @@ class DownloadEngine(
                 }
             }
             if ((code == 403 || code == 416) && useRangeHeader) {
+                // El servidor rechazó Range: reintentar sin cabecera desde el inicio.
                 useRangeHeader = false
+                requestedOffset = 0L
                 connection.disconnect()
                 continue
             }
+            effectiveRangeStart = if (useRangeHeader) requestOffset else 0L
             break
         }
 
@@ -1105,8 +1531,18 @@ class DownloadEngine(
         }
 
         val safeFileName = OfflineMediaNaming.safeFileName(safeArtist, safeTitle, extension.trimStart('.'))
-        // Use content-length header; fallback to -1 if unknown (chunked transfer)
-        val contentLength = connection.getHeaderField("Content-Length")?.toLongOrNull()?.toInt() ?: connection.contentLength
+        val contentLengthHeader = connection.getHeaderField("Content-Length")?.toLongOrNull()
+            ?: connection.contentLengthLong.toLong().takeIf { it > 0L }
+            ?: -1L
+        val resumeOffset = if (usePartResume && effectiveRangeStart > 0L && responseCode == 206) {
+            effectiveRangeStart
+        } else 0L
+        val totalExpectedBytes = HttpRangeResumeLogic.totalBytes(
+            offsetBytes = resumeOffset,
+            responseCode = responseCode,
+            contentLength = contentLengthHeader,
+            contentRangeHeader = connection.getHeaderField("Content-Range")
+        )
         activeConnections[track.id] = connection
         val inputStream = try {
             connection.inputStream
@@ -1142,25 +1578,44 @@ class DownloadEngine(
                 val outputStream = context.contentResolver.openOutputStream(uri)
                     ?: throw IllegalStateException("No se pudo abrir el archivo en MediaStore")
                 outputStream.use { out ->
-                    streamWithProgress(inputStream, out, contentLength, track.id, track.title, track.artist)
+                    streamWithProgress(
+                        inputStream = inputStream,
+                        outputStream = out,
+                        contentLength = totalExpectedBytes,
+                        trackId = track.id,
+                        title = track.title,
+                        subtitle = track.artist,
+                        initialBytes = 0L,
+                        speedMeter = speedMeter
+                    )
                 }
                 savedFileUri = uri
             } else {
-                // Android 9 o inferior: se escribe en un .part y se renombra al final.
-                val targetDir = downloadDirectoryOverride?.apply { if (!exists()) mkdirs() } ?: run {
-                    val publicMusicDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "DaVEPlayer")
-                    if (publicMusicDir.exists() || publicMusicDir.mkdirs()) {
-                        publicMusicDir
-                    } else {
-                        File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "DaVEPlayer").apply { mkdirs() }
-                    }
-                }
+                // Android 9 o inferior (y JVM): se escribe en un .part y se renombra al final.
+                val targetDir = resumeDir ?: File(context.filesDir, "downloads/DaVEPlayer").apply { mkdirs() }
                 val targetFile = File(targetDir, safeFileName)
                 val partFile = File(targetDir, "$safeFileName.part")
                 targetAudioFile = targetFile
                 pendingPartFile = partFile
-                FileOutputStream(partFile).use { outputStream ->
-                    streamWithProgress(inputStream, outputStream, contentLength, track.id, track.title, track.artist)
+                val canAppend = resumeOffset > 0L && partFile.exists() && partFile.length() == resumeOffset
+                if (resumeOffset > 0L && !canAppend) {
+                    // El .part no coincide con el offset pedido: reiniciar limpio en el siguiente intento.
+                    runCatching { partFile.delete() }
+                    runCatching { provisionalPart?.delete() }
+                    throw IOException("No se pudo reanudar el archivo parcial; se reiniciará la descarga")
+                }
+                val initialBytes = if (canAppend) resumeOffset else 0L
+                FileOutputStream(partFile, canAppend).use { outputStream ->
+                    streamWithProgress(
+                        inputStream = inputStream,
+                        outputStream = outputStream,
+                        contentLength = totalExpectedBytes,
+                        trackId = track.id,
+                        title = track.title,
+                        subtitle = track.artist,
+                        initialBytes = initialBytes,
+                        speedMeter = speedMeter
+                    )
                 }
                 savedFilePath = targetFile.absolutePath
                 savedFileUri = Uri.fromFile(targetFile)
@@ -1259,20 +1714,33 @@ class DownloadEngine(
             if (finalUri == null && savedFilePath == null) {
                 throw IllegalStateException("No se pudo guardar el archivo de audio")
             }
-            return SavedDownload(
+            val saved = SavedDownload(
                 uri = finalUri,
                 filePath = savedFilePath,
                 fileName = safeFileName,
                 mimeType = mimeType,
-                sizeBytes = fileSizeOf(finalUri, savedFilePath)
+                sizeBytes = fileSizeOf(finalUri, savedFilePath),
+                expectedBytes = totalExpectedBytes.takeIf { it > 0L } ?: -1L
             )
+            validateSavedOrThrow(track, saved)
+            return saved
         } catch (e: Exception) {
             closeTransfer(track.id)
             pendingMediaUri?.let { uri ->
                 try { context.contentResolver.delete(uri, null, null) } catch (_: Exception) {}
             }
             pendingPartFile?.let { part ->
-                try { part.delete() } catch (_: Exception) {}
+                val cancelled = (e is DownloadControlException && !e.paused) ||
+                    e is InvalidDownloadException ||
+                    e is CancellationException ||
+                    controlFlags[track.id] == "cancel"
+                val pausedMeanwhile = controlFlags[track.id] == "pause" ||
+                    (e is DownloadControlException && e.paused)
+                // Cancelar elimina el .part; pausar/fallo de red lo conserva para reanudar con Range.
+                val keepForResume = !cancelled && (pausedMeanwhile || e !is DownloadControlException)
+                if (!keepForResume) {
+                    try { part.delete() } catch (_: Exception) {}
+                }
             }
             throw e
         }
@@ -1295,7 +1763,10 @@ class DownloadEngine(
                     override(a, t)
                 } else {
                     jamendoClient.search("$a $t", isTrending = false)
-                        .firstOrNull { it.effectiveDownloadable && it.audioUrl.isNotBlank() }
+                        .firstOrNull {
+                            it.effectiveDownloadable && it.audioUrl.isNotBlank() &&
+                                TrackMatchPolicy.matches(it.title, it.artist, t, a)
+                        }
                 }
             },
             ccMixterProvider = { a, t ->
@@ -1303,16 +1774,11 @@ class DownloadEngine(
                 if (override != null) {
                     override(a, t)
                 } else {
-                    ccMixterRepo.searchTracks("$a $t", limit = 3)
-                        .firstOrNull { it.effectiveDownloadable && it.audioUrl.isNotBlank() }
-                }
-            },
-            deezerPreviewProvider = { a, t ->
-                val override = deezerPreviewResolverOverride
-                if (override != null) {
-                    override(a, t)
-                } else {
-                    deezerRepo.fetchFreshPreview(a, t)
+                    ccMixterRepo.searchTracks("$a $t", limit = 5)
+                        .firstOrNull {
+                            it.effectiveDownloadable && it.audioUrl.isNotBlank() &&
+                                TrackMatchPolicy.matches(it.title, it.artist, t, a)
+                        }
                 }
             },
             tag = TAG
@@ -1323,21 +1789,34 @@ class DownloadEngine(
     private suspend fun streamWithProgress(
         inputStream: java.io.InputStream,
         outputStream: OutputStream,
-        contentLength: Int,
+        contentLength: Long,
         trackId: String,
         title: String = "",
-        subtitle: String = ""
+        subtitle: String = "",
+        initialBytes: Long = 0L,
+        speedMeter: DownloadSpeedMeter = DownloadSpeedMeter()
     ) {
         val bufferedIn = if (inputStream is java.io.BufferedInputStream) inputStream else java.io.BufferedInputStream(inputStream, 65536)
         val bufferedOut = if (outputStream is java.io.BufferedOutputStream) outputStream else java.io.BufferedOutputStream(outputStream, 65536)
         val buffer = ByteArray(65536) // 64KB high-speed download buffer
         var bytesRead: Int
-        var totalBytesRead = 0L
-        var lastReportedProgress = -1
+        var totalBytesRead = initialBytes.coerceAtLeast(0L)
+        var lastReportedProgress = if (contentLength > 0L) {
+            ((totalBytesRead * 100) / contentLength).toInt().coerceIn(0, 99)
+        } else -1
         var lastNotifProgress = -1
+        var lastSpeed = 0L
+        var lastSpeedUpdateMs = 0L
+        speedMeter.reset(totalBytesRead, System.currentTimeMillis())
 
         if (title.isNotBlank()) {
-            showProgressNotification(trackId, title, subtitle, 0, isIndeterminate = contentLength <= 0)
+            showProgressNotification(
+                trackId,
+                title,
+                subtitle,
+                lastReportedProgress.coerceAtLeast(0),
+                isIndeterminate = contentLength <= 0L
+            )
         }
 
         while (true) {
@@ -1363,18 +1842,47 @@ class DownloadEngine(
             bytesRead = read
             bufferedOut.write(buffer, 0, bytesRead)
             totalBytesRead += bytesRead
-            if (contentLength > 0) {
+            val nowMs = System.currentTimeMillis()
+            val speed = speedMeter.onBytes(totalBytesRead, nowMs)
+            if (contentLength > 0L) {
                 val progress = ((totalBytesRead * 100) / contentLength).toInt().coerceIn(0, 99)
-                if (progress != lastReportedProgress) {
+                val speedChanged = speed != lastSpeed && nowMs - lastSpeedUpdateMs >= 500L
+                if (progress > lastReportedProgress || speedChanged) {
+                    val progressChanged = progress != lastReportedProgress
                     lastReportedProgress = progress
+                    lastSpeed = speed
+                    lastSpeedUpdateMs = nowMs
                     currentProgress[trackId] = progress
-                    updateState(trackId, DownloadStatus.Downloading(progress))
-                    if (progress - lastNotifProgress >= 4 || progress >= 99) {
+                    updateState(
+                        trackId,
+                        DownloadStatus.Downloading(
+                            progress = progress,
+                            speedBytesPerSec = speed,
+                            downloadedBytes = totalBytesRead,
+                            totalBytes = contentLength
+                        )
+                    )
+                    if (progressChanged && (progress - lastNotifProgress >= 4 || progress >= 99)) {
                         lastNotifProgress = progress
                         if (title.isNotBlank()) {
                             showProgressNotification(trackId, title, subtitle, progress, false)
                         }
                     }
+                }
+            } else {
+                val sinceUpdate = nowMs - lastSpeedUpdateMs
+                if (sinceUpdate >= 500L || (speed > 0L && lastSpeed == 0L)) {
+                    lastSpeed = speed
+                    lastSpeedUpdateMs = nowMs
+                    updateState(
+                        trackId,
+                        DownloadStatus.Downloading(
+                            progress = lastReportedProgress.coerceAtLeast(0),
+                            speedBytesPerSec = speed,
+                            downloadedBytes = totalBytesRead,
+                            totalBytes = contentLength
+                        )
+                    )
                 }
             }
         }
@@ -1440,18 +1948,34 @@ class DownloadEngine(
         updateState(downloadId, DownloadStatus.Downloading(0))
 
         try {
+            val isYouTubeTrack = track.id.startsWith("yt_") ||
+                track.source.contains("YouTube", ignoreCase = true) ||
+                track.realSourceName.contains("youtube", ignoreCase = true) ||
+                track.audioUrl.contains("youtube.com", ignoreCase = true) ||
+                track.audioUrl.contains("youtu.be/", ignoreCase = true)
+            val ytUrl = when {
+                track.audioUrl.contains("youtube.com", ignoreCase = true) ||
+                    track.audioUrl.contains("youtu.be/", ignoreCase = true) -> track.audioUrl
+                track.streamUrl.contains("youtube.com", ignoreCase = true) ||
+                    track.streamUrl.contains("youtu.be/", ignoreCase = true) -> track.streamUrl
+                else -> ""
+            }
             var videoId = when {
                 track.id.startsWith("yt_") -> track.id.removePrefix("yt_")
-                track.audioUrl.contains("v=") -> track.audioUrl.substringAfter("v=").substringBefore("&").substringBefore("#")
-                track.audioUrl.contains("youtu.be/") -> track.audioUrl.substringAfter("youtu.be/").substringBefore("?").substringBefore("#")
-                track.audioUrl.contains("/shorts/") -> track.audioUrl.substringAfter("/shorts/").substringBefore("?").substringBefore("#")
+                isYouTubeTrack && track.rawTrackId.isNotBlank() && !track.rawTrackId.startsWith("online_") ->
+                    track.rawTrackId.removePrefix("yt_")
+                ytUrl.contains("v=") -> ytUrl.substringAfter("v=").substringBefore("&").substringBefore("#")
+                ytUrl.contains("youtu.be/") -> ytUrl.substringAfter("youtu.be/").substringBefore("?").substringBefore("#")
+                ytUrl.contains("/shorts/") -> ytUrl.substringAfter("/shorts/").substringBefore("?").substringBefore("#")
+                ytUrl.contains("/embed/") -> ytUrl.substringAfter("/embed/").substringBefore("?").substringBefore("#")
                 else -> ""
             }
 
             if (videoId.isBlank() && !track.audioUrl.contains(".mp4", ignoreCase = true)) {
                 val query = "${track.artist} ${track.title}".trim()
                 if (query.isNotBlank()) {
-                    val fallbackBest = youtubeRepo.searchYouTube(query).firstOrNull()
+                    val fallbackBest = youtubeRepo.searchYouTube(query)
+                        .firstOrNull { TrackMatchPolicy.matches(it.title, it.artist, track.title, track.artist) }
                     videoId = fallbackBest?.id?.removePrefix("yt_").orEmpty()
                 }
             }
@@ -1459,13 +1983,15 @@ class DownloadEngine(
             val safeTitle = sanitize(track.title).ifBlank { "DaVE_Video_${System.currentTimeMillis()}" }
             val fileName = "$safeTitle.mp4"
 
-            // 1. Primary for YouTube: Adaptive video/mp4 (avc1) + audio/mp4 (m4a) muxed losslessly via MediaMuxer
+            // 1. Primary for YouTube: Adaptive video/mp4 (avc1) + audio/mp4 (m4a) muxed losslessly via MediaMuxer.
+            // Reintenta con un par fresco si falla un formato/URL caducado (sin activar cooldown global).
             if (videoId.isNotBlank()) {
-                val adaptivePair = youtubeRepo.resolveAdaptiveVideoAudioPair(videoId)
-                if (adaptivePair != null) {
+                var adaptivePair = youtubeRepo.resolveAdaptiveVideoAudioPair(videoId)
+                for (adaptiveAttempt in 1..2) {
+                    val pair = adaptivePair ?: break
                     try {
-                        AppLog.d(TAG, "Descargando y muxando MP4+M4A adaptativo (${adaptivePair.qualityLabel}) para ${track.title}")
-                        downloadAndMuxAdaptiveVideo(adaptivePair, downloadId, fileName, track.title)
+                        AppLog.d(TAG, "Descargando y muxando MP4+M4A adaptativo (${pair.qualityLabel}) para ${track.title}")
+                        downloadAndMuxAdaptiveVideo(pair, downloadId, fileName, track.title)
                         updateState(downloadId, DownloadStatus.Completed)
                         cancelProgressNotification(downloadId)
                         showDownloadCompletedNotification(track.title, "Video MP4")
@@ -1473,18 +1999,26 @@ class DownloadEngine(
                         withContext(Dispatchers.Main) { onComplete?.invoke() }
                         return@withContext
                     } catch (muxErr: Exception) {
-                        AppLog.w(TAG, "Fallo en muxing adaptativo MP4+M4A, intentando stream directo muxed: ${muxErr.message}")
+                        AppLog.w(TAG, "Fallo en muxing adaptativo MP4+M4A (intento $adaptiveAttempt), intentando stream directo muxed: ${muxErr.message}")
+                        adaptivePair = if (adaptiveAttempt < 2) {
+                            youtubeRepo.resolveAdaptiveVideoAudioPair(videoId)
+                        } else {
+                            null
+                        }
                     }
                 }
             }
 
             // 2. Fallback: direct muxed MP4 stream (NewPipe / Invidious / Cobalt / direct .mp4 URL)
-            var videoStreamUrl: String? = if (videoId.isNotBlank()) {
-                youtubeRepo.resolveVideoStream(videoId)
+            val resolvedStreamPair: Pair<String, String>? = if (videoId.isNotBlank()) {
+                youtubeRepo.resolveVideoStreamWithAgent(videoId, muxedOnly = true)
             } else null
+            var videoStreamUrl: String? = resolvedStreamPair?.first
+            var videoStreamAgent: String? = resolvedStreamPair?.second
 
             if (videoStreamUrl.isNullOrBlank() && track.audioUrl.contains(".mp4", ignoreCase = true)) {
                 videoStreamUrl = track.audioUrl
+                videoStreamAgent = null
             }
 
             if (videoStreamUrl.isNullOrBlank()) {
@@ -1495,7 +2029,7 @@ class DownloadEngine(
             for (attempt in 1..3) {
                 try {
                     val currentVideoUrl = videoStreamUrl ?: throw IllegalStateException("No se pudo obtener el stream de video MP4 de YouTube.")
-                    performVideoDownload(currentVideoUrl, downloadId, fileName, track.title)
+                    performVideoDownload(currentVideoUrl, downloadId, fileName, track.title, videoStreamAgent)
 
                     updateState(downloadId, DownloadStatus.Completed)
                     cancelProgressNotification(downloadId)
@@ -1509,14 +2043,27 @@ class DownloadEngine(
                     lastVideoException = e
                     AppLog.w(TAG, "Intento de descarga de video $attempt falló: ${e.message}", e)
 
+                    val failedStatus = Regex("código\\s+(\\d{3})")
+                        .find(e.message.orEmpty())
+                        ?.groupValues?.getOrNull(1)?.toIntOrNull()
+                    if (videoId.isNotBlank() && failedStatus in setOf(403, 410, 416)) {
+                        youtubeRepo.invalidateVerifiedStreamCaches(videoId)
+                    }
                     if (attempt < 3 && videoId.isNotBlank()) {
-                        val freshVideoUrl = if (attempt == 2) {
-                            youtubeRepo.queryCobaltApi(videoId, isVideo = true) ?: youtubeRepo.resolveVideoStream(videoId)
+                        val freshPair = if (attempt == 2) {
+                            val cobalt = youtubeRepo.queryCobaltApi(videoId, isVideo = true)
+                            if (!cobalt.isNullOrBlank()) {
+                                Pair(cobalt, YouTubeMusicRepository.WEB_USER_AGENT)
+                            } else {
+                                youtubeRepo.resolveVideoStreamWithAgent(videoId, muxedOnly = true)
+                            }
                         } else {
-                            youtubeRepo.resolveVideoStream(videoId)
+                            youtubeRepo.resolveVideoStreamWithAgent(videoId, muxedOnly = true)
                         }
+                        val freshVideoUrl = freshPair?.first
                         if (!freshVideoUrl.isNullOrBlank() && freshVideoUrl != videoStreamUrl) {
                             videoStreamUrl = freshVideoUrl
+                            videoStreamAgent = freshPair.second
                             continue
                         }
                     }
@@ -1525,7 +2072,7 @@ class DownloadEngine(
             throw lastVideoException ?: IllegalStateException("Error al descargar el video")
         } catch (e: Exception) {
             AppLog.e(TAG, "No se pudo descargar el video ${track.title}", e)
-            val userMsg = e.localizedMessage ?: "Error al descargar el video"
+            val userMsg = com.auraplayer.util.FriendlyErrors.forThrowable(e, "No se pudo descargar el video. Inténtalo de nuevo.")
             cancelProgressNotification(downloadId)
             updateState(downloadId, DownloadStatus.Error(userMsg))
             withContext(Dispatchers.Main) {
@@ -1746,7 +2293,8 @@ class DownloadEngine(
         videoUrl: String,
         downloadId: String,
         fileName: String,
-        videoTitle: String
+        videoTitle: String,
+        userAgentOverride: String? = null
     ) = withContext(Dispatchers.IO) {
         var currentUrl = videoUrl
         var connection: HttpURLConnection
@@ -1756,7 +2304,7 @@ class DownloadEngine(
         while (true) {
             val url = URL(currentUrl)
             val isGoogleVideo = currentUrl.contains("googlevideo.com", ignoreCase = true)
-            val ua = when {
+            val inferredUa = when {
                 isGoogleVideo && currentUrl.contains("c=ANDROID_VR", ignoreCase = true) ->
                     "Mozilla/5.0 (Linux; Android 12; Quest 3) AppleWebKit/537.36"
                 isGoogleVideo && currentUrl.contains("c=VISIONOS", ignoreCase = true) ->
@@ -1766,12 +2314,15 @@ class DownloadEngine(
                 isGoogleVideo && currentUrl.contains("c=IOS", ignoreCase = true) ->
                     YouTubeMusicRepository.IOS_USER_AGENT
                 isGoogleVideo && currentUrl.contains("c=TVHTML5", ignoreCase = true) ->
-                    "Mozilla/5.0 (SMART-TV; Linux; Tizen 5.0) AppleWebKit/538.1 (KHTML, like Gecko) Version/5.0 TV Safari/538.1"
+                    YouTubeInnerTubeClient.TV_USER_AGENT
+                isGoogleVideo && currentUrl.contains("c=WEB", ignoreCase = true) ->
+                    YouTubeMusicRepository.WEB_USER_AGENT
                 isGoogleVideo ->
                     YouTubeMusicRepository.ANDROID_USER_AGENT
                 else ->
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+                    YouTubeMusicRepository.WEB_USER_AGENT
             }
+            val ua = userAgentOverride?.takeIf { it.isNotBlank() } ?: inferredUa
 
             connection = (url.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 25000
@@ -1814,7 +2365,9 @@ class DownloadEngine(
             throw IllegalStateException("Servidor de video respondió con código $responseCode")
         }
 
-        val contentLength = connection.getHeaderField("Content-Length")?.toLongOrNull()?.toInt() ?: connection.contentLength
+        val contentLength = connection.getHeaderField("Content-Length")?.toLongOrNull()?.takeIf { it > 0L }
+            ?: connection.contentLengthLong.takeIf { it > 0L }
+            ?: -1L
         val inputStream = connection.inputStream
 
         var savedUri: Uri? = null

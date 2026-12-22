@@ -11,6 +11,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.Locale
 
 /** Proveedores de búsqueda inyectables para pruebas unitarias sin red. */
 internal data class SearchProviders(
@@ -25,7 +26,9 @@ internal data class SearchProviders(
     val deezerCharts: suspend () -> List<OnlineTrack> = { emptyList() },
     val deezerPreview: (String, String) -> String? = { _, _ -> null },
     val sourceError: (String) -> String? = { null },
-    val youtubeBlockReason: () -> String? = { null }
+    val youtubeBlockReason: () -> String? = { null },
+    val youtubeSuggestions: suspend (String) -> List<String> = { emptyList() },
+    val youtubeCuratedPlaylist: suspend (String) -> List<OnlineTrack> = { emptyList() }
 )
 
 class GlobalSearchService private constructor(
@@ -50,8 +53,43 @@ class GlobalSearchService private constructor(
     internal constructor(providers: SearchProviders) : this(null, null, null, null, null, null, providers)
 
     private val jamendoClient = JamendoSearchClient()
+    private val youtubeDiscoveryRepo = YouTubeDiscoveryRepository()
     private val tag = "GlobalSearch"
     private val trendingCache = java.util.concurrent.ConcurrentHashMap<String, List<OnlineTrack>>()
+
+    /**
+     * Sugerencias de búsqueda de YouTube (autocompletado Google Suggest).
+     * Respeta el interruptor global de la fuente YouTube; no requiere red de anuncios ni backend propio.
+     */
+    suspend fun getYouTubeSuggestions(query: String): List<String> = withContext(Dispatchers.IO) {
+        val q = query.trim()
+        if (q.length < 2 || !SourceChainConfig.isEnabled("YouTube")) return@withContext emptyList()
+        val providers = overrideProviders
+        if (providers != null) {
+            providers.youtubeSuggestions(q)
+        } else {
+            youtubeDiscoveryRepo.suggestions(q)
+        }
+    }
+
+    /** Playlists curadas de YouTube (globales + país del dispositivo) para descubrir música. */
+    fun getCuratedYouTubePlaylists(countryCode: String = Locale.getDefault().country): List<CuratedYouTubePlaylist> =
+        youtubeDiscoveryRepo.curatedPlaylists(countryCode)
+
+    /**
+     * Carga las pistas de una playlist curada reutilizando la cadena InnerTube -> NewPipe -> Invidious.
+     */
+    suspend fun loadCuratedYouTubePlaylist(playlistId: String): List<OnlineTrack> = withContext(Dispatchers.IO) {
+        val cleanId = playlistId.trim()
+        if (cleanId.isBlank() || !SourceChainConfig.isEnabled("YouTube")) return@withContext emptyList()
+        val tracks = overrideProviders?.youtubeCuratedPlaylist?.invoke(cleanId)
+            ?: youtubeRepo?.extractPlaylist(cleanId)
+            ?: emptyList()
+        if (tracks.isNotEmpty()) {
+            SourceChainConfig.recordSourceUsed("YouTube")
+        }
+        tracks
+    }
 
     private suspend fun searchYouTubeSource(query: String): List<OnlineTrack> =
         overrideProviders?.youtube?.invoke(query) ?: youtubeRepo?.searchYouTube(query) ?: emptyList()
@@ -115,7 +153,8 @@ class GlobalSearchService private constructor(
             return@withContext SourceChainConfig.dedupeAndRank(searchArchiveSource(trimmed), trimmed)
         }
         if (selectedSource == "ccMixter") return@withContext searchFederated(trimmed, selectedSource)
-        if (isUrl(trimmed)) return@withContext extractFromUrl(trimmed)
+        val extractedLink = SearchLinkParser.firstUrl(trimmed)
+        if (extractedLink != null) return@withContext extractFromUrl(extractedLink)
         searchFederated(trimmed, selectedSource)
     }
 
@@ -275,14 +314,19 @@ class GlobalSearchService private constructor(
                 }
                 AppLog.w(tag, "resolveValidAudioUrl: YouTube no disponible para videoId=$videoId, buscando alternativa abierta")
                 val openTrack = altRepo?.searchAndResolveFullTrack(track.artist, track.title, requireDownloadable = false)
-                if (openTrack != null && openTrack.audioUrl.isNotBlank()) {
+                if (openTrack != null && openTrack.audioUrl.isNotBlank() &&
+                    TrackMatchPolicy.matches(openTrack.title, openTrack.artist, track.title, track.artist)
+                ) {
                     AppLog.d(tag, "resolveValidAudioUrl: usando alternativa abierta ${openTrack.source}")
                     SourceChainConfig.recordSourceUsed(SourceChainConfig.detectSourceForUrl(openTrack.audioUrl, openTrack.source))
                     return@withContext openTrack.audioUrl
                 }
             }
         }
-        if (track.audioUrl.contains("hdnea=") || track.audioUrl.contains("jamendo") || track.audioUrl.contains("tikwm") || track.audioUrl.contains("radio-browser") || track.audioUrl.contains("googlevideo.com")) {
+        if (track.audioUrl.contains("hdnea=") || track.audioUrl.contains("jamendo") || track.audioUrl.contains("tikwm") ||
+            track.audioUrl.contains("radio-browser") || track.audioUrl.contains("googlevideo.com") ||
+            track.audioUrl.contains("dzcdn.net")
+        ) {
             return@withContext track.audioUrl
         }
         val fresh = fetchFreshDeezerPreview(track.artist, track.title)
@@ -291,44 +335,28 @@ class GlobalSearchService private constructor(
             SourceChainConfig.recordSourceUsed("Deezer")
             return@withContext fresh
         }
+        val pointsToYouTubePage = track.source.equals("YouTube", ignoreCase = true) ||
+            track.id.startsWith("yt_") ||
+            track.audioUrl.contains("youtube.com/watch", ignoreCase = true) ||
+            track.audioUrl.contains("youtu.be/", ignoreCase = true)
+        if (pointsToYouTubePage) return@withContext ""
         track.audioUrl
-    }
-
-    private fun isUrl(text: String): Boolean {
-        return text.startsWith("http://", ignoreCase = true) ||
-               text.startsWith("https://", ignoreCase = true) ||
-               text.contains("tiktok.com", ignoreCase = true) ||
-               text.contains("youtube.com", ignoreCase = true) ||
-               text.contains("youtu.be", ignoreCase = true) ||
-               text.contains("deezer.com", ignoreCase = true) ||
-               text.contains("spotify.com", ignoreCase = true)
     }
 
     private suspend fun extractFromUrl(urlStr: String): List<OnlineTrack> = withContext(Dispatchers.IO) {
         val list = mutableListOf<OnlineTrack>()
         val ytRepo = youtubeRepo ?: return@withContext emptyList()
 
-        // 1. YouTube (Playlists, Albums, Videos, Shorts)
-        if (urlStr.contains("youtube.com", ignoreCase = true) || urlStr.contains("youtu.be", ignoreCase = true)) {
-            // Check if it's a playlist or album
-            if (urlStr.contains("list=", ignoreCase = true)) {
-                val playlistId = urlStr.substringAfter("list=").substringBefore("&").substringBefore("#")
-                if (playlistId.isNotBlank()) {
-                    val plTracks = ytRepo.extractPlaylist(playlistId)
-                    if (plTracks.isNotEmpty()) {
-                        return@withContext plTracks
-                    }
+        // 1. YouTube / YouTube Music (playlists, álbumes, videos, shorts, live y enlaces embebidos)
+        if (SearchLinkParser.isYouTubeUrl(urlStr) || SearchLinkParser.extractYouTubePlaylistId(urlStr) != null) {
+            val playlistId = SearchLinkParser.extractYouTubePlaylistId(urlStr)
+            if (!playlistId.isNullOrBlank()) {
+                val plTracks = ytRepo.extractPlaylist(playlistId)
+                if (plTracks.isNotEmpty()) {
+                    return@withContext plTracks
                 }
             }
-
-            // Check if it's a single video
-            val videoId = when {
-                urlStr.contains("v=") -> urlStr.substringAfter("v=").substringBefore("&").substringBefore("#")
-                urlStr.contains("youtu.be/") -> urlStr.substringAfter("youtu.be/").substringBefore("?").substringBefore("#").substringBefore("/")
-                urlStr.contains("/shorts/") -> urlStr.substringAfter("/shorts/").substringBefore("?").substringBefore("#").substringBefore("/")
-                urlStr.contains("/embed/") -> urlStr.substringAfter("/embed/").substringBefore("?").substringBefore("#").substringBefore("/")
-                else -> ""
-            }
+            val videoId = SearchLinkParser.extractYouTubeVideoId(urlStr).orEmpty()
             if (videoId.isNotBlank()) {
                 val track = ytRepo.extractSingleVideo(videoId)
                 if (track != null) {
@@ -373,9 +401,9 @@ class GlobalSearchService private constructor(
                                         durationSec = dur,
                                         audioUrl = preview,
                                         coverUrl = cover,
-                                        format = "MP3 HD",
-                                        bitrateKbps = 320,
-                                        license = "Pista Oficial",
+                                        format = "MP3",
+                                        bitrateKbps = 0,
+                                        license = "Preview 30s Deezer (no descargable)",
                                         source = "Deezer",
                                         isDownloadable = false,
                                         realSourceName = "deezer-preview",
@@ -421,9 +449,9 @@ class GlobalSearchService private constructor(
                                         durationSec = dur,
                                         audioUrl = preview,
                                         coverUrl = tCover,
-                                        format = "MP3 HD",
-                                        bitrateKbps = 320,
-                                        license = "Pista Oficial",
+                                        format = "MP3",
+                                        bitrateKbps = 0,
+                                        license = "Preview 30s Deezer (no descargable)",
                                         source = "Deezer",
                                         isDownloadable = false,
                                         realSourceName = "deezer-preview",
@@ -514,8 +542,8 @@ class GlobalSearchService private constructor(
                                     durationSec = realDuration,
                                     audioUrl = audioUrl,
                                     coverUrl = cover,
-                                    format = "MP3 Completo",
-                                    bitrateKbps = 320,
+                                    format = "MP3",
+                                    bitrateKbps = 0,
                                     license = "Pista Completa TikTok",
                                     source = "TikTok",
                                     isDownloadable = true,
@@ -528,22 +556,23 @@ class GlobalSearchService private constructor(
             } catch (e: Exception) {
                 AppLog.w(tag, "Fallo al extraer audio de TikTok desde URL", e)
             }
-        } else if (urlStr.endsWith(".mp3", true) || urlStr.endsWith(".m4a", true) ||
-                   urlStr.endsWith(".aac", true) || urlStr.endsWith(".ogg", true)) {
-            val fileName = urlStr.substringAfterLast("/").substringBefore("?")
+        } else if (SearchLinkParser.isDirectAudioUrl(urlStr)) {
+            val ext = SearchLinkParser.audioExtension(urlStr)?.uppercase(Locale.ROOT) ?: "MP3"
+            val fileName = SearchLinkParser.directAudioTitle(urlStr)
             list.add(OnlineTrack(
                 id = "direct_${System.currentTimeMillis()}",
                 title = fileName.ifBlank { "Pista Completa Web" },
                 artist = "Enlace Directo",
                 album = "Descarga Directa",
                 durationSec = 0,
-                audioUrl = urlStr,
+                audioUrl = SearchLinkParser.normalizeInput(urlStr),
                 coverUrl = "",
-                format = "MP3 Completo",
-                bitrateKbps = 320,
-                license = "Pista Completa",
+                format = ext,
+                bitrateKbps = 0,
+                license = "Pista Completa (bitrate real de la fuente)",
                 source = "Enlace Web",
-                isDownloadable = true
+                isDownloadable = true,
+                audioFormat = ext.lowercase(Locale.ROOT)
             ))
         }
         list

@@ -1,5 +1,6 @@
 package com.auraplayer.ui.components
 
+import com.auraplayer.util.MediaTitleCleaner
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -120,6 +121,9 @@ fun MiniPlayer(
         modifier = modifier
     ) {
         if (currentMedia != null) {
+            val cleanedTags = remember(currentMedia.title, currentMedia.artist) {
+                MediaTitleCleaner.cleanTrack(currentMedia.title, currentMedia.artist)
+            }
             var artworkFailed by remember(currentMedia.id, currentMedia.artworkUri) { mutableStateOf(false) }
             val hasUsableArtwork = DiscoverHudLogic.miniArtworkHasUsableUri(currentMedia.artworkUri?.toString()) && !artworkFailed
             Box(
@@ -305,7 +309,7 @@ fun MiniPlayer(
                                         )
                                     }
                                     Text(
-                                        text = currentMedia.title,
+                                        text = cleanedTags.title,
                                         fontFamily = CursedSerifFamily,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
@@ -321,7 +325,7 @@ fun MiniPlayer(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = currentMedia.artist.ifBlank { "Artista desconocido" },
+                                        text = cleanedTags.artist.ifBlank { "Artista desconocido" },
                                         fontFamily = CursedCondensedFamily,
                                         fontSize = 11.5.sp,
                                         letterSpacing = 0.4.sp,

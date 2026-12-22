@@ -121,6 +121,19 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.FiberNew
+import androidx.compose.material.icons.filled.PersonOff
+import androidx.compose.material.icons.filled.BrokenImage
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Diamond
+import androidx.compose.material.icons.filled.HourglassBottom
+import androidx.compose.material.icons.filled.HourglassEmpty
+import androidx.compose.material.icons.filled.LocalCafe
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -150,6 +163,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -174,6 +188,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -267,6 +284,8 @@ fun MusicScreen(
     onFavoritesChanged: () -> Unit = {},
     currentAccent: String = "MYSTIC_OBSIDIAN",
     onAccentChange: (String) -> Unit = {},
+    onContinueContext: (List<MediaModel>, Int, Long) -> Unit = { _, _, _ -> },
+    searchFocusRequest: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -306,6 +325,30 @@ fun MusicScreen(
     val sleepSensorManager = remember { SmartSleepSensorManager(context) }
     val lyricsManager = remember { com.auraplayer.data.repository.LyricsManager(context) }
     val searchHistoryManager = remember { com.auraplayer.data.repository.SearchHistoryManager.getInstance(context) }
+    val searchFocusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    var incognitoEnabled by remember { mutableStateOf(com.auraplayer.util.IncognitoMode.isEnabled(context)) }
+    val musicLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(musicLifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                incognitoEnabled = com.auraplayer.util.IncognitoMode.isEnabled(context)
+            }
+        }
+        musicLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { musicLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(searchFocusRequest) {
+        if (searchFocusRequest > 0) {
+            selectedTab = 0
+            try {
+                delay(250L)
+                searchFocusRequester.requestFocus()
+                keyboardController?.show()
+            } catch (_: Exception) {}
+        }
+    }
 
     LaunchedEffect(searchQuery) {
         if (searchQuery.trim().length >= 3) {
@@ -370,7 +413,7 @@ fun MusicScreen(
             if (!spoken.isNullOrBlank()) {
                 searchQuery = spoken
                 AuraHaptic.click(view)
-                Toast.makeText(context, "🎙️ \"$spoken\"", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Buscando: \"$spoken\"", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -451,12 +494,16 @@ fun MusicScreen(
             3 -> playlistManager.getMostPlayedSongs(list)
             4 -> list.filter {
                 val ext = File(it.path).extension.lowercase()
-                ext in listOf("flac", "wav", "m4a", "alac", "dsf", "dff")
+                ext in listOf("flac","wav","m4a","alac","dsf","dff")
             }
             5 -> list.filter { playlistManager.getPlayCount(it.id) == 0 } // Joyas Olvidadas
             6 -> list.filter { it.duration in 1..150000L } // < 2.5 min
             7 -> list.filter { it.duration >= 240000L } // > 4 min
             8 -> list.filter { com.auraplayer.data.repository.LocalMusicMapper.isLocalTrack(it) } // Locales
+            com.auraplayer.util.SmartLibraryFilters.INDEX_NO_COVER,
+            com.auraplayer.util.SmartLibraryFilters.INDEX_NO_ARTIST,
+            com.auraplayer.util.SmartLibraryFilters.INDEX_ADDED_THIS_MONTH ->
+                com.auraplayer.util.SmartLibraryFilters.apply(selectedFilterIndex, list) ?: list
             else -> list
         }
 
@@ -547,31 +594,59 @@ fun MusicScreen(
                 Box(
                     modifier = Modifier
                         .size(36.dp)
-                        .shadow(4.dp, RoundedCornerShape(12.dp), spotColor = Color.Black.copy(alpha = 0.5f))
                         .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color(0xFF1E1438), Color(0xFF0F0B1E))
-                            )
-                        )
-                        .border(
-                            1.dp,
-                            Color(0xFF6366F1).copy(alpha = 0.5f),
-                            RoundedCornerShape(12.dp)
-                        )
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
                         .clickable {
                             AuraHaptic.click(view)
                             android.widget.Toast.makeText(
                                 context,
-                                "${lunarPhase.phaseEmoji} ${lunarPhase.phaseName} (${lunarPhase.illuminationPercent}% iluminada)\n🔮 ${lunarPhase.mysticAuraDescription}",
+                                "${lunarPhase.phaseEmoji} ${lunarPhase.phaseName} (${lunarPhase.illuminationPercent}% iluminada)\n${lunarPhase.mysticAuraDescription}",
                                 android.widget.Toast.LENGTH_LONG
                             ).show()
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = lunarPhase.phaseEmoji,
-                        fontSize = 17.sp
+                    Icon(
+                        imageVector = Icons.Default.DarkMode,
+                        contentDescription = "Fase lunar: ${lunarPhase.phaseName}",
+                        tint = themeSecondary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                // Modo incógnito (no guarda historial ni reanudación)
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            if (incognitoEnabled) themePrimary.copy(alpha = 0.22f)
+                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                        )
+                        .border(
+                            1.dp,
+                            if (incognitoEnabled) themePrimary.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.08f),
+                            RoundedCornerShape(12.dp)
+                        )
+                        .clickable {
+                            AuraHaptic.click(view)
+                            incognitoEnabled = !incognitoEnabled
+                            com.auraplayer.util.IncognitoMode.setEnabled(context, incognitoEnabled)
+                            Toast.makeText(
+                                context,
+                                if (incognitoEnabled) "Modo incógnito activado: no se guardará tu historial"
+                                else "Modo incógnito desactivado",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (incognitoEnabled) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                        contentDescription = if (incognitoEnabled) "Desactivar modo incógnito" else "Activar modo incógnito",
+                        tint = if (incognitoEnabled) themePrimary else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
 
@@ -579,13 +654,9 @@ fun MusicScreen(
                 Box(
                     modifier = Modifier
                         .size(36.dp)
-                        .shadow(4.dp, RoundedCornerShape(12.dp), spotColor = Color.Black.copy(alpha = 0.5f))
                         .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color(0xFF243048), Color(0xFF131826))
-                            )
-                        )
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
                         .clickable {
                             AuraHaptic.click(view)
                             onOpenSleepTimer()
@@ -595,7 +666,7 @@ fun MusicScreen(
                     Icon(
                         imageVector = Icons.Default.Timer,
                         contentDescription = "Temporizador",
-                        tint = themeSecondary,
+                        tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -605,13 +676,9 @@ fun MusicScreen(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .shadow(4.dp, RoundedCornerShape(12.dp), spotColor = Color.Black.copy(alpha = 0.5f))
                             .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color(0xFF243048), Color(0xFF131826))
-                                )
-                            )
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
                             .clickable {
                                 AuraHaptic.click(view)
                                 showToolsMenu = true
@@ -621,7 +688,7 @@ fun MusicScreen(
                         Icon(
                             imageVector = Icons.Default.Whatshot,
                             contentDescription = "Herramientas Pro",
-                            tint = themePrimary,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -695,10 +762,10 @@ fun MusicScreen(
                                         } else {
                                             com.auraplayer.service.PlaybackService.activePlayer?.pause()
                                         }
-                                        Toast.makeText(context, "💤 Inactividad detectada: música pausada suavemente", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, "Inactividad detectada: música pausada suavemente", Toast.LENGTH_LONG).show()
                                     }
                                     if (started) {
-                                        Toast.makeText(context, "💤 Detector de sueño activado (15 min inmóvil)", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Detector de sueño activado (15 min inmóvil)", Toast.LENGTH_SHORT).show()
                                     } else {
                                         Toast.makeText(context, "Sensor de acelerómetro no disponible", Toast.LENGTH_SHORT).show()
                                     }
@@ -708,7 +775,7 @@ fun MusicScreen(
                             onToggleFlipToPause = {
                                 val nextState = !settings.flipToPause
                                 settings.setFlipToPauseEnabled(nextState)
-                                val msg = if (nextState) "📴 'Voltear para Pausar' activado" else "📴 'Voltear para Pausar' desactivado"
+                                val msg = if (nextState) "'Voltear para Pausar' activado" else "'Voltear para Pausar' desactivado"
                                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                             },
                             onOpenThemes = { showToolsMenu = false; showMysteriousThemeDialog = true },
@@ -727,14 +794,9 @@ fun MusicScreen(
                 Box(
                     modifier = Modifier
                         .size(36.dp)
-                        .shadow(4.dp, RoundedCornerShape(12.dp), spotColor = Color.Black.copy(alpha = 0.5f))
                         .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                if (activeUser != null) listOf(Color(0xFF3B3216), Color(0xFF1E1A0A))
-                                else listOf(Color(0xFF243048), Color(0xFF131826))
-                            )
-                        )
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
                         .clickable {
                             if (activeUser != null) onOpenProfile() else onOpenAuth()
                         },
@@ -763,7 +825,7 @@ fun MusicScreen(
                         Icon(
                             imageVector = Icons.Default.AccountCircle,
                             contentDescription = "Iniciar Sesión",
-                            tint = themePrimary,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -773,13 +835,9 @@ fun MusicScreen(
                 Box(
                     modifier = Modifier
                         .size(36.dp)
-                        .shadow(4.dp, RoundedCornerShape(12.dp), spotColor = Color.Black.copy(alpha = 0.5f))
                         .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color(0xFF243048), Color(0xFF131826))
-                            )
-                        )
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
                         .clickable {
                             AuraHaptic.click(view)
                             onOpenSettings()
@@ -789,10 +847,38 @@ fun MusicScreen(
                     Icon(
                         imageVector = Icons.Default.Settings,
                         contentDescription = "Ajustes",
-                        tint = themeSecondary,
+                        tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(20.dp)
                     )
                 }
+            }
+        }
+
+        // Aviso discreto de modo incógnito activo
+        if (incognitoEnabled) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 2.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(themePrimary.copy(alpha = 0.14f))
+                    .border(1.dp, themePrimary.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.VisibilityOff,
+                    contentDescription = null,
+                    tint = themePrimary,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Modo incógnito activo · no se guarda historial ni reanudación",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = themePrimary
+                )
             }
         }
 
@@ -815,32 +901,9 @@ fun MusicScreen(
                 modifier = Modifier
                     .weight(1f)
                     .height(48.dp)
-                    .shadow(
-                        elevation = 6.dp,
-                        shape = RoundedCornerShape(24.dp),
-                        spotColor = Color.Black.copy(alpha = 0.45f),
-                        ambientColor = Color.Black.copy(alpha = 0.3f)
-                    )
                     .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-                                MaterialTheme.colorScheme.surface.copy(alpha = 0.90f)
-                            )
-                        )
-                    )
-                    .border(
-                        width = 0.8.dp,
-                        brush = Brush.horizontalGradient(
-                            listOf(
-                                themePrimary.copy(alpha = 0.34f),
-                                Color.White.copy(alpha = 0.08f),
-                                themeSecondary.copy(alpha = 0.24f)
-                            )
-                        ),
-                        shape = RoundedCornerShape(24.dp)
-                    )
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(24.dp))
                     .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
@@ -879,7 +942,9 @@ fun MusicScreen(
                                 fontWeight = FontWeight.Normal
                             ),
                             cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(searchFocusRequester)
                         )
                     }
 
@@ -931,24 +996,12 @@ fun MusicScreen(
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .shadow(
-                        elevation = 6.dp,
-                        shape = RoundedCornerShape(16.dp),
-                        spotColor = Color.Black.copy(alpha = 0.45f)
-                    )
                     .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            if (selectedSortMode != 0) listOf(themePrimary.copy(alpha = 0.28f), MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f))
-                            else listOf(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f), MaterialTheme.colorScheme.surface.copy(alpha = 0.90f))
-                        )
-                    )
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
                     .border(
-                        androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            if (selectedSortMode != 0) themePrimary.copy(alpha = 0.75f)
-                            else Color.White.copy(alpha = 0.12f)
-                        ),
+                        1.dp,
+                        if (selectedSortMode != 0) themePrimary.copy(alpha = 0.75f)
+                        else Color.White.copy(alpha = 0.08f),
                         RoundedCornerShape(16.dp)
                     )
                     .clickable {
@@ -1054,21 +1107,9 @@ fun MusicScreen(
                             .tabIndicatorOffset(tabPositions[selectedTab])
                             .fillMaxHeight()
                             .padding(horizontal = 4.dp, vertical = 6.dp)
-                            .shadow(4.dp, RoundedCornerShape(20.dp), spotColor = themePrimary.copy(alpha = 0.5f))
                             .clip(RoundedCornerShape(20.dp))
-                            .border(
-                                0.8.dp,
-                                Brush.horizontalGradient(listOf(themePrimary.copy(alpha = 0.5f), themeSecondary.copy(alpha = 0.25f))),
-                                RoundedCornerShape(20.dp)
-                            )
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        themePrimary.copy(alpha = 0.30f),
-                                        themeSecondary.copy(alpha = 0.14f)
-                                    )
-                                )
-                            )
+                            .background(themePrimary.copy(alpha = 0.16f))
+                            .border(1.dp, themePrimary.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
                     )
                 }
             },
@@ -1106,60 +1147,58 @@ fun MusicScreen(
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                val filters = listOf("Todas", "📥 Descargas", "🕒 Recientes", "🔥 Más Escuchadas", "💎 Lossless", "⏳ Olvidadas", "⚡ Cortas", "☕ Largas", "💾 Locales")
-                itemsIndexed(filters) { index, label ->
+                val filters = listOf(
+                    "Todas" to Icons.AutoMirrored.Filled.QueueMusic,
+                    "Descargas" to Icons.Default.Download,
+                    "Recientes" to Icons.Default.Schedule,
+                    "Más Escuchadas" to Icons.Default.Whatshot,
+                    "Lossless" to Icons.Default.Diamond,
+                    "Olvidadas" to Icons.Default.HourglassEmpty,
+                    "Cortas" to Icons.Default.Bolt,
+                    "Largas" to Icons.Default.HourglassBottom,
+                    "Locales" to Icons.Default.Storage,
+                    "Sin carátula" to Icons.Default.BrokenImage,
+                    "Sin artista" to Icons.Default.PersonOff,
+                    "Añadidas este mes" to Icons.Default.FiberNew
+                )
+                itemsIndexed(filters) { index, filter ->
+                    val label = filter.first
+                    val filterIcon = filter.second
                     val isSelected = selectedFilterIndex == index
-                    val chipScale by animateFloatAsState(
-                        targetValue = if (isSelected) 1.05f else 1.0f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessLow
-                        ),
-                        label = "chipScale"
-                    )
                     Box(
                         modifier = Modifier
-                            .graphicsLayer {
-                                scaleX = chipScale
-                                scaleY = chipScale
-                            }
-                            .shadow(
-                                elevation = if (isSelected) 6.dp else 2.dp,
-                                shape = RoundedCornerShape(16.dp),
-                                spotColor = if (isSelected) themePrimary.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.4f)
-                            )
-                            .clip(RoundedCornerShape(16.dp))
-                            .border(
-                                width = if (isSelected) 1.dp else 0.5.dp,
-                                brush = if (isSelected) Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.5f), Color.Transparent))
-                                        else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.Transparent)),
-                                shape = RoundedCornerShape(16.dp)
-                            )
+                            .clip(RoundedCornerShape(percent = 50))
                             .background(
-                                if (isSelected) {
-                                    Brush.horizontalGradient(listOf(themePrimary, themeSecondary))
-                                } else {
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                                            MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)
-                                        )
-                                    )
-                                }
+                                if (isSelected) themePrimary
+                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = if (isSelected) themePrimary else Color.White.copy(alpha = 0.08f),
+                                shape = RoundedCornerShape(percent = 50)
                             )
                             .clickable {
                                 AuraHaptic.tick(view)
                                 selectedFilterIndex = index
                             }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                            .padding(horizontal = 13.dp, vertical = 7.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = label,
-                            fontSize = 11.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = filterIcon,
+                                contentDescription = null,
+                                tint = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = label,
+                                fontSize = 11.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
                 item {
@@ -1384,13 +1423,9 @@ fun MusicScreen(
                                                 // Quick Refresh Button
                                                 Box(
                                                     modifier = Modifier
-                                                        .shadow(3.dp, RoundedCornerShape(12.dp), spotColor = Color.Black.copy(alpha = 0.5f))
                                                         .clip(RoundedCornerShape(12.dp))
-                                                        .background(
-                                                            Brush.verticalGradient(
-                                                                listOf(Color(0xFF243048), Color(0xFF131826))
-                                                            )
-                                                        )
+                                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                                                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
                                                         .clickable {
                                                             AuraHaptic.click(view)
                                                             onRefreshLibrary()
@@ -1421,11 +1456,7 @@ fun MusicScreen(
                                                 Box(
                                                     modifier = Modifier
                                                         .clip(RoundedCornerShape(12.dp))
-                                                        .background(
-                                                            Brush.horizontalGradient(
-                                                                listOf(themePrimary, themeSecondary)
-                                                            )
-                                                        )
+                                                        .background(themePrimary)
                                                         .clickable {
                                                             AuraHaptic.click(view)
                                                             if (filteredSongs.isNotEmpty()) {
@@ -1475,12 +1506,21 @@ fun MusicScreen(
                                                         horizontalArrangement = Arrangement.SpaceBetween,
                                                         verticalAlignment = Alignment.CenterVertically
                                                     ) {
-                                                        Text(
-                                                            text = "⚡ Recientes y Favoritos",
-                                                            fontSize = 13.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = Color.White
-                                                        )
+                                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                                            Icon(
+                                                                imageVector = Icons.Default.Bolt,
+                                                                contentDescription = null,
+                                                                tint = dynamicAccent,
+                                                                modifier = Modifier.size(15.dp)
+                                                            )
+                                                            Spacer(modifier = Modifier.width(5.dp))
+                                                            Text(
+                                                                text = "Recientes y Favoritos",
+                                                                fontSize = 13.sp,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = Color.White
+                                                            )
+                                                        }
                                                         Text(
                                                             text = "${quickShelfSongs.size} pistas",
                                                             fontSize = 11.sp,
@@ -1496,26 +1536,14 @@ fun MusicScreen(
                                                             Column(
                                                                 modifier = Modifier
                                                                     .width(106.dp)
-                                                                    .shadow(
-                                                                        elevation = if (isPlayingThis) 10.dp else 4.dp,
-                                                                        shape = RoundedCornerShape(16.dp),
-                                                                        spotColor = if (isPlayingThis) dynamicAccent.copy(alpha = 0.5f) else Color.Black.copy(alpha = 0.5f)
-                                                                    )
                                                                     .clip(RoundedCornerShape(16.dp))
                                                                     .background(
-                                                                        Brush.verticalGradient(
-                                                                            if (isPlayingThis) listOf(
-                                                                                dynamicAccent.copy(alpha = 0.28f),
-                                                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.90f)
-                                                                            ) else listOf(
-                                                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                                                                                MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
-                                                                            )
-                                                                        )
+                                                                        if (isPlayingThis) dynamicAccent.copy(alpha = 0.16f)
+                                                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
                                                                     )
                                                                     .border(
-                                                                        width = if (isPlayingThis) 1.2.dp else 0.8.dp,
-                                                                        color = if (isPlayingThis) dynamicAccent.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.10f),
+                                                                        width = 1.dp,
+                                                                        color = if (isPlayingThis) dynamicAccent.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.08f),
                                                                         shape = RoundedCornerShape(16.dp)
                                                                     )
                                                                     .clickable {
@@ -1764,7 +1792,7 @@ fun MusicScreen(
                                                         selectedSongs.forEach { favoritesManager.toggleFavorite(it.id) }
                                                         dnFavoritesRevision++
                                                         onFavoritesChanged()
-                                                        Toast.makeText(context, "${selectedSongs.size} actualizadas en Favoritos ❤️", Toast.LENGTH_SHORT).show()
+                                                        Toast.makeText(context, "${selectedSongs.size} actualizadas en Favoritos", Toast.LENGTH_SHORT).show()
                                                         isSelectionMode = false
                                                         selectedSongIds = emptySet()
                                                     },
@@ -1790,7 +1818,7 @@ fun MusicScreen(
                                                                 count++
                                                             }
                                                         }
-                                                        Toast.makeText(context, "✨ $count títulos limpiados con 1 toque", Toast.LENGTH_SHORT).show()
+                                                        Toast.makeText(context, "$count títulos limpiados con 1 toque", Toast.LENGTH_SHORT).show()
                                                         isSelectionMode = false
                                                         selectedSongIds = emptySet()
                                                     },
@@ -1826,6 +1854,8 @@ fun MusicScreen(
                                 }
 
                                 if (searchQuery.isBlank() && filteredSongs.size > 10) {
+                                    // La barra A-Z solo aparece mientras se desplaza la lista para no tapar las tarjetas.
+                                    if (songsListState.isScrollInProgress) {
                                     AlphabetFastScroller(
                                         onLetterSelected = { char ->
                                             if (selectedSortMode != 1 && selectedSortMode != 2) {
@@ -1856,11 +1886,12 @@ fun MusicScreen(
                                             .align(Alignment.CenterEnd)
                                             .padding(end = 2.dp)
                                     )
+                                    }
                                 }
                             }
                         }
                     }
-                1 -> { // Álbumes 💿 (3D Cover Flow Carousel & Detalle)
+                1 -> { // Álbumes (3D Cover Flow Carousel & Detalle)
                     val currentAlbumName = selectedAlbumForView
                     if (currentAlbumName != null) {
                         val albumSongs = remember(currentAlbumName, songs) {
@@ -1900,7 +1931,7 @@ fun MusicScreen(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = "${albumSongs.size} canciones • ${albumSongs.firstOrNull()?.artist ?: "Varios Artistas"}",
+                                            text = "${albumSongs.size} canciones • ${albumSongs.firstOrNull()?.artist ?:"Varios Artistas"}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = Color(0xFF00F0FF)
                                         )
@@ -1909,7 +1940,17 @@ fun MusicScreen(
 
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Button(
-                                        onClick = { albumSongs.firstOrNull()?.let { onSongClick(it) } },
+                                        onClick = {
+                                            albumSongs.firstOrNull()?.let { song ->
+                                                onSongClick(song)
+                                                com.auraplayer.util.PlaybackContextStore.set(
+                                                    context,
+                                                    com.auraplayer.util.PlaybackContextStore.TYPE_ALBUM,
+                                                    currentAlbumName,
+                                                    currentAlbumName
+                                                )
+                                            }
+                                        },
                                         shape = RoundedCornerShape(12.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                         modifier = Modifier.height(34.dp)
@@ -1920,7 +1961,17 @@ fun MusicScreen(
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
                                     IconButton(
-                                        onClick = { onShuffleAll(albumSongs) },
+                                        onClick = {
+                                            if (albumSongs.isNotEmpty()) {
+                                                onShuffleAll(albumSongs)
+                                                com.auraplayer.util.PlaybackContextStore.set(
+                                                    context,
+                                                    com.auraplayer.util.PlaybackContextStore.TYPE_ALBUM,
+                                                    currentAlbumName,
+                                                    currentAlbumName
+                                                )
+                                            }
+                                        },
                                         modifier = Modifier
                                             .size(34.dp)
                                             .clip(RoundedCornerShape(10.dp))
@@ -1936,6 +1987,29 @@ fun MusicScreen(
                                 }
                             }
 
+                            val albumResume = com.auraplayer.util.PlaybackContextStore.getResume(context)
+                            val albumResumeIdx = if (
+                                albumResume != null &&
+                                albumResume.type == com.auraplayer.util.PlaybackContextStore.TYPE_ALBUM &&
+                                albumResume.id == currentAlbumName
+                            ) albumSongs.indexOfFirst { it.id == albumResume.songId } else -1
+                            if (albumResume != null && albumResumeIdx >= 0) {
+                                ContinuePlaybackCard(
+                                    songTitle = albumSongs[albumResumeIdx].title,
+                                    contextLabel = currentAlbumName,
+                                    onClick = {
+                                        com.auraplayer.util.PlaybackContextStore.set(
+                                            context,
+                                            com.auraplayer.util.PlaybackContextStore.TYPE_ALBUM,
+                                            currentAlbumName,
+                                            currentAlbumName
+                                        )
+                                        onContinueContext(albumSongs, albumResumeIdx, albumResume.posMs)
+                                    }
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                            }
+
                             if (albumSongs.isEmpty()) {
                                 EmptyListMessage(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.empty_album_songs))
                             } else {
@@ -1949,7 +2023,15 @@ fun MusicScreen(
                                             isSelected = currentMedia?.id == song.id,
                                             isFavorite = favoritesManager.isFavorite(song.id),
                                             isMysterious = isMysterious,
-                                            onClick = { onSongClick(song) },
+                                            onClick = {
+                                                onSongClick(song)
+                                                com.auraplayer.util.PlaybackContextStore.set(
+                                                    context,
+                                                    com.auraplayer.util.PlaybackContextStore.TYPE_ALBUM,
+                                                    currentAlbumName,
+                                                    currentAlbumName
+                                                )
+                                            },
                                             onLongClick = { selectedSongForMenu = song },
                                             onOptionsClick = { selectedSongForMenu = song }
                                         )
@@ -1964,6 +2046,13 @@ fun MusicScreen(
                                 if (albSongs.isNotEmpty()) {
                                     val songToPlay = albSongs.getOrNull(startIdx) ?: albSongs.first()
                                     onSongClick(songToPlay)
+                                    val albumName = songToPlay.album.ifBlank { "Álbum Desconocido" }
+                                    com.auraplayer.util.PlaybackContextStore.set(
+                                        context,
+                                        com.auraplayer.util.PlaybackContextStore.TYPE_ALBUM,
+                                        albumName,
+                                        albumName
+                                    )
                                 }
                             },
                             onOpenAlbumDetail = { album ->
@@ -1973,7 +2062,7 @@ fun MusicScreen(
                         )
                     }
                 }
-                2 -> { // Playlists 📂 (Smart Playlists & Custom)
+                2 -> { // Playlists (Smart Playlists & Custom)
                     if (selectedPlaylistForView != null) {
                         // Inside a specific playlist
                         val pl = selectedPlaylistForView!!
@@ -2002,13 +2091,21 @@ fun MusicScreen(
                                     IconButton(onClick = {
                                         exportPlaylistId = pl.id
                                         val name = pl.name.map { if (it.isLetterOrDigit() || it in " ._-") it else '_' }
-                                            .joinToString("").trim().take(60).ifBlank { "Playlist" }
+                                            .joinToString("").trim().take(60).ifBlank {"Playlist" }
                                         exportM3u8.launch("$name.m3u8")
                                     }) {
                                         Icon(Icons.Filled.Download, contentDescription = "Exportar lista M3U8")
                                     }
                                     Button(
-                                        onClick = { onSongClick(plSongs.first()) },
+                                        onClick = {
+                                            onSongClick(plSongs.first())
+                                            com.auraplayer.util.PlaybackContextStore.set(
+                                                context,
+                                                com.auraplayer.util.PlaybackContextStore.TYPE_PLAYLIST,
+                                                pl.id,
+                                                pl.name
+                                            )
+                                        },
                                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
@@ -2018,6 +2115,29 @@ fun MusicScreen(
                             }
 
                             Spacer(modifier = Modifier.height(12.dp))
+
+                            val plResume = com.auraplayer.util.PlaybackContextStore.getResume(context)
+                            val plResumeIdx = if (
+                                plResume != null &&
+                                plResume.type == com.auraplayer.util.PlaybackContextStore.TYPE_PLAYLIST &&
+                                plResume.id == pl.id
+                            ) plSongs.indexOfFirst { it.id == plResume.songId } else -1
+                            if (plResume != null && plResumeIdx >= 0) {
+                                ContinuePlaybackCard(
+                                    songTitle = plSongs[plResumeIdx].title,
+                                    contextLabel = pl.name,
+                                    onClick = {
+                                        com.auraplayer.util.PlaybackContextStore.set(
+                                            context,
+                                            com.auraplayer.util.PlaybackContextStore.TYPE_PLAYLIST,
+                                            pl.id,
+                                            pl.name
+                                        )
+                                        onContinueContext(plSongs, plResumeIdx, plResume.posMs)
+                                    }
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                            }
 
                             if (plSongs.isEmpty()) {
                                 EmptyListMessage(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.empty_playlist))
@@ -2032,7 +2152,15 @@ fun MusicScreen(
                                             isSelected = currentMedia?.id == song.id,
                                             isFavorite = favoritesManager.isFavorite(song.id),
                                             isMysterious = isMysterious,
-                                            onClick = { onSongClick(song) },
+                                            onClick = {
+                                                onSongClick(song)
+                                                com.auraplayer.util.PlaybackContextStore.set(
+                                                    context,
+                                                    com.auraplayer.util.PlaybackContextStore.TYPE_PLAYLIST,
+                                                    pl.id,
+                                                    pl.name
+                                                )
+                                            },
                                             onLongClick = { selectedSongForMenu = song },
                                             onOptionsClick = { selectedSongForMenu = song }
                                         )
@@ -2058,13 +2186,15 @@ fun MusicScreen(
                                 FilterChip(
                                     selected = playlistSubCategory == 1,
                                     onClick = { playlistSubCategory = 1 },
-                                    label = { Text("🔥 Top") },
+                                    label = { Text("Top") },
+                                    leadingIcon = { Icon(Icons.Default.Whatshot, contentDescription = null, modifier = Modifier.size(16.dp)) },
                                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = Color.White)
                                 )
                                 FilterChip(
                                     selected = playlistSubCategory == 2,
                                     onClick = { playlistSubCategory = 2 },
-                                    label = { Text("🕒 Historial") },
+                                    label = { Text("Historial") },
+                                    leadingIcon = { Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(16.dp)) },
                                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = Color.White)
                                 )
                             }
@@ -2252,7 +2382,7 @@ fun MusicScreen(
                                                 val count = playlistManager.getPlayCount(song.id)
                                                 SongListItem(
                                                     song = song,
-                                                    extraBadge = "🔥 $count plays",
+                                                    extraBadge = "$count reproducciones",
                                                     isSelected = currentMedia?.id == song.id,
                                                     isFavorite = favoritesManager.isFavorite(song.id),
                                                     isMysterious = isMysterious,
@@ -2281,7 +2411,7 @@ fun MusicScreen(
                                             items(recentSongs, key = { it.id }, contentType = { "song" }) { song ->
                                                 SongListItem(
                                                     song = song,
-                                                    extraBadge = "🕒 Reciente",
+                                                    extraBadge = "Reciente",
                                                     isSelected = currentMedia?.id == song.id,
                                                     isFavorite = favoritesManager.isFavorite(song.id),
                                                     isMysterious = isMysterious,
@@ -2362,7 +2492,7 @@ fun MusicScreen(
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                     )
                                 }
-                                items(judgedExtraSongs, key = { "j_${it.id}" }, contentType = { "song" }) { song ->
+                                items(judgedExtraSongs, key = { "j_${it.id}" }, contentType = {"song" }) { song ->
                                     SongListItem(
                                         song = song,
                                         isSelected = currentMedia?.id == song.id,
@@ -2856,7 +2986,16 @@ fun MusicScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(text = "📂 ${pl.name} (${pl.songIds.size} pistas)", color = Color.White)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.Folder,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(text = "${pl.name} (${pl.songIds.size} pistas)", color = Color.White)
+                                }
                             }
                         }
                     }
@@ -2955,7 +3094,7 @@ fun MusicScreen(
             onCleanTitle = {
                 val cleaned = com.auraplayer.util.MediaTitleCleaner.clean(song.title, song.artist)
                 onSaveTags(song, cleaned.title, cleaned.artist ?: song.artist, song.album, null)
-                Toast.makeText(context, "✨ Título limpiado: '${cleaned.title}'", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Título limpiado: '${cleaned.title}'", Toast.LENGTH_SHORT).show()
             }
         )
     }
@@ -3022,7 +3161,7 @@ fun MusicScreen(
                     DetailRow("Álbum", details.album)
                     DetailRow("Duración", details.formattedDuration)
                     DetailRow("Tamaño", sizeMb)
-                    DetailRow("Formato", file.extension.uppercase().ifEmpty { "AUDIO" })
+                    DetailRow("Formato", file.extension.uppercase().ifEmpty {"AUDIO" })
                     DetailRow("Ruta", details.path)
                 }
             },
@@ -3232,7 +3371,7 @@ fun LiveEqualizerIndicator(
 
 private fun normalizeSearchText(text: String): String {
     return java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
-        .replace("\\p{InCombiningDiacriticalMarks}+".toRegex(), "")
+        .replace("\\p{InCombiningDiacriticalMarks}+".toRegex(),"")
         .lowercase()
 }
 
@@ -3570,14 +3709,6 @@ fun SongListItem(
                             modifier = Modifier.size(13.dp)
                         )
                     }
-                    if (isFavorite || isJudged) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        DeathNoteSeal(
-                            visible = isFavorite || isJudged,
-                            lMode = lMode,
-                            compact = true
-                        )
-                    }
                 }
                 // #5 Horizontal ink stroke drawing itself under the active track title (0 -> 1, 500ms)
                 if (inkStrokeProgress.value > 0.01f) {
@@ -3647,7 +3778,7 @@ fun SongListItem(
                         DeathNoteLogic.shinigamiMetadataLines(metadata, true)
                     }
                     Text(
-                        text = lines.joinToString(" │ ") { "${it.first}=${it.second}" },
+                        text = lines.joinToString(" │") {"${it.first}=${it.second}" },
                         fontFamily = DeathNoteHudFamily,
                         fontSize = 8.sp,
                         letterSpacing = 0.3.sp,
@@ -3723,5 +3854,55 @@ private fun setAsRingtone(context: android.content.Context, song: MediaModel) {
         android.widget.Toast.makeText(context, "¡'${song.title}' es ahora tu tono de llamada!", android.widget.Toast.LENGTH_SHORT).show()
     } catch (e: Exception) {
         android.widget.Toast.makeText(context, "No se pudo establecer como tono: ${e.localizedMessage}", android.widget.Toast.LENGTH_SHORT).show()
+    }
+}
+
+@Composable
+private fun ContinuePlaybackCard(
+    songTitle: String,
+    contextLabel: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.40f), RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Default.PlayArrow,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(24.dp)
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Continuar escuchando",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "$songTitle · $contextLabel",
+                fontSize = 13.sp,
+                color = Color.White,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = "Reanudar",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Bold
+        )
     }
 }

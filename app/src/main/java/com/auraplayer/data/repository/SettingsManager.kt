@@ -47,6 +47,16 @@ class SettingsManager private constructor(context: Context) {
     var flipToPause by mutableStateOf(prefs.getBoolean(KEY_FLIP_TO_PAUSE, false))
         private set
 
+    // Mantenimiento: limpieza automática de caché y copias de seguridad semanales
+    var autoCleanCacheEnabled by mutableStateOf(prefs.getBoolean(KEY_AUTO_CLEAN_CACHE, true))
+        private set
+
+    var cacheLimitMb by mutableIntStateOf(prefs.getInt(KEY_CACHE_LIMIT_MB, 200))
+        private set
+
+    var autoBackupEnabled by mutableStateOf(prefs.getBoolean(KEY_AUTO_BACKUP, true))
+        private set
+
     // Phase 3 Death Note: modo L (paleta fría, arte monocromo, sin sello rojo)
     var lModeEnabled by mutableStateOf(prefs.getBoolean(KEY_L_MODE, false))
         private set
@@ -230,6 +240,21 @@ class SettingsManager private constructor(context: Context) {
         prefs.edit().putBoolean(KEY_NOTIFY_UPDATES, enabled).apply()
     }
 
+    fun setAutoCleanCache(enabled: Boolean) {
+        autoCleanCacheEnabled = enabled
+        prefs.edit().putBoolean(KEY_AUTO_CLEAN_CACHE, enabled).apply()
+    }
+
+    fun setCacheLimit(mb: Int) {
+        cacheLimitMb = mb.coerceIn(50, 4096)
+        prefs.edit().putInt(KEY_CACHE_LIMIT_MB, cacheLimitMb).apply()
+    }
+
+    fun setAutoBackup(enabled: Boolean) {
+        autoBackupEnabled = enabled
+        prefs.edit().putBoolean(KEY_AUTO_BACKUP, enabled).apply()
+    }
+
     companion object {
         private const val KEY_FADE_PLAYBACK = "fade_playback"
         private const val KEY_PAUSE_ON_HEADPHONES_DISCONNECT = "pause_on_headphones_disconnect"
@@ -242,6 +267,9 @@ class SettingsManager private constructor(context: Context) {
         private const val KEY_VISUALIZER_SENSITIVITY = "visualizer_sensitivity"
         private const val KEY_NOTIFY_UPDATES = "notify_updates"
         private const val KEY_FLIP_TO_PAUSE = "flip_to_pause_enabled"
+        private const val KEY_AUTO_CLEAN_CACHE = "auto_clean_cache_enabled"
+        private const val KEY_CACHE_LIMIT_MB = "cache_limit_mb"
+        private const val KEY_AUTO_BACKUP = "auto_backup_enabled"
         private const val KEY_L_MODE = "l_mode_enabled"
         private const val KEY_SHINIGAMI_EYES = "shinigami_eyes_enabled"
         private const val KEY_VOLUME_LONG_PRESS_SKIP = "volume_long_press_skip"

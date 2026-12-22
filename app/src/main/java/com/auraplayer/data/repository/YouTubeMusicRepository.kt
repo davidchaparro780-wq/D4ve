@@ -3,6 +3,7 @@ package com.auraplayer.data.repository
 import com.auraplayer.data.model.OnlineTrack
 import com.auraplayer.data.network.OkHttpDownloader
 import com.auraplayer.util.AppLog
+import com.auraplayer.util.MediaTitleCleaner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -26,17 +27,20 @@ data class AdaptiveMediaPair(
     val qualityLabel: String = ""
 )
 
-class YouTubeMusicRepository {
+class YouTubeMusicRepository(
+    private val innerTubeClient: YouTubeInnerTubeClient = YouTubeInnerTubeClient(),
+    private val streamValidator: StreamUrlValidator = StreamUrlValidator()
+) {
 
     companion object {
         private const val TAG = "YouTubeMusicRepository"
         const val CURRENT_NEWPIPE_VERSION = "v0.27.1"
-        const val ANDROID_CLIENT_VERSION = "20.10.38"
-        const val ANDROID_USER_AGENT = "com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip"
-        const val IOS_CLIENT_VERSION = "20.10.4"
-        const val IOS_USER_AGENT = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
-        const val WEB_CLIENT_VERSION = "2.20261201.00.00"
-        const val WEB_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        const val ANDROID_CLIENT_VERSION = YouTubeInnerTubeClient.ANDROID_CLIENT_VERSION
+        const val ANDROID_USER_AGENT = YouTubeInnerTubeClient.ANDROID_USER_AGENT
+        const val IOS_CLIENT_VERSION = YouTubeInnerTubeClient.IOS_CLIENT_VERSION
+        const val IOS_USER_AGENT = YouTubeInnerTubeClient.IOS_USER_AGENT
+        const val WEB_CLIENT_VERSION = YouTubeInnerTubeClient.WEB_CLIENT_VERSION
+        const val WEB_USER_AGENT = YouTubeInnerTubeClient.WEB_USER_AGENT
         const val RATE_LIMIT_COOLDOWN_MS = YouTubeBlockPolicy.DEFAULT_COOLDOWN_MS
 
         fun isBotBlockOrRateLimit(message: String?, httpCode: Int = 0): Boolean =
@@ -119,6 +123,39 @@ class YouTubeMusicRepository {
         "https://invidious.tiekoetter.com"
     )
 
+    private var pipedMirrors = listOf(
+        "https://pipedapi.kavin.rocks"
+    )
+
+    // Caché de URLs ya verificadas por sonda Range: evita re-resolver/reprobar durante
+    // unos minutos y revalida con una nueva sonda cuando el TTL expira.
+    private val audioUrlCache = VerifiedUrlCache<String>(ttlMs = 5 * 60_000L, maxEntries = 64)
+    private val adaptivePairCache = VerifiedUrlCache<AdaptiveMediaPair>(ttlMs = 5 * 60_000L, maxEntries = 32)
+    private val videoStreamCache = VerifiedUrlCache<Pair<String, String>>(ttlMs = 5 * 60_000L, maxEntries = 32)
+
+    /** Invalida las URLs verificadas de un video (p. ej. tras un 403/416 al descargar). */
+    fun invalidateVerifiedStreamCaches(videoId: String) {
+        val clean = videoId.trim()
+        if (clean.isBlank()) return
+        audioUrlCache.invalidate(clean)
+        adaptivePairCache.invalidate(clean)
+        videoStreamCache.invalidate(clean)
+        videoStreamCache.invalidate("muxed:$clean")
+    }
+
+    internal fun setMirrorsForTest(
+        invidious: List<String> = invidiousMirrors,
+        cobalt: List<String> = cobaltMirrors,
+        piped: List<String> = pipedMirrors
+    ) {
+        invidiousMirrors = invidious
+        cobaltMirrors = cobalt
+        pipedMirrors = piped
+    }
+
+    internal fun verifiedCacheSizes(): Triple<Int, Int, Int> =
+        Triple(audioUrlCache.size(), adaptivePairCache.size(), videoStreamCache.size())
+
     var onYouTubeApiChangedDetected: (() -> Unit)? = null
 
     /**
@@ -173,6 +210,12 @@ class YouTubeMusicRepository {
                     for (i in 0 until iList.length()) list.add(iList.getString(i))
                     invidiousMirrors = list
                 }
+                val pList = json.optJSONArray("pipedInstances")
+                if (pList != null && pList.length() > 0) {
+                    val list = mutableListOf<String>()
+                    for (i in 0 until pList.length()) list.add(pList.getString(i))
+                    pipedMirrors = list
+                }
             }
             conn.disconnect()
         } catch (e: Exception) {
@@ -189,18 +232,24 @@ class YouTubeMusicRepository {
      */
     suspend fun searchYouTube(query: String): List<OnlineTrack> = withContext(Dispatchers.IO) {
         if (query.isBlank()) return@withContext emptyList()
+        if (!SourceChainConfig.isEnabled("YouTube")) {
+            AppLog.d(TAG, "YouTube desactivado por SourceChainConfig; búsqueda omitida.")
+            return@withContext emptyList()
+        }
         val trimmed = query.trim()
 
-        // 1. Primary: InnerTube WEB search (skipped while in rate-limit/auth cooldown)
+        // 1. Primary: InnerTube WEB search (se omite solo mientras esté en cooldown;
+        // NewPipe/Invidious pueden seguir respondiendo aunque InnerTube esté limitado)
         if (!isInCooldown("youtube_search")) {
             val innerTubeResults = searchViaInnerTube(trimmed)
             if (innerTubeResults.isNotEmpty()) {
                 return@withContext innerTubeResults
             }
         } else {
-            AppLog.d(TAG, "YouTube search en cooldown; evitando reintentos repetidos.")
-            return@withContext emptyList()
+            AppLog.d(TAG, "InnerTube search en cooldown; se intentan capas NewPipe/Invidious.")
         }
+
+        if (!SourceChainConfig.isEnabled("YouTube")) return@withContext emptyList()
 
         // 2. Secondary: NewPipeExtractor v0.27.1 native YouTube Music & YouTube Search
         val newPipeResults = searchViaNewPipe(trimmed)
@@ -209,12 +258,23 @@ class YouTubeMusicRepository {
             return@withContext newPipeResults
         }
 
+        if (!SourceChainConfig.isEnabled("YouTube")) return@withContext emptyList()
+
         // 3. Tertiary: Active Invidious mirrors
         refreshRemoteConfigIfNeeded()
         val invidiousResults = searchViaInvidious(trimmed)
         if (invidiousResults.isNotEmpty()) {
             AppLog.d(TAG, "Búsqueda resuelta vía Invidious: ${invidiousResults.size} resultados")
             return@withContext invidiousResults
+        }
+
+        if (!SourceChainConfig.isEnabled("YouTube")) return@withContext emptyList()
+
+        // 4. Piped mirrors (/search?q=...&filter=videos)
+        val pipedResults = searchViaPiped(trimmed)
+        if (pipedResults.isNotEmpty()) {
+            AppLog.d(TAG, "Búsqueda resuelta vía Piped: ${pipedResults.size} resultados")
+            return@withContext pipedResults
         }
 
         try {
@@ -225,120 +285,45 @@ class YouTubeMusicRepository {
     }
 
     private fun searchViaInnerTube(query: String): List<OnlineTrack> {
-        val list = mutableListOf<OnlineTrack>()
-        var request: HttpURLConnection? = null
-        try {
-            val url = URL("https://www.youtube.com/youtubei/v1/search")
-            val connection = (url.openConnection() as HttpURLConnection).apply {
-                request = this
-                connectTimeout = 6000
-                readTimeout = 7000
-                requestMethod = "POST"
-                setRequestProperty("Content-Type", "application/json")
-                setRequestProperty("User-Agent", WEB_USER_AGENT)
-                setRequestProperty("X-YouTube-Client-Name", "1")
-                setRequestProperty("X-YouTube-Client-Version", WEB_CLIENT_VERSION)
-                setRequestProperty("Origin", "https://www.youtube.com")
-                doOutput = true
-            }
-
-            val payload = JSONObject().apply {
-                put("context", JSONObject().apply {
-                    put("client", JSONObject().apply {
-                        put("clientName", "WEB")
-                        put("clientVersion", WEB_CLIENT_VERSION)
-                        put("hl", "es")
-                        put("gl", "US")
-                    })
-                })
-                put("query", query)
-            }
-
-            connection.outputStream.use { it.write(payload.toString().toByteArray()) }
-
-            if (connection.responseCode == 200) {
-                val jsonStr = connection.inputStream.bufferedReader().use { it.readVideoResponse() }
-                val root = JSONObject(jsonStr)
-                val sections = root.optJSONObject("contents")
-                    ?.optJSONObject("twoColumnSearchResultsRenderer")
-                    ?.optJSONObject("primaryContents")
-                    ?.optJSONObject("sectionListRenderer")
-                    ?.optJSONArray("contents")
-
-                if (sections != null) {
-                    for (s in 0 until sections.length()) {
-                        val itemSection = sections.optJSONObject(s)?.optJSONObject("itemSectionRenderer") ?: continue
-                        val items = itemSection.optJSONArray("contents") ?: continue
-
-                        for (i in 0 until items.length()) {
-                            val video = items.optJSONObject(i)?.optJSONObject("videoRenderer") ?: continue
-                            val videoId = video.optString("videoId")
-                            if (videoId.isBlank() || list.any { it.id == "yt_$videoId" }) continue
-
-                            val title = video.optJSONObject("title")
-                                ?.optJSONArray("runs")
-                                ?.optJSONObject(0)
-                                ?.optString("text") ?: "Canción"
-
-                            val author = video.optJSONObject("ownerText")
-                                ?.optJSONArray("runs")
-                                ?.optJSONObject(0)
-                                ?.optString("text") ?: "Artista"
-
-                            val durationStr = video.optJSONObject("lengthText")
-                                ?.optString("simpleText", "0:00") ?: "0:00"
-
-                            val thumbArray = video.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
-                            val rawCover = if (thumbArray != null && thumbArray.length() > 0) {
-                                thumbArray.optJSONObject(thumbArray.length() - 1)?.optString("url") ?: ""
-                            } else ""
-                            val coverUrl = normalizeCoverUrl(rawCover, videoId)
-
-                            val parts = durationStr.split(":")
-                            val durationSec = when (parts.size) {
-                                2 -> (parts[0].toIntOrNull() ?: 0) * 60 + (parts[1].toIntOrNull() ?: 0)
-                                3 -> (parts[0].toIntOrNull() ?: 0) * 3600 + (parts[1].toIntOrNull() ?: 0) * 60 + (parts[2].toIntOrNull() ?: 0)
-                                else -> 180
-                            }
-
-                            list.add(
-                                OnlineTrack(
-                                    id = "yt_$videoId",
-                                    realSourceName = "youtube",
-                                    rawTrackId = videoId,
-                                    title = title,
-                                    artist = author,
-                                    album = "YouTube Music",
-                                    durationSec = durationSec,
-                                    audioUrl = "https://www.youtube.com/watch?v=$videoId",
-                                    coverUrl = coverUrl,
-                                    format = "M4A HQ",
-                                    bitrateKbps = 256,
-                                    license = "YouTube",
-                                    source = "YouTube",
-                                    isDownloadable = true
-                                )
-                            )
-                        }
-                    }
-                }
-            } else {
-                val code = connection.responseCode
-                AppLog.w(TAG, "InnerTube search respondió HTTP $code para query=$query")
-                if (code == 429 || code == 403) {
-                    val cooldownMs = parseRetryAfterMs(connection.getHeaderField("Retry-After"))
-                    recordCooldown("youtube_search", cooldownMs, "HTTP $code")
-                }
-            }
+        if (!SourceChainConfig.isEnabled("YouTube") || isInCooldown("youtube_search")) return emptyList()
+        val result = try {
+            innerTubeClient.search(query)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
             AppLog.w(TAG, "Fallo en InnerTube search para query=$query: ${e.message}")
-        } finally {
-            request?.disconnect()
+            return emptyList()
         }
-        return list
+        if (result.skipped) {
+            AppLog.d(TAG, "InnerTube search omitido (${result.skipReason})")
+            return emptyList()
+        }
+        if (result.blocked) {
+            AppLog.w(TAG, "InnerTube search bloqueado: ${result.error}")
+            return emptyList()
+        }
+        val json = result.json ?: return emptyList()
+        val tracks = YouTubeInnerTubeClient.parseSearchResults(json)
+        return tracks.map { it.toOnlineTrack(albumFallback = "YouTube Music") }
     }
+
+    internal fun InnerTubeTrack.toOnlineTrack(albumFallback: String = album.ifBlank { "YouTube" }): OnlineTrack =
+        OnlineTrack(
+            id = "yt_$videoId",
+            realSourceName = realSourceName,
+            rawTrackId = videoId,
+            title = MediaTitleCleaner.cleanTitle(title, artist),
+            artist = MediaTitleCleaner.cleanArtist(title, artist),
+            album = album.ifBlank { albumFallback },
+            durationSec = durationSec.coerceAtLeast(0),
+            audioUrl = "https://www.youtube.com/watch?v=$videoId",
+            coverUrl = YouTubeInnerTubeClient.normalizeThumbnailUrl(thumbnailUrl, videoId),
+            format = "M4A",
+            bitrateKbps = 0,
+            license = "YouTube",
+            source = source.ifBlank { "YouTube" },
+            isDownloadable = true
+        )
 
     private fun searchViaNewPipe(query: String): List<OnlineTrack> {
         val list = mutableListOf<OnlineTrack>()
@@ -364,14 +349,14 @@ class YouTubeMusicRepository {
                                 id = "yt_$videoId",
                                 realSourceName = "youtube",
                                 rawTrackId = videoId,
-                                title = item.name ?: "Canción",
-                                artist = item.uploaderName ?: "Artista",
+                                title = MediaTitleCleaner.cleanTitle(item.name, item.uploaderName),
+                                artist = MediaTitleCleaner.cleanArtist(item.name, item.uploaderName),
                                 album = if (filters.isNotEmpty()) "YouTube Music" else "YouTube",
                                 durationSec = item.duration.toInt().coerceAtLeast(0),
                                 audioUrl = "https://www.youtube.com/watch?v=$videoId",
                                 coverUrl = normalizeCoverUrl(thumb, videoId),
-                                format = "M4A HQ",
-                                bitrateKbps = 256,
+                                format = "M4A",
+                                bitrateKbps = 0,
                                 license = "YouTube",
                                 source = "YouTube",
                                 isDownloadable = true
@@ -389,7 +374,10 @@ class YouTubeMusicRepository {
 
     private fun searchViaInvidious(query: String): List<OnlineTrack> {
         val encoded = URLEncoder.encode(query, "UTF-8")
-        for (mirror in invidiousMirrors.take(3)) {
+        for (mirror in StreamSourceHealth.orderedMirrors("invidious", invidiousMirrors).take(3)) {
+            val startedAt = System.currentTimeMillis()
+            var mirrorOk = false
+            var failureReason = "respuesta vacía"
             var conn: HttpURLConnection? = null
             try {
                 conn = (URL("$mirror/api/v1/search?q=$encoded&type=video").openConnection() as HttpURLConnection).apply {
@@ -412,26 +400,83 @@ class YouTubeMusicRepository {
                                 id = "yt_$videoId",
                                 realSourceName = "youtube",
                                 rawTrackId = videoId,
-                                title = obj.optString("title", "Canción"),
-                                artist = obj.optString("author", "Artista"),
+                                title = MediaTitleCleaner.cleanTitle(obj.optString("title"), obj.optString("author")),
+                                artist = MediaTitleCleaner.cleanArtist(obj.optString("title"), obj.optString("author")),
                                 album = "YouTube Music",
                                 durationSec = obj.optInt("lengthSeconds", 180),
                                 audioUrl = "https://www.youtube.com/watch?v=$videoId",
                                 coverUrl = normalizeCoverUrl(rawThumb, videoId),
-                                format = "M4A HQ",
-                                bitrateKbps = 256,
+                                format = "M4A",
+                                bitrateKbps = 0,
                                 license = "YouTube",
                                 source = "YouTube",
                                 isDownloadable = true
                             )
                         )
                     }
-                    if (list.isNotEmpty()) return list
+                    if (list.isNotEmpty()) {
+                        mirrorOk = true
+                        StreamSourceHealth.recordSuccess(
+                            source = "invidious",
+                            mirror = mirror,
+                            latencyMs = System.currentTimeMillis() - startedAt
+                        )
+                        return list
+                    }
+                } else {
+                    failureReason = "HTTP ${conn.responseCode}"
                 }
             } catch (e: Exception) {
+                failureReason = e.message ?: "error"
                 AppLog.d(TAG, "Invidious search falló en $mirror: ${e.message}")
             } finally {
                 conn?.disconnect()
+                if (!mirrorOk) {
+                    StreamSourceHealth.recordFailure("invidious", mirror, failureReason)
+                }
+            }
+        }
+        return emptyList()
+    }
+
+    private fun searchViaPiped(query: String): List<OnlineTrack> {
+        for (mirror in StreamSourceHealth.orderedMirrors("piped", pipedMirrors).take(3)) {
+            val startedAt = System.currentTimeMillis()
+            var mirrorOk = false
+            var failureReason = "respuesta vacía"
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(PipedResponseParser.searchUrl(mirror, query)).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 3500
+                    readTimeout = 4500
+                    requestMethod = "GET"
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("User-Agent", WEB_USER_AGENT)
+                }
+                if (conn.responseCode == 200) {
+                    val raw = conn.inputStream.bufferedReader().use { it.readVideoResponse() }
+                    val items = PipedResponseParser.parseSearch(raw)
+                    val tracks = PipedResponseParser.searchItemsToTracks(items).take(25)
+                    if (tracks.isNotEmpty()) {
+                        mirrorOk = true
+                        StreamSourceHealth.recordSuccess(
+                            source = "piped",
+                            mirror = mirror,
+                            latencyMs = System.currentTimeMillis() - startedAt
+                        )
+                        return tracks
+                    }
+                } else {
+                    failureReason = "HTTP ${conn.responseCode}"
+                }
+            } catch (e: Exception) {
+                failureReason = e.message ?: "error"
+                AppLog.d(TAG, "Piped search falló en $mirror: ${e.message}")
+            } finally {
+                conn?.disconnect()
+                if (!mirrorOk) {
+                    StreamSourceHealth.recordFailure("piped", mirror, failureReason)
+                }
             }
         }
         return emptyList()
@@ -439,85 +484,213 @@ class YouTubeMusicRepository {
 
     /**
      * Resuelve URL directa de audio puro (`bestaudio/best`, priorizando M4A/AAC y Opus):
-     *  1) InnerTube ANDROID 20.10.38 (verificado HTTP 206 directo).
-     *  2) InnerTube IOS 20.10.4 (verificado HTTP 206 directo).
+     *  1) InnerTube ANDROID 20.10.38 con rotación y validación real de URL.
+     *  2) (rotación IOS/TV/WEB integrada en InnerTube).
      *  3) NewPipeExtractor v0.27.1 (`audioStream.content`).
-     *  4) Invidious mirrors activos (`yt.chocolatemoo53.com`, etc.).
+     *  4) Invidious mirrors activos con `local=true` (URLs proxeadas reproducibles).
      *  5) Cobalt API fallback.
      */
+    private fun userAgentForStream(url: String, fallback: String = WEB_USER_AGENT): String {
+        val lower = url.lowercase()
+        return when {
+            lower.contains("c=android_vr") ->
+                "Mozilla/5.0 (Linux; Android 12; Quest 3) AppleWebKit/537.36"
+            lower.contains("c=visionos") ->
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15"
+            lower.contains("c=android") -> ANDROID_USER_AGENT
+            lower.contains("c=ios") -> IOS_USER_AGENT
+            lower.contains("c=tvhtml5") -> YouTubeInnerTubeClient.TV_USER_AGENT
+            fallback.isNotBlank() -> fallback
+            lower.contains("googlevideo.com") -> ANDROID_USER_AGENT
+            else -> WEB_USER_AGENT
+        }
+    }
+
+    private fun validateCandidate(label: String, url: String, userAgent: String): StreamProbeResult {
+        val result = streamValidator.validate(url, userAgent)
+        val host = runCatching { URL(url).host }.getOrDefault("stream")
+        if (result.ok) {
+            AppLog.d(TAG, "$label verificada ($host HTTP ${result.statusCode})")
+        } else {
+            val code = if (result.statusCode > 0) "HTTP ${result.statusCode} " else ""
+            AppLog.w(TAG, "$label descartada ($host): $code${result.reason}".trim())
+        }
+        return result
+    }
+
+    private fun firstValidUrl(
+        label: String,
+        candidates: List<String>,
+        maxProbes: Int = 2,
+        userAgent: (String) -> String = { userAgentForStream(it) }
+    ): String? {
+        var probed = 0
+        val seen = mutableSetOf<String>()
+        for (url in candidates) {
+            if (url.isBlank() || !seen.add(url)) continue
+            if (probed >= maxProbes) break
+            probed++
+            if (validateCandidate(label, url, userAgent(url)).ok) return url
+        }
+        return null
+    }
+
+    /** Elige un par video/audio adaptativo verificando ambas URLs antes de aceptarlo. */
+    private fun selectValidAdaptivePair(
+        data: InnerTubePlayerData,
+        fallbackUa: String
+    ): AdaptiveMediaPair? {
+        val videoFormats = data.adaptiveVideoFormats().take(2)
+        val audioFormats = data.adaptiveAudioMp4Formats().take(2)
+        if (videoFormats.isEmpty() || audioFormats.isEmpty()) return null
+        val pairUa = userAgentForStream(videoFormats.first().url, fallbackUa)
+        var chosenAudio: InnerTubeStreamFormat? = null
+        for (audio in audioFormats) {
+            if (validateCandidate("Audio adaptativo", audio.url, pairUa).ok) {
+                chosenAudio = audio
+                break
+            }
+        }
+        if (chosenAudio == null) return null
+        for (video in videoFormats) {
+            if (validateCandidate("Video adaptativo", video.url, pairUa).ok) {
+                return AdaptiveMediaPair(
+                    videoUrl = video.url,
+                    audioUrl = chosenAudio.url,
+                    userAgent = pairUa,
+                    qualityLabel = video.qualityLabel.ifBlank { "${video.height}p" }
+                )
+            }
+        }
+        return null
+    }
+
+    private fun selectValidExternalAdaptivePair(
+        labelPrefix: String,
+        videoCandidates: List<Pair<String, String>>,
+        audioCandidates: List<String>,
+        fallbackUa: String
+    ): AdaptiveMediaPair? {
+        val videos = videoCandidates.take(2)
+        val audios = audioCandidates.take(2)
+        if (videos.isEmpty() || audios.isEmpty()) return null
+        val chosenAudio = firstValidUrl(
+            label = "Audio adaptativo $labelPrefix",
+            candidates = audios,
+            maxProbes = 2
+        ) { url -> userAgentForStream(url, fallbackUa) } ?: return null
+        val pairUa = userAgentForStream(chosenAudio, fallbackUa)
+        val chosenVideo = firstValidUrl(
+            label = "Video adaptativo $labelPrefix",
+            candidates = videos.map { it.first },
+            maxProbes = 2
+        ) { pairUa } ?: return null
+        val quality = videos.firstOrNull { it.first == chosenVideo }?.second.orEmpty()
+        return AdaptiveMediaPair(
+            videoUrl = chosenVideo,
+            audioUrl = chosenAudio,
+            userAgent = pairUa,
+            qualityLabel = quality.ifBlank { "MP4" }
+        )
+    }
+
     suspend fun resolveAudioStream(videoId: String): String? = withContext(Dispatchers.IO) {
         if (videoId.isBlank()) return@withContext null
-        if (isInCooldown("youtube_player")) {
-            AppLog.d(TAG, "YouTube player en cooldown ($lastBlockReason); omitiendo reintentos para $videoId")
+        if (!SourceChainConfig.isEnabled("YouTube")) {
+            AppLog.d(TAG, "YouTube desactivado por SourceChainConfig; resolución omitida para $videoId")
             return@withContext null
         }
         refreshRemoteConfigIfNeeded()
 
-        // 1. Primary: InnerTube ANDROID 20.10.38 (adaptive audio direct URLs)
-        try {
-            val androidUrl = queryInnerTube(
-                videoId = videoId,
-                clientName = "ANDROID",
-                clientVersion = ANDROID_CLIENT_VERSION,
-                userAgent = ANDROID_USER_AGENT,
-                isVideo = false
-            )
-            if (!androidUrl.isNullOrBlank()) {
-                AppLog.d(TAG, "Audio resuelto vía InnerTube ANDROID $ANDROID_CLIENT_VERSION")
-                return@withContext androidUrl
-            }
-        } catch (e: Exception) {
-            AppLog.w(TAG, "Fallo InnerTube ANDROID $ANDROID_CLIENT_VERSION para $videoId: ${e.message}")
+        // 0. Caché de URLs ya verificadas por sonda Range. Si expiró el TTL se
+        // revalida con una nueva sonda y solo se conserva si sigue respondiendo.
+        val cachedAudio = audioUrlCache.getOrRevalidate(videoId) { cachedUrl ->
+            validateCandidate("Audio en caché", cachedUrl, userAgentForStream(cachedUrl)).ok
+        }
+        if (!cachedAudio.isNullOrBlank()) {
+            AppLog.d(TAG, "Audio resuelto desde caché verificada para $videoId")
+            return@withContext cachedAudio
         }
 
-        // 2. Secondary: InnerTube IOS 20.10.4 (skipped if already blocked/rate-limited)
-        if (isInCooldown("youtube_player")) {
-            return@withContext null
-        }
+        // 1. Primary: InnerTube con rotación acotada ANDROID -> IOS -> TV -> WEB.
+        // Cada URL candidata se valida con una sonda Range antes de aceptarla.
         try {
-            val iosUrl = queryInnerTube(
-                videoId = videoId,
-                clientName = "IOS",
-                clientVersion = IOS_CLIENT_VERSION,
-                userAgent = IOS_USER_AGENT,
-                deviceModel = "iPhone16,2",
-                isVideo = false
-            )
-            if (!iosUrl.isNullOrBlank()) {
-                AppLog.d(TAG, "Audio resuelto vía InnerTube IOS $IOS_CLIENT_VERSION")
-                return@withContext iosUrl
+            var chosenUrl: String? = null
+            val result = innerTubeClient.player(videoId) { json, spec ->
+                val data = YouTubeInnerTubeClient.parsePlayer(json)
+                val fallbackUa = userAgentForClient(spec.clientName)
+                val valid = firstValidUrl(
+                    label = "Audio InnerTube ${spec.clientName}",
+                    candidates = data.audioCandidates(),
+                    maxProbes = 2
+                ) { url -> userAgentForStream(url, fallbackUa) }
+                if (valid != null) {
+                    chosenUrl = valid
+                    true
+                } else false
+            }
+            val picked = chosenUrl
+            if (!result.skipped && !result.blocked && !picked.isNullOrBlank()) {
+                audioUrlCache.put(videoId, picked)
+                AppLog.d(TAG, "Audio resuelto vía InnerTube ${result.clientName} (URL verificada)")
+                return@withContext picked
+            } else {
+                AppLog.w(TAG, "InnerTube player no disponible para $videoId (${result.skipReason ?: result.error}); probando NewPipe/Invidious/Cobalt")
             }
         } catch (e: Exception) {
-            AppLog.w(TAG, "Fallo InnerTube IOS $IOS_CLIENT_VERSION para $videoId: ${e.message}")
+            AppLog.w(TAG, "Fallo InnerTube player para $videoId: ${e.message}")
         }
+
+        if (!SourceChainConfig.isEnabled("YouTube")) return@withContext null
 
         // 3. Tertiary: NewPipeExtractor v0.27.1 native audio-only stream
+        val newPipeStartedAt = System.currentTimeMillis()
         try {
             initNewPipe()
             val watchUrl = "https://www.youtube.com/watch?v=$videoId"
             val extractor = ServiceList.YouTube.getStreamExtractor(watchUrl)
             extractor.fetchPage()
             val audioStreams: List<AudioStream>? = extractor.audioStreams
-            if (!audioStreams.isNullOrEmpty()) {
-                val chosenStream = audioStreams.filter {
-                    it.format?.name?.contains("M4A", ignoreCase = true) == true
-                }.maxByOrNull { it.averageBitrate }
-                    ?: audioStreams.maxByOrNull { it.averageBitrate }
-                val directUrl = chosenStream?.content
-                if (!directUrl.isNullOrBlank()) {
-                    AppLog.d(TAG, "Audio resuelto vía NewPipeExtractor $CURRENT_NEWPIPE_VERSION")
-                    return@withContext directUrl
-                }
+            val ordered = audioStreams.orEmpty()
+                .filter { !it.content.isNullOrBlank() }
+                .sortedWith(
+                    compareByDescending<AudioStream> {
+                        it.format?.name?.contains("M4A", ignoreCase = true) == true
+                    }.thenByDescending { it.averageBitrate }
+                )
+            val chosen = firstValidUrl(
+                label = "Audio NewPipe",
+                candidates = ordered.map { it.content.orEmpty() },
+                maxProbes = 2
+            ) { url -> userAgentForStream(url, ANDROID_USER_AGENT) }
+            if (!chosen.isNullOrBlank()) {
+                audioUrlCache.put(videoId, chosen)
+                StreamSourceHealth.recordSuccess(
+                    source = "newpipe",
+                    mirror = "newpipe",
+                    latencyMs = System.currentTimeMillis() - newPipeStartedAt
+                )
+                AppLog.d(TAG, "Audio resuelto vía NewPipeExtractor $CURRENT_NEWPIPE_VERSION (URL verificada)")
+                return@withContext chosen
             }
+            StreamSourceHealth.recordFailure("newpipe", "newpipe", "sin candidato de audio válido")
         } catch (e: Exception) {
+            StreamSourceHealth.recordFailure("newpipe", "newpipe", e.message ?: "error")
             AppLog.w(TAG, "Fallo NewPipeExtractor audio para $videoId: ${e.message}")
         }
 
-        // 4. Quaternary: Active Invidious mirrors
-        for (mirror in invidiousMirrors.take(4)) {
+        // 4. Quaternary: Active Invidious mirrors (local=true reescribe a URLs reproducibles)
+        if (!SourceChainConfig.isEnabled("YouTube")) {
+            return@withContext null
+        }
+        val invidiousOrdered = StreamSourceHealth.orderedMirrors("invidious", invidiousMirrors).take(4)
+        for (mirror in invidiousOrdered) {
+            val startedAt = System.currentTimeMillis()
+            var mirrorOk = false
+            var failureReason = "sin URL de audio válida"
             var conn: HttpURLConnection? = null
             try {
-                conn = (URL("$mirror/api/v1/videos/$videoId").openConnection() as HttpURLConnection).apply {
+                conn = (URL("$mirror/api/v1/videos/$videoId?local=true").openConnection() as HttpURLConnection).apply {
                     connectTimeout = 3500
                     readTimeout = 4000
                     requestMethod = "GET"
@@ -525,40 +698,122 @@ class YouTubeMusicRepository {
                 }
                 if (conn.responseCode == 200) {
                     val root = JSONObject(conn.inputStream.bufferedReader().use { it.readVideoResponse() })
-                    val formats = root.optJSONArray("adaptiveFormats") ?: root.optJSONArray("formatStreams")
-                    if (formats != null) {
-                        var bestM4a: String? = null
-                        var bestAny: String? = null
-                        for (i in 0 until formats.length()) {
-                            val fmt = formats.getJSONObject(i)
+                    val adaptive = root.optJSONArray("adaptiveFormats")
+                    val formatStreams = root.optJSONArray("formatStreams")
+                    val audioCandidates = mutableListOf<Triple<String, String, Int>>()
+                    for (array in listOfNotNull(adaptive, formatStreams)) {
+                        for (i in 0 until array.length()) {
+                            val fmt = array.optJSONObject(i) ?: continue
                             val type = fmt.optString("type", "")
                             val u = fmt.optString("url", "")
                             if (u.isNotBlank() && type.contains("audio", ignoreCase = true)) {
-                                if (type.contains("mp4", ignoreCase = true)) bestM4a = u
-                                if (bestAny == null) bestAny = u
+                                audioCandidates.add(Triple(u, type, fmt.optString("bitrate").toIntOrNull() ?: fmt.optInt("bitrate", 0)))
                             }
                         }
-                        val chosen = bestM4a ?: bestAny
-                        if (!chosen.isNullOrBlank()) {
-                            AppLog.d(TAG, "Audio resuelto vía Invidious $mirror")
-                            return@withContext chosen
-                        }
+                        if (audioCandidates.isNotEmpty()) break
                     }
+                    val orderedUrls = audioCandidates
+                        .sortedWith(
+                            compareByDescending<Triple<String, String, Int>> { it.second.contains("mp4", ignoreCase = true) }
+                                .thenByDescending { it.third }
+                        )
+                        .map { it.first }
+                    val chosen = firstValidUrl(
+                        label = "Audio Invidious $mirror",
+                        candidates = orderedUrls,
+                        maxProbes = 2
+                    ) { url -> userAgentForStream(url, WEB_USER_AGENT) }
+                    if (!chosen.isNullOrBlank()) {
+                        mirrorOk = true
+                        audioUrlCache.put(videoId, chosen)
+                        StreamSourceHealth.recordSuccess(
+                            source = "invidious",
+                            mirror = mirror,
+                            latencyMs = System.currentTimeMillis() - startedAt
+                        )
+                        AppLog.d(TAG, "Audio resuelto vía Invidious $mirror (URL verificada)")
+                        return@withContext chosen
+                    }
+                } else {
+                    failureReason = "HTTP ${conn.responseCode}"
                 }
             } catch (e: Exception) {
+                failureReason = e.message ?: "error"
                 AppLog.d(TAG, "Fallo mirror Invidious $mirror para $videoId: ${e.message}")
             } finally {
                 conn?.disconnect()
+                if (!mirrorOk) {
+                    StreamSourceHealth.recordFailure("invidious", mirror, failureReason)
+                }
+            }
+        }
+
+        // 4.5. Piped mirrors (/streams/{id}, audioStreams priorizando M4A/AAC)
+        if (!SourceChainConfig.isEnabled("YouTube")) {
+            return@withContext null
+        }
+        val pipedOrdered = StreamSourceHealth.orderedMirrors("piped", pipedMirrors).take(4)
+        for (mirror in pipedOrdered) {
+            val startedAt = System.currentTimeMillis()
+            var mirrorOk = false
+            var failureReason = "sin URL de audio válida"
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(PipedResponseParser.streamsUrl(mirror, videoId)).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 3500
+                    readTimeout = 4500
+                    requestMethod = "GET"
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("User-Agent", WEB_USER_AGENT)
+                }
+                if (conn.responseCode == 200) {
+                    val raw = conn.inputStream.bufferedReader().use { it.readVideoResponse() }
+                    val streams = PipedResponseParser.parseStreams(raw)
+                    val chosen = firstValidUrl(
+                        label = "Audio Piped $mirror",
+                        candidates = streams.audioUrls,
+                        maxProbes = 2
+                    ) { url -> userAgentForStream(url, WEB_USER_AGENT) }
+                    if (!chosen.isNullOrBlank()) {
+                        mirrorOk = true
+                        audioUrlCache.put(videoId, chosen)
+                        StreamSourceHealth.recordSuccess(
+                            source = "piped",
+                            mirror = mirror,
+                            latencyMs = System.currentTimeMillis() - startedAt
+                        )
+                        AppLog.d(TAG, "Audio resuelto vía Piped $mirror (URL verificada)")
+                        return@withContext chosen
+                    }
+                } else {
+                    failureReason = "HTTP ${conn.responseCode}"
+                }
+            } catch (e: Exception) {
+                failureReason = e.message ?: "error"
+                AppLog.d(TAG, "Fallo mirror Piped $mirror para $videoId: ${e.message}")
+            } finally {
+                conn?.disconnect()
+                if (!mirrorOk) {
+                    StreamSourceHealth.recordFailure("piped", mirror, failureReason)
+                }
             }
         }
 
         // 5. Fallback: Cobalt API
+        if (!SourceChainConfig.isEnabled("YouTube")) {
+            return@withContext null
+        }
         try {
             val cobaltUrl = queryCobaltApi(videoId, isVideo = false)
             if (!cobaltUrl.isNullOrBlank()) {
-                return@withContext cobaltUrl
+                val ua = userAgentForStream(cobaltUrl, WEB_USER_AGENT)
+                if (validateCandidate("Audio Cobalt", cobaltUrl, ua).ok) {
+                    audioUrlCache.put(videoId, cobaltUrl)
+                    return@withContext cobaltUrl
+                }
             }
         } catch (e: Exception) {
+            StreamSourceHealth.recordFailure("cobalt", "*", e.message ?: "error")
             AppLog.d(TAG, "Fallo Cobalt API audio para $videoId: ${e.message}")
         }
 
@@ -575,66 +830,109 @@ class YouTubeMusicRepository {
      */
     suspend fun resolveAdaptiveVideoAudioPair(videoId: String): AdaptiveMediaPair? = withContext(Dispatchers.IO) {
         if (videoId.isBlank()) return@withContext null
+        if (!SourceChainConfig.isEnabled("YouTube")) {
+            return@withContext null
+        }
         refreshRemoteConfigIfNeeded()
 
-        val clients = listOf(
-            Triple("ANDROID", ANDROID_CLIENT_VERSION, ANDROID_USER_AGENT),
-            Triple("IOS", IOS_CLIENT_VERSION, IOS_USER_AGENT)
-        )
-        for ((name, ver, ua) in clients) {
-            try {
-                val pair = queryInnerTubeAdaptivePair(
-                    videoId = videoId,
-                    clientName = name,
-                    clientVersion = ver,
-                    userAgent = ua,
-                    deviceModel = if (name == "IOS") "iPhone16,2" else null
-                )
+        // 0. Caché verificada de pares adaptativos (con revalidación al expirar el TTL).
+        val cachedPair = adaptivePairCache.getOrRevalidate(videoId) { cached ->
+            validateCandidate("Video adaptativo en caché", cached.videoUrl, cached.userAgent).ok &&
+                validateCandidate("Audio adaptativo en caché", cached.audioUrl, cached.userAgent).ok
+        }
+        if (cachedPair != null) {
+            AppLog.d(TAG, "Par adaptativo resuelto desde caché verificada para $videoId")
+            return@withContext cachedPair
+        }
+
+        // 1. InnerTube con rotación acotada (ANDROID -> IOS -> TV -> WEB) y validación de URLs
+        try {
+            var chosenPair: AdaptiveMediaPair? = null
+            val result = innerTubeClient.player(videoId) { json, spec ->
+                val data = YouTubeInnerTubeClient.parsePlayer(json)
+                val pair = selectValidAdaptivePair(data, userAgentForClient(spec.clientName))
                 if (pair != null) {
-                    AppLog.d(TAG, "Par adaptativo MP4+M4A resuelto vía $name $ver (${pair.qualityLabel})")
-                    return@withContext pair
-                }
-            } catch (e: Exception) {
-                AppLog.w(TAG, "Fallo par adaptativo $name $ver para $videoId: ${e.message}")
+                    chosenPair = pair
+                    true
+                } else false
             }
+            val picked = chosenPair
+            if (!result.skipped && !result.blocked && picked != null) {
+                adaptivePairCache.put(videoId, picked)
+                AppLog.d(TAG, "Par adaptativo MP4+M4A resuelto y verificado vía InnerTube ${result.clientName} (${picked.qualityLabel})")
+                return@withContext picked
+            } else {
+                AppLog.w(TAG, "InnerTube adaptativo no disponible para $videoId (${result.skipReason ?: result.error}); probando NewPipe/Invidious")
+            }
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Fallo par adaptativo InnerTube para $videoId: ${e.message}")
+        }
+
+        if (!SourceChainConfig.isEnabled("YouTube")) {
+            return@withContext null
         }
 
         // Fallback: NewPipeExtractor v0.27.1 adaptive videoOnly + audio streams
+        val newPipePairStartedAt = System.currentTimeMillis()
         try {
             initNewPipe()
             val extractor = ServiceList.YouTube.getStreamExtractor("https://www.youtube.com/watch?v=$videoId")
             extractor.fetchPage()
-            val videoOnly = extractor.videoOnlyStreams?.filter {
-                it.format?.name?.contains("MP4", ignoreCase = true) == true
-            }.orEmpty()
-            val chosenVideo = videoOnly.firstOrNull { it.getResolution()?.contains("720") == true }
-                ?: videoOnly.firstOrNull { it.getResolution()?.contains("480") == true }
-                ?: videoOnly.firstOrNull { it.getResolution()?.contains("360") == true }
-                ?: videoOnly.firstOrNull()
-            val audioList = extractor.audioStreams?.filter {
-                it.format?.name?.contains("M4A", ignoreCase = true) == true
-            }.orEmpty()
-            val chosenAudio = audioList.maxByOrNull { it.averageBitrate }
-            val vUrl = chosenVideo?.content
-            val aUrl = chosenAudio?.content
-            if (!vUrl.isNullOrBlank() && !aUrl.isNullOrBlank()) {
-                AppLog.d(TAG, "Par adaptativo MP4+M4A resuelto vía NewPipeExtractor $CURRENT_NEWPIPE_VERSION")
-                return@withContext AdaptiveMediaPair(
-                    videoUrl = vUrl,
-                    audioUrl = aUrl,
-                    userAgent = ANDROID_USER_AGENT,
-                    qualityLabel = chosenVideo.getResolution() ?: ""
+            val videoOnly = extractor.videoOnlyStreams.orEmpty()
+                .filter {
+                    !it.content.isNullOrBlank() &&
+                        it.format?.name?.contains("MP4", ignoreCase = true) == true
+                }
+                .sortedByDescending { stream ->
+                    val res = stream.getResolution().orEmpty()
+                    when {
+                        res.contains("720") -> 720
+                        res.contains("480") -> 480
+                        res.contains("360") -> 360
+                        res.contains("1080") -> 500
+                        else -> 0
+                    }
+                }
+            val audioList = extractor.audioStreams.orEmpty()
+                .filter {
+                    !it.content.isNullOrBlank() &&
+                        it.format?.name?.contains("M4A", ignoreCase = true) == true
+                }
+                .sortedByDescending { it.averageBitrate }
+            val pair = selectValidExternalAdaptivePair(
+                labelPrefix = "NewPipe",
+                videoCandidates = videoOnly.map { (it.content.orEmpty()) to (it.getResolution() ?: "") },
+                audioCandidates = audioList.map { it.content.orEmpty() },
+                fallbackUa = ANDROID_USER_AGENT
+            )
+            if (pair != null) {
+                adaptivePairCache.put(videoId, pair)
+                StreamSourceHealth.recordSuccess(
+                    source = "newpipe",
+                    mirror = "newpipe",
+                    latencyMs = System.currentTimeMillis() - newPipePairStartedAt
                 )
+                AppLog.d(TAG, "Par adaptativo MP4+M4A resuelto y verificado vía NewPipeExtractor $CURRENT_NEWPIPE_VERSION (${pair.qualityLabel})")
+                return@withContext pair
             }
+            StreamSourceHealth.recordFailure("newpipe", "newpipe", "sin par adaptativo válido")
         } catch (e: Exception) {
+            StreamSourceHealth.recordFailure("newpipe", "newpipe", e.message ?: "error")
             AppLog.w(TAG, "Fallo par adaptativo NewPipe para $videoId: ${e.message}")
         }
 
-        // Fallback: Invidious adaptiveFormats
-        for (mirror in invidiousMirrors.take(3)) {
+        // Fallback: Invidious adaptiveFormats con local=true (URLs proxeadas reproducibles)
+        if (!SourceChainConfig.isEnabled("YouTube")) {
+            return@withContext null
+        }
+        val invidiousOrdered = StreamSourceHealth.orderedMirrors("invidious", invidiousMirrors).take(3)
+        for (mirror in invidiousOrdered) {
+            val startedAt = System.currentTimeMillis()
+            var mirrorOk = false
+            var failureReason = "sin par adaptativo válido"
             var conn: HttpURLConnection? = null
             try {
-                conn = (URL("$mirror/api/v1/videos/$videoId").openConnection() as HttpURLConnection).apply {
+                conn = (URL("$mirror/api/v1/videos/$videoId?local=true").openConnection() as HttpURLConnection).apply {
                     connectTimeout = 3500
                     readTimeout = 4000
                     requestMethod = "GET"
@@ -643,44 +941,111 @@ class YouTubeMusicRepository {
                 if (conn.responseCode == 200) {
                     val root = JSONObject(conn.inputStream.bufferedReader().use { it.readVideoResponse() })
                     val adaptive = root.optJSONArray("adaptiveFormats") ?: continue
-                    var bestVideo: String? = null
-                    var bestVideoScore = -1
-                    var bestAudio: String? = null
-                    var bestAudioBitrate = -1
+                    val videoCandidates = mutableListOf<Pair<String, String>>()
+                    val audioCandidates = mutableListOf<Pair<String, Int>>()
                     for (i in 0 until adaptive.length()) {
-                        val fmt = adaptive.getJSONObject(i)
+                        val fmt = adaptive.optJSONObject(i) ?: continue
                         val mime = fmt.optString("type", "")
                         val u = fmt.optString("url", "")
                         if (u.isBlank()) continue
                         if (mime.contains("video/mp4", true) && mime.contains("avc1", true)) {
                             val label = fmt.optString("qualityLabel", "")
-                            val score = when {
-                                label.contains("720") -> 720
-                                label.contains("480") -> 480
-                                label.contains("360") -> 360
-                                else -> 240
-                            }
-                            if (score > bestVideoScore) {
-                                bestVideoScore = score
-                                bestVideo = u
-                            }
+                            videoCandidates.add(u to label)
                         } else if (mime.contains("audio/mp4", true)) {
                             val br = fmt.optString("bitrate").toIntOrNull() ?: fmt.optInt("bitrate", 0)
-                            if (br >= bestAudioBitrate) {
-                                bestAudioBitrate = br
-                                bestAudio = u
-                            }
+                            audioCandidates.add(u to br)
                         }
                     }
-                    if (!bestVideo.isNullOrBlank() && !bestAudio.isNullOrBlank()) {
-                        AppLog.d(TAG, "Par adaptativo MP4+M4A resuelto vía Invidious $mirror")
-                        return@withContext AdaptiveMediaPair(bestVideo, bestAudio, WEB_USER_AGENT, "${bestVideoScore}p")
+                    val orderedVideos = videoCandidates.sortedByDescending { candidate ->
+                        val label = candidate.second
+                        when {
+                            label.contains("720") -> 720
+                            label.contains("480") -> 480
+                            label.contains("360") -> 360
+                            else -> 240
+                        }
                     }
+                    val orderedAudios = audioCandidates.sortedByDescending { it.second }.map { it.first }
+                    val pair = selectValidExternalAdaptivePair(
+                        labelPrefix = "Invidious $mirror",
+                        videoCandidates = orderedVideos,
+                        audioCandidates = orderedAudios,
+                        fallbackUa = WEB_USER_AGENT
+                    )
+                    if (pair != null) {
+                        mirrorOk = true
+                        adaptivePairCache.put(videoId, pair)
+                        StreamSourceHealth.recordSuccess(
+                            source = "invidious",
+                            mirror = mirror,
+                            latencyMs = System.currentTimeMillis() - startedAt
+                        )
+                        AppLog.d(TAG, "Par adaptativo MP4+M4A resuelto y verificado vía Invidious $mirror (${pair.qualityLabel})")
+                        return@withContext pair
+                    }
+                } else {
+                    failureReason = "HTTP ${conn.responseCode}"
                 }
             } catch (e: Exception) {
+                failureReason = e.message ?: "error"
                 AppLog.d(TAG, "Fallo par adaptativo Invidious $mirror: ${e.message}")
             } finally {
                 conn?.disconnect()
+                if (!mirrorOk) {
+                    StreamSourceHealth.recordFailure("invidious", mirror, failureReason)
+                }
+            }
+        }
+
+        // Fallback: Piped mirrors (/streams/{id}) con videoOnly MP4 + audio M4A
+        if (!SourceChainConfig.isEnabled("YouTube")) {
+            return@withContext null
+        }
+        val pipedOrdered = StreamSourceHealth.orderedMirrors("piped", pipedMirrors).take(4)
+        for (mirror in pipedOrdered) {
+            val startedAt = System.currentTimeMillis()
+            var mirrorOk = false
+            var failureReason = "sin par adaptativo válido"
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(PipedResponseParser.streamsUrl(mirror, videoId)).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 3500
+                    readTimeout = 4500
+                    requestMethod = "GET"
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("User-Agent", WEB_USER_AGENT)
+                }
+                if (conn.responseCode == 200) {
+                    val raw = conn.inputStream.bufferedReader().use { it.readVideoResponse() }
+                    val streams = PipedResponseParser.parseStreams(raw)
+                    val pair = selectValidExternalAdaptivePair(
+                        labelPrefix = "Piped $mirror",
+                        videoCandidates = streams.adaptiveVideoUrls.map { it to "MP4" },
+                        audioCandidates = streams.audioUrls,
+                        fallbackUa = WEB_USER_AGENT
+                    )
+                    if (pair != null) {
+                        mirrorOk = true
+                        adaptivePairCache.put(videoId, pair)
+                        StreamSourceHealth.recordSuccess(
+                            source = "piped",
+                            mirror = mirror,
+                            latencyMs = System.currentTimeMillis() - startedAt
+                        )
+                        AppLog.d(TAG, "Par adaptativo MP4+M4A resuelto y verificado vía Piped $mirror (${pair.qualityLabel})")
+                        return@withContext pair
+                    }
+                } else {
+                    failureReason = "HTTP ${conn.responseCode}"
+                }
+            } catch (e: Exception) {
+                failureReason = e.message ?: "error"
+                AppLog.d(TAG, "Fallo par adaptativo Piped $mirror: ${e.message}")
+            } finally {
+                conn?.disconnect()
+                if (!mirrorOk) {
+                    StreamSourceHealth.recordFailure("piped", mirror, failureReason)
+                }
             }
         }
         null
@@ -692,65 +1057,115 @@ class YouTubeMusicRepository {
     suspend fun resolveVideoStream(videoId: String): String? =
         resolveVideoStreamWithAgent(videoId)?.first
 
-    suspend fun resolveVideoStreamWithAgent(videoId: String): Pair<String, String>? = withContext(Dispatchers.IO) {
+    suspend fun resolveVideoStreamWithAgent(videoId: String, muxedOnly: Boolean = false): Pair<String, String>? = withContext(Dispatchers.IO) {
         if (videoId.isBlank()) return@withContext null
+        if (!SourceChainConfig.isEnabled("YouTube")) {
+            return@withContext null
+        }
         refreshRemoteConfigIfNeeded()
 
-        // 1. InnerTube ANDROID 20.10.38 (muxed if present, else adaptive MP4)
-        try {
-            val url = queryInnerTube(
-                videoId = videoId,
-                clientName = "ANDROID",
-                clientVersion = ANDROID_CLIENT_VERSION,
-                userAgent = ANDROID_USER_AGENT,
-                isVideo = true
-            )
-            if (!url.isNullOrBlank()) return@withContext Pair(url, ANDROID_USER_AGENT)
-        } catch (e: Exception) {
-            AppLog.w(TAG, "Fallo InnerTube ANDROID video para $videoId: ${e.message}")
+        // 0. Caché verificada de video (claves separadas para muxedOnly).
+        val cacheKey = if (muxedOnly) "muxed:$videoId" else videoId
+        val cachedVideo = videoStreamCache.getOrRevalidate(cacheKey) { cached ->
+            validateCandidate("Video en caché", cached.first, cached.second).ok
+        }
+        if (cachedVideo != null) {
+            AppLog.d(TAG, "Video MP4 resuelto desde caché verificada para $videoId")
+            return@withContext cachedVideo
         }
 
-        // 2. InnerTube IOS 20.10.4
+        // 1. InnerTube con rotación acotada (ANDROID -> IOS -> TV -> WEB) y validación de URL
         try {
-            val url = queryInnerTube(
-                videoId = videoId,
-                clientName = "IOS",
-                clientVersion = IOS_CLIENT_VERSION,
-                userAgent = IOS_USER_AGENT,
-                deviceModel = "iPhone16,2",
-                isVideo = true
-            )
-            if (!url.isNullOrBlank()) return@withContext Pair(url, IOS_USER_AGENT)
+            var chosen: Pair<String, String>? = null
+            val result = innerTubeClient.player(videoId) { json, spec ->
+                val data = YouTubeInnerTubeClient.parsePlayer(json)
+                val fallbackUa = userAgentForClient(spec.clientName)
+                val candidates = if (muxedOnly) {
+                    data.muxedVideoFormats().map { it.url }
+                } else {
+                    data.videoCandidates()
+                }
+                val valid = firstValidUrl(
+                    label = "Video InnerTube ${spec.clientName}",
+                    candidates = candidates,
+                    maxProbes = 2
+                ) { url -> userAgentForStream(url, fallbackUa) }
+                if (valid != null) {
+                    chosen = Pair(valid, userAgentForStream(valid, fallbackUa))
+                    true
+                } else false
+            }
+            val picked = chosen
+            if (!result.skipped && !result.blocked && picked != null) {
+                videoStreamCache.put(cacheKey, picked)
+                AppLog.d(TAG, "Video MP4 resuelto y verificado vía InnerTube ${result.clientName}")
+                return@withContext picked
+            } else {
+                AppLog.w(TAG, "InnerTube video no disponible para $videoId (${result.skipReason ?: result.error}); probando NewPipe/Invidious/Cobalt")
+            }
         } catch (e: Exception) {
-            AppLog.w(TAG, "Fallo InnerTube IOS video para $videoId: ${e.message}")
+            AppLog.w(TAG, "Fallo InnerTube video para $videoId: ${e.message}")
+        }
+
+        if (!SourceChainConfig.isEnabled("YouTube")) {
+            return@withContext null
         }
 
         // 3. NewPipeExtractor v0.27.1 muxed MP4
+        val newPipeVideoStartedAt = System.currentTimeMillis()
         try {
             initNewPipe()
             val extractor = ServiceList.YouTube.getStreamExtractor("https://www.youtube.com/watch?v=$videoId")
             extractor.fetchPage()
             val videoStreams: List<VideoStream>? = extractor.videoStreams
-            if (!videoStreams.isNullOrEmpty()) {
-                val mp4Streams = videoStreams.filter { it.format?.name?.contains("MP4", ignoreCase = true) == true }
-                val chosen = mp4Streams.firstOrNull { it.getResolution()?.contains("720") == true }
-                    ?: mp4Streams.firstOrNull { it.getResolution()?.contains("480") == true }
-                    ?: mp4Streams.firstOrNull { it.getResolution()?.contains("360") == true }
-                    ?: mp4Streams.firstOrNull()
-                val directUrl = chosen?.content
-                if (!directUrl.isNullOrBlank()) {
-                    return@withContext Pair(directUrl, WEB_USER_AGENT)
+            val ordered = videoStreams.orEmpty()
+                .filter {
+                    !it.content.isNullOrBlank() &&
+                        it.format?.name?.contains("MP4", ignoreCase = true) == true
                 }
+                .sortedByDescending { stream ->
+                    val res = stream.getResolution().orEmpty()
+                    when {
+                        res.contains("720") -> 720
+                        res.contains("480") -> 480
+                        res.contains("360") -> 360
+                        else -> 0
+                    }
+                }
+            val chosen = firstValidUrl(
+                label = "Video NewPipe",
+                candidates = ordered.map { it.content.orEmpty() },
+                maxProbes = 2
+            ) { url -> userAgentForStream(url, ANDROID_USER_AGENT) }
+            if (!chosen.isNullOrBlank()) {
+                val picked = Pair(chosen, userAgentForStream(chosen, ANDROID_USER_AGENT))
+                videoStreamCache.put(cacheKey, picked)
+                StreamSourceHealth.recordSuccess(
+                    source = "newpipe",
+                    mirror = "newpipe",
+                    latencyMs = System.currentTimeMillis() - newPipeVideoStartedAt
+                )
+                AppLog.d(TAG, "Video MP4 resuelto y verificado vía NewPipeExtractor $CURRENT_NEWPIPE_VERSION")
+                return@withContext picked
             }
+            StreamSourceHealth.recordFailure("newpipe", "newpipe", "sin video MP4 válido")
         } catch (e: Exception) {
+            StreamSourceHealth.recordFailure("newpipe", "newpipe", e.message ?: "error")
             AppLog.w(TAG, "Fallo NewPipe video para $videoId: ${e.message}")
         }
 
-        // 4. Invidious mirrors
-        for (mirror in invidiousMirrors.take(3)) {
+        // 4. Invidious mirrors con local=true (URLs proxeadas reproducibles)
+        if (!SourceChainConfig.isEnabled("YouTube")) {
+            return@withContext null
+        }
+        val invidiousVideoOrdered = StreamSourceHealth.orderedMirrors("invidious", invidiousMirrors).take(3)
+        for (mirror in invidiousVideoOrdered) {
+            val startedAt = System.currentTimeMillis()
+            var mirrorOk = false
+            var failureReason = "sin video MP4 válido"
             var conn: HttpURLConnection? = null
             try {
-                conn = (URL("$mirror/api/v1/videos/$videoId").openConnection() as HttpURLConnection).apply {
+                conn = (URL("$mirror/api/v1/videos/$videoId?local=true").openConnection() as HttpURLConnection).apply {
                     connectTimeout = 3500
                     readTimeout = 4000
                     requestMethod = "GET"
@@ -758,31 +1173,146 @@ class YouTubeMusicRepository {
                 }
                 if (conn.responseCode == 200) {
                     val root = JSONObject(conn.inputStream.bufferedReader().use { it.readVideoResponse() })
-                    val formats = root.optJSONArray("formatStreams") ?: root.optJSONArray("adaptiveFormats")
-                    if (formats != null) {
-                        for (i in 0 until formats.length()) {
-                            val fmt = formats.getJSONObject(i)
+                    val muxed = root.optJSONArray("formatStreams")
+                    val adaptive = root.optJSONArray("adaptiveFormats")
+                    val candidates = mutableListOf<Pair<String, Int>>()
+                    if (muxed != null) {
+                        for (i in 0 until muxed.length()) {
+                            val fmt = muxed.optJSONObject(i) ?: continue
                             val u = fmt.optString("url", "")
                             val mime = fmt.optString("type", "")
                             val container = fmt.optString("container", "")
                             if (u.isNotBlank() && (container.contains("mp4", true) || mime.contains("video/mp4", true))) {
-                                return@withContext Pair(u, WEB_USER_AGENT)
+                                val label = fmt.optString("qualityLabel", "")
+                                val score = when {
+                                    label.contains("720") -> 720
+                                    label.contains("480") -> 480
+                                    label.contains("360") -> 360
+                                    else -> 240
+                                }
+                                candidates.add(u to score)
                             }
                         }
                     }
+                    if (candidates.isEmpty() && !muxedOnly && adaptive != null) {
+                        for (i in 0 until adaptive.length()) {
+                            val fmt = adaptive.optJSONObject(i) ?: continue
+                            val u = fmt.optString("url", "")
+                            val mime = fmt.optString("type", "")
+                            if (u.isNotBlank() && mime.contains("video/mp4", true)) {
+                                val label = fmt.optString("qualityLabel", "")
+                                val score = when {
+                                    label.contains("720") -> 720
+                                    label.contains("480") -> 480
+                                    label.contains("360") -> 360
+                                    else -> 240
+                                }
+                                candidates.add(u to score)
+                            }
+                        }
+                    }
+                    val ordered = candidates.sortedByDescending { it.second }.map { it.first }.distinct()
+                    val chosen = firstValidUrl(
+                        label = "Video Invidious $mirror",
+                        candidates = ordered,
+                        maxProbes = 2
+                    ) { url -> userAgentForStream(url, WEB_USER_AGENT) }
+                    if (!chosen.isNullOrBlank()) {
+                        mirrorOk = true
+                        val picked = Pair(chosen, userAgentForStream(chosen, WEB_USER_AGENT))
+                        videoStreamCache.put(cacheKey, picked)
+                        StreamSourceHealth.recordSuccess(
+                            source = "invidious",
+                            mirror = mirror,
+                            latencyMs = System.currentTimeMillis() - startedAt
+                        )
+                        AppLog.d(TAG, "Video MP4 resuelto y verificado vía Invidious $mirror")
+                        return@withContext picked
+                    }
+                } else {
+                    failureReason = "HTTP ${conn.responseCode}"
                 }
             } catch (e: Exception) {
+                failureReason = e.message ?: "error"
                 AppLog.d(TAG, "Fallo Invidious video $mirror: ${e.message}")
             } finally {
                 conn?.disconnect()
+                if (!mirrorOk) {
+                    StreamSourceHealth.recordFailure("invidious", mirror, failureReason)
+                }
+            }
+        }
+
+        // 4.5. Piped mirrors (/streams/{id})
+        if (!SourceChainConfig.isEnabled("YouTube")) {
+            return@withContext null
+        }
+        val pipedVideoOrdered = StreamSourceHealth.orderedMirrors("piped", pipedMirrors).take(4)
+        for (mirror in pipedVideoOrdered) {
+            val startedAt = System.currentTimeMillis()
+            var mirrorOk = false
+            var failureReason = "sin video MP4 válido"
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(PipedResponseParser.streamsUrl(mirror, videoId)).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 3500
+                    readTimeout = 4500
+                    requestMethod = "GET"
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("User-Agent", WEB_USER_AGENT)
+                }
+                if (conn.responseCode == 200) {
+                    val raw = conn.inputStream.bufferedReader().use { it.readVideoResponse() }
+                    val streams = PipedResponseParser.parseStreams(raw)
+                    val candidates = if (muxedOnly) {
+                        streams.muxedVideoUrls
+                    } else {
+                        (streams.muxedVideoUrls + streams.adaptiveVideoUrls).distinct()
+                    }
+                    val chosen = firstValidUrl(
+                        label = "Video Piped $mirror",
+                        candidates = candidates,
+                        maxProbes = 2
+                    ) { url -> userAgentForStream(url, WEB_USER_AGENT) }
+                    if (!chosen.isNullOrBlank()) {
+                        mirrorOk = true
+                        val picked = Pair(chosen, userAgentForStream(chosen, WEB_USER_AGENT))
+                        videoStreamCache.put(cacheKey, picked)
+                        StreamSourceHealth.recordSuccess(
+                            source = "piped",
+                            mirror = mirror,
+                            latencyMs = System.currentTimeMillis() - startedAt
+                        )
+                        AppLog.d(TAG, "Video MP4 resuelto y verificado vía Piped $mirror")
+                        return@withContext picked
+                    }
+                } else {
+                    failureReason = "HTTP ${conn.responseCode}"
+                }
+            } catch (e: Exception) {
+                failureReason = e.message ?: "error"
+                AppLog.d(TAG, "Fallo Piped video $mirror: ${e.message}")
+            } finally {
+                conn?.disconnect()
+                if (!mirrorOk) {
+                    StreamSourceHealth.recordFailure("piped", mirror, failureReason)
+                }
             }
         }
 
         // 5. Cobalt fallback
+        if (!SourceChainConfig.isEnabled("YouTube")) {
+            return@withContext null
+        }
         try {
             val cobaltUrl = queryCobaltApi(videoId, isVideo = true)
             if (!cobaltUrl.isNullOrBlank()) {
-                return@withContext Pair(cobaltUrl, WEB_USER_AGENT)
+                val ua = userAgentForStream(cobaltUrl, WEB_USER_AGENT)
+                if (validateCandidate("Video Cobalt", cobaltUrl, ua).ok) {
+                    val picked = Pair(cobaltUrl, ua)
+                    videoStreamCache.put(cacheKey, picked)
+                    return@withContext picked
+                }
             }
         } catch (_: Exception) {}
 
@@ -793,10 +1323,15 @@ class YouTubeMusicRepository {
      * Resolves stream URL via Cobalt API gateway.
      */
     fun queryCobaltApi(videoId: String, isVideo: Boolean): String? {
-        val targets = cobaltMirrors.ifEmpty { listOf("https://api.cobalt.tools") }
+        if (!SourceChainConfig.isEnabled("YouTube")) return null
+        val baseTargets = cobaltMirrors.ifEmpty { listOf("https://api.cobalt.tools") }
+        val targets = StreamSourceHealth.orderedMirrors("cobalt", baseTargets)
         val videoUrl = "https://www.youtube.com/watch?v=$videoId"
 
         for (host in targets) {
+            val startedAt = System.currentTimeMillis()
+            var hostOk = false
+            var failureReason = "respuesta sin URL de Cobalt"
             var conn: HttpURLConnection? = null
             try {
                 conn = (URL(host.trimEnd('/')).openConnection() as HttpURLConnection).apply {
@@ -822,27 +1357,40 @@ class YouTubeMusicRepository {
 
                 conn.outputStream.use { it.write(payload.toString().toByteArray()) }
 
-                if (conn.responseCode in 200..299) {
-                    val root = JSONObject(conn.inputStream.bufferedReader().use { it.readVideoResponse() })
-                    val status = root.optString("status")
-                    var resultUrl = root.optString("url")
-                    if (resultUrl.isBlank() && status == "picker") {
-                        val picker = root.optJSONArray("picker")
-                        if (picker != null && picker.length() > 0) {
-                            resultUrl = picker.getJSONObject(0).optString("url")
-                        }
-                    }
-                    if (resultUrl.isNotBlank() && status in setOf("stream", "tunnel", "redirect", "success", "picker")) {
+                val code = conn.responseCode
+                if (code in 200..299) {
+                    val raw = conn.inputStream.bufferedReader().use { it.readVideoResponse() }
+                    val resultUrl = CobaltResponseParser.extractUrl(raw)
+                    if (!resultUrl.isNullOrBlank()) {
+                        hostOk = true
+                        StreamSourceHealth.recordSuccess(
+                            source = "cobalt",
+                            mirror = host,
+                            latencyMs = System.currentTimeMillis() - startedAt
+                        )
                         return resultUrl
                     }
+                } else {
+                    failureReason = "HTTP $code"
                 }
             } catch (e: Exception) {
+                failureReason = e.message ?: "error"
                 AppLog.d(TAG, "Cobalt mirror $host no disponible: ${e.message}")
             } finally {
                 conn?.disconnect()
+                if (!hostOk) {
+                    StreamSourceHealth.recordFailure("cobalt", host, failureReason)
+                }
             }
         }
         return null
+    }
+
+    private fun userAgentForClient(clientName: String): String = when (clientName) {
+        "ANDROID" -> ANDROID_USER_AGENT
+        "IOS" -> IOS_USER_AGENT
+        "TVHTML5_SIMPLY_EMBEDDED_PLAYER" -> YouTubeInnerTubeClient.TV_USER_AGENT
+        else -> WEB_USER_AGENT
     }
 
     private fun fetchInnerTubePlayerJson(
@@ -852,81 +1400,55 @@ class YouTubeMusicRepository {
         userAgent: String,
         deviceModel: String? = null
     ): JSONObject? {
-        if (isInCooldown("youtube_player")) return null
-        val url = URL("https://www.youtube.com/youtubei/v1/player")
-        val clientNumber = when (clientName) {
-            "ANDROID" -> "3"
-            "IOS" -> "5"
-            "ANDROID_VR" -> "28"
-            "VISIONOS" -> "101"
-            else -> "1"
+        if (!SourceChainConfig.isEnabled("YouTube") || isInCooldown("youtube_player")) return null
+        val spec = when (clientName) {
+            "ANDROID" -> InnerTubeClientSpec(
+                clientName = "ANDROID",
+                clientVersion = clientVersion,
+                clientNumber = "3",
+                userAgent = userAgent,
+                androidSdkVersion = 30,
+                osName = "Android",
+                osVersion = "11",
+                platform = "MOBILE"
+            )
+            "IOS" -> InnerTubeClientSpec(
+                clientName = "IOS",
+                clientVersion = clientVersion,
+                clientNumber = "5",
+                userAgent = userAgent,
+                deviceMake = "Apple",
+                deviceModel = deviceModel ?: "iPhone16,2",
+                osName = "iOS",
+                osVersion = "18.3.2.22D82",
+                platform = "MOBILE"
+            )
+            "TVHTML5_SIMPLY_EMBEDDED_PLAYER" -> YouTubeInnerTubeClient.TV.copy(
+                clientVersion = clientVersion,
+                userAgent = userAgent
+            )
+            "WEB" -> YouTubeInnerTubeClient.WEB.copy(
+                clientVersion = clientVersion,
+                userAgent = userAgent
+            )
+            else -> InnerTubeClientSpec(clientName, clientVersion, "1", userAgent)
         }
-        val conn = (url.openConnection() as HttpURLConnection).apply {
-            connectTimeout = 5000
-            readTimeout = 7000
-            requestMethod = "POST"
-            setRequestProperty("Content-Type", "application/json")
-            setRequestProperty("User-Agent", userAgent)
-            setRequestProperty("X-YouTube-Client-Name", clientNumber)
-            setRequestProperty("X-YouTube-Client-Version", clientVersion)
-            setRequestProperty("Origin", "https://www.youtube.com")
-            setRequestProperty("Accept", "*/*")
-            doOutput = true
+        val result = try {
+            innerTubeClient.player(videoId, clients = listOf(spec))
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Fallo InnerTube player $clientName para $videoId: ${e.message}")
+            return null
         }
-        try {
-            val clientObj = JSONObject().apply {
-                put("clientName", clientName)
-                put("clientVersion", clientVersion)
-                put("hl", "en")
-                put("gl", "US")
-                when (clientName) {
-                    "ANDROID" -> {
-                        put("androidSdkVersion", 30)
-                        put("osName", "Android")
-                        put("osVersion", "11")
-                        put("platform", "MOBILE")
-                    }
-                    "IOS" -> {
-                        put("deviceMake", "Apple")
-                        put("deviceModel", deviceModel ?: "iPhone16,2")
-                        put("osName", "iOS")
-                        put("osVersion", "18.3.2.22D82")
-                        put("platform", "MOBILE")
-                    }
-                }
-            }
-            val payload = JSONObject().apply {
-                put("context", JSONObject().apply {
-                    put("client", clientObj)
-                    put("user", JSONObject().apply { put("lockedSafetyMode", false) })
-                })
-                put("videoId", videoId)
-                put("racyCheckOk", true)
-                put("contentCheckOk", true)
-            }
-            conn.outputStream.use { it.write(payload.toString().toByteArray()) }
-            val code = conn.responseCode
-            if (code == 200) {
-                val root = JSONObject(conn.inputStream.bufferedReader().use { it.readVideoResponse() })
-                val playability = root.optJSONObject("playabilityStatus")
-                val status = playability?.optString("status") ?: ""
-                val reason = playability?.optString("reason") ?: ""
-                if (status != "OK") {
-                    AppLog.w(TAG, "InnerTube $clientName $clientVersion playabilityStatus=$status ($reason) para $videoId")
-                    if (isBotBlockOrRateLimit("$status $reason")) {
-                        recordCooldown("youtube_player", RATE_LIMIT_COOLDOWN_MS, "$status: $reason")
-                    }
-                    return null
-                }
-                return root
-            } else if (code == 429 || code == 403) {
-                val cooldownMs = parseRetryAfterMs(conn.getHeaderField("Retry-After"))
-                recordCooldown("youtube_player", cooldownMs, "HTTP $code")
-            }
-        } finally {
-            conn.disconnect()
+        if (result.skipped || result.blocked) return null
+        val root = result.json ?: return null
+        val playability = root.optJSONObject("playabilityStatus")
+        val status = playability?.optString("status") ?: ""
+        if (status.isNotBlank() && status != "OK") {
+            val reason = playability?.optString("reason") ?: ""
+            AppLog.w(TAG, "InnerTube $clientName $clientVersion playabilityStatus=$status ($reason) para $videoId")
+            return null
         }
-        return null
+        return root
     }
 
     private fun queryInnerTubeAdaptivePair(
@@ -1087,118 +1609,27 @@ class YouTubeMusicRepository {
     suspend fun extractPlaylist(playlistId: String): List<OnlineTrack> = withContext(Dispatchers.IO) {
         val cleanId = playlistId.trim().removePrefix("VL")
         if (cleanId.isBlank()) return@withContext emptyList()
+        if (!SourceChainConfig.isEnabled("YouTube")) return@withContext emptyList()
         val list = mutableListOf<OnlineTrack>()
 
-        // 1. Primary: InnerTube Browse API
-        var conn: HttpURLConnection? = null
-        try {
-            conn = (URL("https://www.youtube.com/youtubei/v1/browse").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 8000
-                readTimeout = 8000
-                requestMethod = "POST"
-                setRequestProperty("Content-Type", "application/json")
-                setRequestProperty("User-Agent", WEB_USER_AGENT)
-                setRequestProperty("X-YouTube-Client-Name", "1")
-                setRequestProperty("X-YouTube-Client-Version", WEB_CLIENT_VERSION)
-                doOutput = true
-            }
-
-            val payload = JSONObject().apply {
-                put("context", JSONObject().apply {
-                    put("client", JSONObject().apply {
-                        put("clientName", "WEB")
-                        put("clientVersion", WEB_CLIENT_VERSION)
-                        put("hl", "es")
-                        put("gl", "US")
-                    })
-                })
-                put("browseId", "VL$cleanId")
-            }
-
-            conn.outputStream.use { it.write(payload.toString().toByteArray()) }
-
-            if (conn.responseCode == 200) {
-                val root = JSONObject(conn.inputStream.bufferedReader().use { it.readVideoResponse() })
-
-                fun parseVideoItem(item: JSONObject) {
-                    val video = item.optJSONObject("playlistVideoRenderer")
-                        ?: item.optJSONObject("musicResponsiveListItemRenderer")
-                        ?: if (item.has("videoId")) item else null
-                        ?: return
-                    val videoId = video.optString("videoId")
-                    if (videoId.isBlank()) return
-
-                    val title = video.optJSONObject("title")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text")
-                        ?: video.optJSONObject("title")?.optString("simpleText")
-                        ?: video.optString("title", "Canción")
-
-                    val author = video.optJSONObject("shortBylineText")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text")
-                        ?: video.optJSONObject("ownerText")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text")
-                        ?: video.optJSONObject("subtitle")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text")
-                        ?: "Artista"
-
-                    val lengthSec = video.optString("lengthSeconds").toIntOrNull()
-                        ?: run {
-                            val durText = video.optJSONObject("lengthText")?.optString("simpleText", "") ?: ""
-                            val parts = durText.split(":")
-                            when (parts.size) {
-                                2 -> (parts[0].toIntOrNull() ?: 0) * 60 + (parts[1].toIntOrNull() ?: 0)
-                                3 -> (parts[0].toIntOrNull() ?: 0) * 3600 + (parts[1].toIntOrNull() ?: 0) * 60 + (parts[2].toIntOrNull() ?: 0)
-                                else -> 180
-                            }
-                        }
-
-                    val thumbArray = video.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
-                    val rawCover = if (thumbArray != null && thumbArray.length() > 0) {
-                        thumbArray.optJSONObject(thumbArray.length() - 1)?.optString("url") ?: ""
-                    } else ""
-
-                    list.add(
-                        OnlineTrack(
-                            id = "yt_$videoId",
-                            realSourceName = "youtube",
-                            rawTrackId = videoId,
-                            title = title,
-                            artist = author,
-                            album = "Álbum Completo",
-                            durationSec = lengthSec,
-                            audioUrl = "https://www.youtube.com/watch?v=$videoId",
-                            coverUrl = normalizeCoverUrl(rawCover, videoId),
-                            format = "M4A HQ",
-                            bitrateKbps = 256,
-                            license = "YouTube",
-                            source = "YouTube",
-                            isDownloadable = true
-                        )
-                    )
-                }
-
-                fun findVideoRenderers(node: Any?) {
-                    when (node) {
-                        is JSONObject -> {
-                            if (node.has("playlistVideoRenderer") || node.has("musicResponsiveListItemRenderer")) {
-                                parseVideoItem(node)
-                            } else {
-                                val keys = node.keys()
-                                while (keys.hasNext()) {
-                                    findVideoRenderers(node.opt(keys.next()))
-                                }
-                            }
-                        }
-                        is JSONArray -> {
-                            for (i in 0 until node.length()) findVideoRenderers(node.opt(i))
-                        }
-                    }
-                }
-                findVideoRenderers(root)
-            }
+        // 1. Primary: InnerTube Browse API (gating + visitorData + rotación acotada)
+        val browseResult = try {
+            innerTubeClient.browse("VL$cleanId")
         } catch (e: Exception) {
             AppLog.w(TAG, "Fallo al extraer playlist $playlistId vía InnerTube: ${e.message}")
-        } finally {
-            conn?.disconnect()
+            InnerTubeCallResult(error = e.message)
+        }
+        if (!browseResult.skipped && !browseResult.blocked && browseResult.json != null) {
+            val browseTracks = YouTubeInnerTubeClient.parseBrowseResults(browseResult.json)
+            list.addAll(browseTracks.map { it.toOnlineTrack(albumFallback = "Álbum Completo") })
+            if (list.isNotEmpty()) return@withContext list.distinctBy { it.id }
+        } else {
+            AppLog.d(TAG, "InnerTube browse omitido/bloqueado para playlist $playlistId (${browseResult.skipReason ?: browseResult.error}); probando NewPipe/Invidious")
         }
 
-        if (list.isNotEmpty()) return@withContext list.distinctBy { it.id }
+        if (!SourceChainConfig.isEnabled("YouTube")) {
+            return@withContext emptyList()
+        }
 
         // 2. Secondary: NewPipeExtractor v0.27.1 playlist extractor
         try {
@@ -1215,14 +1646,14 @@ class YouTubeMusicRepository {
                             id = "yt_$videoId",
                             realSourceName = "youtube",
                             rawTrackId = videoId,
-                            title = item.name ?: "Canción",
-                            artist = item.uploaderName ?: "Artista",
+                            title = MediaTitleCleaner.cleanTitle(item.name, item.uploaderName),
+                            artist = MediaTitleCleaner.cleanArtist(item.name, item.uploaderName),
                             album = plName,
                             durationSec = item.duration.toInt().coerceAtLeast(0),
                             audioUrl = "https://www.youtube.com/watch?v=$videoId",
                             coverUrl = normalizeCoverUrl(thumb, videoId),
-                            format = "M4A HQ",
-                            bitrateKbps = 256,
+                            format = "M4A",
+                            bitrateKbps = 0,
                             license = "YouTube",
                             source = "YouTube",
                             isDownloadable = true
@@ -1236,6 +1667,9 @@ class YouTubeMusicRepository {
         }
 
         // 3. Tertiary: Invidious mirrors
+        if (!SourceChainConfig.isEnabled("YouTube")) {
+            return@withContext list.distinctBy { it.id }
+        }
         for (mirror in invidiousMirrors) {
             var invConn: HttpURLConnection? = null
             try {
@@ -1257,14 +1691,14 @@ class YouTubeMusicRepository {
                                     id = "yt_$videoId",
                                     realSourceName = "youtube",
                                     rawTrackId = videoId,
-                                    title = v.optString("title", "Canción"),
-                                    artist = v.optString("author", "Artista"),
+                                    title = MediaTitleCleaner.cleanTitle(v.optString("title"), v.optString("author")),
+                                    artist = MediaTitleCleaner.cleanArtist(v.optString("title"), v.optString("author")),
                                     album = root.optString("title", "Álbum Completo"),
                                     durationSec = v.optInt("lengthSeconds", 180),
                                     audioUrl = "https://www.youtube.com/watch?v=$videoId",
                                     coverUrl = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
-                                    format = "M4A HQ",
-                                    bitrateKbps = 256,
+                                    format = "M4A",
+                                    bitrateKbps = 0,
                                     license = "YouTube",
                                     source = "YouTube",
                                     isDownloadable = true
@@ -1290,35 +1724,40 @@ class YouTubeMusicRepository {
     suspend fun extractSingleVideo(videoId: String): OnlineTrack? = withContext(Dispatchers.IO) {
         val cleanId = videoId.trim()
         if (cleanId.isBlank()) return@withContext null
+        if (!SourceChainConfig.isEnabled("YouTube")) return@withContext null
 
-        // 1. InnerTube ANDROID 20.10.38
+        // 1. InnerTube con rotación acotada ANDROID -> IOS -> TV -> WEB
         try {
-            val root = fetchInnerTubePlayerJson(cleanId, "ANDROID", ANDROID_CLIENT_VERSION, ANDROID_USER_AGENT)
-            val videoDetails = root?.optJSONObject("videoDetails")
-            if (videoDetails != null) {
-                val thumbs = videoDetails.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
-                val rawCover = if (thumbs != null && thumbs.length() > 0) {
-                    thumbs.optJSONObject(thumbs.length() - 1)?.optString("url") ?: ""
-                } else ""
-                return@withContext OnlineTrack(
-                    id = "yt_$cleanId",
-                    realSourceName = "youtube",
-                    rawTrackId = cleanId,
-                    title = videoDetails.optString("title", "Canción YouTube"),
-                    artist = videoDetails.optString("author", "YouTube"),
-                    album = "YouTube Track",
-                    durationSec = videoDetails.optString("lengthSeconds", "0").toIntOrNull() ?: 0,
-                    audioUrl = "https://www.youtube.com/watch?v=$cleanId",
-                    coverUrl = normalizeCoverUrl(rawCover, cleanId),
-                    format = "M4A HQ",
-                    bitrateKbps = 256,
-                    license = "YouTube",
-                    source = "YouTube",
-                    isDownloadable = true
-                )
+            val result = innerTubeClient.player(cleanId)
+            if (!result.skipped && !result.blocked) {
+                val data = YouTubeInnerTubeClient.parsePlayer(result.json)
+                if (data.title.isNotBlank() || data.videoId.isNotBlank()) {
+                    return@withContext OnlineTrack(
+                        id = "yt_$cleanId",
+                        realSourceName = "youtube",
+                        rawTrackId = cleanId,
+                        title = MediaTitleCleaner.cleanTitle(data.title, data.author),
+                        artist = MediaTitleCleaner.cleanArtist(data.title, data.author),
+                        album = "YouTube Track",
+                        durationSec = data.lengthSeconds.coerceAtLeast(0),
+                        audioUrl = "https://www.youtube.com/watch?v=$cleanId",
+                        coverUrl = normalizeCoverUrl(data.thumbnailUrl, cleanId),
+                        format = "M4A",
+                        bitrateKbps = 0,
+                        license = "YouTube",
+                        source = "YouTube",
+                        isDownloadable = true
+                    )
+                }
+            } else {
+                AppLog.w(TAG, "InnerTube metadata no disponible para $cleanId (${result.skipReason ?: result.error}); probando NewPipe/oEmbed")
             }
         } catch (e: Exception) {
             AppLog.w(TAG, "Fallo InnerTube metadata para $cleanId: ${e.message}")
+        }
+
+        if (!SourceChainConfig.isEnabled("YouTube")) {
+            return@withContext null
         }
 
         // 2. NewPipeExtractor v0.27.1
@@ -1331,14 +1770,14 @@ class YouTubeMusicRepository {
                 id = "yt_$cleanId",
                 realSourceName = "youtube",
                 rawTrackId = cleanId,
-                title = extractor.name ?: "Canción YouTube",
-                artist = extractor.uploaderName ?: "YouTube",
+                title = MediaTitleCleaner.cleanTitle(extractor.name, extractor.uploaderName),
+                artist = MediaTitleCleaner.cleanArtist(extractor.name, extractor.uploaderName),
                 album = "YouTube Track",
                 durationSec = extractor.length.toInt().coerceAtLeast(0),
                 audioUrl = "https://www.youtube.com/watch?v=$cleanId",
                 coverUrl = normalizeCoverUrl(thumb, cleanId),
-                format = "M4A HQ",
-                bitrateKbps = 256,
+                format = "M4A",
+                bitrateKbps = 0,
                 license = "YouTube",
                 source = "YouTube",
                 isDownloadable = true
@@ -1348,6 +1787,9 @@ class YouTubeMusicRepository {
         }
 
         // 3. oEmbed fallback
+        if (!SourceChainConfig.isEnabled("YouTube")) {
+            return@withContext null
+        }
         var conn: HttpURLConnection? = null
         try {
             conn = (URL("https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=$cleanId&format=json").openConnection() as HttpURLConnection).apply {
@@ -1362,14 +1804,14 @@ class YouTubeMusicRepository {
                     id = "yt_$cleanId",
                     realSourceName = "youtube",
                     rawTrackId = cleanId,
-                    title = root.optString("title", "Canción YouTube"),
-                    artist = root.optString("author_name", "YouTube"),
+                    title = MediaTitleCleaner.cleanTitle(root.optString("title"), root.optString("author_name")),
+                    artist = MediaTitleCleaner.cleanArtist(root.optString("title"), root.optString("author_name")),
                     album = "YouTube Track",
                     durationSec = 0,
                     audioUrl = "https://www.youtube.com/watch?v=$cleanId",
                     coverUrl = root.optString("thumbnail_url", "https://i.ytimg.com/vi/$cleanId/hqdefault.jpg"),
-                    format = "M4A HQ",
-                    bitrateKbps = 256,
+                    format = "M4A",
+                    bitrateKbps = 0,
                     license = "YouTube",
                     source = "YouTube",
                     isDownloadable = true
@@ -1391,8 +1833,8 @@ class YouTubeMusicRepository {
             durationSec = 0,
             audioUrl = "https://www.youtube.com/watch?v=$cleanId",
             coverUrl = "https://i.ytimg.com/vi/$cleanId/hqdefault.jpg",
-            format = "M4A HQ",
-            bitrateKbps = 256,
+            format = "M4A",
+            bitrateKbps = 0,
             license = "YouTube",
             source = "YouTube",
             isDownloadable = true

@@ -46,6 +46,10 @@
 -keep class com.google.zxing.** { *; }
 -dontwarn com.google.zxing.**
 
+# ---- WorkManager / Workers propios (DownloadQueueWorker, UpdateWorker, CloudSyncWorker) ----
+-keep class com.auraplayer.worker.** { *; }
+-keep class * extends androidx.work.ListenableWorker { *; }
+
 # ---- Coroutines (evita crash de UnitTesting/debugprobes si se activa R8) ----
 -keepclassmembers class kotlinx.coroutines.** { volatile <fields>; }
 -dontwarn kotlinx.coroutines.**

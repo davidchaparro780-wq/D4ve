@@ -1,0 +1,377 @@
+package com.auraplayer.util
+
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.net.Uri
+import android.os.Build
+import com.auraplayer.data.model.MediaModel
+import com.auraplayer.data.repository.BackupCodec
+import com.auraplayer.data.repository.BackupManager
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Modo incógnito: mientras esté activo no se guarda historial de escucha,
+ * contadores de reproducción, "Más escuchadas" ni la posición de reanudación.
+ */
+object IncognitoMode {
+    const val PREFS_NAME = "dave_app_prefs"
+    const val KEY_ENABLED = "incognito_mode_enabled"
+
+    fun isEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, false)
+
+    fun setEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
+    }
+
+    private fun prefs(context: Context): SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+}
+
+/**
+ * Guarda el contexto de reproducción actual (playlist/álbum) y el último punto
+ * de reanudación para ofrecer "Continuar escuchando" dentro de listas y álbumes.
+ */
+object PlaybackContextStore {
+    private const val PREFS_NAME = "dave_app_prefs"
+    private const val KEY_TYPE = "pb_ctx_type"
+    private const val KEY_ID = "pb_ctx_id"
+    private const val KEY_NAME = "pb_ctx_name"
+
+    private const val KEY_R_TYPE = "smart_resume_ctx_type"
+    private const val KEY_R_ID = "smart_resume_ctx_id"
+    private const val KEY_R_NAME = "smart_resume_ctx_name"
+    private const val KEY_R_SONG = "smart_resume_ctx_song_id"
+    private const val KEY_R_POS = "smart_resume_ctx_pos_ms"
+
+    const val TYPE_PLAYLIST = "playlist"
+    const val TYPE_ALBUM = "album"
+
+    data class ContextInfo(val type: String, val id: String, val name: String)
+    data class ResumeInfo(
+        val type: String,
+        val id: String,
+        val name: String,
+        val songId: Long,
+        val posMs: Long
+    )
+
+    private fun prefs(context: Context): SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun set(context: Context, type: String, id: String, name: String) {
+        prefs(context).edit()
+            .putString(KEY_TYPE, type)
+            .putString(KEY_ID, id)
+            .putString(KEY_NAME, name)
+            .apply()
+    }
+
+    fun clear(context: Context) {
+        prefs(context).edit()
+            .remove(KEY_TYPE)
+            .remove(KEY_ID)
+            .remove(KEY_NAME)
+            .apply()
+    }
+
+    fun get(context: Context): ContextInfo? {
+        val p = prefs(context)
+        val type = p.getString(KEY_TYPE, null) ?: return null
+        val id = p.getString(KEY_ID, null) ?: return null
+        if (type.isBlank() || id.isBlank()) return null
+        return ContextInfo(type, id, p.getString(KEY_NAME, "") ?: "")
+    }
+
+    /** Guarda el punto de reanudación asociado al contexto actual (si existe). */
+    fun saveResume(context: Context, songId: Long, posMs: Long) {
+        val ctx = get(context) ?: return
+        prefs(context).edit()
+            .putString(KEY_R_TYPE, ctx.type)
+            .putString(KEY_R_ID, ctx.id)
+            .putString(KEY_R_NAME, ctx.name)
+            .putLong(KEY_R_SONG, songId)
+            .putLong(KEY_R_POS, posMs.coerceAtLeast(0L))
+            .apply()
+    }
+
+    fun getResume(context: Context): ResumeInfo? {
+        val p = prefs(context)
+        val type = p.getString(KEY_R_TYPE, null) ?: return null
+        val id = p.getString(KEY_R_ID, null) ?: return null
+        val songId = p.getLong(KEY_R_SONG, -1L)
+        if (songId <= 0L) return null
+        return ResumeInfo(
+            type = type,
+            id = id,
+            name = p.getString(KEY_R_NAME, "") ?: "",
+            songId = songId,
+            posMs = p.getLong(KEY_R_POS, 0L).coerceAtLeast(0L)
+        )
+    }
+
+    fun clearResume(context: Context) {
+        prefs(context).edit()
+            .remove(KEY_R_TYPE)
+            .remove(KEY_R_ID)
+            .remove(KEY_R_NAME)
+            .remove(KEY_R_SONG)
+            .remove(KEY_R_POS)
+            .apply()
+    }
+}
+
+/**
+ * Listas inteligentes de la biblioteca: filtros rápidos para depurar la
+ * colección (sin carátula, sin artista, añadidas este mes).
+ */
+object SmartLibraryFilters {
+    const val INDEX_NO_COVER = 9
+    const val INDEX_NO_ARTIST = 10
+    const val INDEX_ADDED_THIS_MONTH = 11
+
+    private val GENERIC_ARTISTS = setOf(
+        "artista", "artista desconocido", "artist", "unknown artist", "unknown", "<unknown>", "varios artistas"
+    )
+
+    fun isMissingCover(song: MediaModel): Boolean = song.artworkUri == null
+
+    fun isMissingArtist(song: MediaModel): Boolean {
+        val artist = song.artist.trim().lowercase(Locale.ROOT)
+        return artist.isBlank() || artist in GENERIC_ARTISTS
+    }
+
+    fun dateAddedMs(song: MediaModel): Long {
+        if (song.dateAdded <= 0L) return 0L
+        return if (song.dateAdded > 100_000_000_000L) song.dateAdded else song.dateAdded * 1000L
+    }
+
+    fun isAddedThisMonth(song: MediaModel, nowMs: Long): Boolean {
+        val added = dateAddedMs(song)
+        if (added <= 0L) return false
+        val diff = nowMs - added
+        return diff in 0..(30L * 24L * 60L * 60L * 1000L)
+    }
+
+    /** Aplica el filtro inteligente; devuelve null si el índice no es uno de ellos. */
+    fun apply(index: Int, songs: List<MediaModel>, nowMs: Long = System.currentTimeMillis()): List<MediaModel>? =
+        when (index) {
+            INDEX_NO_COVER -> songs.filter { isMissingCover(it) }
+            INDEX_NO_ARTIST -> songs.filter { isMissingArtist(it) }
+            INDEX_ADDED_THIS_MONTH -> songs.filter { isAddedThisMonth(it, nowMs) }
+            else -> null
+        }
+}
+
+/** Cálculo puro y utilidades de limpieza de caché. */
+object CacheMaintenance {
+    private const val PREFS_NAME = "dave_app_prefs"
+    private const val KEY_LAST_CLEAN = "cache_last_clean_ms"
+    private const val MIN_INTERVAL_MS = 24L * 60L * 60L * 1000L
+
+    fun dirSizeBytes(dir: File?): Long {
+        if (dir == null || !dir.exists()) return 0L
+        return try {
+            dir.walkTopDown()
+                .filter { it.isFile }
+                .sumOf { it.length() }
+        } catch (_: Exception) {
+            0L
+        }
+    }
+
+    fun formatBytes(bytes: Long): String {
+        val mb = bytes / (1024.0 * 1024.0)
+        return when {
+            bytes < 1024L -> "$bytes B"
+            mb < 1.0 -> "${"%.0f".format(Locale.US, bytes / 1024.0)} KB"
+            mb < 1024.0 -> "${"%.1f".format(Locale.US, mb)} MB"
+            else -> "${"%.2f".format(Locale.US, mb / 1024.0)} GB"
+        }
+    }
+
+    fun shouldAutoClean(
+        sizeBytes: Long,
+        thresholdMb: Int,
+        nowMs: Long,
+        lastCleanMs: Long
+    ): Boolean {
+        if (thresholdMb <= 0) return false
+        val limit = thresholdMb.toLong() * 1024L * 1024L
+        if (sizeBytes <= limit) return false
+        return nowMs - lastCleanMs >= MIN_INTERVAL_MS
+    }
+
+    fun currentCacheBytes(context: Context): Long = dirSizeBytes(context.cacheDir)
+
+    /** Borra el contenido de cacheDir; devuelve los bytes liberados. */
+    fun cleanCache(context: Context): Long {
+        val dir = context.cacheDir ?: return 0L
+        val before = dirSizeBytes(dir)
+        try {
+            dir.listFiles()?.forEach { child ->
+                try {
+                    child.deleteRecursively()
+                } catch (e: Exception) {
+                    AppLog.w("CacheMaintenance", "No se pudo borrar ${child.name}", e)
+                }
+            }
+        } catch (e: Exception) {
+            AppLog.w("CacheMaintenance", "No se pudo limpiar la caché", e)
+        }
+        val after = dirSizeBytes(dir)
+        return (before - after).coerceAtLeast(0L)
+    }
+
+    fun shouldRunAutoClean(context: Context, thresholdMb: Int): Boolean {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val last = prefs.getLong(KEY_LAST_CLEAN, 0L)
+        val size = currentCacheBytes(context)
+        if (!shouldAutoClean(size, thresholdMb, now, last)) return false
+        prefs.edit().putLong(KEY_LAST_CLEAN, now).apply()
+        return true
+    }
+}
+
+/** Copias de seguridad automáticas locales con rotación de archivos. */
+object AutoBackup {
+    const val DIR_NAME = "auto_backups"
+    const val KEEP = 3
+    private const val PREFIX = "dave_auto_backup_"
+
+    /** Conserva sólo las [keep] copias más recientes y devuelve las eliminadas. */
+    fun rotateBackups(dir: File, keep: Int = KEEP): List<File> {
+        val files = dir.listFiles { f ->
+            f.isFile && f.name.startsWith(PREFIX) && f.name.endsWith(".json")
+        }?.sortedByDescending { it.name }.orEmpty()
+        if (files.size <= keep) return emptyList()
+        val removed = mutableListOf<File>()
+        files.drop(keep).forEach { f ->
+            try {
+                if (f.delete()) removed.add(f)
+            } catch (e: Exception) {
+                AppLog.w("AutoBackup", "No se pudo rotar ${f.name}", e)
+            }
+        }
+        return removed
+    }
+
+    fun backupDir(context: Context): File = File(context.filesDir, DIR_NAME).apply { if (!exists()) mkdirs() }
+
+    suspend fun runBackup(context: Context): Result<File> {
+        return try {
+            val snapshot = BackupManager(context).buildSnapshot()
+            val content = BackupCodec.encode(snapshot)
+            val dir = backupDir(context)
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val file = File(dir, "$PREFIX$stamp.json")
+            file.writeText(content)
+            rotateBackups(dir)
+            AppLog.i("AutoBackup", "Copia automática guardada: ${file.name}")
+            Result.success(file)
+        } catch (e: Exception) {
+            AppLog.w("AutoBackup", "Falló la copia automática", e)
+            Result.failure(e)
+        }
+    }
+
+    fun latestBackup(context: Context): File? =
+        backupDir(context).listFiles { f -> f.isFile && f.name.startsWith(PREFIX) && f.name.endsWith(".json") }
+            ?.maxByOrNull { it.name }
+}
+
+/** "Novedades de la versión": se muestra una vez tras actualizar. */
+object WhatsNew {
+    const val PREFS_NAME = "dave_app_prefs"
+    const val KEY_SEEN_VERSION = "whats_new_seen_version_code"
+
+    fun shouldShow(seenVersion: Int, currentVersion: Int): Boolean =
+        currentVersion > 0 && seenVersion != currentVersion
+
+    fun lastSeen(context: Context): Int =
+        prefs(context).getInt(KEY_SEEN_VERSION, 0)
+
+    fun markSeen(context: Context, versionCode: Int) {
+        prefs(context).edit().putInt(KEY_SEEN_VERSION, versionCode).apply()
+    }
+
+    private fun prefs(context: Context): SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    val highlights: List<Pair<String, String>> = listOf(
+        "Interfaz más limpia" to "Biblioteca, Explorar y Reproductor con el mismo estilo plano, iconos vectoriales y sin emojis sueltos.",
+        "Títulos impecables" to "Se limpian etiquetas tipo (Official Video), canales VEVO o Topic y se separa Artista - Título.",
+        "Modo incógnito" to "Escucha sin dejar rastro: no guarda historial, contadores ni reanudación.",
+        "Búsqueda por voz" to "Pulsa el micrófono en la barra de búsqueda y di el título o artista.",
+        "Atajos del launcher" to "Mantén pulsado el icono de DaVE para Aleatorio, Buscar, Descargas o Bóveda.",
+        "Listas inteligentes" to "Filtros para encontrar canciones sin carátula, sin artista o añadidas este mes.",
+        "Continuar escuchando" to "Playlists y álbumes retoman la canción donde la dejaste.",
+        "Copias automáticas" to "Copia de seguridad local semanal y limpieza automática de caché configurables en Ajustes."
+    )
+}
+
+/** Traduce errores técnicos a mensajes claros para el usuario. */
+object FriendlyErrors {
+    fun forThrowable(t: Throwable?, fallback: String = "Algo salió mal. Inténtalo de nuevo."): String = when (t) {
+        is java.net.UnknownHostException, is java.net.ConnectException,
+        is java.net.NoRouteToHostException -> "Sin conexión a internet. Revisa tu red e inténtalo de nuevo."
+        is java.net.SocketTimeoutException -> "La conexión tardó demasiado. Inténtalo otra vez en unos segundos."
+        is javax.net.ssl.SSLException -> "No se pudo establecer una conexión segura. Revisa la fecha y hora del dispositivo."
+        is SecurityException -> "Permiso denegado. Concede el acceso necesario en Ajustes."
+        is java.io.FileNotFoundException -> "No se encontró el archivo. Puede que se haya movido o eliminado."
+        is java.io.IOException -> "Error de red o almacenamiento. Revisa la conexión e inténtalo de nuevo."
+        else -> t?.message?.takeIf { it.isNotBlank() && it.length < 90 } ?: fallback
+    }
+}
+
+/** Reporte de diagnóstico listo para compartir. */
+object DiagnosticReport {
+    fun build(context: Context, songsCount: Int = -1, extraLines: List<String> = emptyList()): String {
+        val sb = StringBuilder()
+        val pkg = try {
+            context.packageManager.getPackageInfo(context.packageName, 0)
+        } catch (_: Exception) {
+            null
+        }
+        val versionName = pkg?.versionName ?: "?"
+        val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pkg?.longVersionCode ?: 0L
+        } else {
+            @Suppress("DEPRECATION")
+            (pkg?.versionCode ?: 0).toLong()
+        }
+        sb.appendLine("DaVE Player — Reporte de diagnóstico")
+        sb.appendLine("Versión: $versionName ($versionCode)")
+        sb.appendLine("Dispositivo: ${Build.MANUFACTURER} ${Build.MODEL}")
+        sb.appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+        if (songsCount >= 0) sb.appendLine("Canciones en biblioteca: $songsCount")
+        sb.appendLine("Caché actual: ${CacheMaintenance.formatBytes(CacheMaintenance.currentCacheBytes(context))}")
+        val lastBackup = AutoBackup.latestBackup(context)?.let { "${it.name} (${it.length()} bytes)" } ?: "ninguna"
+        sb.appendLine("Última copia automática: $lastBackup")
+        sb.appendLine("Modo incógnito: ${if (IncognitoMode.isEnabled(context)) "ON" else "OFF"}")
+        extraLines.forEach { sb.appendLine(it) }
+        sb.appendLine("———————————————")
+        sb.appendLine("Fuentes deshabilitadas (remotas): ${com.auraplayer.data.repository.SourceChainConfig.remoteDisabledSources().joinToString(", ").ifEmpty { "ninguna" }}")
+        return sb.toString().trim()
+    }
+
+    fun share(context: Context, text: String) {
+        try {
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "Diagnóstico DaVE Player")
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+            val chooser = Intent.createChooser(send, "Compartir diagnóstico").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+        } catch (e: Exception) {
+            AppLog.w("DiagnosticReport", "No se pudo compartir el diagnóstico", e)
+        }
+    }
+}

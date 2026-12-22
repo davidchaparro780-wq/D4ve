@@ -7,6 +7,7 @@ import android.os.Build
 import android.provider.MediaStore
 import com.auraplayer.data.model.MediaModel
 import com.auraplayer.util.AppLog
+import com.auraplayer.util.MediaTitleCleaner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -144,6 +145,11 @@ class MediaRepository(private val context: Context) {
                         }
                     } catch (e: Exception) { AppLog.d(TAG, "No se pudo interpretar artista/título desde el nombre del archivo", e) }
                 }
+
+                // Limpieza visual de etiquetas de YouTube/descargas ("Official Video", "Artista - Título", canales VEVO/Topic).
+                val cleanedTags = MediaTitleCleaner.cleanTrack(finalTitle, finalArtist)
+                finalTitle = cleanedTags.title
+                finalArtist = cleanedTags.artist
 
                 val album = if (rawAlbum.equals("<unknown>", ignoreCase = true) || rawAlbum.equals("Unknown Album", ignoreCase = true) || rawAlbum.isBlank()) {
                     "Álbum desconocido"

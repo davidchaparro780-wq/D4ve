@@ -1,5 +1,6 @@
 package com.auraplayer.data.repository
 
+import com.auraplayer.util.MediaTitleCleaner
 import com.auraplayer.data.model.OnlineTrack
 import com.auraplayer.data.model.inferAudioFormat
 import com.auraplayer.data.model.inferIsPreview
@@ -44,8 +45,8 @@ data class OfflineDownloadRecord(
         val resolvedFormat = format.ifBlank { inferAudioFormat(format, audioUrl) }
         return OnlineTrack(
             id = trackId,
-            title = title,
-            artist = artist,
+            title = MediaTitleCleaner.cleanTitle(title, artist),
+            artist = MediaTitleCleaner.cleanArtist(title, artist),
             album = album,
             durationSec = durationSec,
             audioUrl = audioUrl.ifBlank { localUri },

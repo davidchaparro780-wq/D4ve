@@ -216,30 +216,7 @@ class DownloadEngineFallbackTest {
     }
 
     @Test
-    fun youtubeBlockedDownloadFallsBackToDeezerPreviewWhenOpenSourcesFail() = runBlocking {
-        val payload = ByteArray(2048) { (it % 239).toByte() }
-        val socket = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
-        serverSocket = socket
-        serverThread = thread(start = true, isDaemon = true, name = "dave-test-http-deezer") {
-            try {
-                socket.accept().use { client ->
-                    val reader = client.getInputStream().bufferedReader(Charsets.ISO_8859_1)
-                    var line = reader.readLine()
-                    while (!line.isNullOrEmpty()) line = reader.readLine()
-                    val header = "HTTP/1.1 200 OK\r\n" +
-                        "Content-Type: audio/mpeg\r\n" +
-                        "Content-Length: ${payload.size}\r\n" +
-                        "Connection: close\r\n\r\n"
-                    val output = client.getOutputStream()
-                    output.write(header.toByteArray(Charsets.ISO_8859_1))
-                    output.write(payload)
-                    output.flush()
-                }
-            } catch (_: Exception) {
-            }
-        }
-        val port = socket.localPort
-
+    fun youtubeBlockedDownloadRejectsPreviewFallbackAndNeverSavesIt() = runBlocking {
         val context = DownloadTestContext(tempDir)
         val engine = DownloadEngine(
             context = context,
@@ -257,10 +234,9 @@ class DownloadEngineFallbackTest {
             )
             null
         }
-        engine.openFallbackResolverOverride = { _, _ -> null }
-        engine.jamendoFallbackResolverOverride = { _, _ -> null }
-        engine.ccMixterFallbackResolverOverride = { _, _ -> null }
-        engine.deezerPreviewResolverOverride = { _, _ -> "http://127.0.0.1:$port/dzcdn.net/preview-deezer.mp3" }
+        engine.fallbackUrlResolverOverride = { _, _ ->
+            "https://cdnt-preview.dzcdn.net/api/1/1/preview-deezer.mp3"
+        }
 
         val track = OnlineTrack(
             id = "video_2",
@@ -283,13 +259,102 @@ class DownloadEngineFallbackTest {
             onError = { errorMessage = it }
         )
 
-        assertNull("No debe fallar tras el fallback a Deezer preview: $errorMessage", errorMessage)
-        assertTrue("Debe completar la descarga", completed)
-        assertEquals(DownloadStatus.Completed, engine.getStatus(track.id))
-        assertEquals("Deezer", SourceChainConfig.lastSourceUsed)
+        assertFalse("Un preview de 30s nunca debe completarse como canción", completed)
+        assertNotNull(errorMessage)
+        assertTrue(
+            "Debe explicar que solo es una muestra de 30s: $errorMessage",
+            errorMessage!!.contains("30 segundos") || errorMessage!!.contains("muestra")
+        )
+        assertTrue(engine.getStatus(track.id) is DownloadStatus.Error)
         val savedFile = File(tempDir, "Blocked Artist - Blocked Song.mp3")
+        assertFalse("No debe escribirse ningún archivo preview en $tempDir", savedFile.exists())
+        assertNull(engine.getOfflineRecord(track.id))
+    }
+
+    @Test
+    fun youtube403DownloadDoesNotPoisonGlobalCooldownAndRetriesWithFreshStream() = runBlocking {
+        val payload = ByteArray(4096) { (it % 251).toByte() }
+        val socket = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        serverSocket = socket
+        serverThread = thread(start = true, isDaemon = true, name = "dave-test-http-403") {
+            try {
+                while (!socket.isClosed) {
+                    val client = try { socket.accept() } catch (_: Exception) { break }
+                    client.use {
+                        val reader = it.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+                        val requestLine = reader.readLine().orEmpty()
+                        var line = reader.readLine()
+                        while (!line.isNullOrEmpty()) line = reader.readLine()
+                        val output = it.getOutputStream()
+                        if (requestLine.contains("/forbidden")) {
+                            output.write(
+                                ("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                                    .toByteArray(Charsets.ISO_8859_1)
+                            )
+                        } else {
+                            output.write(
+                                ("HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\n" +
+                                    "Content-Length: ${payload.size}\r\nConnection: close\r\n\r\n")
+                                    .toByteArray(Charsets.ISO_8859_1)
+                            )
+                            output.write(payload)
+                        }
+                        output.flush()
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+        val port = socket.localPort
+
+        val context = DownloadTestContext(tempDir)
+        val engine = DownloadEngine(
+            context = context,
+            coverArtManager = CoverArtManager(context),
+            lyricsManager = LyricsManager(context)
+        )
+        engine.lyricsFetcher = { }
+        engine.downloadDirectoryOverride = tempDir
+        var streamCalls = 0
+        engine.streamResolverOverride = { videoId ->
+            assertEquals("forbiddenVideo", videoId)
+            streamCalls++
+            if (streamCalls == 1) "http://127.0.0.1:$port/forbidden"
+            else "http://127.0.0.1:$port/ok.mp3"
+        }
+
+        val track = OnlineTrack(
+            id = "yt_forbiddenVideo",
+            rawTrackId = "forbiddenVideo",
+            title = "Forbidden Song",
+            artist = "Forbidden Artist",
+            album = "Test Album",
+            durationSec = 120,
+            audioUrl = "https://www.youtube.com/watch?v=forbiddenVideo",
+            coverUrl = "",
+            format = "M4A HQ",
+            source = "YouTube",
+            isDownloadable = true
+        )
+
+        var completed = false
+        var errorMessage: String? = null
+        engine.downloadTrack(
+            track = track,
+            onComplete = { completed = true },
+            onError = { errorMessage = it }
+        )
+
+        assertNull("El reintento con URL fresca debe completar: $errorMessage", errorMessage)
+        assertTrue(completed)
+        assertEquals(2, streamCalls)
+        assertFalse(
+            "Un 403 de descarga es fallo de URL/formato, no bloqueo global",
+            SourceChainConfig.isInCooldown(SourceChainConfig.YOUTUBE_PLAYER_KEY)
+        )
+        val savedFile = File(tempDir, "Forbidden Artist - Forbidden Song.mp3")
         assertTrue(savedFile.exists())
-        assertEquals(payload.size.toLong(), savedFile.length())
+        assertTrue(payload.contentEquals(savedFile.readBytes()))
     }
 
     @Test
@@ -306,7 +371,6 @@ class DownloadEngineFallbackTest {
         engine.openFallbackResolverOverride = { _, _ -> null }
         engine.jamendoFallbackResolverOverride = { _, _ -> null }
         engine.ccMixterFallbackResolverOverride = { _, _ -> null }
-        engine.deezerPreviewResolverOverride = { _, _ -> null }
 
         val track = OnlineTrack(
             id = "video_3",
@@ -358,7 +422,6 @@ class DownloadEngineFallbackTest {
         engine.openFallbackResolverOverride = { _, _ -> null }
         engine.jamendoFallbackResolverOverride = { _, _ -> null }
         engine.ccMixterFallbackResolverOverride = { _, _ -> null }
-        engine.deezerPreviewResolverOverride = { _, _ -> null }
 
         val track = OnlineTrack(
             id = "video_4",
@@ -535,6 +598,68 @@ class DownloadEngineFallbackTest {
         assertTrue(target.exists())
         assertTrue("El archivo final debe ser el nuevo contenido", payload.contentEquals(target.readBytes()))
         assertFalse(File(tempDir, "Replace Artist - Replace Song.mp3.part").exists())
+    }
+
+    @Test
+    fun htmlSavedAsAudioIsRejectedDeletedAndNeverRegisteredOffline() = runBlocking {
+        val html = "<!DOCTYPE html><html><body>Error 403 - not audio</body></html>".repeat(20).toByteArray()
+        val socket = ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))
+        serverSocket = socket
+        serverThread = thread(start = true, isDaemon = true, name = "dave-test-http-html") {
+            try {
+                repeat(3) {
+                    socket.accept().use { client ->
+                        val reader = client.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+                        var line = reader.readLine()
+                        while (!line.isNullOrEmpty()) line = reader.readLine()
+                        val header = "HTTP/1.1 200 OK\r\n" +
+                            "Content-Type: audio/mpeg\r\n" +
+                            "Content-Length: ${html.size}\r\n" +
+                            "Connection: close\r\n\r\n"
+                        val output = client.getOutputStream()
+                        output.write(header.toByteArray(Charsets.ISO_8859_1))
+                        output.write(html)
+                        output.flush()
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+
+        val context = DownloadTestContext(tempDir)
+        val engine = DownloadEngine(
+            context = context,
+            coverArtManager = CoverArtManager(context),
+            lyricsManager = LyricsManager(context)
+        )
+        engine.lyricsFetcher = { }
+        engine.downloadDirectoryOverride = tempDir
+
+        val track = OnlineTrack(
+            id = "html_1",
+            title = "Fake Html Song",
+            artist = "Fake Artist",
+            album = "Test",
+            durationSec = 200,
+            audioUrl = "http://127.0.0.1:${socket.localPort}/fake.mp3",
+            coverUrl = "",
+            format = "MP3",
+            source = "Enlace Web",
+            isDownloadable = true
+        )
+
+        var completed = false
+        var errorMessage: String? = null
+        engine.downloadTrack(track = track, onComplete = { completed = true }, onError = { errorMessage = it })
+
+        assertFalse("Un cuerpo HTML nunca debe completarse como canción", completed)
+        assertNotNull("Debe reportar error de integridad", errorMessage)
+        assertTrue(engine.getStatus(track.id) is DownloadStatus.Error)
+        assertNull("No debe registrarse offline una descarga inválida", engine.getOfflineRecord(track.id))
+        val saved = File(tempDir, "Fake Artist - Fake Html Song.mp3")
+        assertFalse("El archivo inválido debe eliminarse", saved.exists())
+        assertFalse("El .part inválido debe eliminarse", File(tempDir, "Fake Artist - Fake Html Song.mp3.part").exists())
+        assertEquals(0, engine.offlineRecords.value.size)
     }
 
     private companion object {

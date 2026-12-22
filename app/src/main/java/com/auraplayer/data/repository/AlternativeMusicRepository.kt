@@ -99,8 +99,8 @@ class AlternativeMusicRepository {
                         durationSec = duration,
                         audioUrl = getAudiusStreamUrl(id),
                         coverUrl = cover,
-                        format = if (isDownloadable) "MP3 Libre" else "Stream MP3",
-                        bitrateKbps = 320,
+                        format = if (isDownloadable) "MP3" else "Stream MP3",
+                        bitrateKbps = 0,
                         license = if (isDownloadable) "Audius (descarga libre)" else "Audius (solo streaming)",
                         source = "Audius",
                         isDownloadable = isDownloadable,
@@ -188,7 +188,9 @@ class AlternativeMusicRepository {
             }
             if (conn.responseCode == 200) {
                 val body = conn.inputStream.bufferedReader().use { it.readText() }
-                val parsed = parseAudiusTracks(body, requireDownloadable).take(limit)
+                val parsed = parseAudiusTracks(body, requireDownloadable)
+                    .filter { TrackMatchPolicy.isRelevantToQuery(it.title, it.artist, trimmed) }
+                    .take(limit)
                 if (parsed.isNotEmpty()) SourceChainConfig.recordSourceUsed("Audius")
                 return@withContext parsed
             }
@@ -259,6 +261,7 @@ class AlternativeMusicRepository {
             searchConn = null
 
             for (doc in docs.take(limit.coerceIn(1, 6))) {
+                if (!TrackMatchPolicy.isRelevantToQuery(doc.title, doc.creator, trimmed)) continue
                 var metaConn: HttpURLConnection? = null
                 try {
                     val metaUrl = "https://archive.org/metadata/${doc.identifier}"
@@ -324,9 +327,11 @@ class AlternativeMusicRepository {
         val query = "$artist $title".trim()
         if (query.isBlank()) return@withContext null
 
-        val audiusMatch = searchAudius(query, limit = 5, requireDownloadable = requireDownloadable).firstOrNull()
+        val audiusMatch = searchAudius(query, limit = 5, requireDownloadable = requireDownloadable)
+            .firstOrNull { TrackMatchPolicy.matches(it.title, it.artist, title, artist) }
         if (audiusMatch != null) return@withContext audiusMatch
 
-        searchArchive(query, limit = 3).firstOrNull()
+        searchArchive(query, limit = 5)
+            .firstOrNull { TrackMatchPolicy.matches(it.title, it.artist, title, artist) }
     }
 }

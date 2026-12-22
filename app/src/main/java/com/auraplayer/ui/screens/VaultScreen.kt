@@ -233,7 +233,7 @@ fun VaultScreen(
                     }
                 }
             }
-            val msg = if (count == 1) "🔒 Archivo ocultado de la galería y protegido en Bóveda" else "🔒 $count archivos ocultados de la galería y protegidos en Bóveda"
+            val msg = if (count == 1) "Archivo ocultado de la galería y protegido en Bóveda" else "$count archivos ocultados de la galería y protegidos en Bóveda"
             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
             refreshItems()
             scope.launch {
@@ -307,7 +307,7 @@ fun VaultScreen(
                         vaultManager.openAllFilesAccessSettings(context)
                     } else {
                         val total = successCount + pendingDeleteList.size
-                        val msg = if (total == 1) "🔒 Archivo protegido en la Bóveda" else "🔒 $total archivos protegidos en la Bóveda"
+                        val msg = if (total == 1) "Archivo protegido en la Bóveda" else "$total archivos protegidos en la Bóveda"
                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                     }
                     refreshItems()
@@ -315,7 +315,7 @@ fun VaultScreen(
                     onVideosChanged?.invoke(updated)
                 }
             } else if (successCount > 0) {
-                val msg = if (successCount == 1) "🔒 Archivo ocultado de la galería y protegido en Bóveda" else "🔒 $successCount archivos ocultados de la galería y protegidos en Bóveda"
+                val msg = if (successCount == 1) "Archivo ocultado de la galería y protegido en Bóveda" else "$successCount archivos ocultados de la galería y protegidos en Bóveda"
                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 refreshItems()
                 val updated = mediaRepository?.loadVideoFiles() ?: emptyList()
@@ -372,7 +372,7 @@ fun VaultScreen(
                         vaultManager.openAllFilesAccessSettings(context)
                     } else {
                         val total = successCount + pendingDeleteList.size
-                        val msg = if (total == 1) "🔒 Archivo protegido en la Bóveda" else "🔒 $total archivos protegidos en la Bóveda"
+                        val msg = if (total == 1) "Archivo protegido en la Bóveda" else "$total archivos protegidos en la Bóveda"
                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                     }
                     refreshItems()
@@ -380,7 +380,7 @@ fun VaultScreen(
                     onVideosChanged?.invoke(updated)
                 }
             } else if (successCount > 0) {
-                val msg = if (successCount == 1) "🔒 Archivo ocultado de la galería y protegido en Bóveda" else "🔒 $successCount archivos ocultados de la galería y protegidos en Bóveda"
+                val msg = if (successCount == 1) "Archivo ocultado de la galería y protegido en Bóveda" else "$successCount archivos ocultados de la galería y protegidos en Bóveda"
                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 refreshItems()
                 val updated = mediaRepository?.loadVideoFiles() ?: emptyList()
@@ -492,11 +492,11 @@ fun VaultScreen(
 
                 // Keypad Grid (5 rows x 4 columns)
                 val calcRows = listOf(
-                    listOf("C", "+/-", "%", "÷"),
-                    listOf("7", "8", "9", "×"),
-                    listOf("4", "5", "6", "-"),
-                    listOf("1", "2", "3", "+"),
-                    listOf("0", ".", "DEL", "=")
+                    listOf("C","+/-","%","÷"),
+                    listOf("7","8","9","×"),
+                    listOf("4","5","6","-"),
+                    listOf("1","2","3","+"),
+                    listOf("0",".","DEL","=")
                 )
 
                 calcRows.forEach { rowKeys ->
@@ -507,9 +507,9 @@ fun VaultScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         rowKeys.forEach { key ->
-                            val isOperator = key in listOf("÷", "×", "-", "+")
+                            val isOperator = key in listOf("÷","×","-","+")
                             val isEqual = key == "="
-                            val isAction = key in listOf("C", "+/-", "%", "DEL")
+                            val isAction = key in listOf("C","+/-","%","DEL")
 
                             val btnBg = when {
                                 isEqual -> Color(0xFF8B5CF6)
@@ -559,7 +559,7 @@ fun VaultScreen(
                                                 val res = v / 100.0
                                                 calcDisplay = if (res % 1.0 == 0.0) res.toLong().toString() else res.toString()
                                             }
-                                            in listOf("÷", "×", "-", "+") -> {
+                                            in listOf("÷","×","-","+") -> {
                                                 calcExpression = "$calcDisplay $key"
                                                 calcPendingOp = key
                                                 calcShouldClearOnNextDigit = true
@@ -572,11 +572,11 @@ fun VaultScreen(
                                                     calcDisplay = "0"
                                                     calcExpression = ""
                                                     calcPendingOp = null
-                                                    Toast.makeText(context, "🔓 Bóveda Desbloqueada", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, "Bóveda Desbloqueada", Toast.LENGTH_SHORT).show()
                                                 } else {
                                                     // Evaluate regular math
                                                     if (calcPendingOp != null && calcExpression.isNotBlank()) {
-                                                        val num1 = calcExpression.split(" ").firstOrNull()?.toDoubleOrNull() ?: 0.0
+                                                        val num1 = calcExpression.split("").firstOrNull()?.toDoubleOrNull() ?: 0.0
                                                         val num2 = calcDisplay.toDoubleOrNull() ?: 0.0
                                                         val result = when (calcPendingOp) {
                                                             "+" -> num1 + num2
@@ -624,7 +624,7 @@ fun VaultScreen(
                                 } else {
                                     Text(
                                         text = key,
-                                        fontSize = if (key in listOf("÷", "×", "-", "+", "=")) 24.sp else 22.sp,
+                                        fontSize = if (key in listOf("÷","×","-","+","=")) 24.sp else 22.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = btnTextColor
                                     )
@@ -642,6 +642,9 @@ fun VaultScreen(
         Column(
             modifier = modifier
                 .fillMaxSize()
+                // Base opaca: evita que la pantalla anterior se transparente bajo el
+                // degradado (el primer color del gradient tiene alpha 0.22).
+                .background(MaterialTheme.colorScheme.background)
                 .background(
                     Brush.verticalGradient(
                         listOf(
@@ -686,7 +689,7 @@ fun VaultScreen(
                         onClick = {
                             isCalculatorCamouflage = true
                             vaultPrefs.edit().putBoolean("vault_calculator_camouflage", true).apply()
-                            Toast.makeText(context, "🧮 Camuflaje de Calculadora Activado. Ingresa tu PIN y presiona '=' para entrar.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, "Camuflaje de Calculadora Activado. Ingresa tu PIN y presiona '=' para entrar.", Toast.LENGTH_LONG).show()
                         }
                     ) {
                         Icon(
@@ -799,10 +802,10 @@ fun VaultScreen(
                 ) {
                     val useBioKey = isPinSet && isBiometricAvailable && vaultManager.isBiometricEnabled()
                     val keyRows = listOf(
-                        listOf("1", "2", "3"),
-                        listOf("4", "5", "6"),
-                        listOf("7", "8", "9"),
-                        listOf(if (useBioKey) "BIO" else "C", "0", "DEL")
+                        listOf("1","2","3"),
+                        listOf("4","5","6"),
+                        listOf("7","8","9"),
+                        listOf(if (useBioKey) "BIO" else "C","0","DEL")
                     )
 
                     keyRows.forEach { row ->
@@ -822,7 +825,7 @@ fun VaultScreen(
                                         .clip(CircleShape)
                                         .background(
                                             Brush.verticalGradient(
-                                                if (digit in listOf("C", "DEL", "BIO")) listOf(Color(0xFF261D3B), Color(0xFF140E24))
+                                                if (digit in listOf("C","DEL","BIO")) listOf(Color(0xFF261D3B), Color(0xFF140E24))
                                                 else listOf(Color(0xFF1E2840), Color(0xFF101524))
                                             )
                                         )
@@ -958,7 +961,7 @@ fun VaultScreen(
                             onClick = {
                                 isCalculatorCamouflage = !isCalculatorCamouflage
                                 vaultPrefs.edit().putBoolean("vault_calculator_camouflage", isCalculatorCamouflage).apply()
-                                val msg = if (isCalculatorCamouflage) "🧮 Camuflaje de Calculadora ACTIVADO: Se abrirá como calculadora al salir" else "🔓 Modo Bóveda Normal activado"
+                                val msg = if (isCalculatorCamouflage) "Camuflaje de Calculadora ACTIVADO: Se abrirá como calculadora al salir" else "Modo Bóveda Normal activado"
                                 Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                             }
                         ) {
@@ -1036,20 +1039,36 @@ fun VaultScreen(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
                         text = {
-                            Text(
-                                "🎬 Videos Ocultos (${hiddenVideos.size})",
-                                fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.Videocam,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    "Videos Ocultos (${hiddenVideos.size})",
+                                    fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal
+                                )
+                            }
                         }
                     )
                     Tab(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
                         text = {
-                            Text(
-                                "🖼️ Fotos Ocultas (${hiddenPhotos.size})",
-                                fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.Image,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    "Fotos Ocultas (${hiddenPhotos.size})",
+                                    fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal
+                                )
+                            }
                         }
                     )
                 }
@@ -1266,7 +1285,7 @@ fun VaultScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Restore, contentDescription = null, tint = Color(0xFF38BDF8))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("🔓 Desocultar (Restaurar a Galería)", color = Color.White)
+                            Text("Desocultar (Restaurar a Galería)", color = Color.White)
                         }
                     }
 
@@ -1286,7 +1305,7 @@ fun VaultScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("🗑️ Eliminar definitivamente", color = MaterialTheme.colorScheme.error)
+                            Text("Eliminar definitivamente", color = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
@@ -1363,10 +1382,10 @@ fun VaultScreen(
 
                     // Mini Keypad
                     val keys = listOf(
-                        listOf("1", "2", "3"),
-                        listOf("4", "5", "6"),
-                        listOf("7", "8", "9"),
-                        listOf("C", "0", "⌫")
+                        listOf("1","2","3"),
+                        listOf("4","5","6"),
+                        listOf("7","8","9"),
+                        listOf("C","0","⌫")
                     )
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1380,7 +1399,7 @@ fun VaultScreen(
                                         onClick = {
                                             restorePinError = null
                                             when (key) {
-                                                "C" -> restorePinEntered = ""
+                                                "C" -> restorePinEntered =""
                                                 "⌫" -> if (restorePinEntered.isNotEmpty()) restorePinEntered = restorePinEntered.dropLast(1)
                                                 else -> {
                                                     if (restorePinEntered.length < 4) {
@@ -1392,7 +1411,7 @@ fun VaultScreen(
                                                                     val ok = vaultManager.restoreMedia(item)
                                                                     isLoading = false
                                                                     if (ok) {
-                                                                        Toast.makeText(context, "✅ Archivo restaurado en tu galería", Toast.LENGTH_SHORT).show()
+                                                                        Toast.makeText(context, "Archivo restaurado en tu galería", Toast.LENGTH_SHORT).show()
                                                                         refreshItems()
                                                                     } else {
                                                                         Toast.makeText(context, "Error al restaurar archivo", Toast.LENGTH_SHORT).show()
@@ -1819,7 +1838,7 @@ fun VaultScreen(
                             Icon(Icons.Default.Lock, contentDescription = null, tint = if (count > 0) Color.White else Color(0xFF64748B))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = if (count == 0) "Selecciona archivos para ocultar" else "🔒 Ocultar y eliminar de la galería ($count)",
+                                text = if (count == 0) "Selecciona archivos para ocultar" else "Ocultar y eliminar de la galería ($count)",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                                 color = if (count > 0) Color.White else Color(0xFF64748B)

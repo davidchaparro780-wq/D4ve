@@ -23,9 +23,9 @@
 
     <!-- Library tabs -->
     <string name="tab_songs">Songs</string>
-    <string name="tab_albums">Albums 💿</string>
-    <string name="tab_playlists">Playlists 📂</string>
-    <string name="tab_favorites">Favorites ❤️</string>
+    <string name="tab_albums">Albums</string>
+    <string name="tab_playlists">Playlists</string>
+    <string name="tab_favorites">Favorites</string>
     <string name="tab_folders">Folders</string>
     <string name="tab_artists">Artists</string>
 
@@ -128,4 +128,12 @@
     <string name="hub_themes_subtitle">Mysterious visual palette &amp; accent colors</string>
     <string name="hub_oled_title">OLED Saver Mode</string>
     <string name="hub_oled_subtitle">Pure black screen with 0% battery drain</string>
+    <string name="shortcut_shuffle_short">Shuffle</string>
+    <string name="shortcut_shuffle_long">Shuffle your library</string>
+    <string name="shortcut_search_short">Search</string>
+    <string name="shortcut_search_long">Search songs or artists</string>
+    <string name="shortcut_downloads_short">Downloads</string>
+    <string name="shortcut_downloads_long">Open download queue</string>
+    <string name="shortcut_vault_short">Vault</string>
+    <string name="shortcut_vault_long">Open private Vault</string>
 </resources>

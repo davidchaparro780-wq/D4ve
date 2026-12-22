@@ -53,7 +53,9 @@ internal class JamendoSearchClient(
 
                 val cover = item.optString("image", "")
 
-                if (name.isNotBlank() && audioUrl.isNotBlank()) {
+                if (name.isNotBlank() && audioUrl.isNotBlank() &&
+                    (isTrending || query.isBlank() || TrackMatchPolicy.isRelevantToQuery(name, artist, query))
+                ) {
                     list.add(
                         OnlineTrack(
                             id = "jm_$trackId",
@@ -63,8 +65,8 @@ internal class JamendoSearchClient(
                             durationSec = duration,
                             audioUrl = audioUrl,
                             coverUrl = cover,
-                            format = "MP3 Completo",
-                            bitrateKbps = 320,
+                            format = "MP3",
+                            bitrateKbps = 0,
                             license = "Creative Commons",
                             source = "Jamendo",
                             isDownloadable = true,

@@ -10,6 +10,8 @@ fun normalizeRealSourceName(source: String, audioUrl: String = ""): String {
     val s = source.trim().lowercase()
     val url = audioUrl.trim().lowercase()
     return when {
+        s.contains("youtubemusic") || s.contains("youtube music") ||
+            url.contains("music.youtube.com") -> "youtubemusic"
         s.contains("youtube") || url.contains("youtube.com") || url.contains("youtu.be") ||
             url.contains("googlevideo") -> "youtube"
         s.contains("audius") || url.contains("audius.co") || url.contains("api.audius") -> "audius"
@@ -31,6 +33,7 @@ fun normalizeRealSourceName(source: String, audioUrl: String = ""): String {
 /** Etiqueta legible de UI para un [realSourceName] canónico. */
 fun sourceDisplayName(realSourceName: String): String = when (realSourceName) {
     "youtube" -> "YouTube"
+    "youtubemusic" -> "YouTube Music"
     "audius" -> "Audius"
     "archive" -> "Archive"
     "jamendo" -> "Jamendo"
@@ -77,6 +80,15 @@ fun mimeTypeForAudioFormat(format: String): String = when (format.lowercase()) {
     else -> "audio/$format"
 }
 
+/** True si la URL pertenece a un CDN de previews cortos (p. ej. Deezer 30s). */
+fun isPreviewAudioUrl(audioUrl: String): Boolean {
+    val url = audioUrl.trim().lowercase()
+    return url.contains("dzcdn.net") ||
+        url.contains("cdns-preview-") ||
+        url.contains("cdnt-preview") ||
+        url.contains("deezer.com")
+}
+
 /** Detecta si una pista online es un preview corto (p. ej. Deezer 30s). */
 fun inferIsPreview(format: String, source: String, audioUrl: String): Boolean {
     val f = format.lowercase()
@@ -84,7 +96,7 @@ fun inferIsPreview(format: String, source: String, audioUrl: String): Boolean {
     val url = audioUrl.lowercase()
     val looksComplete = f.contains("completo") || f.contains("completa") || f.contains("full")
     return f.contains("preview") || s.contains("deezer") || (s.contains("tiktok") && !looksComplete) ||
-        url.contains("dzcdn.net") || url.contains("deezer.com")
+        isPreviewAudioUrl(url)
 }
 
 /**

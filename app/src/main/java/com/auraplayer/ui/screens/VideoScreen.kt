@@ -42,7 +42,11 @@ import com.auraplayer.ui.components.FacebookDownloaderDialog
 import com.auraplayer.ui.components.WhatsAppStatusDialog
 import com.auraplayer.data.repository.WhatsAppStatusItem
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Facebook
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.Whatsapp
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
@@ -305,7 +309,7 @@ fun VideoScreen(
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = "🔒 Bóveda",
+                            text = "Bóveda",
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp,
                             color = Color.White
@@ -337,7 +341,12 @@ fun VideoScreen(
                     .padding(horizontal = 12.dp, vertical = 7.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("🟢", fontSize = 12.sp)
+                    Icon(
+                        imageVector = Icons.Default.Whatsapp,
+                        contentDescription = null,
+                        tint = Color(0xFF4ADE80),
+                        modifier = Modifier.size(14.dp)
+                    )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = "Estados WhatsApp",
@@ -362,7 +371,12 @@ fun VideoScreen(
                     .padding(horizontal = 12.dp, vertical = 7.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("📸", fontSize = 12.sp)
+                    Icon(
+                        imageVector = Icons.Default.PhotoCamera,
+                        contentDescription = null,
+                        tint = Color(0xFFF472B6),
+                        modifier = Modifier.size(14.dp)
+                    )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = "Instagram Reels",
@@ -387,7 +401,12 @@ fun VideoScreen(
                     .padding(horizontal = 12.dp, vertical = 7.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("🎵", fontSize = 12.sp)
+                    Icon(
+                        imageVector = Icons.Default.MusicNote,
+                        contentDescription = null,
+                        tint = Color(0xFF38BDF8),
+                        modifier = Modifier.size(14.dp)
+                    )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = "TikTok HD",
@@ -412,7 +431,12 @@ fun VideoScreen(
                     .padding(horizontal = 12.dp, vertical = 7.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("📘", fontSize = 12.sp)
+                    Icon(
+                        imageVector = Icons.Default.Facebook,
+                        contentDescription = null,
+                        tint = Color(0xFF60A5FA),
+                        modifier = Modifier.size(14.dp)
+                    )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = "Facebook Reels",
@@ -483,7 +507,14 @@ fun VideoScreen(
                     FilterChip(
                         selected = selectedFolder == null,
                         onClick = { selectedFolder = null },
-                        label = { Text("📁 Todas (${videos.size})", fontSize = 11.sp) },
+                        label = { Text("Todas (${videos.size})", fontSize = 11.sp) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Folder,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
                             selectedLabelColor = MaterialTheme.colorScheme.primary
@@ -498,7 +529,14 @@ fun VideoScreen(
                             onClick = {
                                 selectedFolder = if (selectedFolder.equals(folder, ignoreCase = true)) null else folder
                             },
-                            label = { Text("📂 $folder ($count)", fontSize = 11.sp) },
+                            label = { Text("$folder ($count)", fontSize = 11.sp) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.FolderOpen,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
                                 selectedLabelColor = MaterialTheme.colorScheme.primary
@@ -665,7 +703,7 @@ fun VideoScreen(
                                                         modifier = Modifier.size(16.dp)
                                                     )
                                                     Spacer(modifier = Modifier.width(8.dp))
-                                                    Text("🎵 Extraer Audio (MP3)", color = Color.White, fontSize = 13.sp)
+                                                    Text("Extraer Audio (MP3)", color = Color.White, fontSize = 13.sp)
                                                 }
                                             },
                                             onClick = {
@@ -716,7 +754,7 @@ fun VideoScreen(
                                                         modifier = Modifier.size(16.dp)
                                                     )
                                                     Spacer(modifier = Modifier.width(8.dp))
-                                                    Text("🔒 Ocultar en Bóveda", color = Color.White, fontSize = 13.sp)
+                                                    Text("Ocultar en Bóveda", color = Color.White, fontSize = 13.sp)
                                                 }
                                             },
                                             onClick = {

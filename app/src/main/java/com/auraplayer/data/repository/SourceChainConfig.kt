@@ -383,6 +383,10 @@ object SourceChainConfig {
         if (titleSim >= 0.45) score += (titleSim * 50.0).toInt()
         if (artistSim >= 0.55) score += (artistSim * 25.0).toInt()
         if ("$t $a".contains(q)) score += 10
+
+        // Prioriza resultados oficiales (video/audio oficial, VEVO, Topic) y penaliza
+        // covers, karaokes, lyric videos, remixes no pedidos, recopilaciones y subidas.
+        score += SearchRankingPolicy.adjustment(track, query)
         return score.coerceAtLeast(0)
     }
 

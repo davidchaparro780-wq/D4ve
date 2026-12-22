@@ -197,12 +197,17 @@ class MainActivity : ComponentActivity() {
         var pendingOpenNowPlaying by mutableStateOf(false)
         var pendingDeepLinkTrackId by mutableStateOf<Long?>(null)
         var pendingDeepLinkPlaylistId by mutableStateOf<String?>(null)
+        var pendingShortcut by mutableStateOf<String?>(null)
     }
 
     private fun handleIncomingIntent(inIntent: Intent?) {
         if (inIntent == null) return
         if (inIntent.getBooleanExtra("com.auraplayer.widget.EXTRA_OPEN_NOW_PLAYING", false)) {
             pendingOpenNowPlaying = true
+        }
+        inIntent.getStringExtra("shortcut")?.takeIf { it.isNotBlank() }?.let { sc ->
+            AppLog.d(TAG, "Atajo del launcher recibido: $sc")
+            pendingShortcut = sc
         }
         when (inIntent.action) {
             Intent.ACTION_SEND -> {
@@ -491,7 +496,7 @@ fun AuraApp(
             )
         )
     }
-    val downloadEngine = remember { DownloadEngine(context.applicationContext, coverArtManager, lyricsManager) }
+    val downloadEngine = remember { DownloadEngine.getInstance(context.applicationContext) }
     LaunchedEffect(downloadEngine) {
         com.auraplayer.data.repository.SoulseekHub.attach(context, downloadEngine)
     }
@@ -911,13 +916,18 @@ fun AuraApp(
     val savedResumePosMs = remember { appPrefs.getLong("smart_resume_pos_ms", 0L) }
     val savedResumeTitle = remember { appPrefs.getString("smart_resume_title", "") ?: "" }
     val savedResumeArtist = remember { appPrefs.getString("smart_resume_artist", "") ?: "" }
+    val savedResumeCleaned = remember(savedResumeTitle, savedResumeArtist) {
+        com.auraplayer.util.MediaTitleCleaner.cleanTrack(savedResumeTitle, savedResumeArtist)
+    }
     val savedResumeArtwork = remember { appPrefs.getString("smart_resume_artwork", "") ?: "" }
-    var showSmartResumeBanner by remember { mutableStateOf(savedResumeSongId > 0L) }
+    var showSmartResumeBanner by remember {
+        mutableStateOf(savedResumeSongId > 0L && !com.auraplayer.util.IncognitoMode.isEnabled(context))
+    }
 
     // Persist playback position & song info for Smart Resume (throttled, off the composition hot path)
     val saveResumePosition: () -> Unit = {
         val curr = currentMedia
-        if (curr != null && curr.id > 0L && positionState.value > 2000L) {
+        if (!com.auraplayer.util.IncognitoMode.isEnabled(context) && curr != null && curr.id > 0L && positionState.value > 2000L) {
             appPrefs.edit()
                 .putLong("smart_resume_song_id", curr.id)
                 .putLong("smart_resume_pos_ms", positionState.value)
@@ -925,6 +935,7 @@ fun AuraApp(
                 .putString("smart_resume_artist", curr.artist)
                 .putString("smart_resume_artwork", curr.artworkUri?.toString() ?: "")
                 .apply()
+            com.auraplayer.util.PlaybackContextStore.saveResume(context, curr.id, positionState.value)
         }
     }
 
@@ -1624,6 +1635,23 @@ fun AuraApp(
     }
 
     var showAppIntro by remember { mutableStateOf(!com.auraplayer.ui.components.CursedIntroSession.hasPlayed) }
+    var showOnboardingTour by remember {
+        mutableStateOf(!appPrefs.getBoolean("onboarding_tour_done", false))
+    }
+    var showWhatsNew by remember { mutableStateOf(false) }
+    var whatsNewChecked by remember { mutableStateOf(false) }
+    LaunchedEffect(showAppIntro, showOnboardingTour) {
+        if (!showAppIntro && !showOnboardingTour && !whatsNewChecked) {
+            whatsNewChecked = true
+            if (com.auraplayer.util.WhatsNew.shouldShow(
+                    com.auraplayer.util.WhatsNew.lastSeen(context),
+                    BuildConfig.VERSION_CODE
+                )
+            ) {
+                showWhatsNew = true
+            }
+        }
+    }
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
     // Phase 3: bienvenida de creador (primera sesión del día, solo isCreator == true)
     var showCreatorWelcome by remember { mutableStateOf(false) }
@@ -2347,6 +2375,7 @@ fun AuraApp(
 
     val handleShuffleAll: (List<com.auraplayer.data.model.MediaModel>) -> Unit = { listToShuffle ->
         if (listToShuffle.isNotEmpty()) {
+            com.auraplayer.util.PlaybackContextStore.clear(context)
             val shuffled = listToShuffle.shuffled()
             currentMedia = shuffled.first()
             controller?.run {
@@ -2374,6 +2403,7 @@ fun AuraApp(
 
     val handlePlayQueue: (List<MediaModel>, Boolean) -> Unit = { listToPlay, shuffle ->
         if (listToPlay.isNotEmpty()) {
+            com.auraplayer.util.PlaybackContextStore.clear(context)
             val ordered = if (shuffle) listToPlay.shuffled() else listToPlay
             currentMedia = ordered.first()
             controller?.run {
@@ -2397,6 +2427,58 @@ fun AuraApp(
             }
             val msg = if (shuffle) "🔀 Mezclando ${ordered.size} canciones" else "▶ ${ordered.size} canciones en cola"
             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // Atajos del launcher (mantener pulsado el icono de la app)
+    var searchFocusRequest by remember { mutableIntStateOf(0) }
+    LaunchedEffect(MainActivity.pendingShortcut) {
+        val sc = MainActivity.pendingShortcut ?: return@LaunchedEffect
+        AppLog.d(TAG, "Procesando atajo del launcher: $sc")
+        MainActivity.pendingShortcut = null
+        when (sc) {
+            "shuffle" -> {
+                selectedNavTab = 0
+                if (songs.isNotEmpty()) {
+                    handleShuffleAll(songs)
+                } else {
+                    Toast.makeText(context, "Tu biblioteca aún está vacía", Toast.LENGTH_SHORT).show()
+                }
+            }
+            "search" -> {
+                selectedNavTab = 0
+                searchFocusRequest++
+            }
+            "downloads" -> showDownloadsScreen = true
+            "vault" -> showVaultScreen = true
+        }
+    }
+
+    // "Continuar escuchando" en playlists y álbumes: retoma lista + posición guardadas.
+    val handleContinueContext: (List<MediaModel>, Int, Long) -> Unit = { list, startIndex, posMs ->
+        if (list.isNotEmpty()) {
+            val idx = startIndex.coerceIn(0, list.lastIndex)
+            val song = list[idx]
+            currentMedia = song
+            controller?.run {
+                val mediaItemList = list.map { s ->
+                    MediaItem.Builder()
+                        .setUri(s.uri)
+                        .setMediaId(s.id.toString())
+                        .setMediaMetadata(
+                            MediaMetadata.Builder()
+                                .setTitle(s.title)
+                                .setArtist(s.artist)
+                                .setAlbumTitle(s.album)
+                                .setArtworkUri(s.artworkUri)
+                                .build()
+                        )
+                        .build()
+                }
+                setMediaItems(mediaItemList, idx, posMs.coerceAtLeast(0L))
+                prepare()
+                play()
+            }
         }
     }
 
@@ -3048,16 +3130,9 @@ fun AuraApp(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 14.dp, vertical = 6.dp)
-                            .shadow(16.dp, RoundedCornerShape(20.dp), spotColor = Color(0xFF00F0FF).copy(alpha = 0.35f))
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color(0xFF1F2942),
-                                        Color(0xFF101524)
-                                    )
-                                )
-                            )
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
                             .padding(horizontal = 12.dp, vertical = 10.dp)
                     ) {
                         Row(
@@ -3071,11 +3146,7 @@ fun AuraApp(
                                     .size(46.dp)
                                     .shadow(4.dp, RoundedCornerShape(12.dp))
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(Color(0xFF283654), Color(0xFF151D2E))
-                                        )
-                                    ),
+                                    .background(MaterialTheme.colorScheme.surface),
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (savedResumeArtwork.isNotBlank()) {
@@ -3089,7 +3160,7 @@ fun AuraApp(
                                     Icon(
                                         Icons.Default.MusicNote,
                                         contentDescription = null,
-                                        tint = Color(0xFF00F0FF),
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(24.dp)
                                     )
                                 }
@@ -3106,7 +3177,7 @@ fun AuraApp(
                                         text = "REANUDAR",
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = Color(0xFF00F0FF),
+                                        color = MaterialTheme.colorScheme.primary,
                                         letterSpacing = 1.sp
                                     )
                                     if (savedResumePosMs > 0L) {
@@ -3116,12 +3187,12 @@ fun AuraApp(
                                             text = " • " + String.format(java.util.Locale.ROOT, "%02d:%02d", min, sec),
                                             fontSize = 9.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color(0xFFEC4899)
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
                                 Text(
-                                    text = savedResumeTitle.ifEmpty { "Última canción" },
+                                    text = savedResumeCleaned.title,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp,
                                     color = Color.White,
@@ -3129,7 +3200,7 @@ fun AuraApp(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = savedResumeArtist.ifEmpty { "Artista" },
+                                    text = savedResumeCleaned.artist,
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -3171,12 +3242,7 @@ fun AuraApp(
                                     .size(38.dp)
                                     .bounceClick()
                                     .clip(CircleShape)
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(Color(0xFF00F0FF), Color(0xFF8B5CF6))
-                                        )
-                                    )
-                                    .shadow(8.dp, CircleShape, spotColor = Color(0xFF00F0FF))
+                                    .background(MaterialTheme.colorScheme.primary)
                             ) {
                                 Icon(
                                     Icons.Default.PlayArrow,
@@ -3267,7 +3333,7 @@ fun AuraApp(
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text(
-                                    text = if (isTk) "⚡ TikTok detectado" else "📸 Instagram detectado",
+                                    text = if (isTk) "TikTok detectado" else "Instagram detectado",
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = if (isTk) Color(0xFF00F0FF) else Color(0xFFFF7043)
@@ -3501,6 +3567,7 @@ fun AuraApp(
                     favoritesManager = favoritesManager,
                     playlistManager = playlistManager,
                     onSongClick = { song ->
+                        com.auraplayer.util.PlaybackContextStore.clear(context)
                         currentMedia = song
                         controller?.run {
                             val songIndex = songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
@@ -3785,6 +3852,8 @@ fun AuraApp(
                     onFavoritesChanged = { favoritesTrigger++ },
                     currentAccent = currentAccent,
                     onAccentChange = onAccentChange,
+                    onContinueContext = handleContinueContext,
+                    searchFocusRequest = searchFocusRequest,
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -4731,6 +4800,27 @@ fun AuraApp(
     if (showCreatorWelcome) {
         com.auraplayer.ui.deathnote.CreatorWelcomeOverlay(
             onFinished = { showCreatorWelcome = false }
+        )
+    }
+
+    // Onboarding de 3 pantallas (solo la primera vez)
+    if (!showAppIntro && showOnboardingTour) {
+        com.auraplayer.ui.components.OnboardingTourDialog(
+            onFinish = {
+                appPrefs.edit().putBoolean("onboarding_tour_done", true).apply()
+                showOnboardingTour = false
+            }
+        )
+    }
+
+    // Novedades de la versión (una vez tras actualizar)
+    if (showWhatsNew) {
+        com.auraplayer.ui.components.WhatsNewDialog(
+            versionName = BuildConfig.VERSION_NAME,
+            onDismiss = {
+                com.auraplayer.util.WhatsNew.markSeen(context, BuildConfig.VERSION_CODE)
+                showWhatsNew = false
+            }
         )
     }
 }

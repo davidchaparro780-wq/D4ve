@@ -103,10 +103,10 @@ fun EqualizerScreen(
     var selectedPreset by remember { mutableIntStateOf(eqManager.currentPresetIndex) }
     var selectedProfile by remember { mutableIntStateOf(eqManager.currentProfileIndex) }
     val presets = listOf(
-        "Aura Flat", "Cyber Bass", "Vocal Glow", "Neon Pop",
-        "Rock Velvet", "Lo-Fi Lounge", "Electronic", "Audiófilo Hi-Fi",
-        "AirPods Pro", "Sony 1000XM", "Galaxy Buds", "JBL Bass Tune", "IEM Monitor KZ",
-        "Beats Studio", "Sennheiser HD", "Altavoz BT Party", "Moondrop Harman", "Audio-Technica M50x"
+        "Aura Flat","Cyber Bass","Vocal Glow","Neon Pop",
+        "Rock Velvet","Lo-Fi Lounge","Electronic","Audiófilo Hi-Fi",
+        "AirPods Pro","Sony 1000XM","Galaxy Buds","JBL Bass Tune","IEM Monitor KZ",
+        "Beats Studio","Sennheiser HD","Altavoz BT Party","Moondrop Harman","Audio-Technica M50x"
     )
 
     val deviceProfiles = listOf(
@@ -289,7 +289,7 @@ fun EqualizerScreen(
                     color = if (visualizerActive) DeathNoteColors.ColdTeal else DeathNoteColors.Muted
                 )
                 Text(
-                    text = "SESIÓN ${if (audioSessionId > 0) "#$audioSessionId" else "—"} // ${if (isEqEnabled) "EQ ON" else "EQ OFF"}",
+                    text = "SESIÓN ${if (audioSessionId > 0)"#$audioSessionId" else "—"} // ${if (isEqEnabled)"EQ ON" else "EQ OFF"}",
                     fontFamily = DeathNoteHudFamily,
                     fontSize = 8.5.sp,
                     fontWeight = FontWeight.Bold,
@@ -432,7 +432,7 @@ fun EqualizerScreen(
                 .border(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
                 .padding(4.dp)
         ) {
-            val tabs = listOf("Ecualizador y Presets", "Efectos e Inmersión")
+            val tabs = listOf("Ecualizador y Presets","Efectos e Inmersión")
             tabs.forEachIndexed { index, title ->
                 val isSelected = selectedEqTab == index
                 val tabModifier = if (isSelected) {
@@ -581,7 +581,7 @@ fun EqualizerScreen(
                         FilterChip(
                             selected = true,
                             onClick = {},
-                            label = { Text("🛠️ Personalizado") },
+                            label = { Text("Personalizado") },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MaterialTheme.colorScheme.tertiary,
                                 selectedLabelColor = Color.White
@@ -828,11 +828,11 @@ fun EqualizerScreen(
                                     .weight(1f)
                                     .semantics {
                                         contentDescription = "Ecualizador, banda de $freq"
-                                        stateDescription = "${if (bandLevels[index] > 0) "+" else ""}${bandLevels[index].toInt()} decibelios"
+                                        stateDescription = "${if (bandLevels[index] > 0)"+" else ""}${bandLevels[index].toInt()} decibelios"
                                     }
                             )
                             Text(
-                                text = "${if (bandLevels[index] > 0) "+" else ""}${bandLevels[index].toInt()} dB",
+                                text = "${if (bandLevels[index] > 0)"+" else ""}${bandLevels[index].toInt()} dB",
                                 style = MaterialTheme.typography.labelSmall,
                                 modifier = Modifier.width(48.dp),
                                 color = MaterialTheme.colorScheme.primary,
@@ -877,17 +877,17 @@ fun EqualizerScreen(
                     Spacer(modifier = Modifier.height(14.dp))
 
                     val accents = listOf(
-                        Triple("MYSTIC_OBSIDIAN", "Misterio 🔮", Color(0xFFB388FF)),
-                        Triple("MIDNIGHT_ECLIPSE", "Eclipse 🌑", Color(0xFFFF2A55)),
-                        Triple("PHANTOM_SPECTER", "Espectro 👁️", Color(0xFF00FF9D)),
-                        Triple("NEBULA_ENIGMA", "Nebulosa 🌌", Color(0xFFE040FB)),
-                        Triple("AMOLED", "AMOLED 🖤", Color(0xFF38BDF8)),
-                        Triple("CYBERPUNK", "Cyberpunk ⚡", Color(0xFF00F0FF)),
-                        Triple("SUNSET_GOLD", "Sunset 👑", Color(0xFFFFD700)),
-                        Triple("PURPLE", "Velvet 💜", Color(0xFFA855F7)),
-                        Triple("CYAN", "Matrix 💎", Color(0xFF06B6D4)),
-                        Triple("MAGENTA", "Magenta 🌸", Color(0xFFF43F5E)),
-                        Triple("GREEN", "Emerald 🌲", Color(0xFF10B981))
+                        Triple("MYSTIC_OBSIDIAN","Misterio", Color(0xFFB388FF)),
+                        Triple("MIDNIGHT_ECLIPSE","Eclipse", Color(0xFFFF2A55)),
+                        Triple("PHANTOM_SPECTER","Espectro", Color(0xFF00FF9D)),
+                        Triple("NEBULA_ENIGMA","Nebulosa", Color(0xFFE040FB)),
+                        Triple("AMOLED","AMOLED", Color(0xFF38BDF8)),
+                        Triple("CYBERPUNK","Cyberpunk", Color(0xFF00F0FF)),
+                        Triple("SUNSET_GOLD","Sunset", Color(0xFFFFD700)),
+                        Triple("PURPLE","Velvet", Color(0xFFA855F7)),
+                        Triple("CYAN","Matrix", Color(0xFF06B6D4)),
+                        Triple("MAGENTA","Magenta", Color(0xFFF43F5E)),
+                        Triple("GREEN","Emerald", Color(0xFF10B981))
                     )
 
                     LazyRow(

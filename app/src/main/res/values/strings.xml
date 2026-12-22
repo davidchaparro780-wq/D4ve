@@ -24,9 +24,9 @@
 
     <!-- Pestañas de la biblioteca -->
     <string name="tab_songs">Canciones</string>
-    <string name="tab_albums">Álbumes 💿</string>
-    <string name="tab_playlists">Playlists 📂</string>
-    <string name="tab_favorites">Favoritos ❤️</string>
+    <string name="tab_albums">Álbumes</string>
+    <string name="tab_playlists">Playlists</string>
+    <string name="tab_favorites">Favoritos</string>
     <string name="tab_folders">Carpetas</string>
     <string name="tab_artists">Artistas</string>
 
@@ -129,4 +129,12 @@
     <string name="hub_themes_subtitle">Paleta visual misteriosa y colores de acento</string>
     <string name="hub_oled_title">Modo Ahorro OLED</string>
     <string name="hub_oled_subtitle">Pantalla negra pura con 0% gasto de batería</string>
+    <string name="shortcut_shuffle_short">Aleatorio</string>
+    <string name="shortcut_shuffle_long">Reproducir biblioteca en aleatorio</string>
+    <string name="shortcut_search_short">Buscar</string>
+    <string name="shortcut_search_long">Buscar canciones o artistas</string>
+    <string name="shortcut_downloads_short">Descargas</string>
+    <string name="shortcut_downloads_long">Abrir cola de descargas</string>
+    <string name="shortcut_vault_short">Bóveda</string>
+    <string name="shortcut_vault_long">Abrir la Bóveda privada</string>
 </resources>
