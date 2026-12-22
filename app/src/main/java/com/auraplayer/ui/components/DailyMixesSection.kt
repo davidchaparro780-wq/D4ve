@@ -26,8 +26,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +51,7 @@ import com.auraplayer.data.repository.FavoritesManager
 import com.auraplayer.data.repository.PlaylistManager
 import com.auraplayer.util.DailyMixesLogic
 import com.auraplayer.util.MixHistoryStore
+import kotlinx.coroutines.delay
 
 /**
  * Carrusel "Para ti": 4 mezclas diarias deterministas con historial de uso.
@@ -67,14 +70,23 @@ fun DailyMixesSection(
     if (songs.isEmpty()) return
     val context = LocalContext.current
     var historyTick by remember { mutableIntStateOf(0) }
-    val nowMs = remember(songs, favoritesRevision) { System.currentTimeMillis() }
-    val mixes = remember(songs, favoritesRevision, nowMs) {
+    // Clave del día: las mezclas se mantienen estables hasta medianoche y se renuevan solas.
+    var currentDay by remember { mutableLongStateOf(DailyMixesLogic.epochDay(System.currentTimeMillis())) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000L)
+            val today = DailyMixesLogic.epochDay(System.currentTimeMillis())
+            if (today != currentDay) currentDay = today
+        }
+    }
+    val daySeed = remember(currentDay) { currentDay * 86_400_000L }
+    val mixes = remember(songs, favoritesRevision, daySeed) {
         DailyMixesLogic.generate(
             songs = songs,
             favoriteIds = favoritesManager.getFavoriteIds(),
             playCounts = playlistManager.getAllPlayCounts(),
             recentlyPlayedIds = playlistManager.getRecentlyPlayedIds(),
-            seed = nowMs
+            seed = daySeed
         )
     }
     if (mixes.isEmpty()) return

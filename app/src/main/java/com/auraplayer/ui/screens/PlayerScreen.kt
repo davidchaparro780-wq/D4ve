@@ -5153,8 +5153,20 @@ fun PlayerScreen(
         var queueTab by remember { mutableIntStateOf(0) } // 0 Cola, 1 Siguiente, 2 Historial
         var queueUndo by remember { mutableStateOf<QueueUndoSnapshot?>(null) }
         val queueListState = rememberLazyListState()
-        val queueCurrentIndex = queueDisplay.indexOfFirst { it.id == currentMedia.id }
-        val nextSongs = if (queueCurrentIndex >= 0) queueDisplay.drop(queueCurrentIndex + 1) else emptyList()
+        // El índice del controller es la fuente fiable también para pistas online,
+        // cuyos MediaModel sintetizados no comparten el id con currentMedia.
+        val queueControllerIndex = MainActivity.activeController?.currentMediaItemIndex ?: -1
+        fun matchesCurrent(song: MediaModel): Boolean =
+            song.id == currentMedia.id ||
+                (song.title == currentMedia.title && song.artist == currentMedia.artist)
+        val queueCurrentIndex = queueControllerIndex
+            .takeIf { idx -> idx in queueDisplay.indices && matchesCurrent(queueDisplay[idx]) }
+            ?: queueDisplay.indexOfFirst(::matchesCurrent)
+        val nextSongs = if (queueCurrentIndex in queueDisplay.indices) {
+            queueDisplay.drop(queueCurrentIndex + 1)
+        } else {
+            emptyList()
+        }
         val historySongs = remember(queueSongs, librarySongs, currentMedia.id) {
             val pool = (librarySongs + queueSongs + listOf(currentMedia)).distinctBy { it.id }
             val byId = pool.associateBy { it.id }
@@ -5163,11 +5175,10 @@ fun PlayerScreen(
                 .distinctBy { it.id }
                 .take(60)
         }
-        LaunchedEffect(currentMedia.id, queueDisplay.size, queueTab) {
+        LaunchedEffect(currentMedia.id, queueDisplay.size, queueTab, queueCurrentIndex) {
             if (queueTab == 0) {
-                val currentIdx = queueDisplay.indexOfFirst { it.id == currentMedia.id }
-                if (currentIdx > 0) {
-                    queueListState.scrollToItem((currentIdx - 1).coerceAtLeast(0))
+                if (queueCurrentIndex > 0) {
+                    queueListState.scrollToItem((queueCurrentIndex - 1).coerceAtLeast(0))
                 }
             } else {
                 queueListState.scrollToItem(0)
@@ -5410,7 +5421,7 @@ fun PlayerScreen(
                             items = queueDisplay,
                             key = { idx, song -> "${song.id}_$idx" }
                         ) { index, song ->
-                            val isPlayingThis = song.id == currentMedia.id
+                            val isPlayingThis = index == queueCurrentIndex || song.id == currentMedia.id
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()

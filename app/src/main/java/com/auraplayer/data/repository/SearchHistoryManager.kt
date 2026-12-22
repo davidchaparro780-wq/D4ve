@@ -6,6 +6,32 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
+/**
+ * Lógica pura del historial de búsqueda: evita duplicados y limpia prefijos
+ * intermedios generados al escribir (por ejemplo "can", "canc" → "cancion").
+ */
+object SearchHistoryLogic {
+    private val DIACRITICS = Regex("\\p{M}+")
+
+    private fun key(text: String): String =
+        java.text.Normalizer.normalize(text.trim(), java.text.Normalizer.Form.NFD)
+            .replace(DIACRITICS, "")
+            .lowercase(java.util.Locale.ROOT)
+
+    fun merge(history: List<String>, query: String, maxItems: Int = 6): List<String> {
+        val clean = query.trim()
+        if (clean.length < 2) return history
+        val limit = maxItems.coerceAtLeast(1)
+        val cleanKey = key(clean)
+        val filtered = history.filterNot { existing ->
+            val existingKey = key(existing)
+            existingKey == cleanKey ||
+                (existingKey.isNotEmpty() && existingKey.length < cleanKey.length && cleanKey.startsWith(existingKey))
+        }
+        return (listOf(clean) + filtered).take(limit)
+    }
+}
+
 class SearchHistoryManager private constructor(context: Context) {
 
     private val prefs: SharedPreferences =
@@ -21,16 +47,12 @@ class SearchHistoryManager private constructor(context: Context) {
     }
 
     fun addQuery(query: String) {
-        val clean = query.trim()
-        if (clean.length < 2) return
+        val previous = loadHistory()
+        val updated = SearchHistoryLogic.merge(previous, query, MAX_ITEMS)
+        if (updated == previous) return
 
-        val current = loadHistory().toMutableList()
-        current.removeAll { it.equals(clean, ignoreCase = true) }
-        current.add(0, clean)
-        val trimmed = current.take(MAX_ITEMS)
-
-        prefs.edit().putString(KEY_HISTORY, trimmed.joinToString(SEPARATOR)).apply()
-        historyList = trimmed
+        prefs.edit().putString(KEY_HISTORY, updated.joinToString(SEPARATOR)).apply()
+        historyList = updated
     }
 
     fun removeQuery(query: String) {

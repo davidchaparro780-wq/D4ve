@@ -75,6 +75,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -139,6 +141,7 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.material3.AlertDialog
@@ -974,6 +977,15 @@ fun MusicScreen(
                                 fontWeight = FontWeight.Normal
                             ),
                             cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(
+                                onSearch = {
+                                    if (searchQuery.trim().length >= 2) {
+                                        searchHistoryManager.addQuery(searchQuery.trim())
+                                    }
+                                    keyboardController?.hide()
+                                }
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .focusRequester(searchFocusRequester)
@@ -1671,7 +1683,7 @@ fun MusicScreen(
                                             }
                                         }
                                     }
-                                    items(filteredSongs, key = { it.id }, contentType = { "song" }) { song ->
+                                    itemsIndexed(filteredSongs, key = { _, song -> song.id }, contentType = { _, _ -> "song" }) { songIndex, song ->
                                         val isSelected = currentMedia?.id == song.id
                                         val isChecked = isSelectionMode && selectedSongIds.contains(song.id)
                                         Box(
@@ -1687,7 +1699,7 @@ fun MusicScreen(
                                                 isSelected = isSelected,
                                                 isFavorite = dnFavoritesRevision.let { favoritesManager.isFavorite(song.id) },
                                                 isJudged = dnFavoritesRevision.let { favoritesManager.isJudged(song.id) },
-                                                rowIndex = filteredSongs.indexOf(song),
+                                                rowIndex = songIndex,
                                                 lMode = dnLMode,
                                                 shinigamiEyes = dnShinigamiEyes,
                                                 isSelectionMode = isSelectionMode,
@@ -1992,8 +2004,8 @@ fun MusicScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Button(
                                         onClick = {
-                                            albumSongs.firstOrNull()?.let { song ->
-                                                onSongClick(song)
+                                            if (albumSongs.isNotEmpty()) {
+                                                onPlayQueue(albumSongs, false)
                                                 com.auraplayer.util.PlaybackContextStore.set(
                                                     context,
                                                     com.auraplayer.util.PlaybackContextStore.TYPE_ALBUM,
@@ -2068,20 +2080,20 @@ fun MusicScreen(
                                     modifier = Modifier.fillMaxSize(),
                                     contentPadding = PaddingValues(bottom = 140.dp)
                                 ) {
-                                    items(albumSongs, key = { it.id }, contentType = { "song" }) { song ->
+                                    itemsIndexed(albumSongs, key = { _, song -> song.id }, contentType = { _, _ -> "song" }) { songIndex, song ->
                                         SongListItem(
                                             song = song,
                                             isSelected = currentMedia?.id == song.id,
                                             isFavorite = favoritesManager.isFavorite(song.id),
                                             isMysterious = isMysterious,
                                             onClick = {
-                                                onSongClick(song)
                                                 com.auraplayer.util.PlaybackContextStore.set(
                                                     context,
                                                     com.auraplayer.util.PlaybackContextStore.TYPE_ALBUM,
                                                     currentAlbumName,
                                                     currentAlbumName
                                                 )
+                                                onContinueContext(albumSongs, songIndex, 0L)
                                             },
                                             onLongClick = { selectedSongForMenu = song },
                                             onOptionsClick = { selectedSongForMenu = song }
@@ -2095,8 +2107,8 @@ fun MusicScreen(
                             songs = songs,
                             onPlayAlbum = { albSongs, startIdx ->
                                 if (albSongs.isNotEmpty()) {
-                                    val songToPlay = albSongs.getOrNull(startIdx) ?: albSongs.first()
-                                    onSongClick(songToPlay)
+                                    val safeIndex = startIdx.coerceIn(0, albSongs.lastIndex)
+                                    val songToPlay = albSongs[safeIndex]
                                     val albumName = songToPlay.album.ifBlank { "Álbum Desconocido" }
                                     com.auraplayer.util.PlaybackContextStore.set(
                                         context,
@@ -2104,6 +2116,7 @@ fun MusicScreen(
                                         albumName,
                                         albumName
                                     )
+                                    onContinueContext(albSongs, safeIndex, 0L)
                                 }
                             },
                             onOpenAlbumDetail = { album ->
@@ -2149,13 +2162,15 @@ fun MusicScreen(
                                     }
                                     Button(
                                         onClick = {
-                                            onSongClick(plSongs.first())
-                                            com.auraplayer.util.PlaybackContextStore.set(
-                                                context,
-                                                com.auraplayer.util.PlaybackContextStore.TYPE_PLAYLIST,
-                                                pl.id,
-                                                pl.name
-                                            )
+                                            if (plSongs.isNotEmpty()) {
+                                                onPlayQueue(plSongs, false)
+                                                com.auraplayer.util.PlaybackContextStore.set(
+                                                    context,
+                                                    com.auraplayer.util.PlaybackContextStore.TYPE_PLAYLIST,
+                                                    pl.id,
+                                                    pl.name
+                                                )
+                                            }
                                         },
                                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                         shape = RoundedCornerShape(12.dp)
@@ -2243,20 +2258,20 @@ fun MusicScreen(
                                     modifier = Modifier.fillMaxSize(),
                                     contentPadding = PaddingValues(bottom = 140.dp)
                                 ) {
-                                    items(plSongs, key = { it.id }, contentType = { "song" }) { song ->
+                                    itemsIndexed(plSongs, key = { _, song -> song.id }, contentType = { _, _ -> "song" }) { songIndex, song ->
                                         SongListItem(
                                             song = song,
                                             isSelected = currentMedia?.id == song.id,
                                             isFavorite = favoritesManager.isFavorite(song.id),
                                             isMysterious = isMysterious,
                                             onClick = {
-                                                onSongClick(song)
                                                 com.auraplayer.util.PlaybackContextStore.set(
                                                     context,
                                                     com.auraplayer.util.PlaybackContextStore.TYPE_PLAYLIST,
                                                     pl.id,
                                                     pl.name
                                                 )
+                                                onContinueContext(plSongs, songIndex, 0L)
                                             },
                                             onLongClick = { selectedSongForMenu = song },
                                             onOptionsClick = { selectedSongForMenu = song }
@@ -2475,7 +2490,7 @@ fun MusicScreen(
                                             modifier = Modifier.fillMaxSize(),
                                             contentPadding = PaddingValues(bottom = 140.dp)
                                         ) {
-                                            items(topSongs, key = { it.id }, contentType = { "song" }) { song ->
+                                            itemsIndexed(topSongs, key = { _, song -> song.id }, contentType = { _, _ -> "song" }) { songIndex, song ->
                                                 val count = playlistManager.getPlayCount(song.id)
                                                 SongListItem(
                                                     song = song,
@@ -2483,7 +2498,10 @@ fun MusicScreen(
                                                     isSelected = currentMedia?.id == song.id,
                                                     isFavorite = favoritesManager.isFavorite(song.id),
                                                     isMysterious = isMysterious,
-                                                    onClick = { onSongClick(song) },
+                                                    onClick = {
+                                                        com.auraplayer.util.PlaybackContextStore.clear(context)
+                                                        onContinueContext(topSongs, songIndex, 0L)
+                                                    },
                                                     onLongClick = { selectedSongForMenu = song },
                                                     onOptionsClick = { selectedSongForMenu = song }
                                                 )
@@ -2505,14 +2523,17 @@ fun MusicScreen(
                                             modifier = Modifier.fillMaxSize(),
                                             contentPadding = PaddingValues(bottom = 140.dp)
                                         ) {
-                                            items(recentSongs, key = { it.id }, contentType = { "song" }) { song ->
+                                            itemsIndexed(recentSongs, key = { _, song -> song.id }, contentType = { _, _ -> "song" }) { songIndex, song ->
                                                 SongListItem(
                                                     song = song,
                                                     extraBadge = "Reciente",
                                                     isSelected = currentMedia?.id == song.id,
                                                     isFavorite = favoritesManager.isFavorite(song.id),
                                                     isMysterious = isMysterious,
-                                                    onClick = { onSongClick(song) },
+                                                    onClick = {
+                                                        com.auraplayer.util.PlaybackContextStore.clear(context)
+                                                        onContinueContext(recentSongs, songIndex, 0L)
+                                                    },
                                                     onLongClick = { selectedSongForMenu = song },
                                                     onOptionsClick = { selectedSongForMenu = song }
                                                 )
@@ -2562,17 +2583,20 @@ fun MusicScreen(
                                     )
                                 }
                             }
-                            items(favoriteSongs, key = { it.id }, contentType = { "song" }) { song ->
+                            itemsIndexed(favoriteSongs, key = { _, song -> song.id }, contentType = { _, _ -> "song" }) { songIndex, song ->
                                 SongListItem(
                                     song = song,
                                     isSelected = currentMedia?.id == song.id,
                                     isFavorite = true,
                                     isJudged = true,
-                                    rowIndex = favoriteSongs.indexOf(song),
+                                    rowIndex = songIndex,
                                     lMode = dnLMode,
                                     shinigamiEyes = dnShinigamiEyes,
                                     isMysterious = isMysterious,
-                                    onClick = { onSongClick(song) },
+                                    onClick = {
+                                        com.auraplayer.util.PlaybackContextStore.clear(context)
+                                        onContinueContext(favoriteSongs, songIndex, 0L)
+                                    },
                                     onLongClick = { selectedSongForMenu = song },
                                     onOptionsClick = { selectedSongForMenu = song }
                                 )
@@ -2589,17 +2613,20 @@ fun MusicScreen(
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                     )
                                 }
-                                items(judgedExtraSongs, key = { "j_${it.id}" }, contentType = {"song" }) { song ->
+                                itemsIndexed(judgedExtraSongs, key = { _, song -> "j_${song.id}" }, contentType = { _, _ -> "song" }) { songIndex, song ->
                                     SongListItem(
                                         song = song,
                                         isSelected = currentMedia?.id == song.id,
                                         isFavorite = favoritesManager.isFavorite(song.id),
                                         isJudged = true,
-                                        rowIndex = favoriteSongs.size + judgedExtraSongs.indexOf(song),
+                                        rowIndex = favoriteSongs.size + songIndex,
                                         lMode = dnLMode,
                                         shinigamiEyes = dnShinigamiEyes,
                                         isMysterious = isMysterious,
-                                        onClick = { onSongClick(song) },
+                                        onClick = {
+                                            com.auraplayer.util.PlaybackContextStore.clear(context)
+                                            onContinueContext(judgedExtraSongs, songIndex, 0L)
+                                        },
                                         onLongClick = { selectedSongForMenu = song },
                                         onOptionsClick = { selectedSongForMenu = song }
                                     )
@@ -2694,13 +2721,16 @@ fun MusicScreen(
                                     modifier = Modifier.fillMaxSize(),
                                     contentPadding = PaddingValues(bottom = 140.dp)
                                 ) {
-                                    items(folderSongs, key = { it.id }, contentType = { "song" }) { song ->
+                                    itemsIndexed(folderSongs, key = { _, song -> song.id }, contentType = { _, _ -> "song" }) { songIndex, song ->
                                         SongListItem(
                                             song = song,
                                             isSelected = currentMedia?.id == song.id,
                                             isFavorite = favoritesManager.isFavorite(song.id),
                                             isMysterious = isMysterious,
-                                            onClick = { onSongClick(song) },
+                                            onClick = {
+                                                com.auraplayer.util.PlaybackContextStore.clear(context)
+                                                onContinueContext(folderSongs, songIndex, 0L)
+                                            },
                                             onLongClick = { selectedSongForMenu = song },
                                             onOptionsClick = { selectedSongForMenu = song }
                                         )
@@ -2996,7 +3026,9 @@ fun MusicScreen(
                                             Button(
                                                 onClick = {
                                                     AuraHaptic.click(view)
-                                                    artistSongs.firstOrNull()?.let { onSongClick(it) }
+                                                    if (artistSongs.isNotEmpty()) {
+                                                        onPlayQueue(artistSongs, false)
+                                                    }
                                                 },
                                                 enabled = artistSongs.isNotEmpty(),
                                                 shape = RoundedCornerShape(14.dp),
@@ -3101,7 +3133,13 @@ fun MusicScreen(
                                             isSelected = currentMedia?.id == song.id,
                                             isFavorite = favoritesManager.isFavorite(song.id),
                                             isMysterious = isMysterious,
-                                            onClick = { onSongClick(song) },
+                                            onClick = {
+                                                val artistSongIndex = artistSongs
+                                                    .indexOfFirst { it.id == song.id }
+                                                    .coerceAtLeast(0)
+                                                com.auraplayer.util.PlaybackContextStore.clear(context)
+                                                onContinueContext(artistSongs, artistSongIndex, 0L)
+                                            },
                                             onLongClick = { selectedSongForMenu = song },
                                             onOptionsClick = { selectedSongForMenu = song }
                                         )
@@ -3261,13 +3299,16 @@ fun MusicScreen(
                                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp)
                                     )
                                 }
-                                items(artistSongs, key = { "all_${it.id}" }, contentType = { "song" }) { song ->
+                                itemsIndexed(artistSongs, key = { _, song -> "all_${song.id}" }, contentType = { _, _ -> "song" }) { songIndex, song ->
                                     SongListItem(
                                         song = song,
                                         isSelected = currentMedia?.id == song.id,
                                         isFavorite = favoritesManager.isFavorite(song.id),
                                         isMysterious = isMysterious,
-                                        onClick = { onSongClick(song) },
+                                        onClick = {
+                                            com.auraplayer.util.PlaybackContextStore.clear(context)
+                                            onContinueContext(artistSongs, songIndex, 0L)
+                                        },
                                         onLongClick = { selectedSongForMenu = song },
                                         onOptionsClick = { selectedSongForMenu = song }
                                     )

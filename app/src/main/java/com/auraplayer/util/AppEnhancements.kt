@@ -312,6 +312,9 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Cola por contexto" to "Reproducir un álbum, lista, artista, carpeta o favoritos arma la cola solo con esa selección, sin saltar al resto de la biblioteca.",
+        "Historial más limpio" to "El historial de búsqueda ya no guarda prefijos intermedios y se puede enviar desde el teclado.",
+        "Mezclas del día estables" to "Las mezclas diarias se renuevan a medianoche sin cambiar a mitad del día.",
         "Reproductor deslizable" to "Cambia entre Portada, Letras y Visualizador con las pestañas o deslizando el dedo, y recuerda tu último estilo de visualizador.",
         "Cola con pestañas" to "Consulta la Cola, lo que viene Siguiente y tu Historial reciente, con opción de deshacer al vaciar la cola.",
         "Página de artista completa" to "Carátula, estadísticas, top canciones, álbumes, artistas similares y mezcla del artista en una sola vista.",

@@ -135,6 +135,9 @@ data class DailyMix(
 object DailyMixesLogic {
     fun epochDay(nowMs: Long): Long = Math.floorDiv(nowMs, 86_400_000L)
 
+    /** Inicio del día actual: semilla estable para que las mezclas no cambien durante el día. */
+    fun daySeed(nowMs: Long): Long = epochDay(nowMs) * 86_400_000L
+
     fun stableShuffle(ids: List<Long>, seed: Long): List<Long> =
         ids.shuffled(Random(seed))
 
