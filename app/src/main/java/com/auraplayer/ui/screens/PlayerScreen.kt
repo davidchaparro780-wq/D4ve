@@ -160,6 +160,9 @@ import com.auraplayer.ui.theme.CursedCondensedFamily
 import com.auraplayer.ui.theme.CursedCutShape
 import com.auraplayer.ui.theme.CursedNotebookColors
 import com.auraplayer.ui.theme.CursedSerifFamily
+import com.auraplayer.ui.theme.FuturisticCutShape
+import com.auraplayer.ui.theme.FuturisticHudColors
+import com.auraplayer.ui.theme.hudCornerBrackets
 import com.auraplayer.ui.theme.GrayscaleHighContrastFilter
 import com.auraplayer.ui.theme.InkSettleEasing
 import com.auraplayer.ui.theme.InkTimeLabel
@@ -216,6 +219,8 @@ import com.auraplayer.service.PlaybackService
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
@@ -250,6 +255,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -266,6 +272,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -314,6 +321,7 @@ import com.auraplayer.ui.components.Boombox80sDialog
 import com.auraplayer.ui.components.LofiCafeDialog
 import com.auraplayer.ui.components.PlayerMoreOptionsSheet
 import com.auraplayer.util.AppLog
+import com.auraplayer.util.QueueHudLogic
 import com.auraplayer.util.ArtworkPaletteExtractor
 import com.auraplayer.util.DynamicArtworkTheme
 import kotlinx.coroutines.delay
@@ -5147,12 +5155,30 @@ fun PlayerScreen(
         )
     }
 
-    // Interactive Queue Sheet Modal
+    // Interactive Queue Sheet Modal — HUD futurista (arrastrar para reordenar + guardar como playlist)
     if (showQueueSheet) {
         var queueDisplay by remember(queueSongs) { mutableStateOf(queueSongs) }
         var queueTab by remember { mutableIntStateOf(0) } // 0 Cola, 1 Siguiente, 2 Historial
         var queueUndo by remember { mutableStateOf<QueueUndoSnapshot?>(null) }
+        var showSaveQueueDialog by remember { mutableStateOf(false) }
+        var queueSaveName by remember { mutableStateOf("") }
+        var draggingIndex by remember { mutableIntStateOf(-1) }
+        var dragOffsetY by remember { mutableFloatStateOf(0f) }
         val queueListState = rememberLazyListState()
+        val queueRowHeightPx = with(LocalDensity.current) { 78.dp.toPx() }
+        val latestQueueDisplay = rememberUpdatedState(queueDisplay)
+        // Claves estables al reordenar (la clave no depende de la posición) y únicas
+        // aunque la cola repita la misma canción varias veces.
+        val queueRowKeys = remember(queueDisplay) {
+            val counts = mutableMapOf<String, Int>()
+            queueDisplay.map { song ->
+                val base = if (song.id > 0L) "local_${song.id}"
+                else "online_${song.title}_${song.artist}"
+                val seen = counts.getOrDefault(base, 0)
+                counts[base] = seen + 1
+                "q_${base}_$seen"
+            }
+        }
         // El índice del controller es la fuente fiable también para pistas online,
         // cuyos MediaModel sintetizados no comparten el id con currentMedia.
         val queueControllerIndex = MainActivity.activeController?.currentMediaItemIndex ?: -1
@@ -5193,21 +5219,38 @@ fun PlayerScreen(
         ModalBottomSheet(
             onDismissRequest = { showQueueSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = Color(0xFF0D1222),
+            containerColor = FuturisticHudColors.Void,
             dragHandle = {
                 Box(
                     modifier = Modifier
                         .padding(vertical = 10.dp)
-                        .width(40.dp)
+                        .width(46.dp)
                         .height(4.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(Color(0xFF38BDF8).copy(alpha = 0.6f))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    FuturisticHudColors.Cyan,
+                                    FuturisticHudColors.Violet,
+                                    FuturisticHudColors.Magenta
+                                )
+                            )
+                        )
                 )
             }
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF070D1E),
+                                FuturisticHudColors.Void,
+                                Color(0xFF050912)
+                            )
+                        )
+                    )
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 32.dp)
             ) {
@@ -5216,12 +5259,20 @@ fun PlayerScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "DAVE // MATRIZ DE COLA",
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.5.sp,
+                            color = FuturisticHudColors.Cyan
+                        )
                         Text(
                             text = "Cola de Reproducción",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = FuturisticHudColors.TextPrimary
                         )
                         Text(
                             text = when (queueTab) {
@@ -5230,10 +5281,27 @@ fun PlayerScreen(
                                 else -> "${historySongs.size} reproducidas recientemente"
                             },
                             fontSize = 12.sp,
-                            color = Color(0xFF94A3B8)
+                            color = FuturisticHudColors.TextMuted
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (queueTab == 0 && queueDisplay.isNotEmpty()) {
+                            IconButton(
+                                onClick = {
+                                    AuraHaptic.click(view)
+                                    queueSaveName = QueueHudLogic.suggestedPlaylistName(
+                                        playerPlaylistManager.getPlaylists().map { it.name }
+                                    )
+                                    showSaveQueueDialog = true
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.BookmarkAdd,
+                                    contentDescription = "Guardar cola como playlist",
+                                    tint = FuturisticHudColors.Cyan
+                                )
+                            }
+                        }
                         IconButton(
                             onClick = {
                                 AuraHaptic.click(view)
@@ -5243,7 +5311,7 @@ fun PlayerScreen(
                             Icon(
                                 imageVector = Icons.Default.Shuffle,
                                 contentDescription = "Mezclar cola",
-                                tint = if (isShuffle) Color(0xFF00F0FF) else Color(0xFF94A3B8),
+                                tint = if (isShuffle) FuturisticHudColors.Cyan else FuturisticHudColors.TextMuted,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -5278,7 +5346,7 @@ fun PlayerScreen(
                                 Icon(
                                     imageVector = Icons.Default.DeleteSweep,
                                     contentDescription = "Vaciar cola (dejar solo la canción actual)",
-                                    tint = Color(0xFFF87171)
+                                    tint = FuturisticHudColors.Magenta
                                 )
                             }
                         }
@@ -5286,7 +5354,7 @@ fun PlayerScreen(
                             Icon(
                                 imageVector = Icons.Default.KeyboardArrowDown,
                                 contentDescription = "Cerrar",
-                                tint = Color(0xFF38BDF8)
+                                tint = FuturisticHudColors.Cyan
                             )
                         }
                     }
@@ -5294,7 +5362,7 @@ fun PlayerScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Pestañas: Cola / Siguiente / Historial
+                // Pestañas holográficas: Cola / Siguiente / Historial
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -5309,22 +5377,42 @@ fun PlayerScreen(
                         Row(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(FuturisticCutShape)
                                 .background(
-                                    if (isSelectedTab) activeAccent.copy(alpha = 0.22f)
-                                    else Color(0xFF131A2B)
+                                    if (isSelectedTab) {
+                                        Brush.horizontalGradient(
+                                            listOf(
+                                                FuturisticHudColors.Cyan.copy(alpha = 0.24f),
+                                                FuturisticHudColors.Violet.copy(alpha = 0.2f)
+                                            )
+                                        )
+                                    } else {
+                                        Brush.linearGradient(
+                                            listOf(Color(0xFF0B1428), Color(0xFF070C1A))
+                                        )
+                                    }
                                 )
                                 .border(
                                     1.dp,
-                                    if (isSelectedTab) activeAccent.copy(alpha = 0.65f)
-                                    else Color.White.copy(alpha = 0.06f),
-                                    RoundedCornerShape(12.dp)
+                                    if (isSelectedTab) {
+                                        Brush.linearGradient(
+                                            listOf(FuturisticHudColors.Cyan, FuturisticHudColors.Violet)
+                                        )
+                                    } else {
+                                        Brush.linearGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = 0.09f),
+                                                Color.White.copy(alpha = 0.03f)
+                                            )
+                                        )
+                                    },
+                                    FuturisticCutShape
                                 )
                                 .clickable {
                                     AuraHaptic.click(view)
                                     queueTab = tabIndex
                                 }
-                                .padding(vertical = 7.dp)
+                                .padding(vertical = 8.dp)
                                 .semantics {
                                     contentDescription = "$label, $count canciones"
                                     selected = isSelectedTab
@@ -5335,7 +5423,7 @@ fun PlayerScreen(
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
-                                tint = if (isSelectedTab) activeAccent else Color(0xFF94A3B8),
+                                tint = if (isSelectedTab) FuturisticHudColors.Cyan else FuturisticHudColors.TextMuted,
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
@@ -5343,7 +5431,7 @@ fun PlayerScreen(
                                 text = "$label ($count)",
                                 fontSize = 10.5.sp,
                                 fontWeight = if (isSelectedTab) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelectedTab) Color.White else Color(0xFF94A3B8),
+                                color = if (isSelectedTab) FuturisticHudColors.TextPrimary else FuturisticHudColors.TextMuted,
                                 maxLines = 1
                             )
                         }
@@ -5355,22 +5443,38 @@ fun PlayerScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 8.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFF1E293B))
-                            .border(1.dp, activeAccent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                            .clip(FuturisticCutShape)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color(0xFF10203A),
+                                        Color(0xFF0A1428)
+                                    )
+                                )
+                            )
+                            .border(
+                                1.dp,
+                                Brush.linearGradient(
+                                    listOf(
+                                        FuturisticHudColors.Cyan.copy(alpha = 0.55f),
+                                        FuturisticHudColors.Magenta.copy(alpha = 0.35f)
+                                    )
+                                ),
+                                FuturisticCutShape
+                            )
                             .padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.Default.DeleteSweep,
                             contentDescription = null,
-                            tint = Color(0xFFF87171),
+                            tint = FuturisticHudColors.Magenta,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Cola vaciada",
-                            color = Color(0xFFE2E8F0),
+                            color = FuturisticHudColors.TextPrimary,
                             fontSize = 12.sp,
                             modifier = Modifier.weight(1f)
                         )
@@ -5394,7 +5498,7 @@ fun PlayerScreen(
                         ) {
                             Text(
                                 text = "DESHACER",
-                                color = activeAccent,
+                                color = FuturisticHudColors.Cyan,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 12.sp
                             )
@@ -5407,7 +5511,7 @@ fun PlayerScreen(
                 when (queueTab) {
                     0 -> if (queueDisplay.isEmpty()) {
                         Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                            Text("La cola de reproducción está vacía", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("La cola de reproducción está vacía", color = FuturisticHudColors.TextMuted)
                         }
                     } else {
                     LazyColumn(
@@ -5419,38 +5523,80 @@ fun PlayerScreen(
                     ) {
                         itemsIndexed(
                             items = queueDisplay,
-                            key = { idx, song -> "${song.id}_$idx" }
+                            key = { idx, _ -> queueRowKeys.getOrElse(idx) { "q_row_$idx" } }
                         ) { index, song ->
                             val isPlayingThis = index == queueCurrentIndex || song.id == currentMedia.id
+                            val isDraggingThis = draggingIndex == index
+                            val latestIndex = rememberUpdatedState(index)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .graphicsLayer {
+                                        translationY = if (isDraggingThis) dragOffsetY else 0f
+                                        scaleX = if (isDraggingThis) 1.02f else 1f
+                                        scaleY = if (isDraggingThis) 1.02f else 1f
+                                        alpha = if (isDraggingThis) 0.96f else 1f
+                                    }
                                     .shadow(
-                                        elevation = if (isPlayingThis) 5.dp else 2.5.dp,
-                                        shape = RoundedCornerShape(14.dp),
-                                        spotColor = if (isPlayingThis) Color(0xFF00F0FF).copy(alpha = 0.35f) else Color.Black
+                                        elevation = if (isPlayingThis || isDraggingThis) 8.dp else 3.dp,
+                                        shape = FuturisticCutShape,
+                                        spotColor = if (isPlayingThis) FuturisticHudColors.Cyan.copy(alpha = 0.45f) else Color.Black
                                     )
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .clip(FuturisticCutShape)
                                     .background(
-                                        Brush.verticalGradient(
-                                            if (isPlayingThis) listOf(Color(0xFF223050), Color(0xFF131B2E))
-                                            else listOf(Color(0xFF181F30), Color(0xFF0F1420))
+                                        Brush.linearGradient(
+                                            if (isPlayingThis) {
+                                                listOf(Color(0xFF12305A), Color(0xFF0B1A36), Color(0xFF070E1E))
+                                            } else {
+                                                listOf(Color(0xFF0E1A32), Color(0xFF091224), Color(0xFF060B16))
+                                            }
                                         )
+                                    )
+                                    .border(
+                                        1.dp,
+                                        Brush.linearGradient(
+                                            if (isPlayingThis) {
+                                                listOf(
+                                                    FuturisticHudColors.Cyan.copy(alpha = 0.85f),
+                                                    FuturisticHudColors.Violet.copy(alpha = 0.65f)
+                                                )
+                                            } else {
+                                                listOf(
+                                                    Color.White.copy(alpha = 0.09f),
+                                                    FuturisticHudColors.Violet.copy(alpha = 0.22f)
+                                                )
+                                            }
+                                        ),
+                                        FuturisticCutShape
                                     )
                                     .clickable {
                                         AuraHaptic.click(view)
                                         onQueueSongClick(song, index)
                                         showQueueSheet = false
                                     }
-                                    .padding(10.dp),
+                                    .padding(start = 10.dp, end = 6.dp, top = 9.dp, bottom = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Text(
+                                    text = (index + 1).toString().padStart(2, '0'),
+                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isPlayingThis) FuturisticHudColors.Cyan else FuturisticHudColors.TextMuted.copy(alpha = 0.75f),
+                                    modifier = Modifier.width(22.dp)
+                                )
                                 // Cover or Note Icon
                                 Box(
                                     modifier = Modifier
                                         .size(44.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(0xFF1E293B)),
+                                        .clip(FuturisticCutShape)
+                                        .border(
+                                            1.dp,
+                                            if (isPlayingThis) FuturisticHudColors.Cyan.copy(alpha = 0.7f)
+                                            else Color.White.copy(alpha = 0.08f),
+                                            FuturisticCutShape
+                                        )
+                                        .background(FuturisticHudColors.Void),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (song.artworkUri != null) {
@@ -5464,7 +5610,7 @@ fun PlayerScreen(
                                         Icon(
                                             Icons.Default.MusicNote,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
+                                            tint = FuturisticHudColors.Cyan,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
@@ -5479,28 +5625,28 @@ fun PlayerScreen(
                                             Icon(
                                                 Icons.Default.GraphicEq,
                                                 contentDescription = null,
-                                                tint = Color(0xFF38BDF8),
+                                                tint = FuturisticHudColors.Cyan,
                                                 modifier = Modifier.size(20.dp)
                                             )
                                         }
                                     }
                                 }
 
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(10.dp))
 
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = song.title,
                                         style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                                         fontWeight = if (isPlayingThis) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isPlayingThis) Color(0xFF38BDF8) else Color.White,
+                                        color = if (isPlayingThis) FuturisticHudColors.Cyan else FuturisticHudColors.TextPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = "${song.artist} • ${song.formattedDuration}",
-                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                        color = if (isPlayingThis) Color(0xFF94A3B8) else Color(0xFF64748B),
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                                        color = if (isPlayingThis) FuturisticHudColors.TextMuted else FuturisticHudColors.TextMuted.copy(alpha = 0.75f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -5509,74 +5655,90 @@ fun PlayerScreen(
                                 if (isPlayingThis) {
                                     Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(Color(0xFF38BDF8).copy(alpha = 0.2f))
-                                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                                            .clip(FuturisticCutShape)
+                                            .background(FuturisticHudColors.Cyan.copy(alpha = 0.16f))
+                                            .border(1.dp, FuturisticHudColors.Cyan.copy(alpha = 0.45f), FuturisticCutShape)
+                                            .padding(horizontal = 6.dp, vertical = 3.dp)
                                     ) {
                                         Text(
                                             text = "Sonando",
-                                            fontSize = 10.sp,
+                                            fontSize = 9.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF38BDF8)
+                                            color = FuturisticHudColors.Cyan
                                         )
                                     }
+                                    Spacer(modifier = Modifier.width(2.dp))
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    if (index > 0) {
-                                        IconButton(
-                                            onClick = {
-                                                AuraHaptic.click(view)
-                                                MainActivity.activeController?.moveMediaItem(index, index - 1)
-                                                queueDisplay = queueDisplay.toMutableList().apply {
-                                                    val item = removeAt(index)
-                                                    add(index - 1, item)
-                                                }
-                                            },
-                                            modifier = Modifier.size(34.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.KeyboardArrowUp,
-                                                contentDescription = "Subir en la cola",
-                                                tint = Color(0xFF38BDF8),
-                                                modifier = Modifier.size(20.dp)
-                                            )
+
+                                // Tirador futurista: arrastra verticalmente para reordenar
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .semantics {
+                                            contentDescription = "Mantén y arrastra para reordenar ${song.title}"
                                         }
-                                    }
-                                    if (index < queueDisplay.size - 1) {
-                                        IconButton(
-                                            onClick = {
-                                                AuraHaptic.click(view)
-                                                MainActivity.activeController?.moveMediaItem(index, index + 1)
-                                                queueDisplay = queueDisplay.toMutableList().apply {
-                                                    val item = removeAt(index)
-                                                    add(index + 1, item)
+                                        .pointerInput(song.id, song.title) {
+                                            detectDragGestures(
+                                                onDragStart = {
+                                                    AuraHaptic.tick(view)
+                                                    draggingIndex = latestIndex.value
+                                                    dragOffsetY = 0f
+                                                },
+                                                onDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    val currentList = latestQueueDisplay.value
+                                                    val from = latestIndex.value.coerceIn(0, (currentList.size - 1).coerceAtLeast(0))
+                                                    val currentOffset = if (draggingIndex == from) dragOffsetY else 0f
+                                                    val newOffset = currentOffset + dragAmount.y
+                                                    dragOffsetY = newOffset
+                                                    val target = QueueHudLogic.targetIndex(
+                                                        fromIndex = from,
+                                                        dragDeltaY = newOffset,
+                                                        rowHeightPx = queueRowHeightPx,
+                                                        itemCount = currentList.size
+                                                    )
+                                                    if (target != from && target in currentList.indices) {
+                                                        AuraHaptic.click(view)
+                                                        MainActivity.activeController?.moveMediaItem(from, target)
+                                                        queueDisplay = QueueHudLogic.moveItem(currentList, from, target)
+                                                        draggingIndex = target
+                                                        dragOffsetY = 0f
+                                                    }
+                                                },
+                                                onDragEnd = {
+                                                    draggingIndex = -1
+                                                    dragOffsetY = 0f
+                                                },
+                                                onDragCancel = {
+                                                    draggingIndex = -1
+                                                    dragOffsetY = 0f
                                                 }
-                                            },
-                                            modifier = Modifier.size(34.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.KeyboardArrowDown,
-                                                contentDescription = "Bajar en la cola",
-                                                tint = Color(0xFF94A3B8),
-                                                modifier = Modifier.size(20.dp)
                                             )
-                                        }
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            AuraHaptic.click(view)
-                                            MainActivity.activeController?.removeMediaItem(index)
-                                            queueDisplay = queueDisplay.filterIndexed { i, _ -> i != index }
                                         },
-                                        modifier = Modifier.size(34.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = "Quitar de la cola",
-                                            tint = Color(0xFF64748B),
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.DragHandle,
+                                        contentDescription = "Reordenar",
+                                        tint = FuturisticHudColors.Cyan.copy(alpha = 0.8f),
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+
+                                IconButton(
+                                    onClick = {
+                                        AuraHaptic.click(view)
+                                        MainActivity.activeController?.removeMediaItem(index)
+                                        queueDisplay = queueDisplay.filterIndexed { i, _ -> i != index }
+                                    },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Quitar de la cola",
+                                        tint = FuturisticHudColors.TextMuted,
+                                        modifier = Modifier.size(19.dp)
+                                    )
                                 }
                             }
                         }
@@ -5584,7 +5746,7 @@ fun PlayerScreen(
                     }
                     1 -> if (nextSongs.isEmpty()) {
                         Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                            Text("No hay más canciones en la cola", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("No hay más canciones en la cola", color = FuturisticHudColors.TextMuted)
                         }
                     } else {
                         LazyColumn(
@@ -5603,7 +5765,7 @@ fun PlayerScreen(
                                     song = song,
                                     isCurrent = false,
                                     isPlaying = isPlaying,
-                                    accent = activeAccent,
+                                    accent = FuturisticHudColors.Cyan,
                                     onClick = {
                                         AuraHaptic.click(view)
                                         onQueueSongClick(song, realIndex)
@@ -5615,7 +5777,7 @@ fun PlayerScreen(
                     }
                     else -> if (historySongs.isEmpty()) {
                         Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                            Text("Aún no hay historial reciente", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Aún no hay historial reciente", color = FuturisticHudColors.TextMuted)
                         }
                     } else {
                         LazyColumn(
@@ -5633,7 +5795,7 @@ fun PlayerScreen(
                                     song = song,
                                     isCurrent = song.id == currentMedia.id,
                                     isPlaying = isPlaying,
-                                    accent = activeAccent,
+                                    accent = FuturisticHudColors.Cyan,
                                     onClick = {
                                         AuraHaptic.click(view)
                                         onPlayHistorySong(song)
@@ -5646,6 +5808,79 @@ fun PlayerScreen(
                 }
                 Spacer(modifier = Modifier.height(16.dp))
             }
+        }
+
+        if (showSaveQueueDialog) {
+            val localIds = remember(queueDisplay) { QueueHudLogic.localSongIds(queueDisplay) }
+            val skippedOnline = queueDisplay.size - localIds.size
+            AlertDialog(
+                onDismissRequest = { showSaveQueueDialog = false },
+                containerColor = Color(0xFF060B18),
+                shape = RoundedCornerShape(22.dp),
+                title = {
+                    Column {
+                        Text(
+                            text = "GUARDAR COLA // PLAYLIST",
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.4.sp,
+                            color = FuturisticHudColors.Cyan
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = "Nueva lista",
+                            color = FuturisticHudColors.TextPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = queueSaveName,
+                            onValueChange = { queueSaveName = it.take(48) },
+                            singleLine = true,
+                            label = { Text("Nombre de la lista") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = when {
+                                localIds.isEmpty() -> "La cola solo tiene pistas online. Las listas locales guardan canciones de tu biblioteca."
+                                skippedOnline > 0 -> "${localIds.size} canciones locales se guardarán (${skippedOnline} online omitidas)."
+                                else -> "${localIds.size} canciones se guardarán en la lista."
+                            },
+                            fontSize = 11.sp,
+                            color = FuturisticHudColors.TextMuted
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = queueSaveName.isNotBlank() && localIds.isNotEmpty(),
+                        onClick = {
+                            val created = playerPlaylistManager.createPlaylistWithSongs(queueSaveName, localIds)
+                            Toast.makeText(
+                                context,
+                                "Playlist \"${created.name}\" creada con ${created.songIds.size} canciones",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            showSaveQueueDialog = false
+                        }
+                    ) {
+                        Text(
+                            text = "GUARDAR",
+                            color = FuturisticHudColors.Cyan,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showSaveQueueDialog = false }) {
+                        Text("Cancelar", color = FuturisticHudColors.TextMuted)
+                    }
+                }
+            )
         }
     }
 
@@ -6254,24 +6489,41 @@ private fun QueueCompactSongRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(2.5.dp, RoundedCornerShape(14.dp), spotColor = Color.Black)
-            .clip(RoundedCornerShape(14.dp))
+            .shadow(
+                if (isCurrent) 6.dp else 2.5.dp,
+                FuturisticCutShape,
+                spotColor = if (isCurrent) accent.copy(alpha = 0.4f) else Color.Black
+            )
+            .clip(FuturisticCutShape)
             .background(
-                Brush.verticalGradient(
-                    if (isCurrent) listOf(Color(0xFF223050), Color(0xFF131B2E))
-                    else listOf(Color(0xFF181F30), Color(0xFF0F1420))
+                Brush.linearGradient(
+                    if (isCurrent) listOf(Color(0xFF12305A), Color(0xFF0B1A36), Color(0xFF070E1E))
+                    else listOf(Color(0xFF0E1A32), Color(0xFF091224), Color(0xFF060B16))
                 )
             )
+            .border(
+                1.dp,
+                Brush.linearGradient(
+                    if (isCurrent) listOf(accent.copy(alpha = 0.85f), FuturisticHudColors.Violet.copy(alpha = 0.65f))
+                    else listOf(Color.White.copy(alpha = 0.09f), FuturisticHudColors.Violet.copy(alpha = 0.22f))
+                ),
+                FuturisticCutShape
+            )
             .clickable(onClick = onClick)
-            .padding(10.dp)
+            .padding(horizontal = 10.dp, vertical = 9.dp)
             .semantics { contentDescription = "Reproducir ${song.title} de ${song.artist}" },
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
                 .size(42.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFF1E293B)),
+                .clip(FuturisticCutShape)
+                .border(
+                    1.dp,
+                    if (isCurrent) accent.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.08f),
+                    FuturisticCutShape
+                )
+                .background(FuturisticHudColors.Void),
             contentAlignment = Alignment.Center
         ) {
             if (song.artworkUri != null) {
@@ -6299,7 +6551,7 @@ private fun QueueCompactSongRow(
                     Icon(
                         imageVector = Icons.Default.GraphicEq,
                         contentDescription = null,
-                        tint = Color(0xFF38BDF8),
+                        tint = FuturisticHudColors.Cyan,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -6309,7 +6561,7 @@ private fun QueueCompactSongRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = song.title,
-                color = if (isCurrent) accent else Color.White,
+                color = if (isCurrent) FuturisticHudColors.Cyan else FuturisticHudColors.TextPrimary,
                 fontSize = 13.5.sp,
                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
@@ -6317,7 +6569,7 @@ private fun QueueCompactSongRow(
             )
             Text(
                 text = "${song.artist} • ${song.formattedDuration}",
-                color = Color(0xFF94A3B8),
+                color = FuturisticHudColors.TextMuted,
                 fontSize = 11.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -6326,13 +6578,14 @@ private fun QueueCompactSongRow(
         if (isCurrent) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(accent.copy(alpha = 0.2f))
+                    .clip(FuturisticCutShape)
+                    .background(accent.copy(alpha = 0.16f))
+                    .border(1.dp, accent.copy(alpha = 0.45f), FuturisticCutShape)
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
                 Text(
                     text = "Sonando",
-                    fontSize = 10.sp,
+                    fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = accent
                 )

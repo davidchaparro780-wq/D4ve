@@ -93,6 +93,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.auraplayer.ui.theme.FuturisticCutShape
+import com.auraplayer.ui.theme.FuturisticHudColors
+import com.auraplayer.ui.theme.hudCornerBrackets
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.rememberCoroutineScope
@@ -1273,7 +1276,7 @@ fun SettingsScreen(
         )
     }
 
-    // Modal para seleccionar tiempo de Crossfade (Fundido Cruzado)
+    // Modal futurista para seleccionar tiempo de Crossfade (Fundido Cruzado)
     if (showCrossfadeDialog) {
         val crossfadeOptions = listOf(
             0 to "Desactivado (Gapless activo)",
@@ -1284,27 +1287,109 @@ fun SettingsScreen(
 
         AlertDialog(
             onDismissRequest = { showCrossfadeDialog = false },
+            containerColor = FuturisticHudColors.Void,
+            shape = RoundedCornerShape(22.dp),
             title = {
-                Text(
-                    text = "Fundido Cruzado",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
-                )
+                Column {
+                    Text(
+                        text = "MOTOR DE TRANSICIÓN // CROSSFADE",
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.4.sp,
+                        color = FuturisticHudColors.Cyan
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = "Fundido Cruzado",
+                        color = FuturisticHudColors.TextPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Onda de transición estilo HUD
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                            .clip(FuturisticCutShape)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        FuturisticHudColors.Cyan.copy(alpha = 0.16f),
+                                        FuturisticHudColors.Violet.copy(alpha = 0.14f),
+                                        FuturisticHudColors.Magenta.copy(alpha = 0.12f)
+                                    )
+                                )
+                            )
+                            .border(
+                                1.dp,
+                                FuturisticHudColors.Cyan.copy(alpha = 0.3f),
+                                FuturisticCutShape
+                            )
+                            .padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        val waveHeights = listOf(10, 18, 28, 16, 34, 22, 38, 24, 30, 18, 24, 14, 8)
+                        waveHeights.forEachIndexed { idx, h ->
+                            val barColor = when {
+                                idx < waveHeights.size / 3 -> FuturisticHudColors.Cyan
+                                idx < (waveHeights.size * 2) / 3 -> FuturisticHudColors.Violet
+                                else -> FuturisticHudColors.Magenta
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height((h * 0.9f).dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(barColor.copy(alpha = 0.85f))
+                            )
+                        }
+                    }
                     crossfadeOptions.forEach { (seconds, label) ->
                         val isSelected = currentCrossfadeSec == seconds
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .shadow(if (isSelected) 4.dp else 1.5.dp, RoundedCornerShape(12.dp), spotColor = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f) else Color.Black)
-                                .clip(RoundedCornerShape(12.dp))
+                                .shadow(
+                                    if (isSelected) 6.dp else 1.5.dp,
+                                    FuturisticCutShape,
+                                    spotColor = if (isSelected) FuturisticHudColors.Cyan.copy(alpha = 0.45f) else Color.Black
+                                )
+                                .clip(FuturisticCutShape)
                                 .background(
-                                    Brush.verticalGradient(
-                                        if (isSelected) listOf(Color(0xFF1E2840), MaterialTheme.colorScheme.surface)
-                                        else listOf(Color(0xFF161C2C), Color(0xFF0D111A))
+                                    Brush.horizontalGradient(
+                                        if (isSelected) listOf(
+                                            FuturisticHudColors.Cyan.copy(alpha = 0.22f),
+                                            FuturisticHudColors.Violet.copy(alpha = 0.18f),
+                                            Color(0xFF081020)
+                                        )
+                                        else listOf(Color(0xFF0B1428), Color(0xFF070C1A))
                                     )
+                                )
+                                .border(
+                                    1.dp,
+                                    if (isSelected) {
+                                        Brush.linearGradient(
+                                            listOf(FuturisticHudColors.Cyan, FuturisticHudColors.Violet)
+                                        )
+                                    } else {
+                                        Brush.linearGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = 0.08f),
+                                                Color.White.copy(alpha = 0.03f)
+                                            )
+                                        )
+                                    },
+                                    FuturisticCutShape
+                                )
+                                .hudCornerBrackets(
+                                    color = if (isSelected) FuturisticHudColors.Cyan else Color.Transparent,
+                                    length = 8.dp,
+                                    strokeWidth = 1.dp
                                 )
                                 .clickable {
                                     AuraHaptic.click(view)
@@ -1319,7 +1404,7 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 text = label,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else Color.White,
+                                color = if (isSelected) FuturisticHudColors.Cyan else FuturisticHudColors.TextPrimary,
                                 fontSize = 13.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                 modifier = Modifier.weight(1f)
@@ -1328,7 +1413,7 @@ fun SettingsScreen(
                                 Icon(
                                     imageVector = Icons.Default.Check,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = FuturisticHudColors.Cyan,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -1338,11 +1423,9 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showCrossfadeDialog = false }) {
-                    Text("Cerrar", color = MaterialTheme.colorScheme.primary)
+                    Text("Cerrar", color = FuturisticHudColors.Cyan, fontWeight = FontWeight.Bold)
                 }
-            },
-            containerColor = MaterialTheme.colorScheme.surface,
-            tonalElevation = 8.dp
+            }
         )
     }
 

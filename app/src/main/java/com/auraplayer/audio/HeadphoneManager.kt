@@ -78,13 +78,13 @@ class HeadphoneManager(private val context: Context) {
         return if (autoEqPrefs.contains(key)) autoEqPrefs.getInt(key, -1).takeIf { it >= 0 } else null
     }
 
-    private fun maybeApplyAutoEq(name: String, isBt: Boolean, isWired: Boolean, fallbackPresetIdx: Int?) {
-        val deviceKey = "$name|$isBt|$isWired"
+    private fun maybeApplyAutoEq(name: String, isBt: Boolean, isWired: Boolean, isUsb: Boolean, fallbackPresetIdx: Int?) {
+        val deviceKey = "$name|$isBt|$isWired|$isUsb"
         if (lastAppliedDeviceKey == deviceKey) return
         lastAppliedDeviceKey = deviceKey
 
         if (!com.auraplayer.data.repository.SettingsManager.getInstance(context).autoEqBluetooth) return
-        if (!isBt && !isWired) return
+        if (!isBt && !isWired && !isUsb) return
 
         val targetPreset = getCustomDevicePreset(name) ?: fallbackPresetIdx ?: return
         try {
@@ -174,7 +174,7 @@ class HeadphoneManager(private val context: Context) {
         }
     }
 
-    fun refreshAudioDevices() {
+    fun refreshAudioDevices(applyAutoEq: Boolean = true) {
         currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -239,7 +239,7 @@ class HeadphoneManager(private val context: Context) {
                     recommendedPresetName = presetName
                 )
                 isHeadphonesConnected = isBt || isW || isU
-                maybeApplyAutoEq(name, isBt, isW, presetIdx)
+                if (applyAutoEq) maybeApplyAutoEq(name, isBt, isW, isU, presetIdx)
                 return
             }
         }

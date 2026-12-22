@@ -153,6 +153,23 @@ class PlaylistManager(context: Context) {
         return newPl
     }
 
+    /** Crea una playlist con pistas locales en una sola escritura (id > 0, sin duplicados). */
+    fun createPlaylistWithSongs(name: String, songIds: List<Long>): Playlist {
+        val current = getPlaylists().toMutableList()
+        val baseId = System.currentTimeMillis().toString()
+        var id = baseId
+        var suffix = 1
+        while (current.any { it.id == id }) {
+            id = "${baseId}_${suffix++}"
+        }
+        val cleanName = name.trim().ifBlank { "Mi cola" }
+        val cleanIds = songIds.filter { it > 0L }.distinct()
+        val newPl = Playlist(id, cleanName, cleanIds, System.currentTimeMillis())
+        current.add(0, newPl)
+        savePlaylists(current)
+        return newPl
+    }
+
     fun deletePlaylist(id: String) {
         if (id.isBlank()) return
         val current = getPlaylists().filter { it.id != id }

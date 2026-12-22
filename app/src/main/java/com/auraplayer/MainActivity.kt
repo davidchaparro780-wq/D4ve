@@ -3568,6 +3568,14 @@ fun AuraApp(
                         openQueueOnNextPlayer = true
                         showPlayerScreen = true
                     },
+                    isFavorite = currentMedia?.let { favoritesManager.isFavorite(it.id) } == true,
+                    onToggleFavorite = {
+                        currentMedia?.let { miniMedia ->
+                            val nowFavorite = favoritesManager.toggleFavorite(miniMedia.id)
+                            favoritesTrigger++
+                            maybeAutoDownloadFavorite(miniMedia, nowFavorite)
+                        }
+                    },
                     onClick = {
                         openQueueOnNextPlayer = false
                         showPlayerScreen = true

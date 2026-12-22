@@ -8,6 +8,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -19,8 +23,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,16 +43,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,10 +65,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -67,34 +79,35 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.auraplayer.audio.AuraHaptic
 import com.auraplayer.data.model.MediaModel
-import com.auraplayer.ui.theme.CursedCondensedFamily
-import com.auraplayer.ui.theme.CursedCutShape
-import com.auraplayer.ui.theme.CursedNotebookColors
-import com.auraplayer.ui.theme.CursedSerifFamily
-import com.auraplayer.ui.theme.GrayscaleHighContrastFilter
-import com.auraplayer.ui.theme.notebookButtonScale
-import com.auraplayer.ui.theme.notebookHardShadow
-import com.auraplayer.ui.theme.notebookReveal
-import com.auraplayer.ui.theme.rememberReducedMotion
+import com.auraplayer.ui.motion.rememberInfiniteTransition
 import com.auraplayer.ui.screens.DiscoverHudLogic
+import com.auraplayer.ui.theme.CursedNotebookColors
+import com.auraplayer.ui.theme.FuturisticCutShape
+import com.auraplayer.ui.theme.FuturisticHudColors
+import com.auraplayer.ui.theme.hudCornerBrackets
+import com.auraplayer.ui.theme.notebookButtonScale
+import com.auraplayer.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * MiniPlayer "Cursed Notebook":
- * panel #101010 con esquinas casi rectas (2dp), sombra dura desplazada (#000),
- * carátula en B/N alto contraste con borde rojo de 1dp, tipografía serif/condensada,
- * botón Play circular negro con anillo rojo que se invierte al pulsar y línea hueso+rojo.
+ * MiniPlayer HUD futurista 7.5.4:
+ * panel de vidrio oscuro con esquinas biseladas, neón cian/violeta, anillo de progreso
+ * alrededor del botón play, línea de escaneo y gestos: toque para abrir, doble toque
+ * para play/pausa, pulsación larga para acciones rápidas y arrastre para navegar.
  */
 @Composable
 fun MiniPlayer(
@@ -107,7 +120,9 @@ fun MiniPlayer(
     onQueueClick: () -> Unit = {},
     onClick: () -> Unit,
     isMysterious: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isFavorite: Boolean = false,
+    onToggleFavorite: (() -> Unit)? = null
 ) {
     val view = LocalView.current
     val coroutineScope = rememberCoroutineScope()
@@ -115,6 +130,9 @@ fun MiniPlayer(
     val dragOffsetY = remember { Animatable(0f) }
     var accumulatedDragY by remember { mutableFloatStateOf(0f) }
     val reducedMotion = rememberReducedMotion()
+    var showQuickActions by remember { mutableStateOf(false) }
+    val accent = if (isMysterious) FuturisticHudColors.Violet else FuturisticHudColors.Cyan
+    val secondaryAccent = if (isMysterious) FuturisticHudColors.Magenta else FuturisticHudColors.Violet
 
     AnimatedVisibility(
         visible = currentMedia != null,
@@ -130,6 +148,18 @@ fun MiniPlayer(
             }
             var artworkFailed by remember(currentMedia.id, currentMedia.artworkUri) { mutableStateOf(false) }
             val hasUsableArtwork = DiscoverHudLogic.miniArtworkHasUsableUri(currentMedia.artworkUri?.toString()) && !artworkFailed
+
+            val hudTransition = rememberInfiniteTransition(label = "mini_hud")
+            val scanProgress by hudTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(2400, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "mini_scan"
+            )
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -145,17 +175,17 @@ fun MiniPlayer(
                     ) {
                         Text(
                             androidx.compose.ui.res.stringResource(com.auraplayer.R.string.action_next).uppercase(),
-                            fontFamily = CursedCondensedFamily,
-                            fontSize = 11.5.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp,
-                            color = CursedNotebookColors.Crimson
+                            letterSpacing = 1.sp,
+                            color = accent
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = null,
-                            tint = CursedNotebookColors.Crimson,
+                            tint = accent,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -169,17 +199,17 @@ fun MiniPlayer(
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = null,
-                            tint = CursedNotebookColors.Bone,
+                            tint = secondaryAccent,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             androidx.compose.ui.res.stringResource(com.auraplayer.R.string.action_previous).uppercase(),
-                            fontFamily = CursedCondensedFamily,
-                            fontSize = 11.5.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp,
-                            color = CursedNotebookColors.Bone
+                            letterSpacing = 1.sp,
+                            color = secondaryAccent
                         )
                     }
                 }
@@ -187,18 +217,18 @@ fun MiniPlayer(
                 val playInteraction = remember { MutableInteractionSource() }
                 val isPlayPressed by playInteraction.collectIsPressedAsState()
                 val playBg by animateColorAsState(
-                    targetValue = if (isPlayPressed) CursedNotebookColors.Crimson else CursedNotebookColors.Void,
+                    targetValue = if (isPlayPressed) secondaryAccent else FuturisticHudColors.Void,
                     animationSpec = tween(120, easing = FastOutSlowInEasing),
                     label = "miniPlayBg"
                 )
                 val playTint by animateColorAsState(
-                    targetValue = if (isPlayPressed) CursedNotebookColors.Void else CursedNotebookColors.Bone,
+                    targetValue = if (isPlayPressed) Color.White else accent,
                     animationSpec = tween(120, easing = FastOutSlowInEasing),
                     label = "miniPlayTint"
                 )
 
                 val miniIconRot = remember { Animatable(0f) }
-                androidx.compose.runtime.LaunchedEffect(isPlaying, reducedMotion) {
+                LaunchedEffect(isPlaying, reducedMotion) {
                     if (reducedMotion) miniIconRot.snapTo(0f)
                     else {
                         miniIconRot.snapTo(-90f)
@@ -207,30 +237,62 @@ fun MiniPlayer(
                 }
                 val miniLinearProgress by androidx.compose.animation.core.animateFloatAsState(
                     targetValue = progress.coerceIn(0f, 1f),
-                    animationSpec = tween(durationMillis = if (reducedMotion) 0 else 120, easing = androidx.compose.animation.core.LinearEasing),
+                    animationSpec = tween(durationMillis = if (reducedMotion) 0 else 120, easing = LinearEasing),
                     label = "mini_progress_linear"
                 )
 
-                Surface(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .notebookReveal(delayMillis = 140)
                         .offset {
                             IntOffset(
                                 dragOffsetX.value.roundToInt(),
                                 dragOffsetY.value.roundToInt()
                             )
                         }
-                        .notebookHardShadow(offsetX = 6.dp, offsetY = 6.dp, cornerRadius = 2.dp)
-                        .clip(CursedCutShape)
-                        .background(CursedNotebookColors.Panel)
+                        .shadow(
+                            elevation = if (isPlaying) 14.dp else 6.dp,
+                            shape = FuturisticCutShape,
+                            spotColor = accent.copy(alpha = if (isPlaying) 0.55f else 0.28f),
+                            ambientColor = secondaryAccent.copy(alpha = 0.25f)
+                        )
+                        .clip(FuturisticCutShape)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    FuturisticHudColors.PanelElevated,
+                                    FuturisticHudColors.Panel,
+                                    FuturisticHudColors.Void
+                                )
+                            )
+                        )
                         .border(
                             width = 1.dp,
-                            color = if (isPlaying) CursedNotebookColors.Crimson else CursedNotebookColors.InkStroke,
-                            shape = CursedCutShape
+                            brush = Brush.linearGradient(
+                                listOf(
+                                    accent.copy(alpha = if (isPlaying) 0.92f else 0.5f),
+                                    secondaryAccent.copy(alpha = 0.6f),
+                                    accent.copy(alpha = 0.22f)
+                                )
+                            ),
+                            shape = FuturisticCutShape
                         )
-                        .semantics {
-                            contentDescription = "Reproductor mini: ${currentMedia.title} de ${currentMedia.artist}. Toca o desliza hacia arriba para abrir el reproductor completo."
+                        .hudCornerBrackets(
+                            color = accent.copy(alpha = if (isPlaying) 0.95f else 0.55f),
+                            length = 10.dp
+                        )
+                        .pointerInput(currentMedia.id) {
+                            detectTapGestures(
+                                onTap = { onClick() },
+                                onDoubleTap = {
+                                    AuraHaptic.click(view)
+                                    onPlayPauseClick()
+                                },
+                                onLongPress = {
+                                    AuraHaptic.heavy(view)
+                                    showQuickActions = true
+                                }
+                            )
                         }
                         .pointerInput(Unit) {
                             detectDragGestures(
@@ -277,41 +339,53 @@ fun MiniPlayer(
                                 }
                             )
                         }
-                        .clickable { onClick() },
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp,
-                    color = Color.Transparent
+                        .semantics {
+                            contentDescription = "Reproductor mini: ${currentMedia.title} de ${currentMedia.artist}. Toca o desliza hacia arriba para abrir el reproductor completo. Doble toque para reproducir o pausar y mantén pulsado para acciones rápidas."
+                            onClick(label = "Abrir reproductor") {
+                                onClick()
+                                true
+                            }
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
                     Column {
                         // Asa de arrastre: desliza hacia arriba para expandir el reproductor
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 4.dp, bottom = 1.dp),
+                                .padding(top = 5.dp, bottom = 2.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .width(30.dp)
+                                    .width(40.dp)
                                     .height(3.dp)
                                     .clip(RoundedCornerShape(1.5.dp))
-                                    .background(CursedNotebookColors.Bone.copy(alpha = 0.28f))
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(accent, secondaryAccent, FuturisticHudColors.Magenta)
+                                        )
+                                    )
                             )
                         }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Carátula mini en blanco y negro alto contraste + borde rojo de 1dp + sombra dura
+                            // Carátula HD con marco holográfico y línea de escaneo
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
-                                    .notebookHardShadow(offsetX = 3.dp, offsetY = 3.dp, cornerRadius = 1.dp)
-                                    .clip(CursedCutShape)
-                                    .border(1.dp, CursedNotebookColors.Crimson, CursedCutShape)
-                                    .background(CursedNotebookColors.Void),
+                                    .size(46.dp)
+                                    .shadow(4.dp, FuturisticCutShape, spotColor = accent.copy(alpha = 0.5f))
+                                    .clip(FuturisticCutShape)
+                                    .border(
+                                        1.dp,
+                                        Brush.linearGradient(listOf(accent, secondaryAccent)),
+                                        FuturisticCutShape
+                                    )
+                                    .background(FuturisticHudColors.Void),
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (hasUsableArtwork) {
@@ -319,49 +393,71 @@ fun MiniPlayer(
                                         model = currentMedia.artworkUri,
                                         contentDescription = "Artwork",
                                         contentScale = ContentScale.Crop,
-                                        colorFilter = GrayscaleHighContrastFilter,
                                         onError = { artworkFailed = true },
-                                        modifier = Modifier.size(44.dp).clip(CursedCutShape)
+                                        modifier = Modifier.size(46.dp).clip(FuturisticCutShape)
                                     )
                                 } else {
-                                    MiniPlayerArtworkPlaceholder(modifier = Modifier.size(44.dp))
+                                    MiniPlayerArtworkPlaceholder(modifier = Modifier.size(46.dp))
+                                }
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val y = size.height * (if (reducedMotion) 0.35f else scanProgress)
+                                    drawLine(
+                                        color = accent.copy(alpha = 0.4f),
+                                        start = Offset(0f, y),
+                                        end = Offset(size.width, y),
+                                        strokeWidth = 1.4.dp.toPx()
+                                    )
                                 }
                             }
 
-                            Spacer(modifier = Modifier.width(12.dp))
+                            Spacer(modifier = Modifier.width(10.dp))
 
-                            // Título serif + artista condensado
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(5.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isPlaying) accent else FuturisticHudColors.TextMuted)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = if (isPlaying) "DAVE // EN VIVO" else "DAVE // EN PAUSA",
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 7.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.1.sp,
+                                        color = accent.copy(alpha = 0.9f),
+                                        maxLines = 1
+                                    )
                                     if (isPlaying) {
                                         LiveEqualizerMini(
                                             isPlaying = true,
-                                            barColor = CursedNotebookColors.Crimson,
-                                            modifier = Modifier.padding(end = 6.dp)
+                                            barColor = accent,
+                                            modifier = Modifier.padding(start = 6.dp)
                                         )
                                     }
-                                    Text(
-                                        text = cleanedTags.title,
-                                        fontFamily = CursedSerifFamily,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.3.sp,
-                                        color = CursedNotebookColors.Bone,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    )
                                 }
+                                Text(
+                                    text = cleanedTags.title,
+                                    fontFamily = FontFamily.SansSerif,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.2.sp,
+                                    color = FuturisticHudColors.TextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
                                         text = cleanedTags.artist.ifBlank { "Artista desconocido" },
-                                        fontFamily = CursedCondensedFamily,
-                                        fontSize = 11.5.sp,
-                                        letterSpacing = 0.4.sp,
-                                        color = CursedNotebookColors.Ash,
+                                        fontFamily = FontFamily.SansSerif,
+                                        fontSize = 11.sp,
+                                        letterSpacing = 0.2.sp,
+                                        color = FuturisticHudColors.TextMuted,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = false)
@@ -370,10 +466,10 @@ fun MiniPlayer(
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
                                             text = "[${currentMedia.folderName.uppercase()}]",
-                                            fontFamily = CursedCondensedFamily,
-                                            fontSize = 9.sp,
-                                            letterSpacing = 0.5.sp,
-                                            color = CursedNotebookColors.Crimson,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 8.sp,
+                                            letterSpacing = 0.6.sp,
+                                            color = accent.copy(alpha = 0.8f),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -384,75 +480,101 @@ fun MiniPlayer(
                             // Anterior
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(34.dp)
                                     .clickable { onPreviousClick() },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.SkipPrevious,
                                     contentDescription = androidx.compose.ui.res.stringResource(com.auraplayer.R.string.action_previous),
-                                    tint = CursedNotebookColors.Ash,
-                                    modifier = Modifier.size(21.dp)
+                                    tint = FuturisticHudColors.TextMuted,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
 
-                            Spacer(modifier = Modifier.width(2.dp))
-
-                            // Play/Pause circular negro con anillo rojo sangre (se invierte al pulsar)
+                            // Play/Pausa con anillo de progreso holográfico
                             Box(
                                 modifier = Modifier
-                                    .size(42.dp)
-                                    .notebookButtonScale(playInteraction)
-                                    .notebookHardShadow(offsetX = 2.dp, offsetY = 2.dp, isCircle = true)
-                                    .clip(CircleShape)
-                                    .background(playBg)
-                                    .border(1.5.dp, CursedNotebookColors.Crimson, CircleShape)
-                                    .clickable(
-                                        interactionSource = playInteraction,
-                                        indication = null
-                                    ) { onPlayPauseClick() },
+                                    .size(46.dp)
+                                    .notebookButtonScale(playInteraction),
                                 contentAlignment = Alignment.Center
                             ) {
-                                AnimatedContent(
-                                    targetState = isPlaying,
-                                    transitionSpec = {
-                                        fadeIn(tween(130, easing = FastOutSlowInEasing))
-                                            .togetherWith(fadeOut(tween(110, easing = FastOutSlowInEasing)))
-                                    },
-                                    label = "miniPlayPauseIcon"
-                                ) { playing ->
-                                    Icon(
-                                        imageVector = if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                        contentDescription = if (playing) "Pausar" else "Reproducir",
-                                        tint = playTint,
-                                        modifier = Modifier
-                                            .size(22.dp)
-                                            .graphicsLayer { rotationZ = miniIconRot.value }
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val stroke = 1.8.dp.toPx()
+                                    val inset = stroke / 2f
+                                    drawArc(
+                                        color = accent.copy(alpha = 0.18f),
+                                        startAngle = -90f,
+                                        sweepAngle = 360f,
+                                        useCenter = false,
+                                        topLeft = Offset(inset, inset),
+                                        size = Size(size.width - stroke, size.height - stroke),
+                                        style = Stroke(width = stroke)
+                                    )
+                                    drawArc(
+                                        brush = Brush.sweepGradient(
+                                            listOf(accent, secondaryAccent, FuturisticHudColors.Magenta, accent)
+                                        ),
+                                        startAngle = -90f,
+                                        sweepAngle = 360f * miniLinearProgress,
+                                        useCenter = false,
+                                        topLeft = Offset(inset, inset),
+                                        size = Size(size.width - stroke, size.height - stroke),
+                                        style = Stroke(width = stroke, cap = StrokeCap.Round)
                                     )
                                 }
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .shadow(4.dp, CircleShape, spotColor = accent.copy(alpha = 0.55f))
+                                        .clip(CircleShape)
+                                        .background(playBg)
+                                        .border(1.5.dp, accent, CircleShape)
+                                        .clickable(
+                                            interactionSource = playInteraction,
+                                            indication = null
+                                        ) { onPlayPauseClick() },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    AnimatedContent(
+                                        targetState = isPlaying,
+                                        transitionSpec = {
+                                            fadeIn(tween(130, easing = FastOutSlowInEasing))
+                                                .togetherWith(fadeOut(tween(110, easing = FastOutSlowInEasing)))
+                                        },
+                                        label = "miniPlayPauseIcon"
+                                    ) { playing ->
+                                        Icon(
+                                            imageVector = if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                            contentDescription = if (playing) "Pausar" else "Reproducir",
+                                            tint = playTint,
+                                            modifier = Modifier
+                                                .size(20.dp)
+                                                .graphicsLayer { rotationZ = miniIconRot.value }
+                                        )
+                                    }
+                                }
                             }
-
-                            Spacer(modifier = Modifier.width(2.dp))
 
                             // Siguiente
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(34.dp)
                                     .clickable { onNextClick() },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.SkipNext,
                                     contentDescription = androidx.compose.ui.res.stringResource(com.auraplayer.R.string.action_next),
-                                    tint = CursedNotebookColors.Bone,
-                                    modifier = Modifier.size(21.dp)
+                                    tint = FuturisticHudColors.TextPrimary,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
 
                             // Cola de reproducción
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(32.dp)
                                     .semantics { contentDescription = "Ver cola de reproducción" }
                                     .clickable { onQueueClick() },
                                 contentAlignment = Alignment.Center
@@ -460,17 +582,17 @@ fun MiniPlayer(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.QueueMusic,
                                     contentDescription = "Ver cola de reproducción",
-                                    tint = CursedNotebookColors.Ash,
-                                    modifier = Modifier.size(19.dp)
+                                    tint = accent.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
 
-                        // Línea fina de hueso con progreso rojo sangre (0dp sin curvas)
+                        // Barra de progreso neón con cabeza luminosa
                         Canvas(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(2.dp)
+                                .height(3.dp)
                                 .semantics {
                                     contentDescription = "Progreso de reproducción"
                                     progressBarRangeInfo = ProgressBarRangeInfo(progress.coerceIn(0f, 1f), 0f..1f)
@@ -478,14 +600,131 @@ fun MiniPlayer(
                         ) {
                             val w = size.width
                             val h = size.height
-                            drawRect(CursedNotebookColors.Bone.copy(alpha = 0.25f))
+                            drawRect(Color.White.copy(alpha = 0.08f))
+                            drawRect(
+                                color = accent.copy(alpha = 0.28f),
+                                topLeft = Offset.Zero,
+                                size = Size(w * 0.5f, h)
+                            )
                             val barW = w * miniLinearProgress
                             if (barW > 0f) {
                                 drawRect(
-                                    color = CursedNotebookColors.Crimson,
+                                    brush = Brush.horizontalGradient(
+                                        listOf(accent, secondaryAccent, FuturisticHudColors.Magenta),
+                                        startX = 0f,
+                                        endX = w
+                                    ),
                                     topLeft = Offset.Zero,
                                     size = Size(barW, h)
                                 )
+                                val headX = barW.coerceIn(0f, w)
+                                drawCircle(
+                                    color = accent.copy(alpha = 0.32f),
+                                    radius = h * 3.4f,
+                                    center = Offset(headX, h / 2f)
+                                )
+                                drawCircle(
+                                    color = Color.White,
+                                    radius = h * 1.25f,
+                                    center = Offset(headX, h / 2f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (showQuickActions) {
+                Dialog(onDismissRequest = { showQuickActions = false }) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .shadow(18.dp, FuturisticCutShape, spotColor = accent.copy(alpha = 0.5f))
+                            .clip(FuturisticCutShape)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        FuturisticHudColors.PanelElevated,
+                                        FuturisticHudColors.Panel,
+                                        FuturisticHudColors.Void
+                                    )
+                                )
+                            )
+                            .border(
+                                1.dp,
+                                Brush.linearGradient(
+                                    listOf(accent.copy(alpha = 0.85f), secondaryAccent.copy(alpha = 0.7f))
+                                ),
+                                FuturisticCutShape
+                            )
+                            .hudCornerBrackets(color = accent, length = 12.dp)
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column {
+                            Text(
+                                text = "ACCIONES RÁPIDAS",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.6.sp,
+                                color = accent
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = cleanedTags.title,
+                                color = FuturisticHudColors.TextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "Doble toque: reproducir / pausar",
+                                color = FuturisticHudColors.TextMuted,
+                                fontSize = 10.5.sp
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MiniQuickActionTile(
+                                icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                label = if (isPlaying) "PAUSAR" else "REPRODUCIR",
+                                accent = accent,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                showQuickActions = false
+                                onPlayPauseClick()
+                            }
+                            MiniQuickActionTile(
+                                icon = Icons.AutoMirrored.Filled.QueueMusic,
+                                label = "VER COLA",
+                                accent = accent,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                showQuickActions = false
+                                onQueueClick()
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (onToggleFavorite != null) {
+                                MiniQuickActionTile(
+                                    icon = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                    label = if (isFavorite) "QUITAR FAVORITO" else "FAVORITO",
+                                    accent = if (isFavorite) FuturisticHudColors.Magenta else accent,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    showQuickActions = false
+                                    onToggleFavorite()
+                                }
+                            }
+                            MiniQuickActionTile(
+                                icon = Icons.Default.Fullscreen,
+                                label = "ABRIR",
+                                accent = secondaryAccent,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                showQuickActions = false
+                                onClick()
                             }
                         }
                     }
@@ -495,24 +734,70 @@ fun MiniPlayer(
     }
 }
 
+@Composable
+private fun MiniQuickActionTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .clip(FuturisticCutShape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(FuturisticHudColors.PanelElevated, FuturisticHudColors.Panel)
+                )
+            )
+            .border(1.dp, accent.copy(alpha = 0.45f), FuturisticCutShape)
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(22.dp)
+        )
+        Text(
+            text = label,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.7.sp,
+            color = FuturisticHudColors.TextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
 
 /**
- * Placeholder HUD Death Note para el mini-reproductor cuando falta la carátula
- * o falla su carga: ojo de Shinigami + alas de cuervo + nota musical.
+ * Placeholder HUD futurista del mini-reproductor: anillos de escaneo y nota musical
+ * cuando falta la carátula o falla su carga.
  */
 @Composable
 private fun MiniPlayerArtworkPlaceholder(modifier: Modifier = Modifier) {
     Box(
-        modifier = modifier.background(CursedNotebookColors.Void),
+        modifier = modifier.background(
+            Brush.linearGradient(
+                listOf(FuturisticHudColors.PanelElevated, FuturisticHudColors.Void)
+            )
+        ),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
+            val center = Offset(w * 0.5f, h * 0.5f)
+            // Ojo HUD con curvas cuadráticas: firma visual incluso sin carátula
             val eye = Path().apply {
-                moveTo(w * 0.14f, h * 0.50f)
-                quadraticTo(w * 0.50f, h * 0.10f, w * 0.86f, h * 0.50f)
-                quadraticTo(w * 0.50f, h * 0.90f, w * 0.14f, h * 0.50f)
+                moveTo(w * 0.10f, h * 0.50f)
+                quadraticTo(w * 0.50f, h * 0.10f, w * 0.90f, h * 0.50f)
+                quadraticTo(w * 0.50f, h * 0.90f, w * 0.10f, h * 0.50f)
                 close()
             }
             drawPath(
@@ -520,34 +805,45 @@ private fun MiniPlayerArtworkPlaceholder(modifier: Modifier = Modifier) {
                 color = CursedNotebookColors.Crimson.copy(alpha = 0.36f),
                 style = Stroke(width = 1.2.dp.toPx())
             )
+            drawPath(
+                path = eye,
+                brush = Brush.linearGradient(
+                    listOf(
+                        FuturisticHudColors.Cyan.copy(alpha = 0.7f),
+                        FuturisticHudColors.Violet.copy(alpha = 0.7f)
+                    )
+                ),
+                style = Stroke(width = 0.9.dp.toPx())
+            )
             drawCircle(
-                color = CursedNotebookColors.Crimson.copy(alpha = 0.30f),
-                radius = w * 0.16f,
-                center = Offset(w * 0.50f, h * 0.50f),
+                color = FuturisticHudColors.Cyan.copy(alpha = 0.45f),
+                radius = w * 0.34f,
+                center = center,
+                style = Stroke(width = 1.2.dp.toPx())
+            )
+            drawCircle(
+                color = FuturisticHudColors.Violet.copy(alpha = 0.35f),
+                radius = w * 0.23f,
+                center = center,
                 style = Stroke(width = 1.dp.toPx())
             )
-            drawCircle(
-                color = CursedNotebookColors.Bone.copy(alpha = 0.22f),
-                radius = w * 0.05f,
-                center = Offset(w * 0.50f, h * 0.50f)
-            )
             drawLine(
-                color = CursedNotebookColors.Bone.copy(alpha = 0.20f),
-                start = Offset(w * 0.08f, h * 0.16f),
-                end = Offset(w * 0.26f, h * 0.08f),
+                color = FuturisticHudColors.Cyan.copy(alpha = 0.25f),
+                start = Offset(w * 0.12f, h * 0.25f),
+                end = Offset(w * 0.88f, h * 0.25f),
                 strokeWidth = 1.dp.toPx()
             )
             drawLine(
-                color = CursedNotebookColors.Bone.copy(alpha = 0.20f),
-                start = Offset(w * 0.92f, h * 0.16f),
-                end = Offset(w * 0.74f, h * 0.08f),
+                color = FuturisticHudColors.Violet.copy(alpha = 0.25f),
+                start = Offset(w * 0.12f, h * 0.75f),
+                end = Offset(w * 0.88f, h * 0.75f),
                 strokeWidth = 1.dp.toPx()
             )
         }
         Icon(
             imageVector = Icons.Default.MusicNote,
             contentDescription = null,
-            tint = CursedNotebookColors.Bone.copy(alpha = 0.88f),
+            tint = FuturisticHudColors.Cyan,
             modifier = Modifier.size(16.dp)
         )
     }

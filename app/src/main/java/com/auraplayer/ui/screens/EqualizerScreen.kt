@@ -1,6 +1,7 @@
 package com.auraplayer.ui.screens
 
 import android.os.SystemClock
+import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,8 +24,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Speaker
@@ -73,8 +78,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.auraplayer.audio.AudioEffectsGating
 import com.auraplayer.audio.EqualizerManager
+import com.auraplayer.audio.HeadphoneManager
 import com.auraplayer.audio.RealtimeVisualizerManager
 import com.auraplayer.data.repository.PlaylistManager
+import com.auraplayer.data.repository.SettingsManager
+import com.auraplayer.ui.theme.FuturisticCutShape
+import com.auraplayer.ui.theme.FuturisticHudColors
+import com.auraplayer.ui.theme.hudCornerBrackets
 import com.auraplayer.ui.deathnote.DeathNoteBodyFamily
 import com.auraplayer.ui.deathnote.DeathNoteChamferButton
 import com.auraplayer.ui.deathnote.DeathNoteColors
@@ -131,6 +141,22 @@ fun EqualizerScreen(
     var isKaraokeEnabled by remember { mutableStateOf(eqManager.isKaraokeMode) }
     var isSpatial8D by remember { mutableStateOf(eqManager.isSpatial8DEnabled) }
     var selectedEqTab by remember { mutableIntStateOf(0) }
+    val headphoneManager = remember { HeadphoneManager(context) }
+    val settingsManager = remember { SettingsManager.getInstance(context) }
+    LaunchedEffect(Unit) {
+        // Solo lectura del dispositivo: no re-aplica AutoEQ ni muestra avisos al abrir la pantalla.
+        headphoneManager.refreshAudioDevices(applyAutoEq = false)
+    }
+    val applyPresetUi: (Int) -> Unit = { index ->
+        selectedPreset = index
+        selectedProfile = -1
+        eqManager.setProfileIndex(-1)
+        eqManager.applyPreset(index)
+        for (i in 0 until 10) bandLevels[i] = eqManager.bandLevels[i]
+        bassBoost = eqManager.bassStrength / 10f
+        virtualizer = eqManager.virtualizerStrength / 10f
+        loudness = eqManager.loudnessGain / 10f
+    }
 
     val visManager = remember { RealtimeVisualizerManager.instance }
     LaunchedEffect(Unit) { visManager.init(context) }
@@ -534,6 +560,266 @@ fun EqualizerScreen(
                             selectedLabelColor = Color.White
                         )
                     )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // HUD futurista: salida de audio activa + AutoEQ por dispositivo
+            val activeDevice = headphoneManager.currentDevice
+            val recommendedIdx = activeDevice?.recommendedPresetIndex
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(
+                        10.dp,
+                        FuturisticCutShape,
+                        spotColor = FuturisticHudColors.Cyan.copy(alpha = 0.35f)
+                    )
+                    .clip(FuturisticCutShape)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF0C1838), Color(0xFF060B18), FuturisticHudColors.Void)
+                        )
+                    )
+                    .border(
+                        1.dp,
+                        Brush.linearGradient(
+                            listOf(
+                                FuturisticHudColors.Cyan.copy(alpha = 0.75f),
+                                FuturisticHudColors.Violet.copy(alpha = 0.65f),
+                                FuturisticHudColors.Cyan.copy(alpha = 0.25f)
+                            )
+                        ),
+                        FuturisticCutShape
+                    )
+                    .hudCornerBrackets(color = FuturisticHudColors.Cyan, length = 12.dp)
+                    .padding(14.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(FuturisticCutShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(
+                                            FuturisticHudColors.Cyan.copy(alpha = 0.9f),
+                                            FuturisticHudColors.Violet.copy(alpha = 0.9f)
+                                        )
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = when {
+                                    activeDevice?.isBluetooth == true -> Icons.Default.Bluetooth
+                                    activeDevice?.isSpeaker == true -> Icons.Default.Speaker
+                                    else -> Icons.Default.Headphones
+                                },
+                                contentDescription = null,
+                                tint = FuturisticHudColors.Void,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "SALIDA DE AUDIO // AUTO-EQ",
+                                fontFamily = DeathNoteHudFamily,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.3.sp,
+                                color = FuturisticHudColors.Cyan
+                            )
+                            Text(
+                                text = activeDevice?.name ?: "Sin dispositivo detectado",
+                                color = FuturisticHudColors.TextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = buildString {
+                                    append(activeDevice?.typeName ?: "Audio")
+                                    activeDevice?.sampleRatesText?.let { append(" · $it") }
+                                    activeDevice?.channelText?.let { append(" · $it") }
+                                },
+                                color = FuturisticHudColors.TextMuted,
+                                fontSize = 10.5.sp,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                        }
+                        activeDevice?.batteryPercent?.let { batt ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.BatteryChargingFull,
+                                    contentDescription = null,
+                                    tint = FuturisticHudColors.Lime,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(
+                                    text = "$batt%",
+                                    fontFamily = DeathNoteHudFamily,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = FuturisticHudColors.Lime
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "PRESET RECOMENDADO",
+                                fontFamily = DeathNoteHudFamily,
+                                fontSize = 8.5.sp,
+                                letterSpacing = 1.1.sp,
+                                color = FuturisticHudColors.TextMuted
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.AutoFixHigh,
+                                    contentDescription = null,
+                                    tint = if (recommendedIdx != null) FuturisticHudColors.Cyan else FuturisticHudColors.TextMuted,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = activeDevice?.recommendedPresetName ?: "Sin coincidencia",
+                                    color = if (recommendedIdx != null) FuturisticHudColors.Cyan else FuturisticHudColors.TextMuted,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        if (recommendedIdx != null) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(FuturisticCutShape)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(
+                                                FuturisticHudColors.Cyan.copy(alpha = 0.22f),
+                                                FuturisticHudColors.Violet.copy(alpha = 0.22f)
+                                            )
+                                        )
+                                    )
+                                    .border(1.dp, FuturisticHudColors.Cyan.copy(alpha = 0.7f), FuturisticCutShape)
+                                    .clickable(enabled = isEqEnabled) {
+                                        com.auraplayer.audio.AuraHaptic.click(view)
+                                        applyPresetUi(recommendedIdx)
+                                        Toast.makeText(
+                                            context,
+                                            "AutoEQ aplicado: ${activeDevice?.recommendedPresetName ?: "Preset"}",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = "APLICAR",
+                                    fontFamily = DeathNoteHudFamily,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp,
+                                    color = FuturisticHudColors.Cyan
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(FuturisticCutShape)
+                                .background(Color.White.copy(alpha = 0.05f))
+                                .border(1.dp, FuturisticHudColors.Violet.copy(alpha = 0.45f), FuturisticCutShape)
+                                .clickable {
+                                    com.auraplayer.audio.AuraHaptic.click(view)
+                                    val currentPreset = if (selectedPreset >= 0) selectedPreset else eqManager.currentPresetIndex
+                                    val targetDevice = activeDevice
+                                    if (targetDevice == null || currentPreset < 0) {
+                                        Toast.makeText(
+                                            context,
+                                            "Elige un preset del ecualizador para vincularlo",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    } else {
+                                        headphoneManager.setCustomDevicePreset(targetDevice.name, currentPreset)
+                                        val presetName = presets.getOrElse(currentPreset) { "Personalizado" }
+                                        Toast.makeText(
+                                            context,
+                                            "Preset \"$presetName\" vinculado a ${targetDevice.name}",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.Link,
+                                    contentDescription = null,
+                                    tint = FuturisticHudColors.Violet,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = "VINCULAR PRESET ACTUAL",
+                                    fontFamily = DeathNoteHudFamily,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.8.sp,
+                                    color = FuturisticHudColors.TextPrimary,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "AUTO",
+                                fontFamily = DeathNoteHudFamily,
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                                color = FuturisticHudColors.TextMuted
+                            )
+                            Switch(
+                                checked = settingsManager.autoEqBluetooth,
+                                onCheckedChange = {
+                                    com.auraplayer.audio.AuraHaptic.click(view)
+                                    settingsManager.setAutoEqBluetoothEnabled(it)
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = FuturisticHudColors.Void,
+                                    checkedTrackColor = FuturisticHudColors.Cyan,
+                                    uncheckedThumbColor = FuturisticHudColors.TextMuted,
+                                    uncheckedTrackColor = FuturisticHudColors.Panel
+                                )
+                            )
+                        }
+                    }
                 }
             }
 

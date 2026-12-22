@@ -13,6 +13,7 @@ import org.json.JSONObject
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.Random
+import kotlin.math.roundToInt
 
 // ---------------------------------------------------------------------------
 // 1) Continuidad total de sesión: posición por dispositivo de salida
@@ -810,5 +811,45 @@ object CloudBackupLogic {
         val sorted = names.filter { isBackupName(it) }.sortedDescending()
         if (sorted.size <= keep.coerceAtLeast(1)) return emptyList()
         return sorted.drop(keep.coerceAtLeast(1))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 10) Cola HUD: reordenar arrastrando y guardar cola como playlist
+// ---------------------------------------------------------------------------
+
+object QueueHudLogic {
+    /** Índice destino al arrastrar una fila [dragDeltaY] píxeles con filas de [rowHeightPx]. */
+    fun targetIndex(fromIndex: Int, dragDeltaY: Float, rowHeightPx: Float, itemCount: Int): Int {
+        if (itemCount <= 0) return -1
+        val from = fromIndex.coerceIn(0, itemCount - 1)
+        if (rowHeightPx <= 0f || !dragDeltaY.isFinite()) return from
+        val steps = (dragDeltaY / rowHeightPx).roundToInt()
+        return (from + steps).coerceIn(0, itemCount - 1)
+    }
+
+    fun <T> moveItem(items: List<T>, fromIndex: Int, toIndex: Int): List<T> {
+        if (fromIndex !in items.indices || toIndex !in items.indices || fromIndex == toIndex) return items
+        val mutable = items.toMutableList()
+        val item = mutable.removeAt(fromIndex)
+        mutable.add(toIndex, item)
+        return mutable
+    }
+
+    /** Ids guardables en playlists locales: solo pistas locales (id > 0), sin duplicados. */
+    fun localSongIds(songs: List<MediaModel>): List<Long> =
+        songs.map { it.id }.filter { it > 0L }.distinct()
+
+    /** Nombre sugerido libre de colisiones para guardar la cola actual como playlist. */
+    fun suggestedPlaylistName(existingNames: List<String>): String {
+        val existing = existingNames.map { it.trim().lowercase(Locale.ROOT) }.toSet()
+        if ("mi cola" !in existing) return "Mi cola"
+        var n = 2
+        while (n < 10_000) {
+            val candidate = "Mi cola $n"
+            if (candidate.lowercase(Locale.ROOT) !in existing) return candidate
+            n++
+        }
+        return "Mi cola ${System.currentTimeMillis()}"
     }
 }

@@ -14,6 +14,8 @@ internal fun MiniPlayerScaffoldHost(
     onNextClick: () -> Unit,
     onPreviousClick: () -> Unit,
     onQueueClick: () -> Unit = {},
+    isFavorite: Boolean = false,
+    onToggleFavorite: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val pos = positionState.value
@@ -28,6 +30,8 @@ internal fun MiniPlayerScaffoldHost(
         onNextClick = onNextClick,
         onPreviousClick = onPreviousClick,
         onQueueClick = onQueueClick,
+        isFavorite = isFavorite,
+        onToggleFavorite = onToggleFavorite,
         onClick = onClick
     )
 }

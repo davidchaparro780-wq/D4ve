@@ -312,6 +312,10 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Mini-reproductor futurista" to "HUD de vidrio con neón, anillo de progreso, doble toque para reproducir o pausar y pulsación larga para acciones rápidas.",
+        "Cola arrastrable" to "Reordena la cola con el tirador vertical y guárdala como playlist local desde el botón de guardar.",
+        "AutoEQ por dispositivo" to "Consulta la salida activa, aplica o vincula un preset del ecualizador a tus audífonos o DAC y decide si se aplica al conectar.",
+        "Crossfade futurista" to "El selector de fundido cruzado estrena un panel HUD con onda de transición y opciones neón.",
         "Cola por contexto" to "Reproducir un álbum, lista, artista, carpeta o favoritos arma la cola solo con esa selección, sin saltar al resto de la biblioteca.",
         "Historial más limpio" to "El historial de búsqueda ya no guarda prefijos intermedios y se puede enviar desde el teclado.",
         "Mezclas del día estables" to "Las mezclas diarias se renuevan a medianoche sin cambiar a mitad del día.",
