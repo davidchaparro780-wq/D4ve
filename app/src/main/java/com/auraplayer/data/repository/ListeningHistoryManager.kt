@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.auraplayer.util.AppLog
 import com.auraplayer.util.IncognitoMode
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -19,43 +22,83 @@ class ListeningHistoryManager(context: Context) {
         private const val KEY_ITEMS = "items_v1"
         const val MAX_ITEMS = 500
         private const val LISTENED_NOTIFY_INTERVAL_MS = 30_000L
-    }
+        const val FORTY_SECONDS_MS = 40_000L
 
-    private val appContext = context.applicationContext
-    private val prefs: SharedPreferences =
-        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        /** Caché compartida por SharedPreferences: una sola lectura y un flujo reactivo. */
+        private class HistoryCache {
+            @Volatile var loaded: Boolean = false
+            var items: List<ListeningHistoryItem> = emptyList()
+            val state = MutableStateFlow<List<ListeningHistoryItem>>(emptyList())
+            val stateFlow: StateFlow<List<ListeningHistoryItem>> = state.asStateFlow()
+            val revision = MutableStateFlow(0)
+            val revisionFlow: StateFlow<Int> = revision.asStateFlow()
+        }
 
-    @Synchronized
-    fun getHistory(): List<ListeningHistoryItem> {
-        val raw = prefs.getString(KEY_ITEMS, null) ?: return emptyList()
-        return try {
-            val arr = JSONArray(raw)
-            buildList {
-                for (i in 0 until arr.length()) {
-                    val o = arr.optJSONObject(i) ?: continue
-                    val trackId = o.optString("trackId", "")
-                    if (trackId.isBlank()) continue
-                    add(
-                        ListeningHistoryItem(
-                            trackId = trackId,
-                            title = o.optString("title", ""),
-                            artist = o.optString("artist", ""),
-                            source = o.optString("source", ""),
-                            playedAt = o.optLong("playedAt", 0L),
-                            listenedMs = o.optLong("listenedMs", 0L)
+        private val caches = java.util.WeakHashMap<SharedPreferences, HistoryCache>()
+
+        @Synchronized
+        private fun cacheFor(prefs: SharedPreferences): HistoryCache =
+            caches.getOrPut(prefs) { HistoryCache() }
+
+        private fun parseHistory(raw: String?): List<ListeningHistoryItem> {
+            if (raw.isNullOrBlank()) return emptyList()
+            return try {
+                val arr = JSONArray(raw)
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        val trackId = o.optString("trackId", "")
+                        if (trackId.isBlank()) continue
+                        add(
+                            ListeningHistoryItem(
+                                trackId = trackId,
+                                title = o.optString("title", ""),
+                                artist = o.optString("artist", ""),
+                                source = o.optString("source", ""),
+                                playedAt = o.optLong("playedAt", 0L),
+                                listenedMs = o.optLong("listenedMs", 0L)
+                            )
                         )
-                    )
+                    }
                 }
+            } catch (e: Exception) {
+                AppLog.w(TAG, "No se pudo leer el historial de escucha", e)
+                emptyList()
             }
-        } catch (e: Exception) {
-            AppLog.w(TAG, "No se pudo leer el historial de escucha", e)
-            emptyList()
         }
     }
 
-    private fun save(items: List<ListeningHistoryItem>) {
+    private val appContext: Context = context.applicationContext
+    private val prefs: SharedPreferences =
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val cache: HistoryCache = cacheFor(prefs)
+
+    /** Flujo reactivo del historial: sustituye el sondeo periódico de 2 s. */
+    val history: StateFlow<List<ListeningHistoryItem>> = cache.stateFlow
+    val revision: StateFlow<Int> = cache.revisionFlow
+
+    init {
+        getHistory()
+    }
+
+    @Synchronized
+    fun getHistory(): List<ListeningHistoryItem> {
+        val snapshot = synchronized(cache) {
+            if (!cache.loaded) {
+                val parsed = parseHistory(prefs.getString(KEY_ITEMS, null))
+                cache.items = parsed
+                cache.state.value = parsed
+                cache.loaded = true
+            }
+            cache.items
+        }
+        return snapshot
+    }
+
+    private fun save(items: List<ListeningHistoryItem>, publish: Boolean = true) {
+        val trimmed = items.take(MAX_ITEMS)
         val arr = JSONArray()
-        items.take(MAX_ITEMS).forEach { item ->
+        trimmed.forEach { item ->
             arr.put(
                 JSONObject().apply {
                     put("trackId", item.trackId)
@@ -68,6 +111,14 @@ class ListeningHistoryManager(context: Context) {
             )
         }
         prefs.edit().putString(KEY_ITEMS, arr.toString()).apply()
+        synchronized(cache) {
+            cache.items = trimmed
+            cache.loaded = true
+            if (publish) {
+                cache.state.value = trimmed
+                cache.revision.value += 1
+            }
+        }
     }
 
     /** Registra el inicio de una pista; cada pista escuchada cuenta como un evento. */
@@ -121,9 +172,11 @@ class ListeningHistoryManager(context: Context) {
         val current = getHistory().toMutableList()
         val idx = current.indexOfLast { it.trackId == trackId }
         if (idx < 0) return null
-        val updated = current[idx].copy(listenedMs = current[idx].listenedMs + deltaMs.coerceAtMost(60_000L))
+        val previousMs = current[idx].listenedMs
+        val updated = current[idx].copy(listenedMs = previousMs + deltaMs.coerceAtMost(60_000L))
         current[idx] = updated
-        save(current)
+        val crossedForty = previousMs < FORTY_SECONDS_MS && updated.listenedMs >= FORTY_SECONDS_MS
+        save(current, publish = forceNotify || crossedForty)
         val now = System.currentTimeMillis()
         if (forceNotify || now - lastListenedNotifyAt >= LISTENED_NOTIFY_INTERVAL_MS) {
             lastListenedNotifyAt = now

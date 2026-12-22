@@ -1,5 +1,7 @@
 package com.auraplayer.ui.deathnote
 
+import android.content.Context
+import android.content.SharedPreferences
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode as AnimRepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
@@ -15,7 +17,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,12 +30,16 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.auraplayer.ui.motion.rememberInfiniteTransition
 import com.auraplayer.ui.theme.rememberIsAppInForeground
 import com.auraplayer.ui.theme.rememberReducedMotion
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -41,6 +49,66 @@ import kotlin.math.sin
  * testeable en JVM: sello Shinigami giratorio, aura HUD, ojo ampliado con
  * pupila móvil y anillos de bienvenida.
  */
+/** Intensidad configurable de las capas exclusivas del creador. */
+enum class CreatorMotionLevel(
+    val storageKey: String,
+    val displayName: String,
+    val summary: String
+) {
+    OFF("off", "Off", "Sin capas del creador"),
+    SUAVE("suave", "Suave", "Sello, ojo y marco estáticos"),
+    COMPLETO("completo", "Completo", "Sello giratorio, aura y barrido");
+
+    companion object {
+        fun fromKey(raw: String?): CreatorMotionLevel =
+            entries.firstOrNull { it.storageKey == raw } ?: SUAVE
+    }
+}
+
+/** Persistencia reactiva del nivel de cinemáticas del creador (default: Suave). */
+object CreatorMotionPreferences {
+    private const val PREFS_NAME = "dave_creator_motion"
+    private const val KEY_LEVEL = "creator_motion_level"
+
+    private val _level = MutableStateFlow(CreatorMotionLevel.SUAVE)
+    val level: StateFlow<CreatorMotionLevel> = _level.asStateFlow()
+
+    @Volatile
+    private var appContext: Context? = null
+
+    fun initialize(context: Context) {
+        val app = context.applicationContext ?: context
+        if (appContext === app) return
+        synchronized(this) {
+            if (appContext === app) return
+            appContext = app
+            val prefs: SharedPreferences = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            _level.value = CreatorMotionLevel.fromKey(prefs.getString(KEY_LEVEL, null))
+        }
+    }
+
+    fun currentLevel(): CreatorMotionLevel = _level.value
+
+    fun setLevel(context: Context, level: CreatorMotionLevel) {
+        val app = context.applicationContext ?: context
+        initialize(app)
+        app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_LEVEL, level.storageKey).apply()
+        _level.value = level
+    }
+
+    internal fun setLevelForTest(level: CreatorMotionLevel) {
+        _level.value = level
+    }
+}
+
+@Composable
+fun rememberCreatorMotionLevel(): CreatorMotionLevel {
+    val context = LocalContext.current
+    remember(context) { CreatorMotionPreferences.initialize(context) }
+    return CreatorMotionPreferences.level.collectAsState().value
+}
+
 object CreatorCinematicsLogic {
     const val SIGIL_ROTATION_PERIOD_MS = 48_000L
     const val AURA_PULSE_PERIOD_MS = 3_600L
@@ -54,6 +122,13 @@ object CreatorCinematicsLogic {
 
     /** Defensa en profundidad: solo la cuenta del creador renderiza estas capas. */
     fun shouldRender(isCreator: Boolean): Boolean = isCreator
+
+    /** Nivel configurable: el creador puede apagar o moderar sus capas. */
+    fun shouldRender(isCreator: Boolean, level: CreatorMotionLevel): Boolean =
+        isCreator && level != CreatorMotionLevel.OFF
+
+    fun isAnimated(level: CreatorMotionLevel): Boolean =
+        level == CreatorMotionLevel.COMPLETO
 
     fun sigilRotation(phase: Float): Float = norm(phase) * 360f
 
@@ -113,9 +188,12 @@ fun CreatorAuraOverlay(
     modifier: Modifier = Modifier
 ) {
     if (!CreatorCinematicsLogic.shouldRender(isCreator)) return
+    val motionLevel = rememberCreatorMotionLevel()
+    if (!CreatorCinematicsLogic.shouldRender(isCreator, motionLevel)) return
     val reduced = rememberReducedMotion()
     val inForeground = rememberIsAppInForeground()
-    val live = isPlaying && inForeground && !reduced
+    val live = isPlaying && inForeground && !reduced &&
+        CreatorCinematicsLogic.isAnimated(motionLevel)
 
     var auraPhase = 0.25f
     var sigilPhase = 0.18f
@@ -354,17 +432,21 @@ fun CreatorAuraOverlay(
             Text(
                 text = "SYS://CREATOR",
                 fontFamily = DeathNoteHudFamily,
-                fontSize = 8.sp,
+                fontSize = 9.5.sp,
+                lineHeight = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp,
-                color = accent
+                color = accent,
+                maxLines = 1
             )
             Spacer(modifier = Modifier.width(5.dp))
             Text(
                 text = if (lMode) "L" else "KIRA",
                 fontFamily = DeathNoteHudFamily,
-                fontSize = 7.5.sp,
-                color = DeathNoteColors.Bone.copy(alpha = 0.75f)
+                fontSize = 9.sp,
+                lineHeight = 11.sp,
+                color = DeathNoteColors.Bone.copy(alpha = 0.75f),
+                maxLines = 1
             )
         }
     }

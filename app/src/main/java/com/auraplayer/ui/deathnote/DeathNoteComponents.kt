@@ -214,9 +214,11 @@ fun DeathNoteCreatorBadge(
     modifier: Modifier = Modifier
 ) {
     if (!isCreator) return
+    val creatorMotion = rememberCreatorMotionLevel()
+    if (!CreatorCinematicsLogic.shouldRender(isCreator, creatorMotion)) return
     val reduced = rememberReducedMotion()
     val inForeground = rememberIsAppInForeground()
-    val live = inForeground && !reduced
+    val live = inForeground && !reduced && CreatorCinematicsLogic.isAnimated(creatorMotion)
     var pulse = 0f
     if (live) {
         val transition = rememberInfiniteTransition(label = "dn_creator_badge")
@@ -289,6 +291,11 @@ fun CreatorWelcomeOverlay(
     modifier: Modifier = Modifier
 ) {
     val reduced = rememberReducedMotion()
+    val creatorMotion = rememberCreatorMotionLevel()
+    if (!CreatorCinematicsLogic.shouldRender(true, creatorMotion)) {
+        LaunchedEffect(Unit) { onFinished() }
+        return
+    }
     val view = LocalView.current
     val flashAlpha = remember { Animatable(0f) }
     val textAlpha = remember { Animatable(0f) }

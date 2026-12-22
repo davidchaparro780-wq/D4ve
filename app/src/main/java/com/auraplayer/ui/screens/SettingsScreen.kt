@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -102,7 +103,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.auraplayer.audio.AuraHaptic
@@ -118,7 +124,8 @@ fun SettingsScreen(
     onCheckUpdate: () -> Unit,
     isCheckingUpdate: Boolean = false,
     appVersion: String = "2.6.0",
-    onAddLocalMusic: () -> Unit = {}
+    onAddLocalMusic: () -> Unit = {},
+    isCreator: Boolean = false
 ) {
     var showReports by remember { mutableStateOf(false) }
     if (showReports) com.auraplayer.diagnostics.Reports { showReports = false }
@@ -129,6 +136,7 @@ fun SettingsScreen(
     val playlistManager = remember { PlaylistManager(context) }
     val crossfadeManager = remember { CrossfadeManager.getInstance(context) }
     val vaultManager = remember { VaultManager(context) }
+    val creatorMotionLevel = com.auraplayer.ui.deathnote.rememberCreatorMotionLevel()
 
     var currentCrossfadeSec by remember { mutableIntStateOf(playlistManager.getCrossfadeSeconds()) }
     var showCrossfadeDialog by remember { mutableStateOf(false) }
@@ -325,6 +333,89 @@ fun SettingsScreen(
                                 }
                             }
                         )
+                    }
+                }
+
+                // Intensidad de capas exclusivas del creador (solo visible para el creador)
+                if (isCreator) {
+                    item(key = "creator_motion_section") {
+                        SettingsSectionHeader(title = "EXPERIENCIA DE CREADOR", icon = Icons.Default.Visibility)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        SettingsGroupCard {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "INTENSIDAD DE CINEMÁTICAS",
+                                    color = Color.White,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Controla el sello Shinigami, el ojo ampliado y el marco HUD del reproductor. Suave mantiene las capas estáticas; Completo activa el movimiento.",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 11.5.sp
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    com.auraplayer.ui.deathnote.CreatorMotionLevel.entries.forEach { level ->
+                                        val selected = creatorMotionLevel == level
+                                        val shape = RoundedCornerShape(12.dp)
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(shape)
+                                                .background(
+                                                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+                                                    else Color(0xFF1E293B).copy(alpha = 0.7f)
+                                                )
+                                                .border(
+                                                    width = 1.dp,
+                                                    color = if (selected) MaterialTheme.colorScheme.primary
+                                                    else Color(0xFF334155),
+                                                    shape = shape
+                                                )
+                                                .semantics {
+                                                    role = Role.RadioButton
+                                                    contentDescription = "${level.displayName}: ${level.summary}"
+                                                }
+                                                .selectable(
+                                                    selected = selected,
+                                                    role = Role.RadioButton,
+                                                    onClick = {
+                                                        AuraHaptic.click(view)
+                                                        com.auraplayer.ui.deathnote.CreatorMotionPreferences.setLevel(context, level)
+                                                    }
+                                                )
+                                                .padding(horizontal = 6.dp, vertical = 10.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Text(
+                                                text = level.displayName.uppercase(),
+                                                color = if (selected) MaterialTheme.colorScheme.primary else Color.White,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                textAlign = TextAlign.Center
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = level.summary,
+                                                color = Color(0xFF94A3B8),
+                                                fontSize = 9.5.sp,
+                                                lineHeight = 12.sp,
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 3
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 

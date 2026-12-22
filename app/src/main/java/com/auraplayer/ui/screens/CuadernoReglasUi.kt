@@ -31,12 +31,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,7 +55,9 @@ import com.auraplayer.data.repository.CuadernoRegla
 import com.auraplayer.data.repository.CuadernoReglasInput
 import com.auraplayer.data.repository.CuadernoReglasLogic
 import com.auraplayer.data.repository.GlobalConfigLogic
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import com.auraplayer.ui.deathnote.ChamferShape
 import com.auraplayer.ui.deathnote.DeathNoteAtmosphereLayer
 import com.auraplayer.ui.deathnote.DeathNoteBodyFamily
@@ -60,6 +67,7 @@ import com.auraplayer.ui.deathnote.DeathNoteHudFamily
 import com.auraplayer.ui.deathnote.deathNoteAccentColor
 import com.auraplayer.ui.deathnote.deathNoteCornerTicks
 import com.auraplayer.ui.theme.CursedSerifFamily
+import com.auraplayer.ui.theme.rememberIsAppInForeground
 import com.auraplayer.ui.theme.rememberReducedMotion
 
 /** Descripción corta de cada regla del Cuaderno. */
@@ -88,18 +96,29 @@ fun CuadernoReglasSection(
     isCreator: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val resolved = remember(input) { CuadernoReglasLogic.buildAll(input) }
+    // El cálculo de las 5 reglas se ejecuta fuera del hilo principal y conserva el
+    // resultado anterior mientras llega el nuevo para evitar parpadeos al recomponer.
+    val resolved by produceState<Map<CuadernoRegla, List<MediaModel>>>(
+        initialValue = emptyMap(),
+        key1 = input
+    ) {
+        value = withContext(Dispatchers.Default) {
+            CuadernoReglasLogic.buildAll(input)
+        }
+    }
     val reduced = rememberReducedMotion()
+    val inForeground = rememberIsAppInForeground()
     val accent = deathNoteAccentColor(lMode)
     var openRule by remember { mutableStateOf<CuadernoRegla?>(null) }
 
-    // Reglas remotas del Creador: rotación determinista y segura con reduced motion.
+    // Reglas remotas del Creador: rotación determinista y segura, solo con la app
+    // en primer plano y sin reduced motion (sin loops en segundo plano).
     val cleanRemoteRules = remember(remoteRules) {
         GlobalConfigLogic.normalizeNotebookRules(remoteRules)
     }
     var remoteRuleTick by remember(cleanRemoteRules) { mutableIntStateOf(0) }
-    LaunchedEffect(cleanRemoteRules, reduced) {
-        if (!reduced && cleanRemoteRules.size > 1) {
+    LaunchedEffect(cleanRemoteRules, reduced, inForeground) {
+        if (inForeground && !reduced && cleanRemoteRules.size > 1) {
             while (true) {
                 delay(GlobalConfigLogic.RULE_ROTATION_INTERVAL_MS)
                 remoteRuleTick = GlobalConfigLogic.nextRuleTick(cleanRemoteRules, remoteRuleTick)
@@ -127,7 +146,7 @@ fun CuadernoReglasSection(
             Text(
                 text = "5 REGLAS // JUICIO AUTOMÁTICO",
                 fontFamily = DeathNoteHudFamily,
-                fontSize = 8.sp,
+                fontSize = 9.sp,
                 letterSpacing = 0.8.sp,
                 color = DeathNoteColors.Muted
             )
@@ -147,7 +166,7 @@ fun CuadernoReglasSection(
                 Text(
                     text = "REGLA REMOTA //",
                     fontFamily = DeathNoteHudFamily,
-                    fontSize = 8.sp,
+                    fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.9.sp,
                     color = accent
@@ -233,13 +252,17 @@ private fun CuadernoReglaCard(
                 shape = shape
             )
             .deathNoteCornerTicks(color = accent.copy(alpha = 0.75f), length = 6.dp)
+            .semantics {
+                contentDescription = "${rule.title}: $count pistas. ${rule.descripcion()}"
+                role = Role.Button
+            }
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 10.dp)
     ) {
         Text(
             text = rule.label,
             fontFamily = DeathNoteHudFamily,
-            fontSize = 8.sp,
+            fontSize = 9.5.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.8.sp,
             color = accent,
@@ -260,8 +283,8 @@ private fun CuadernoReglaCard(
         Text(
             text = rule.descripcion(),
             fontFamily = DeathNoteBodyFamily,
-            fontSize = 11.sp,
-            lineHeight = 14.sp,
+            fontSize = 11.5.sp,
+            lineHeight = 15.sp,
             color = DeathNoteColors.Muted,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
@@ -282,7 +305,7 @@ private fun CuadernoReglaCard(
             Text(
                 text = if (count == 1) "PISTA" else "PISTAS",
                 fontFamily = DeathNoteHudFamily,
-                fontSize = 8.sp,
+                fontSize = 9.sp,
                 letterSpacing = 0.8.sp,
                 color = DeathNoteColors.Muted
             )

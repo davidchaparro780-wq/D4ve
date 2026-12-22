@@ -178,6 +178,9 @@ fun DeathNoteTrackChangeOverlay(
 ) {
     val reduced = rememberReducedMotion()
     val inForeground = rememberIsAppInForeground()
+    val creatorMotion = rememberCreatorMotionLevel()
+    val creatorVisible = CreatorCinematicsLogic.shouldRender(isCreator) &&
+        CreatorCinematicsLogic.shouldRender(isCreator, creatorMotion)
     var lastKey by remember { mutableStateOf<String?>(null) }
     val progress = remember { Animatable(1f) }
 
@@ -304,7 +307,7 @@ fun DeathNoteTrackChangeOverlay(
                     .border(1.dp, accent.copy(alpha = 0.70f), ChamferShape(6.dp))
                     .padding(horizontal = 14.dp, vertical = 6.dp)
             )
-            if (CreatorCinematicsLogic.shouldRender(isCreator)) {
+            if (creatorVisible) {
                 Text(
                     text = "SYS://CREATOR",
                     fontFamily = DeathNoteHudFamily,
@@ -335,6 +338,9 @@ fun DeathNoteModeSwitchOverlay(
     modifier: Modifier = Modifier
 ) {
     val reduced = rememberReducedMotion()
+    val creatorMotion = rememberCreatorMotionLevel()
+    val creatorVisible = CreatorCinematicsLogic.shouldRender(isCreator) &&
+        CreatorCinematicsLogic.shouldRender(isCreator, creatorMotion)
     var previousLMode by remember { mutableStateOf<Boolean?>(null) }
     val progress = remember { Animatable(1f) }
 
@@ -471,7 +477,7 @@ fun DeathNoteModeSwitchOverlay(
                     .border(1.dp, accent.copy(alpha = 0.75f), ChamferShape(6.dp))
                     .padding(horizontal = 16.dp, vertical = 7.dp)
             )
-            if (CreatorCinematicsLogic.shouldRender(isCreator)) {
+            if (creatorVisible) {
                 Text(
                     text = "SYS://CREATOR",
                     fontFamily = DeathNoteHudFamily,

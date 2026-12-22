@@ -72,15 +72,17 @@ private val IntroEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 private val InkBleedEase = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
 
 /**
- * DaveSplashIntro — Secuencia cinemática "Cursed Notebook" (~3.2s):
- *  1) 0.0s — Negro puro. Línea hueso horizontal de 2px se traza izq->der en 500ms con borde ink-bleed.
- *  2) 0.4s — Pulso rojo radial detrás de la línea (0 -> 0.25 -> 0.05 en 900ms).
- *  3) 0.7s — Tres plumas estilizadas (#3A3A3A) caen suavemente sin cubrir el título central.
- *  4) 1.1s — Nombre de la app letra por letra (serif gótico, 0.18em) + subrayado rojo (500ms).
- *  5) 1.6s — Gota de tinta hueso (4px) cae del centro (scaleY 1->6) y dispara anillo rojo de 140vmax (900ms).
- *  6) 2.0s — La app comienza a revelarse DEBAJO mientras el intro se desvanece (400ms, solapado 200ms).
- *  7) 2.4s — El componente se desmonta limpiamente liberando memoria y listeners.
+ * DaveSplashIntro — Secuencia cinemática "Cursed Notebook" (~1.35s):
+ *  1) 0.0s — Negro puro. Línea hueso horizontal de 2px se traza izq->der en 360ms.
+ *  2) 0.28s — Pulso rojo radial detrás de la línea (0 -> 0.25 -> 0.05 en 520ms).
+ *  3) 0.45s — Tres plumas estilizadas (#3A3A3A) caen suavemente sin cubrir el título central.
+ *  4) 0.70s — Nombre de la app letra por letra + subrayado rojo (320ms).
+ *  5) 1.02s — Gota de tinta hueso cae del centro y dispara anillo rojo de 140vmax (520ms).
+ *  6) 1.20s — La app se revela DEBAJO mientras el intro se desvanece (300ms).
+ *  7) 1.40s — El componente se desmonta limpiamente (máx. ~1.55s con ráfaga de creador).
  *
+ * Solo se ejecuta una vez por proceso (arranque real): [CursedIntroSession.hasPlayed]
+ * se marca al iniciar, así volver desde segundo plano nunca repite el splash.
  * Saltable con toque o tecla (salta directamente al paso 6 sin corte brusco).
  */
 @Composable
@@ -122,7 +124,7 @@ fun DaveSplashIntro(
         isSkipping = true
         CursedIntroSession.hasPlayed = true
         scope.launch {
-            overlayAlpha.animateTo(0f, tween(if (reducedMotion) 180 else 400, easing = IntroEase))
+            overlayAlpha.animateTo(0f, tween(if (reducedMotion) 120 else 300, easing = IntroEase))
             onFinish()
         }
     }
@@ -132,83 +134,84 @@ fun DaveSplashIntro(
             onFinish()
             return@LaunchedEffect
         }
+        // Se marca al iniciar: volver desde segundo plano o rotar no repite el splash.
+        CursedIntroSession.hasPlayed = true
         if (reducedMotion) {
             lineProgress.snapTo(1f)
             letterAlphas.forEach { it.snapTo(1f) }
             underlineProgress.snapTo(1f)
-            delay(420L)
+            delay(260L)
             finishGracefully()
             return@LaunchedEffect
         }
 
-        // 1) 0.0s — Thin bone line draws left->right in 500ms with ink-bleed glow
+        // 1) 0.0s — Thin bone line draws left->right in 360ms with ink-bleed glow
         launch {
-            lineProgress.animateTo(1f, tween(500, easing = InkBleedEase))
+            lineProgress.animateTo(1f, tween(360, easing = InkBleedEase))
         }
 
-        // 2) 0.4s — Heartbeat radial red pulse behind line (0 -> 0.25 -> 0.05 over 900ms)
+        // 2) 0.28s — Heartbeat radial red pulse behind line (0 -> 0.25 -> 0.05 over 520ms)
         launch {
-            delay(400L)
-            pulseAlpha.animateTo(0.25f, tween(340, easing = FastOutSlowInEasing))
-            pulseAlpha.animateTo(0.05f, tween(560, easing = IntroEase))
+            delay(280L)
+            pulseAlpha.animateTo(0.25f, tween(220, easing = FastOutSlowInEasing))
+            pulseAlpha.animateTo(0.05f, tween(300, easing = IntroEase))
         }
 
-        // 3) 0.7s — Three stylized dark-bone feathers (#3A3A3A) drift down (0/120/240ms)
+        // 3) 0.45s — Three stylized dark-bone feathers (#3A3A3A) drift down (0/80/160ms)
+        launch {
+            delay(450L)
+            launch { feather0.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
+            launch { delay(80L); feather1.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
+            launch { delay(160L); feather2.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
+        }
+
+        // 4) 0.70s — App name letter-by-letter (28ms stagger) + thin red underline (320ms)
         launch {
             delay(700L)
-            launch { feather0.animateTo(1f, tween(1600, easing = FastOutSlowInEasing)) }
-            launch { delay(120L); feather1.animateTo(1f, tween(1600, easing = FastOutSlowInEasing)) }
-            launch { delay(240L); feather2.animateTo(1f, tween(1600, easing = FastOutSlowInEasing)) }
-        }
-
-        // 4) 1.1s — App name letter-by-letter (40ms stagger) + thin red underline (500ms)
-        launch {
-            delay(1100L)
-            launch { underlineProgress.animateTo(1f, tween(500, easing = InkBleedEase)) }
+            launch { underlineProgress.animateTo(1f, tween(320, easing = InkBleedEase)) }
             letterAlphas.forEachIndexed { idx, anim ->
                 launch {
-                    delay(idx * 40L)
-                    anim.animateTo(1f, tween(320, easing = IntroEase))
+                    delay(idx * 28L)
+                    anim.animateTo(1f, tween(220, easing = IntroEase))
                 }
             }
         }
 
-        // 5) 1.6s — Single bone ink drop falls & triggers screen-wide 1px crimson ring (140vmax)
+        // 5) 1.02s — Single bone ink drop falls & triggers screen-wide 1px crimson ring (140vmax)
         launch {
-            delay(1600L)
-            dropProgress.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
-            rippleProgress.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
+            delay(1020L)
+            dropProgress.animateTo(1f, tween(200, easing = FastOutSlowInEasing))
+            rippleProgress.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
         }
 
-        // 5b) 1.5s — Faint edge glyph rain (alpha 0.08, 1.2s) during ink ripple; never covers center
+        // 5b) 0.95s — Faint edge glyph rain during ink ripple; never covers center
         launch {
-            delay(1500L)
+            delay(950L)
             glyphRainProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(DeathNoteLogic.GLYPH_RAIN_MS.toInt(), easing = LinearEasing)
             )
         }
 
-        // 5c) Creator: "Creador Oficial" flash + burst Shinigami (800ms) once UI reveal begins
+        // 5c) Creator: "Creador Oficial" flash + burst Shinigami (520ms) once UI reveal begins
         if (isCreator) {
             launch {
-                delay(1950L)
+                delay(1120L)
                 creatorBurstProgress.snapTo(0f)
-                launch { creatorBurstProgress.animateTo(1f, tween(760, easing = LinearEasing)) }
-                creatorFlashAlpha.animateTo(1f, tween(160, easing = FastOutSlowInEasing))
-                delay(320L)
-                creatorFlashAlpha.animateTo(0f, tween(320, easing = IntroEase))
+                launch { creatorBurstProgress.animateTo(1f, tween(520, easing = LinearEasing)) }
+                creatorFlashAlpha.animateTo(1f, tween(120, easing = FastOutSlowInEasing))
+                delay(220L)
+                creatorFlashAlpha.animateTo(0f, tween(220, easing = IntroEase))
             }
         }
 
-        // 6) 2.0s — Reveal main UI beneath the ripple (fade out over 400ms, overlapped)
-        delay(2000L)
+        // 6) 1.20s — Reveal main UI beneath the ripple (fade out over 300ms, overlapped)
+        delay(1200L)
         if (!isSkipping) {
             isSkipping = true
-            CursedIntroSession.hasPlayed = true
-            overlayAlpha.animateTo(0f, tween(400, easing = IntroEase))
-            // El flash de creador (800ms) termina de desvanecerse sobre la UI ya revelada
-            if (isCreator) delay(480L)
+            overlayAlpha.animateTo(0f, tween(300, easing = IntroEase))
+            // El flash de creador termina de desvanecerse sobre la UI ya revelada
+            if (isCreator) delay(200L)
             onFinish()
         }
     }

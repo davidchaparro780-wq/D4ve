@@ -60,6 +60,8 @@ fun DeathNoteAtmosphereLayer(
     val inForeground = rememberIsAppInForeground()
     val live = isPlaying && inForeground && !reduced
     val creatorActive = CreatorCinematicsLogic.shouldRender(isCreator)
+    val creatorMotion = rememberCreatorMotionLevel()
+    val creatorVisible = CreatorCinematicsLogic.shouldRender(isCreator, creatorMotion)
     var scanPhase = 0f
     var sweepPhase = 0f
     var rotation = 0f
@@ -136,7 +138,7 @@ fun DeathNoteAtmosphereLayer(
         rainPhase = rn
         presencePhase = pr
     }
-    if (live && creatorActive) {
+    if (live && creatorActive && CreatorCinematicsLogic.isAnimated(creatorMotion)) {
         val creatorTransition = rememberInfiniteTransition(label = "dn_creator_atmosphere")
         val ce by creatorTransition.animateFloat(
             initialValue = 0f,
@@ -287,8 +289,8 @@ fun DeathNoteAtmosphereLayer(
         }
         val rainAccent = deathNoteAccentColor(lMode)
         // Ojo de Shinigami ampliado: exclusivo del creador.
-        if (creatorActive) {
-            val creatorEye = if (live) creatorEyePhase else 0.20f
+        if (creatorVisible) {
+            val creatorEye = if (live && CreatorCinematicsLogic.isAnimated(creatorMotion)) creatorEyePhase else 0.20f
             drawCreatorShinigamiEye(
                 cx = w * 0.5f,
                 cy = h * 0.42f,

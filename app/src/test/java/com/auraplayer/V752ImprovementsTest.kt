@@ -85,7 +85,9 @@ class V752ImprovementsTest {
             return (if (direct.exists()) direct else File(base, "src/main/java/$rel")).readText()
         }
 
-        val music = mainSource("com/auraplayer/ui/screens/MusicScreen.kt")
+        val music = listOf("MusicScreen.kt", "PlaylistsTab.kt", "LibraryTabs.kt").joinToString("\n") { file ->
+            mainSource("com/auraplayer/ui/screens/$file")
+        }
         assertTrue(music.contains("onPlayQueue(albumSongs, false)"))
         assertTrue(music.contains("onPlayQueue(plSongs, false)"))
         assertTrue(music.contains("onPlayQueue(artistSongs, false)"))
@@ -105,7 +107,7 @@ class V752ImprovementsTest {
         val base = System.getProperty("user.dir") ?: "."
         val direct = File(base, "app/build.gradle.kts")
         val gradle = (if (direct.exists()) direct else File(base, "build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 288"))
-        assertTrue(gradle.contains("versionName = \"7.5.12\""))
+        assertTrue(gradle.contains("versionCode = 289"))
+        assertTrue(gradle.contains("versionName = \"7.6.0\""))
     }
 }

@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.LocalView
 import com.auraplayer.audio.AuraHaptic
 import com.auraplayer.audio.StemMixerManager
@@ -300,6 +301,8 @@ fun MusicScreen(
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val songsListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    // Playlists reactivas: cualquier alta/baja/edición se refleja sin revisión manual.
+    val playlists by playlistManager.playlistsFlow.collectAsStateWithLifecycle()
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
@@ -387,7 +390,7 @@ fun MusicScreen(
             scope.launch {
                 val message = try {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        val list = playlistManager.getPlaylists().first { it.id == id }
+                        val list = playlistManager.getPlaylistById(id) ?: error("Playlist no encontrada")
                         val ids = list.songIds.toHashSet()
                         val available = songs.filter { it.id in ids }
                         playlistManager.exportPlaylistToM3u8(context, destination, list, available)
@@ -414,7 +417,7 @@ fun MusicScreen(
             scope.launch {
                 val message = try {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        val list = playlistManager.getPlaylists().first { it.id == id }
+                        val list = playlistManager.getPlaylistById(id) ?: error("Playlist no encontrada")
                         val portable = com.auraplayer.util.PlaylistPortability.fromMedia(list.name, list.songIds, songs)
                         val xml = com.auraplayer.util.PlaylistPortability.encodeXspf(portable)
                         context.contentResolver.openOutputStream(destination)?.use { out ->
@@ -431,14 +434,13 @@ fun MusicScreen(
             }
         }
     }
-    var selectedPlaylistForView by remember { mutableStateOf<Playlist?>(null) }
+    var selectedPlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedAlbumForView by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedFolderForView by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedArtistForView by rememberSaveable { mutableStateOf<String?>(null) }
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
     var playlistSubCategory by rememberSaveable { mutableIntStateOf(0) } // 0: Mis Playlists, 1: Top Escuchadas, 2: Historial
-    var playlistsRevision by remember { mutableIntStateOf(0) }
 
     val voiceLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -455,9 +457,9 @@ fun MusicScreen(
     }
 
     // BackHandler to handle playlist view, album view, folder view, artist view, search query, or sub-tab navigation
-    BackHandler(enabled = selectedPlaylistForView != null || selectedAlbumForView != null || selectedFolderForView != null || selectedArtistForView != null || searchQuery.isNotBlank() || selectedTab != 0 || selectedFilterIndex != 0) {
-        if (selectedPlaylistForView != null) {
-            selectedPlaylistForView = null
+    BackHandler(enabled = selectedPlaylistId != null || selectedAlbumForView != null || selectedFolderForView != null || selectedArtistForView != null || searchQuery.isNotBlank() || selectedTab != 0 || selectedFilterIndex != 0) {
+        if (selectedPlaylistId != null) {
+            selectedPlaylistId = null
         } else if (selectedAlbumForView != null) {
             selectedAlbumForView = null
         } else if (selectedFolderForView != null) {
@@ -1168,7 +1170,7 @@ fun MusicScreen(
                     onClick = {
                         AuraHaptic.tick(view)
                         selectedTab = index
-                        selectedPlaylistForView = null
+                        selectedPlaylistId = null
                         selectedAlbumForView = null
                     },
                     modifier = Modifier.clip(RoundedCornerShape(20.dp)),
@@ -1956,1464 +1958,103 @@ fun MusicScreen(
                         }
                     }
                 1 -> { // Álbumes (3D Cover Flow Carousel & Detalle)
-                    val currentAlbumName = selectedAlbumForView
-                    if (currentAlbumName != null) {
-                        val albumSongs = remember(currentAlbumName, songs) {
-                            songs.filter { (it.album.ifBlank { "Álbum Desconocido" }) == currentAlbumName }
-                        }
-                        Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
-                            // Sub-header with Back Button, Album Name, Artist, Play and Shuffle
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    modifier = Modifier.weight(1f),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    IconButton(
-                                        onClick = { selectedAlbumForView = null },
-                                        modifier = Modifier.size(36.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription = "Volver a Álbumes",
-                                            tint = Color.White
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Column {
-                                        Text(
-                                            text = currentAlbumName,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "${albumSongs.size} canciones • ${albumSongs.firstOrNull()?.artist ?:"Varios Artistas"}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = Color(0xFF00F0FF)
-                                        )
-                                    }
-                                }
-
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Button(
-                                        onClick = {
-                                            if (albumSongs.isNotEmpty()) {
-                                                onPlayQueue(albumSongs, false)
-                                                com.auraplayer.util.PlaybackContextStore.set(
-                                                    context,
-                                                    com.auraplayer.util.PlaybackContextStore.TYPE_ALBUM,
-                                                    currentAlbumName,
-                                                    currentAlbumName
-                                                )
-                                            }
-                                        },
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                                        modifier = Modifier.height(34.dp)
-                                    ) {
-                                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.action_play), fontSize = 12.sp)
-                                    }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    IconButton(
-                                        onClick = {
-                                            if (albumSongs.isNotEmpty()) {
-                                                onShuffleAll(albumSongs)
-                                                com.auraplayer.util.PlaybackContextStore.set(
-                                                    context,
-                                                    com.auraplayer.util.PlaybackContextStore.TYPE_ALBUM,
-                                                    currentAlbumName,
-                                                    currentAlbumName
-                                                )
-                                            }
-                                        },
-                                        modifier = Modifier
-                                            .size(34.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(Color(0xFF00F0FF).copy(alpha = 0.2f))
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Shuffle,
-                                            contentDescription = "Mezclar álbum",
-                                            tint = Color(0xFF00F0FF),
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            val albumResume = com.auraplayer.util.PlaybackContextStore.getResume(context)
-                            val albumResumeIdx = if (
-                                albumResume != null &&
-                                albumResume.type == com.auraplayer.util.PlaybackContextStore.TYPE_ALBUM &&
-                                albumResume.id == currentAlbumName
-                            ) albumSongs.indexOfFirst { it.id == albumResume.songId } else -1
-                            if (albumResume != null && albumResumeIdx >= 0) {
-                                ContinuePlaybackCard(
-                                    songTitle = albumSongs[albumResumeIdx].title,
-                                    contextLabel = currentAlbumName,
-                                    onClick = {
-                                        com.auraplayer.util.PlaybackContextStore.set(
-                                            context,
-                                            com.auraplayer.util.PlaybackContextStore.TYPE_ALBUM,
-                                            currentAlbumName,
-                                            currentAlbumName
-                                        )
-                                        onContinueContext(albumSongs, albumResumeIdx, albumResume.posMs)
-                                    }
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                            }
-
-                            if (albumSongs.isEmpty()) {
-                                EmptyListMessage(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.empty_album_songs))
-                            } else {
-                                LazyColumn(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentPadding = PaddingValues(bottom = 140.dp)
-                                ) {
-                                    itemsIndexed(albumSongs, key = { _, song -> song.id }, contentType = { _, _ -> "song" }) { songIndex, song ->
-                                        SongListItem(
-                                            song = song,
-                                            isSelected = currentMedia?.id == song.id,
-                                            isFavorite = favoritesManager.isFavorite(song.id),
-                                            isMysterious = isMysterious,
-                                            onClick = {
-                                                com.auraplayer.util.PlaybackContextStore.set(
-                                                    context,
-                                                    com.auraplayer.util.PlaybackContextStore.TYPE_ALBUM,
-                                                    currentAlbumName,
-                                                    currentAlbumName
-                                                )
-                                                onContinueContext(albumSongs, songIndex, 0L)
-                                            },
-                                            onLongClick = { selectedSongForMenu = song },
-                                            onOptionsClick = { selectedSongForMenu = song }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        CoverFlowAlbumsCarousel(
-                            songs = songs,
-                            onPlayAlbum = { albSongs, startIdx ->
-                                if (albSongs.isNotEmpty()) {
-                                    val safeIndex = startIdx.coerceIn(0, albSongs.lastIndex)
-                                    val songToPlay = albSongs[safeIndex]
-                                    val albumName = songToPlay.album.ifBlank { "Álbum Desconocido" }
-                                    com.auraplayer.util.PlaybackContextStore.set(
-                                        context,
-                                        com.auraplayer.util.PlaybackContextStore.TYPE_ALBUM,
-                                        albumName,
-                                        albumName
-                                    )
-                                    onContinueContext(albSongs, safeIndex, 0L)
-                                }
-                            },
-                            onOpenAlbumDetail = { album ->
-                                selectedAlbumForView = album.name
-                            },
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
+                    AlbumsTabContent(
+                        songs = songs,
+                        currentMedia = currentMedia,
+                        favoritesManager = favoritesManager,
+                        selectedAlbumForView = selectedAlbumForView,
+                        onSelectAlbum = { selectedAlbumForView = it },
+                        isMysterious = isMysterious,
+                        onPlayQueue = onPlayQueue,
+                        onShuffleAll = onShuffleAll,
+                        onContinueContext = onContinueContext,
+                        onSongOptions = { selectedSongForMenu = it }
+                    )
                 }
                 2 -> { // Playlists (Smart Playlists & Custom)
-                    if (selectedPlaylistForView != null) {
-                        // Inside a specific playlist
-                        val pl = selectedPlaylistForView!!
-                        val plSongs = remember(pl, songs) {
-                            val byId = songs.associateBy { it.id }
-                            pl.songIds.mapNotNull { byId[it] }
-                        }
-
-                        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                IconButton(onClick = { selectedPlaylistForView = null }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás", tint = Color.White)
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = pl.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                    Text(text = "${plSongs.size} canciones", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                IconButton(onClick = { playlistForQrShare = pl.id to pl.name }) {
-                                    Icon(Icons.Filled.QrCode2, contentDescription = "Compartir playlist con QR")
-                                }
-                                if (plSongs.isNotEmpty()) {
-                                    IconButton(onClick = {
-                                        exportPlaylistId = pl.id
-                                        val name = pl.name.map { if (it.isLetterOrDigit() || it in " ._-") it else '_' }
-                                            .joinToString("").trim().take(60).ifBlank {"Playlist" }
-                                        exportM3u8.launch("$name.m3u8")
-                                    }) {
-                                        Icon(Icons.Filled.Download, contentDescription = "Exportar lista M3U8")
-                                    }
-                                    Button(
-                                        onClick = {
-                                            if (plSongs.isNotEmpty()) {
-                                                onPlayQueue(plSongs, false)
-                                                com.auraplayer.util.PlaybackContextStore.set(
-                                                    context,
-                                                    com.auraplayer.util.PlaybackContextStore.TYPE_PLAYLIST,
-                                                    pl.id,
-                                                    pl.name
-                                                )
-                                            }
-                                        },
-                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
-                                        Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.action_play), fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-
-                            if (plSongs.isNotEmpty()) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                                    horizontalArrangement = Arrangement.End,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "Compartir lista",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = themePrimary,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .clickable {
-                                                AuraHaptic.click(view)
-                                                val portable = com.auraplayer.util.PlaylistPortability.fromMedia(pl.name, pl.songIds, songs)
-                                                val text = com.auraplayer.util.PlaylistPortability.shareText(portable.name, portable.tracks)
-                                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                                    type = "text/plain"
-                                                    putExtra(Intent.EXTRA_SUBJECT, pl.name)
-                                                    putExtra(Intent.EXTRA_TEXT, text)
-                                                }
-                                                context.startActivity(Intent.createChooser(shareIntent, "Compartir lista"))
-                                            }
-                                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = "Exportar XSPF",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = themePrimary,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .clickable {
-                                                AuraHaptic.click(view)
-                                                exportXspfPlaylistId = pl.id
-                                                val name = pl.name.map { if (it.isLetterOrDigit() || it in " ._-") it else '_' }
-                                                    .joinToString("").trim().take(60).ifBlank { "Playlist" }
-                                                exportXspf.launch("$name.xspf")
-                                            }
-                                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            val plResume = com.auraplayer.util.PlaybackContextStore.getResume(context)
-                            val plResumeIdx = if (
-                                plResume != null &&
-                                plResume.type == com.auraplayer.util.PlaybackContextStore.TYPE_PLAYLIST &&
-                                plResume.id == pl.id
-                            ) plSongs.indexOfFirst { it.id == plResume.songId } else -1
-                            if (plResume != null && plResumeIdx >= 0) {
-                                ContinuePlaybackCard(
-                                    songTitle = plSongs[plResumeIdx].title,
-                                    contextLabel = pl.name,
-                                    onClick = {
-                                        com.auraplayer.util.PlaybackContextStore.set(
-                                            context,
-                                            com.auraplayer.util.PlaybackContextStore.TYPE_PLAYLIST,
-                                            pl.id,
-                                            pl.name
-                                        )
-                                        onContinueContext(plSongs, plResumeIdx, plResume.posMs)
-                                    }
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                            }
-
-                            if (plSongs.isEmpty()) {
-                                EmptyListMessage(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.empty_playlist))
-                            } else {
-                                LazyColumn(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentPadding = PaddingValues(bottom = 140.dp)
-                                ) {
-                                    itemsIndexed(plSongs, key = { _, song -> song.id }, contentType = { _, _ -> "song" }) { songIndex, song ->
-                                        SongListItem(
-                                            song = song,
-                                            isSelected = currentMedia?.id == song.id,
-                                            isFavorite = favoritesManager.isFavorite(song.id),
-                                            isMysterious = isMysterious,
-                                            onClick = {
-                                                com.auraplayer.util.PlaybackContextStore.set(
-                                                    context,
-                                                    com.auraplayer.util.PlaybackContextStore.TYPE_PLAYLIST,
-                                                    pl.id,
-                                                    pl.name
-                                                )
-                                                onContinueContext(plSongs, songIndex, 0L)
-                                            },
-                                            onLongClick = { selectedSongForMenu = song },
-                                            onOptionsClick = { selectedSongForMenu = song }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        // Playlists Hub
-                        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                            // Sub-chips (Mis Playlists, Más Escuchadas, Historial)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                FilterChip(
-                                    selected = playlistSubCategory == 0,
-                                    onClick = { playlistSubCategory = 0 },
-                                    label = { Text("Mis Playlists") },
-                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = Color.White)
-                                )
-                                FilterChip(
-                                    selected = playlistSubCategory == 1,
-                                    onClick = { playlistSubCategory = 1 },
-                                    label = { Text("Top") },
-                                    leadingIcon = { Icon(Icons.Default.Whatshot, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = Color.White)
-                                )
-                                FilterChip(
-                                    selected = playlistSubCategory == 2,
-                                    onClick = { playlistSubCategory = 2 },
-                                    label = { Text("Historial") },
-                                    leadingIcon = { Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = Color.White)
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(14.dp))
-
-                            when (playlistSubCategory) {
-                                0 -> {
-                                    // Cuaderno de Reglas (smart playlists Death Note)
-                                    CuadernoReglasSection(
-                                        input = cuadernoInput,
-                                        remoteRules = remoteNotebookRules,
-                                        currentMediaId = currentMedia?.id,
-                                        lMode = dnLMode,
-                                        isMysterious = isMysterious,
-                                        onSongClick = onSongClick,
-                                        onPlayQueue = onPlayQueue,
-                                        onSongOptions = { selectedSongForMenu = it },
-                                        isCreator = dnUserManager.currentUser?.isCreator == true,
-                                        modifier = Modifier.padding(bottom = 12.dp)
-                                    )
-
-                                    // Custom user playlists
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(text = "Colecciones Personalizadas", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                        Button(
-                                            onClick = { showCreatePlaylistDialog = true },
-                                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                                            shape = RoundedCornerShape(12.dp)
-                                        ) {
-                                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Nueva", fontSize = 13.sp)
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(12.dp))
-
-                                    val playlists = remember(playlistsRevision) { playlistManager.getPlaylists() }
-                                    if (playlists.isEmpty()) {
-                                        EmptyListMessage(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.empty_playlists))
-                                    } else {
-                                        LazyColumn(
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentPadding = PaddingValues(bottom = 140.dp)
-                                        ) {
-                                            items(playlists, key = { it.id }) { pl ->
-                                                Box(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(horizontal = 4.dp, vertical = 5.dp)
-                                                        .shadow(
-                                                            elevation = 4.dp,
-                                                            shape = RoundedCornerShape(16.dp),
-                                                            spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                                                            ambientColor = Color.Black
-                                                        )
-                                                        .clip(RoundedCornerShape(16.dp))
-                                                        .background(
-                                                            Brush.verticalGradient(
-                                                                listOf(
-                                                                    Color(0xFF1C2538),
-                                                                    Color(0xFF0F1422)
-                                                                )
-                                                            )
-                                                        )
-                                                        .clickable { selectedPlaylistForView = pl }
-                                                        .padding(horizontal = 14.dp, vertical = 12.dp)
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.SpaceBetween
-                                                    ) {
-                                                        Row(
-                                                            modifier = Modifier.weight(1f),
-                                                            verticalAlignment = Alignment.CenterVertically
-                                                        ) {
-                                                            val firstSong = remember(pl.songIds, songs) {
-                                                                songs.firstOrNull { it.id in pl.songIds }
-                                                            }
-                                                            Box(
-                                                                modifier = Modifier
-                                                                    .size(48.dp)
-                                                                    .shadow(3.dp, RoundedCornerShape(12.dp))
-                                                                    .clip(RoundedCornerShape(12.dp))
-                                                                    .background(Color(0xFF1E2840)),
-                                                                contentAlignment = Alignment.Center
-                                                            ) {
-                                                                if (firstSong?.artworkUri != null) {
-                                                                    val imageRequest = remember(firstSong.artworkUri) {
-                                                                        coil.request.ImageRequest.Builder(context)
-                                                                            .data(firstSong.artworkUri)
-                                                                            .crossfade(false)
-                                                                            .build()
-                                                                    }
-                                                                    coil.compose.AsyncImage(
-                                                                        model = imageRequest,
-                                                                        contentDescription = null,
-                                                                        contentScale = ContentScale.Crop,
-                                                                        modifier = Modifier.fillMaxSize()
-                                                                    )
-                                                                    Box(
-                                                                        modifier = Modifier
-                                                                            .align(Alignment.BottomEnd)
-                                                                            .padding(3.dp)
-                                                                            .size(16.dp)
-                                                                            .clip(CircleShape)
-                                                                            .background(Color.Black.copy(alpha = 0.65f)),
-                                                                        contentAlignment = Alignment.Center
-                                                                    ) {
-                                                                        Icon(
-                                                                            Icons.AutoMirrored.Filled.QueueMusic,
-                                                                            contentDescription = null,
-                                                                            tint = Color.White,
-                                                                            modifier = Modifier.size(10.dp)
-                                                                        )
-                                                                    }
-                                                                } else {
-                                                                    Box(
-                                                                        modifier = Modifier
-                                                                            .fillMaxSize()
-                                                                            .background(
-                                                                                Brush.verticalGradient(
-                                                                                    listOf(
-                                                                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
-                                                                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                                                                                    )
-                                                                                )
-                                                                            ),
-                                                                        contentAlignment = Alignment.Center
-                                                                    ) {
-                                                                        Icon(
-                                                                            Icons.AutoMirrored.Filled.QueueMusic,
-                                                                            contentDescription = null,
-                                                                            tint = MaterialTheme.colorScheme.primary,
-                                                                            modifier = Modifier.size(24.dp)
-                                                                        )
-                                                                    }
-                                                                }
-                                                            }
-                                                            Spacer(modifier = Modifier.width(14.dp))
-                                                            Column {
-                                                                Text(
-                                                                    text = pl.name,
-                                                                    style = MaterialTheme.typography.titleMedium,
-                                                                    fontWeight = FontWeight.SemiBold,
-                                                                    color = Color.White
-                                                                )
-                                                                Text(
-                                                                    text = "${pl.songIds.size} canciones",
-                                                                    style = MaterialTheme.typography.bodySmall,
-                                                                    color = Color(0xFF94A3B8)
-                                                                )
-                                                            }
-                                                        }
-
-                                                        IconButton(onClick = { playlistManager.deletePlaylist(pl.id); playlistsRevision++; selectedPlaylistForView = null }) {
-                                                            Icon(Icons.Default.Delete, contentDescription = "Eliminar", tint = MaterialTheme.colorScheme.error)
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                1 -> {
-                                    // Top Played (AIMP / Pulsar Smart Playlist)
-                                    val topSongs = remember(songs, playlistManager) {
-                                        songs.filter { playlistManager.getPlayCount(it.id) > 0 }
-                                            .sortedByDescending { playlistManager.getPlayCount(it.id) }
-                                    }
-
-                                    if (topSongs.isEmpty()) {
-                                        EmptyListMessage(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.empty_history_plays))
-                                    } else {
-                                        LazyColumn(
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentPadding = PaddingValues(bottom = 140.dp)
-                                        ) {
-                                            itemsIndexed(topSongs, key = { _, song -> song.id }, contentType = { _, _ -> "song" }) { songIndex, song ->
-                                                val count = playlistManager.getPlayCount(song.id)
-                                                SongListItem(
-                                                    song = song,
-                                                    extraBadge = "$count reproducciones",
-                                                    isSelected = currentMedia?.id == song.id,
-                                                    isFavorite = favoritesManager.isFavorite(song.id),
-                                                    isMysterious = isMysterious,
-                                                    onClick = {
-                                                        com.auraplayer.util.PlaybackContextStore.clear(context)
-                                                        onContinueContext(topSongs, songIndex, 0L)
-                                                    },
-                                                    onLongClick = { selectedSongForMenu = song },
-                                                    onOptionsClick = { selectedSongForMenu = song }
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                                2 -> {
-                                    // Recently Played History
-                                    val recentIds = playlistManager.getRecentlyPlayedIds()
-                                    val recentSongs = remember(recentIds, songs) {
-                                        recentIds.mapNotNull { id -> songs.find { it.id == id } }
-                                    }
-
-                                    if (recentSongs.isEmpty()) {
-                                        EmptyListMessage(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.empty_history))
-                                    } else {
-                                        LazyColumn(
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentPadding = PaddingValues(bottom = 140.dp)
-                                        ) {
-                                            itemsIndexed(recentSongs, key = { _, song -> song.id }, contentType = { _, _ -> "song" }) { songIndex, song ->
-                                                SongListItem(
-                                                    song = song,
-                                                    extraBadge = "Reciente",
-                                                    isSelected = currentMedia?.id == song.id,
-                                                    isFavorite = favoritesManager.isFavorite(song.id),
-                                                    isMysterious = isMysterious,
-                                                    onClick = {
-                                                        com.auraplayer.util.PlaybackContextStore.clear(context)
-                                                        onContinueContext(recentSongs, songIndex, 0L)
-                                                    },
-                                                    onLongClick = { selectedSongForMenu = song },
-                                                    onOptionsClick = { selectedSongForMenu = song }
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    PlaylistsTabContent(
+                        songs = songs,
+                        currentMedia = currentMedia,
+                        favoritesManager = favoritesManager,
+                        playlistManager = playlistManager,
+                        playlists = playlists,
+                        cuadernoInput = cuadernoInput,
+                        remoteNotebookRules = remoteNotebookRules,
+                        isCreator = dnUserManager.currentUser?.isCreator == true,
+                        lMode = dnLMode,
+                        shinigamiEyes = dnShinigamiEyes,
+                        dnAccent = dnAccent,
+                        isMysterious = isMysterious,
+                        selectedPlaylistId = selectedPlaylistId,
+                        onSelectPlaylist = { selectedPlaylistId = it },
+                        playlistSubCategory = playlistSubCategory,
+                        onSubCategoryChange = { playlistSubCategory = it },
+                        onCreatePlaylist = { showCreatePlaylistDialog = true },
+                        onSharePlaylistQr = { id, name -> playlistForQrShare = id to name },
+                        onExportM3u8 = { pl ->
+                            exportPlaylistId = pl.id
+                            val safeName = pl.name.map { if (it.isLetterOrDigit() || it in " ._-") it else '_' }
+                                .joinToString("").trim().take(60).ifBlank { "Playlist" }
+                            exportM3u8.launch("$safeName.m3u8")
+                        },
+                        onExportXspf = { pl ->
+                            exportXspfPlaylistId = pl.id
+                            val safeName = pl.name.map { if (it.isLetterOrDigit() || it in " ._-") it else '_' }
+                                .joinToString("").trim().take(60).ifBlank { "Playlist" }
+                            exportXspf.launch("$safeName.xspf")
+                        },
+                        onSongClick = onSongClick,
+                        onPlayQueue = onPlayQueue,
+                        onContinueContext = onContinueContext,
+                        onSongOptions = { selectedSongForMenu = it }
+                    )
                 }
                 3 -> { // Favoritos / Escritos (Juzgados)
-                    val judgedExtraSongs = remember(songs, favoriteSongs) {
-                        songs.filter { song ->
-                            favoritesManager.isJudged(song.id) && favoriteSongs.none { it.id == song.id }
-                        }
-                    }
-                    if (favoriteSongs.isEmpty() && judgedExtraSongs.isEmpty()) {
-                        EmptyListMessage(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.empty_favorites))
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = 140.dp)
-                        ) {
-                            item(key = "dn_escritos_header") {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = "ESCRITOS // JUZGADOS",
-                                        fontFamily = DeathNoteHudFamily,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.2.sp,
-                                        color = dnAccent
-                                    )
-                                    Text(
-                                        text = "✕ ${favoriteSongs.size + judgedExtraSongs.size}",
-                                        fontFamily = DeathNoteHudFamily,
-                                        fontSize = 9.5.sp,
-                                        letterSpacing = 0.8.sp,
-                                        color = DeathNoteColors.Muted
-                                    )
-                                }
-                            }
-                            itemsIndexed(favoriteSongs, key = { _, song -> song.id }, contentType = { _, _ -> "song" }) { songIndex, song ->
-                                SongListItem(
-                                    song = song,
-                                    isSelected = currentMedia?.id == song.id,
-                                    isFavorite = true,
-                                    isJudged = true,
-                                    rowIndex = songIndex,
-                                    lMode = dnLMode,
-                                    shinigamiEyes = dnShinigamiEyes,
-                                    isMysterious = isMysterious,
-                                    onClick = {
-                                        com.auraplayer.util.PlaybackContextStore.clear(context)
-                                        onContinueContext(favoriteSongs, songIndex, 0L)
-                                    },
-                                    onLongClick = { selectedSongForMenu = song },
-                                    onOptionsClick = { selectedSongForMenu = song }
-                                )
-                            }
-                            if (judgedExtraSongs.isNotEmpty()) {
-                                item(key = "dn_judged_header") {
-                                    Text(
-                                        text = "JUZGADOS SIN FAVORITO",
-                                        fontFamily = DeathNoteHudFamily,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.1.sp,
-                                        color = DeathNoteColors.Muted,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                                    )
-                                }
-                                itemsIndexed(judgedExtraSongs, key = { _, song -> "j_${song.id}" }, contentType = { _, _ -> "song" }) { songIndex, song ->
-                                    SongListItem(
-                                        song = song,
-                                        isSelected = currentMedia?.id == song.id,
-                                        isFavorite = favoritesManager.isFavorite(song.id),
-                                        isJudged = true,
-                                        rowIndex = favoriteSongs.size + songIndex,
-                                        lMode = dnLMode,
-                                        shinigamiEyes = dnShinigamiEyes,
-                                        isMysterious = isMysterious,
-                                        onClick = {
-                                            com.auraplayer.util.PlaybackContextStore.clear(context)
-                                            onContinueContext(judgedExtraSongs, songIndex, 0L)
-                                        },
-                                        onLongClick = { selectedSongForMenu = song },
-                                        onOptionsClick = { selectedSongForMenu = song }
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    FavoritesTabContent(
+                        songs = songs,
+                        favoriteSongs = favoriteSongs,
+                        currentMedia = currentMedia,
+                        favoritesManager = favoritesManager,
+                        lMode = dnLMode,
+                        shinigamiEyes = dnShinigamiEyes,
+                        dnAccent = dnAccent,
+                        isMysterious = isMysterious,
+                        onContinueContext = onContinueContext,
+                        onSongOptions = { selectedSongForMenu = it }
+                    )
                 }
                 4 -> { // Carpetas
-                    val folderGroups = remember(songs) {
-                        songs.groupBy { it.folderName.ifEmpty { "Música" } }
-                    }
-                    val currentFolder = selectedFolderForView
-                    if (currentFolder != null) {
-                        val folderSongs = folderGroups[currentFolder] ?: emptyList()
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            // Sub-header with Back Button and Quick Play / Shuffle
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    modifier = Modifier.weight(1f),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    IconButton(
-                                        onClick = { selectedFolderForView = null },
-                                        modifier = Modifier.size(36.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription = "Volver",
-                                            tint = Color.White
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Column {
-                                        Text(
-                                            text = currentFolder,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "${folderSongs.size} canciones",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = Color(0xFF38BDF8)
-                                        )
-                                    }
-                                }
-
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    // Play All
-                                    Button(
-                                        onClick = { folderSongs.firstOrNull()?.let { onSongClick(it) } },
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                                        modifier = Modifier.height(34.dp)
-                                    ) {
-                                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.action_play), fontSize = 12.sp)
-                                    }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    // Shuffle Folder
-                                    IconButton(
-                                        onClick = { onShuffleAll(folderSongs) },
-                                        modifier = Modifier
-                                            .size(34.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(Color(0xFF8B5CF6).copy(alpha = 0.2f))
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Shuffle,
-                                            contentDescription = "Mezclar carpeta",
-                                            tint = Color(0xFFA78BFA),
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (folderSongs.isEmpty()) {
-                                EmptyListMessage(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.empty_folder))
-                            } else {
-                                LazyColumn(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentPadding = PaddingValues(bottom = 140.dp)
-                                ) {
-                                    itemsIndexed(folderSongs, key = { _, song -> song.id }, contentType = { _, _ -> "song" }) { songIndex, song ->
-                                        SongListItem(
-                                            song = song,
-                                            isSelected = currentMedia?.id == song.id,
-                                            isFavorite = favoritesManager.isFavorite(song.id),
-                                            isMysterious = isMysterious,
-                                            onClick = {
-                                                com.auraplayer.util.PlaybackContextStore.clear(context)
-                                                onContinueContext(folderSongs, songIndex, 0L)
-                                            },
-                                            onLongClick = { selectedSongForMenu = song },
-                                            onOptionsClick = { selectedSongForMenu = song }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = 140.dp)
-                        ) {
-                            items(folderGroups.keys.toList(), key = { it }) { folderName ->
-                                val folderSongs = folderGroups[folderName] ?: emptyList()
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 4.dp, vertical = 5.dp)
-                                        .shadow(
-                                            elevation = if (isMysterious) 8.dp else 4.dp,
-                                            shape = RoundedCornerShape(18.dp),
-                                            spotColor = if (isMysterious) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                                            ambientColor = Color.Black
-                                        )
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .border(
-                                            width = 0.8.dp,
-                                            color = if (isMysterious) Color(0xFFB388FF).copy(alpha = 0.25f) else Color.White.copy(alpha = 0.08f),
-                                            shape = RoundedCornerShape(18.dp)
-                                        )
-                                        .background(
-                                            if (isMysterious) SongItemBgMystUnselected
-                                            else Brush.verticalGradient(
-                                                listOf(
-                                                    Color(0xFF1C2538),
-                                                    Color(0xFF0F1420)
-                                                )
-                                            )
-                                        )
-                                        .clickable {
-                                            AuraHaptic.click(view)
-                                            selectedFolderForView = folderName
-                                        }
-                                        .padding(horizontal = 14.dp, vertical = 12.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.weight(1f),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(46.dp)
-                                                    .shadow(3.dp, RoundedCornerShape(12.dp))
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(
-                                                        Brush.verticalGradient(
-                                                            listOf(
-                                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
-                                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                                                            )
-                                                        )
-                                                    ),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Folder,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(24.dp)
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.width(14.dp))
-                                            Column {
-                                                Text(
-                                                    text = folderName,
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = Color.White
-                                                )
-                                                Text(
-                                                    text = "${folderSongs.size} canciones",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = Color(0xFF94A3B8)
-                                                )
-                                            }
-                                        }
-
-                                        IconButton(
-                                            onClick = {
-                                                AuraHaptic.click(view)
-                                                onShuffleAll(folderSongs)
-                                            }
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Shuffle,
-                                                contentDescription = "Mezclar carpeta",
-                                                tint = Color(0xFF38BDF8).copy(alpha = 0.8f),
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    FoldersTabContent(
+                        songs = songs,
+                        currentMedia = currentMedia,
+                        favoritesManager = favoritesManager,
+                        selectedFolderForView = selectedFolderForView,
+                        onSelectFolder = { selectedFolderForView = it },
+                        isMysterious = isMysterious,
+                        onSongClick = onSongClick,
+                        onShuffleAll = onShuffleAll,
+                        onContinueContext = onContinueContext,
+                        onSongOptions = { selectedSongForMenu = it }
+                    )
                 }
                 5 -> { // Artistas
-                    val artistGroups = remember(songs) {
-                        songs.groupBy { it.artist.ifEmpty { "Artista desconocido" } }
-                    }
-                    val currentArtist = selectedArtistForView
-                    if (currentArtist != null) {
-                        val artistSongs = artistGroups[currentArtist] ?: emptyList()
-                        val playCounts = remember(artistSongs) { playlistManager.getAllPlayCounts() }
-                        val topSongs = remember(artistSongs, playCounts) {
-                            artistSongs
-                                .sortedWith(
-                                    compareByDescending<MediaModel> { playCounts[it.id] ?: 0 }
-                                        .thenBy { it.title.lowercase() }
-                                )
-                                .take(5)
+                    ArtistsTabContent(
+                        songs = songs,
+                        currentMedia = currentMedia,
+                        favoritesManager = favoritesManager,
+                        playlistManager = playlistManager,
+                        selectedArtistForView = selectedArtistForView,
+                        onSelectArtist = { selectedArtistForView = it },
+                        isMysterious = isMysterious,
+                        onPlayQueue = onPlayQueue,
+                        onShuffleAll = onShuffleAll,
+                        onContinueContext = onContinueContext,
+                        onSongOptions = { selectedSongForMenu = it },
+                        onOpenAlbum = { albumName ->
+                            selectedAlbumForView = albumName
+                            selectedTab = 1
                         }
-                        val artistAlbums = remember(artistSongs) {
-                            artistSongs
-                                .filter { it.album.isNotBlank() }
-                                .groupBy { it.album.trim() }
-                                .map { (albumName, list) ->
-                                    Triple(albumName, list.size, list.firstNotNullOfOrNull { it.artworkUri })
-                                }
-                                .sortedByDescending { it.second }
-                        }
-                        val albumNames = remember(artistAlbums) { artistAlbums.map { it.first }.toSet() }
-                        val similarArtists = remember(artistGroups, currentArtist, albumNames) {
-                            artistGroups.keys
-                                .filter { it != currentArtist }
-                                .sortedWith(
-                                    compareByDescending<String> { other ->
-                                        artistGroups[other].orEmpty()
-                                            .count { it.album.trim() in albumNames }
-                                    }.thenByDescending { artistGroups[it].orEmpty().size }
-                                )
-                                .take(8)
-                        }
-                        val artistArtwork = remember(artistSongs) {
-                            artistSongs.firstNotNullOfOrNull { it.artworkUri }
-                        }
-                        val totalDurationMs = artistSongs.sumOf { it.duration }
-                        val totalPlays = artistSongs.sumOf { playCounts[it.id] ?: 0 }
-                        val totalMinutes = (totalDurationMs / 60000L)
-                        val durationLabel = if (totalMinutes >= 60) {
-                            "${totalMinutes / 60} h ${totalMinutes % 60} min"
-                        } else {
-                            "$totalMinutes min"
-                        }
-
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = 140.dp)
-                        ) {
-                            // Cabecera hero del artista
-                            item(key = "artist_hero") {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                                        .shadow(6.dp, RoundedCornerShape(22.dp))
-                                        .clip(RoundedCornerShape(22.dp))
-                                        .background(
-                                            Brush.verticalGradient(
-                                                listOf(
-                                                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.38f),
-                                                    Color(0xFF1B1438),
-                                                    Color(0xFF0D1020)
-                                                )
-                                            )
-                                        )
-                                        .border(
-                                            1.dp,
-                                            MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f),
-                                            RoundedCornerShape(22.dp)
-                                        )
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(14.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            IconButton(
-                                                onClick = { selectedArtistForView = null },
-                                                modifier = Modifier
-                                                    .size(36.dp)
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(Color.Black.copy(alpha = 0.3f))
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                                    contentDescription = "Volver a artistas",
-                                                    tint = Color.White
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.weight(1f))
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(Color.Black.copy(alpha = 0.3f))
-                                                    .padding(horizontal = 10.dp, vertical = 5.dp)
-                                            ) {
-                                                Text(
-                                                    text = "ARTISTA",
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    letterSpacing = 1.2.sp,
-                                                    color = MaterialTheme.colorScheme.secondary
-                                                )
-                                            }
-                                        }
-
-                                        Spacer(modifier = Modifier.height(10.dp))
-
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(92.dp)
-                                                    .shadow(5.dp, CircleShape, spotColor = Color.Black)
-                                                    .clip(CircleShape)
-                                                    .background(
-                                                        Brush.verticalGradient(
-                                                            listOf(
-                                                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f),
-                                                                Color(0xFF2A1B5E)
-                                                            )
-                                                        )
-                                                    )
-                                                    .border(
-                                                        2.dp,
-                                                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.6f),
-                                                        CircleShape
-                                                    ),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                if (artistArtwork != null) {
-                                                    AsyncImage(
-                                                        model = artistArtwork,
-                                                        contentDescription = "Imagen de $currentArtist",
-                                                        contentScale = ContentScale.Crop,
-                                                        modifier = Modifier
-                                                            .fillMaxSize()
-                                                            .clip(CircleShape)
-                                                    )
-                                                } else {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Person,
-                                                        contentDescription = null,
-                                                        tint = Color.White.copy(alpha = 0.9f),
-                                                        modifier = Modifier.size(46.dp)
-                                                    )
-                                                }
-                                            }
-                                            Spacer(modifier = Modifier.width(14.dp))
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = currentArtist,
-                                                    style = MaterialTheme.typography.headlineSmall,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = Color.White,
-                                                    maxLines = 2,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                Spacer(modifier = Modifier.height(4.dp))
-                                                Text(
-                                                    text = "En tu biblioteca",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = Color.White.copy(alpha = 0.72f)
-                                                )
-                                            }
-                                        }
-
-                                        Spacer(modifier = Modifier.height(14.dp))
-
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Button(
-                                                onClick = {
-                                                    AuraHaptic.click(view)
-                                                    if (artistSongs.isNotEmpty()) {
-                                                        onPlayQueue(artistSongs, false)
-                                                    }
-                                                },
-                                                enabled = artistSongs.isNotEmpty(),
-                                                shape = RoundedCornerShape(14.dp),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = MaterialTheme.colorScheme.secondary
-                                                ),
-                                                modifier = Modifier.weight(1f).height(42.dp)
-                                            ) {
-                                                Icon(
-                                                    Icons.Default.PlayArrow,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text(
-                                                    text = "Reproducir",
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 13.sp
-                                                )
-                                            }
-                                            OutlinedButton(
-                                                onClick = {
-                                                    AuraHaptic.click(view)
-                                                    onShuffleAll(artistSongs)
-                                                },
-                                                enabled = artistSongs.isNotEmpty(),
-                                                shape = RoundedCornerShape(14.dp),
-                                                border = androidx.compose.foundation.BorderStroke(
-                                                    1.dp,
-                                                    Color.White.copy(alpha = 0.25f)
-                                                ),
-                                                colors = ButtonDefaults.outlinedButtonColors(
-                                                    contentColor = Color.White
-                                                ),
-                                                modifier = Modifier.weight(1f).height(42.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Shuffle,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(17.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text(
-                                                    text = "Mezclar",
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 13.sp
-                                                )
-                                            }
-                                        }
-
-                                        Spacer(modifier = Modifier.height(12.dp))
-
-                                        // Estadísticas del artista
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            ArtistStatChip(value = "${artistSongs.size}", label = "canciones", modifier = Modifier.weight(1f))
-                                            ArtistStatChip(value = "${artistAlbums.size}", label = "álbumes", modifier = Modifier.weight(1f))
-                                            ArtistStatChip(value = durationLabel, label = "duración", modifier = Modifier.weight(1f))
-                                            ArtistStatChip(value = "$totalPlays", label = "escuchas", modifier = Modifier.weight(1f))
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (artistSongs.isEmpty()) {
-                                item(key = "artist_empty") {
-                                    EmptyListMessage(
-                                        androidx.compose.ui.res.stringResource(com.auraplayer.R.string.no_songs),
-                                        isMysterious
-                                    )
-                                }
-                            } else {
-                                // Top canciones por reproducciones
-                                item(key = "artist_top_header") {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = "TOP CANCIONES",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 1.1.sp,
-                                            color = MaterialTheme.colorScheme.secondary
-                                        )
-                                        Text(
-                                            text = "Más escuchadas",
-                                            fontSize = 11.sp,
-                                            color = Color(0xFF94A3B8)
-                                        )
-                                    }
-                                }
-                                items(topSongs, key = { "top_${it.id}" }, contentType = { "top_song" }) { song ->
-                                    Box(modifier = Modifier.padding(horizontal = 4.dp)) {
-                                        SongListItem(
-                                            song = song,
-                                            isSelected = currentMedia?.id == song.id,
-                                            isFavorite = favoritesManager.isFavorite(song.id),
-                                            isMysterious = isMysterious,
-                                            onClick = {
-                                                val artistSongIndex = artistSongs
-                                                    .indexOfFirst { it.id == song.id }
-                                                    .coerceAtLeast(0)
-                                                com.auraplayer.util.PlaybackContextStore.clear(context)
-                                                onContinueContext(artistSongs, artistSongIndex, 0L)
-                                            },
-                                            onLongClick = { selectedSongForMenu = song },
-                                            onOptionsClick = { selectedSongForMenu = song }
-                                        )
-                                    }
-                                }
-
-                                // Álbumes del artista
-                                if (artistAlbums.isNotEmpty()) {
-                                    item(key = "artist_albums_header") {
-                                        Text(
-                                            text = "ÁLBUMES",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 1.1.sp,
-                                            color = MaterialTheme.colorScheme.secondary,
-                                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp)
-                                        )
-                                    }
-                                    item(key = "artist_albums_row") {
-                                        LazyRow(
-                                            contentPadding = PaddingValues(horizontal = 12.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                        ) {
-                                            items(artistAlbums, key = { it.first }) { (albumName, count, artwork) ->
-                                                Column(
-                                                    modifier = Modifier
-                                                        .width(116.dp)
-                                                        .clip(RoundedCornerShape(16.dp))
-                                                        .background(Color(0xFF141A2A))
-                                                        .clickable {
-                                                            AuraHaptic.click(view)
-                                                            selectedAlbumForView = albumName
-                                                            selectedTab = 1
-                                                        }
-                                                        .padding(8.dp)
-                                                ) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .aspectRatio(1f)
-                                                            .clip(RoundedCornerShape(12.dp))
-                                                            .background(Color(0xFF1E293B)),
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        if (artwork != null) {
-                                                            AsyncImage(
-                                                                model = artwork,
-                                                                contentDescription = "Álbum $albumName",
-                                                                contentScale = ContentScale.Crop,
-                                                                modifier = Modifier.fillMaxSize()
-                                                            )
-                                                        } else {
-                                                            Icon(
-                                                                imageVector = Icons.Default.Album,
-                                                                contentDescription = null,
-                                                                tint = MaterialTheme.colorScheme.secondary,
-                                                                modifier = Modifier.size(30.dp)
-                                                            )
-                                                        }
-                                                    }
-                                                    Spacer(modifier = Modifier.height(6.dp))
-                                                    Text(
-                                                        text = albumName,
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = Color.White,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Text(
-                                                        text = "$count canciones",
-                                                        fontSize = 10.5.sp,
-                                                        color = Color(0xFF94A3B8),
-                                                        maxLines = 1
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // Artistas similares / en tu biblioteca
-                                if (similarArtists.isNotEmpty()) {
-                                    item(key = "artist_similar_header") {
-                                        Text(
-                                            text = "TAMBIÉN EN TU BIBLIOTECA",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 1.1.sp,
-                                            color = MaterialTheme.colorScheme.secondary,
-                                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)
-                                        )
-                                    }
-                                    item(key = "artist_similar_row") {
-                                        LazyRow(
-                                            contentPadding = PaddingValues(horizontal = 12.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            items(similarArtists, key = { "similar_$it" }) { otherName ->
-                                                val otherSongs = artistGroups[otherName].orEmpty()
-                                                Row(
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(14.dp))
-                                                        .background(Color(0xFF141A2A))
-                                                        .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(14.dp))
-                                                        .clickable {
-                                                            AuraHaptic.click(view)
-                                                            selectedArtistForView = otherName
-                                                        }
-                                                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(34.dp)
-                                                            .clip(CircleShape)
-                                                            .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f)),
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = Icons.Default.Person,
-                                                            contentDescription = null,
-                                                            tint = MaterialTheme.colorScheme.secondary,
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                    }
-                                                    Spacer(modifier = Modifier.width(8.dp))
-                                                    Column {
-                                                        Text(
-                                                            text = otherName,
-                                                            fontSize = 12.sp,
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            color = Color.White,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                        Text(
-                                                            text = "${otherSongs.size} canciones",
-                                                            fontSize = 10.5.sp,
-                                                            color = Color(0xFF94A3B8)
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // Todas las canciones
-                                item(key = "artist_all_header") {
-                                    Text(
-                                        text = "TODAS LAS CANCIONES",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.1.sp,
-                                        color = MaterialTheme.colorScheme.secondary,
-                                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp)
-                                    )
-                                }
-                                itemsIndexed(artistSongs, key = { _, song -> "all_${song.id}" }, contentType = { _, _ -> "song" }) { songIndex, song ->
-                                    SongListItem(
-                                        song = song,
-                                        isSelected = currentMedia?.id == song.id,
-                                        isFavorite = favoritesManager.isFavorite(song.id),
-                                        isMysterious = isMysterious,
-                                        onClick = {
-                                            com.auraplayer.util.PlaybackContextStore.clear(context)
-                                            onContinueContext(artistSongs, songIndex, 0L)
-                                        },
-                                        onLongClick = { selectedSongForMenu = song },
-                                        onOptionsClick = { selectedSongForMenu = song }
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = 140.dp)
-                        ) {
-                            items(artistGroups.keys.toList(), key = { it }) { artistName ->
-                                val artistSongs = artistGroups[artistName] ?: emptyList()
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 4.dp, vertical = 5.dp)
-                                        .shadow(
-                                            elevation = 4.dp,
-                                            shape = RoundedCornerShape(16.dp),
-                                            spotColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f),
-                                            ambientColor = Color.Black
-                                        )
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(
-                                            Brush.verticalGradient(
-                                                listOf(
-                                                    Color(0xFF1C2538),
-                                                    Color(0xFF0F1420)
-                                                )
-                                            )
-                                        )
-                                        .clickable {
-                                            AuraHaptic.click(view)
-                                            selectedArtistForView = artistName
-                                        }
-                                        .padding(horizontal = 14.dp, vertical = 12.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.weight(1f),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(46.dp)
-                                                    .shadow(3.dp, RoundedCornerShape(12.dp))
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(
-                                                        Brush.verticalGradient(
-                                                            listOf(
-                                                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f),
-                                                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f)
-                                                            )
-                                                        )
-                                                    ),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Person,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.secondary,
-                                                    modifier = Modifier.size(24.dp)
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.width(14.dp))
-                                            Column {
-                                                Text(
-                                                    text = artistName,
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = Color.White
-                                                )
-                                                Text(
-                                                    text = "${artistSongs.size} canciones",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = Color(0xFF94A3B8)
-                                                )
-                                            }
-                                        }
-
-                                        IconButton(
-                                            onClick = {
-                                                AuraHaptic.click(view)
-                                                onShuffleAll(artistSongs)
-                                            }
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Shuffle,
-                                                contentDescription = "Mezclar artista",
-                                                tint = Color(0xFFA78BFA).copy(alpha = 0.8f),
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    )
                 }
             }
         }
@@ -3442,7 +2083,6 @@ fun MusicScreen(
                         val clean = newPlaylistName.trim()
                         if (clean.isNotEmpty()) {
                             playlistManager.createPlaylist(clean)
-                            playlistsRevision++
                             newPlaylistName = ""
                             showCreatePlaylistDialog = false
                         }
@@ -3465,7 +2105,6 @@ fun MusicScreen(
     // Add to Playlist Selection Dialog
     if (songToAddToPlaylist != null) {
         val song = songToAddToPlaylist!!
-        val playlists = playlistManager.getPlaylists()
         AlertDialog(
             onDismissRequest = { songToAddToPlaylist = null },
             title = { Text("Añadir a Playlist", fontWeight = FontWeight.Bold) },
@@ -3484,7 +2123,6 @@ fun MusicScreen(
                                 onClick = {
                                     val added = playlistManager.addSongToPlaylist(pl.id, song.id)
                                     if (added) {
-                                        playlistsRevision++
                                         Toast.makeText(context, "Añadida a '${pl.name}'", Toast.LENGTH_SHORT).show()
                                     } else {
                                         Toast.makeText(context, "Ya estaba en '${pl.name}'", Toast.LENGTH_SHORT).show()
@@ -4006,7 +2644,7 @@ private val SongArtBgUnselected = Brush.verticalGradient(listOf(Color(0xFF263248
 
 // Brushes misteriosos (Suite Misteriosa: Obsidian Amethyst & Void Abisal)
 private val SongItemBgMystSelected = Brush.verticalGradient(listOf(Color(0xFF2A1550), Color(0xFF14082B)))
-private val SongItemBgMystUnselected = Brush.verticalGradient(listOf(Color(0xFF130926).copy(alpha = 0.88f), Color(0xFF080312).copy(alpha = 0.96f)))
+internal val SongItemBgMystUnselected = Brush.verticalGradient(listOf(Color(0xFF130926).copy(alpha = 0.88f), Color(0xFF080312).copy(alpha = 0.96f)))
 private val SongArtBgMystUnselected = Brush.verticalGradient(listOf(Color(0xFF200E3D), Color(0xFF0F051C)))
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -4324,7 +2962,7 @@ fun SongListItem(
 }
 
 @Composable
-private fun EmptyListMessage(message: String, isMysterious: Boolean = false) {
+internal fun EmptyListMessage(message: String, isMysterious: Boolean = false) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -4373,7 +3011,7 @@ private fun setAsRingtone(context: android.content.Context, song: MediaModel) {
 }
 
 @Composable
-private fun ContinuePlaybackCard(
+internal fun ContinuePlaybackCard(
     songTitle: String,
     contextLabel: String,
     onClick: () -> Unit
@@ -4423,7 +3061,7 @@ private fun ContinuePlaybackCard(
 }
 
 @Composable
-private fun ArtistStatChip(
+internal fun ArtistStatChip(
     value: String,
     label: String,
     modifier: Modifier = Modifier

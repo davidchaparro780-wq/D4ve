@@ -39,14 +39,9 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.animation.core.FastOutSlowInEasing
 import com.auraplayer.ui.components.AuraRippleRings
-import com.auraplayer.ui.components.FloatingMusicParticles
 import com.auraplayer.ui.components.PlayPauseMorphButton
-import com.auraplayer.ui.components.LiquidShimmerProgressBar
-import com.auraplayer.ui.components.AuraTouchSparks
 import com.auraplayer.ui.components.NeonPlasmaCrown
 import com.auraplayer.ui.components.SupernovaShockwave
-import com.auraplayer.ui.components.EdgeAuroraGlow
-import com.auraplayer.ui.components.HyperdriveWarpTunnel
 import com.auraplayer.ui.components.StemMixerDialog
 import com.auraplayer.ui.components.StealthCalculatorDialog
 import com.auraplayer.ui.components.ClubPartyDialog
@@ -145,7 +140,6 @@ import com.auraplayer.ui.components.MoodWheelDialog
 import com.auraplayer.ui.components.CassetteTapeSkin
 import com.auraplayer.ui.components.IpodClassicSkin
 import com.auraplayer.ui.components.SquareAlbumArtSkin
-import com.auraplayer.ui.components.AuroraMeshBackground
 import com.auraplayer.ui.components.VinylTurntableSkin
 import com.auraplayer.ui.components.RetroDiscmanSkin
 import com.auraplayer.ui.components.RetroIpodSkin
@@ -199,7 +193,6 @@ import com.auraplayer.ui.viewmodel.PlayerEvent
 import com.auraplayer.ui.viewmodel.LyricsViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.auraplayer.ui.components.MysteriousThemeDialog
-import com.auraplayer.ui.components.ArcaneRunicOrbit
 import com.auraplayer.ui.components.ArcaneMonolithSkin
 import com.auraplayer.ui.components.ArcaneFrequencyDialog
 import com.auraplayer.ui.components.PhantomMistOverlay

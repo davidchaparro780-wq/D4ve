@@ -312,6 +312,12 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Cuaderno de Reglas sin tirones" to "Las 5 reglas se calculan en segundo plano conservando el resultado anterior y la rotación de reglas remotas se detiene en segundo plano.",
+        "Playlists reactivas" to "Playlists e historial usan flujos reactivos: crear, borrar o añadir canciones se refleja al instante sin sondeos ni listas obsoletas.",
+        "Biblioteca más fluida" to "La pestaña de Playlists usa un único LazyColumn y se separó de MusicScreen para un scroll más suave.",
+        "Radio en vivo" to "Descubre emisoras 24/7 de Radio Browser por género o búsqueda directamente desde Explorar.",
+        "Intensidad del creador" to "La cuenta del creador elige Off, Suave o Completo para el sello, ojo y marco HUD en Ajustes.",
+        "Splash más ágil" to "La intro se acorta a ~1,4 s y solo se reproduce en el arranque real, nunca al volver de segundo plano.",
         "Sello de creador" to "Solo para el creador: marco HUD chamferado con esquinas y rieles suaves, sello Shinigami giratorio con ojo central, barrido de escaneo y etiqueta SYS://CREATOR en el reproductor.",
         "Ojo de Shinigami ampliado" to "El creador ve un ojo gigante tenue con pupila que sigue el ritmo y parpadeo en el reproductor, la Página del Cuaderno y las Reglas.",
         "Insignia y bienvenida de creador" to "Insignia con hexágono y firma SYS://OWNER · D4VE; bienvenida diaria con anillos Shinigami expansivos y alas.",

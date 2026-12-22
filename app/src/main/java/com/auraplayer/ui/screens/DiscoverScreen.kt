@@ -225,6 +225,7 @@ fun DiscoverScreen(
     var showSocialDownloaderSheet by remember { mutableStateOf(false) }
     var showSoulseekHub by remember { mutableStateOf(false) }
     var showSoulseekConfig by remember { mutableStateOf(false) }
+    var showLiveRadio by remember { mutableStateOf(false) }
 
     // When searching or viewing specific genre, BackHandler resets to Trending
     BackHandler(enabled = searchQuery.isNotBlank() || selectedGenre != "Trending" || activePlaylistTitle != null) {
@@ -452,6 +453,29 @@ fun DiscoverScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    val radioShape = ChamferShape(6.dp)
+                    Box(
+                        modifier = Modifier
+                            .clip(radioShape)
+                            .background(DeathNoteColors.Panel)
+                            .border(1.dp, DeathNoteColors.PanelBorder, radioShape)
+                            .clickable(onClickLabel = "Abrir radio en vivo") {
+                                AuraHaptic.click(view)
+                                showLiveRadio = true
+                            }
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "RADIO",
+                            fontFamily = DeathNoteHudFamily,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.7.sp,
+                            color = accent
+                        )
+                    }
+
                     val micShape = ChamferShape(6.dp)
                     Box(
                         modifier = Modifier
@@ -1694,6 +1718,17 @@ fun DiscoverScreen(
         )
     }
 
+    if (showLiveRadio) {
+        com.auraplayer.ui.components.LiveRadioSheet(
+            initialTag = selectedGenre,
+            lMode = lMode,
+            onPlayTrack = { station ->
+                showLiveRadio = false
+                onPreviewTrack(station)
+            },
+            onDismiss = { showLiveRadio = false }
+        )
+    }
     if (showSoulseekHub) {
         com.auraplayer.ui.components.SoulseekPanel { showSoulseekHub = false }
     }

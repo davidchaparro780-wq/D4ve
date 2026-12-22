@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.auraplayer.data.model.MediaModel
 import com.auraplayer.util.AppLog
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -27,10 +30,41 @@ class PlaylistManager(context: Context) {
 
     companion object {
         private const val TAG = "PlaylistManager"
+        private const val KEY_PLAYLISTS_DATA = "playlists_data"
+
+        /**
+         * Caché compartida por SharedPreferences dentro del proceso: todas las instancias de
+         * PlaylistManager (UI, sync, backups) observan la misma lista sin recalcular JSON.
+         */
+        private class PlaylistCache {
+            @Volatile var loaded: Boolean = false
+            var playlists: List<Playlist> = emptyList()
+            val state = MutableStateFlow<List<Playlist>>(emptyList())
+            val stateFlow: StateFlow<List<Playlist>> = state.asStateFlow()
+            val revision = MutableStateFlow(0)
+            val revisionFlow: StateFlow<Int> = revision.asStateFlow()
+        }
+
+        private val caches = java.util.WeakHashMap<SharedPreferences, PlaylistCache>()
+
+        @Synchronized
+        private fun cacheFor(prefs: SharedPreferences): PlaylistCache =
+            caches.getOrPut(prefs) { PlaylistCache() }
     }
 
     private val appContext: Context = context.applicationContext
     private val prefs: SharedPreferences = appContext.getSharedPreferences("aura_playlists_store", Context.MODE_PRIVATE)
+    private val cache: PlaylistCache = cacheFor(prefs)
+
+    /** Flujo reactivo de playlists: emite al crear, borrar, editar o sincronizar. */
+    val playlistsFlow: StateFlow<List<Playlist>> = cache.stateFlow
+
+    /** Contador monótono de cambios; útil para recordar derivados sin copiar listas obsoletas. */
+    val revision: StateFlow<Int> = cache.revisionFlow
+
+    init {
+        getPlaylists()
+    }
 
     // --- PLAY COUNT & HISTORY (AIMP / Pulsar Smart Playlists) ---
 
@@ -123,25 +157,46 @@ class PlaylistManager(context: Context) {
     // --- CUSTOM PLAYLISTS (Musicolet / Poweramp Style) ---
 
     fun getPlaylists(): List<Playlist> {
-        val jsonStr = prefs.getString("playlists_data", "[]") ?: "[]"
+        synchronized(cache) {
+            if (!cache.loaded) {
+                val parsed = parsePlaylists(prefs.getString(KEY_PLAYLISTS_DATA, "[]") ?: "[]")
+                cache.playlists = parsed
+                cache.state.value = parsed
+                cache.loaded = true
+            }
+            return cache.playlists
+        }
+    }
+
+    private fun parsePlaylists(jsonStr: String): List<Playlist> {
         return try {
             val jsonArray = JSONArray(jsonStr)
-            val list = mutableListOf<Playlist>()
-            for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.getJSONObject(i)
-                val id = obj.getString("id")
-                val name = obj.getString("name")
-                val songsArr = obj.getJSONArray("songs")
-                val songs = mutableListOf<Long>()
-                for (j in 0 until songsArr.length()) {
-                    songs.add(songsArr.getLong(j))
+            buildList(jsonArray.length()) {
+                for (i in 0 until jsonArray.length()) {
+                    val obj = jsonArray.getJSONObject(i)
+                    val id = obj.optString("id", "")
+                    if (id.isBlank()) continue
+                    val name = obj.optString("name", "")
+                    val songsArr = obj.optJSONArray("songs")
+                    val songs = buildList(songsArr?.length() ?: 0) {
+                        if (songsArr != null) {
+                            for (j in 0 until songsArr.length()) {
+                                songsArr.optLong(j, 0L).takeIf { it > 0L }?.let { add(it) }
+                            }
+                        }
+                    }
+                    add(Playlist(id, name, songs, obj.optLong("updatedAt", 0L)))
                 }
-                list.add(Playlist(id, name, songs, obj.optLong("updatedAt", 0L)))
             }
-            list
         } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudieron leer las playlists locales", e)
             emptyList()
         }
+    }
+
+    fun getPlaylistById(id: String): Playlist? {
+        if (id.isBlank()) return null
+        return getPlaylists().firstOrNull { it.id == id }
     }
 
     fun createPlaylist(name: String): Playlist {
@@ -215,8 +270,9 @@ class PlaylistManager(context: Context) {
     }
 
     private fun writePlaylists(playlists: List<Playlist>, notify: Boolean) {
+        val clean = playlists.toList()
         val jsonArray = JSONArray()
-        playlists.forEach { pl ->
+        clean.forEach { pl ->
             val obj = JSONObject()
             obj.put("id", pl.id)
             obj.put("name", pl.name)
@@ -224,8 +280,24 @@ class PlaylistManager(context: Context) {
             obj.put("updatedAt", pl.updatedAt)
             jsonArray.put(obj)
         }
-        prefs.edit().putString("playlists_data", jsonArray.toString()).apply()
+        prefs.edit().putString(KEY_PLAYLISTS_DATA, jsonArray.toString()).apply()
+        synchronized(cache) {
+            cache.playlists = clean
+            cache.state.value = clean
+            cache.loaded = true
+            cache.revision.value += 1
+        }
         if (notify) CloudSyncEvents.notifyChanged()
+    }
+
+    private fun reloadCacheFromPrefs() {
+        synchronized(cache) {
+            cache.loaded = false
+        }
+        getPlaylists()
+        synchronized(cache) {
+            cache.revision.value += 1
+        }
     }
 
     /**
@@ -330,7 +402,7 @@ class PlaylistManager(context: Context) {
         val root = JSONObject()
         root.put("version", 1)
         root.put("timestamp", System.currentTimeMillis())
-        root.put("playlists", JSONArray(prefs.getString("playlists_data", "[]")))
+        root.put("playlists", JSONArray(prefs.getString(KEY_PLAYLISTS_DATA, "[]")))
 
         val tagsObj = JSONObject()
         prefs.all.forEach { (k, v) ->
@@ -349,8 +421,10 @@ class PlaylistManager(context: Context) {
             val root = JSONObject(jsonStr)
             validatePlaylistBackup(root)
             val editor = prefs.edit()
+            var playlistsChanged = false
             if (root.has("playlists")) {
-                editor.putString("playlists_data", root.getJSONArray("playlists").toString())
+                editor.putString(KEY_PLAYLISTS_DATA, root.getJSONArray("playlists").toString())
+                playlistsChanged = true
             }
             if (root.has("tags")) {
                 val tagsObj = root.getJSONObject("tags")
@@ -370,6 +444,7 @@ class PlaylistManager(context: Context) {
                 )
             }
             editor.apply()
+            if (playlistsChanged) reloadCacheFromPrefs()
             true
         } catch (e: Exception) {
             AppLog.e(TAG, "No se pudo importar el respaldo de la app", e)

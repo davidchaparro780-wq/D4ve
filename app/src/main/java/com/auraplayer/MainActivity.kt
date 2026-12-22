@@ -1159,14 +1159,9 @@ fun AuraApp(
         )
     }
 
-    // Snapshot periódico del historial para las smart playlists del Cuaderno de Reglas.
-    var historySnapshot by remember { mutableStateOf(emptyList<ListeningHistoryItem>()) }
-    LaunchedEffect(historyManager) {
-        while (isActive) {
-            historySnapshot = historyManager.getHistory()
-            delay(2000L)
-        }
-    }
+    // Historial reactivo (StateFlow) para las smart playlists del Cuaderno de Reglas.
+    // Antes se sondeaba cada 2 s; ahora solo se observa mientras la UI está iniciada.
+    val historySnapshot by historyManager.history.collectAsStateWithLifecycle()
     val cuadernoInput = remember(
         songs,
         favoritesTrigger,
@@ -4152,7 +4147,11 @@ fun AuraApp(
                         val localUri = downloadEngine.resolveLocalUri(onlineTrack)
                         val effectiveTrack = offlineRecord?.toOnlineTrack() ?: onlineTrack
                         val validUrl: String = localUri ?: try {
-                            val resolved = searchService.resolveValidAudioUrl(effectiveTrack)
+                            val resolved = if (effectiveTrack.source == "Radio" || effectiveTrack.id.startsWith("radio_")) {
+                                effectiveTrack.audioUrl.ifBlank { effectiveTrack.streamUrl }
+                            } else {
+                                searchService.resolveValidAudioUrl(effectiveTrack)
+                            }
                             if (resolved.isBlank()) {
                                 throw IllegalStateException("URL vacía")
                             }
@@ -4975,7 +4974,8 @@ fun AuraApp(
                     }
                 }
             },
-            isCheckingUpdate = isCheckingUpdate
+            isCheckingUpdate = isCheckingUpdate,
+            isCreator = userManager.currentUser?.isCreator == true
         )
     }
 

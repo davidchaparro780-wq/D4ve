@@ -235,7 +235,9 @@ fun ShinigamiEyeCorner(
     if (!active) return
     val reduced = rememberReducedMotion()
     val inForeground = rememberIsAppInForeground()
-    val live = inForeground && !reduced
+    val creatorMotion = rememberCreatorMotionLevel()
+    val creatorEyeActive = isCreator && creatorMotion != CreatorMotionLevel.OFF
+    val live = inForeground && !reduced && (!isCreator || creatorMotion == CreatorMotionLevel.COMPLETO)
     var phase = 0f
     if (live) {
         val transition = rememberInfiniteTransition(label = "dn_eye_blink")
@@ -252,21 +254,21 @@ fun ShinigamiEyeCorner(
     }
     val blinkScaleY = if (live && phase in 0.86f..0.92f) 0.12f else 1f
     val accent = deathNoteAccentColor(lMode)
-    val boxSize = if (isCreator) 36.dp else 32.dp
+    val boxSize = if (creatorEyeActive) 36.dp else 32.dp
     Box(
         modifier = modifier
             .size(boxSize)
             .clip(ChamferShape(6.dp))
             .background(DeathNoteColors.Panel.copy(alpha = 0.88f))
             .border(
-                width = if (isCreator) 1.3.dp else 1.dp,
-                color = accent.copy(alpha = if (isCreator) 0.82f else 0.70f),
+                width = if (creatorEyeActive) 1.3.dp else 1.dp,
+                color = accent.copy(alpha = if (creatorEyeActive) 0.82f else 0.70f),
                 shape = ChamferShape(6.dp)
             ),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            if (isCreator) {
+            if (creatorEyeActive) {
                 val c = Offset(size.width / 2f, size.height / 2f)
                 val rr = size.minDimension * 0.42f
                 val hex = Path().apply {
@@ -295,10 +297,10 @@ fun ShinigamiEyeCorner(
         }
         Icon(
             imageVector = Icons.Default.Visibility,
-            contentDescription = if (isCreator) "Shinigami Eyes de creador activo" else "Shinigami Eyes activo",
+            contentDescription = if (creatorEyeActive) "Shinigami Eyes de creador activo" else "Shinigami Eyes activo",
             tint = accent,
             modifier = Modifier
-                .size(if (isCreator) 20.dp else 18.dp)
+                .size(if (creatorEyeActive) 20.dp else 18.dp)
                 .graphicsLayer { scaleY = blinkScaleY }
         )
     }
