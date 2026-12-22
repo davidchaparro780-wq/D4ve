@@ -9,7 +9,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationRail
@@ -46,8 +45,7 @@ fun AdaptiveNavRail(
     selectedTab: Int,
     restricted: Boolean,
     onSelectTab: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    onOpenGlobalSearch: () -> Unit = {}
+    modifier: Modifier = Modifier
 ) {
     Box(
         modifier = modifier
@@ -64,32 +62,7 @@ fun AdaptiveNavRail(
             contentColor = CursedNotebookColors.Bone,
             modifier = Modifier.clip(CursedCutShape).border(0.5.dp, CursedNotebookColors.InkStroke, CursedCutShape)
         ) {
-            Box(modifier = Modifier.weight(0.6f))
-            NavigationRailItem(
-                selected = false,
-                enabled = !restricted,
-                onClick = onOpenGlobalSearch,
-                icon = {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = if (restricted) "Búsqueda global (no disponible en modo restringido)" else "Búsqueda global",
-                        modifier = Modifier
-                    )
-                },
-                label = {
-                    Text(
-                        text = "BUSCAR",
-                        fontFamily = CursedCondensedFamily,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 9.sp,
-                        letterSpacing = 0.6.sp
-                    )
-                },
-                colors = NavigationRailItemDefaults.colors(
-                    unselectedIconColor = CursedNotebookColors.Bone,
-                    unselectedTextColor = CursedNotebookColors.Bone
-                )
-            )
+            Box(modifier = Modifier.weight(1f))
             railDestinations.forEach { dest ->
                 val allowed = com.auraplayer.util.AppLockLogic.isTabAllowed(dest.tab, restricted)
                 NavigationRailItem(

@@ -312,7 +312,6 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
-        "Búsqueda global" to "Busca canciones, artistas, álbumes y listas desde cualquier pestaña, con filtros, accesos rápidos e historial de búsquedas.",
         "Reproductor deslizable" to "Cambia entre Portada, Letras y Visualizador con las pestañas o deslizando el dedo, y recuerda tu último estilo de visualizador.",
         "Cola con pestañas" to "Consulta la Cola, lo que viene Siguiente y tu Historial reciente, con opción de deshacer al vaciar la cola.",
         "Página de artista completa" to "Carátula, estadísticas, top canciones, álbumes, artistas similares y mezcla del artista en una sola vista.",

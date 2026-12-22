@@ -121,7 +121,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -291,13 +290,6 @@ fun MusicScreen(
     onAccentChange: (String) -> Unit = {},
     onContinueContext: (List<MediaModel>, Int, Long) -> Unit = { _, _, _ -> },
     searchFocusRequest: Int = 0,
-    pendingArtistRequest: String? = null,
-    onPendingArtistRequestConsumed: () -> Unit = {},
-    pendingAlbumRequest: String? = null,
-    onPendingAlbumRequestConsumed: () -> Unit = {},
-    pendingPlaylistRequest: String? = null,
-    onPendingPlaylistRequestConsumed: () -> Unit = {},
-    onOpenGlobalSearch: () -> Unit = {},
     isRestricted: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -440,34 +432,6 @@ fun MusicScreen(
     var selectedAlbumForView by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedFolderForView by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedArtistForView by rememberSaveable { mutableStateOf<String?>(null) }
-
-    // v7.5.1: navegación desde la búsqueda global a artista, álbum o playlist
-    LaunchedEffect(pendingArtistRequest) {
-        val artist = pendingArtistRequest
-        if (!artist.isNullOrBlank()) {
-            selectedTab = 5
-            selectedArtistForView = artist
-            onPendingArtistRequestConsumed()
-        }
-    }
-    LaunchedEffect(pendingAlbumRequest) {
-        val album = pendingAlbumRequest
-        if (!album.isNullOrBlank()) {
-            selectedTab = 1
-            selectedAlbumForView = album
-            onPendingAlbumRequestConsumed()
-        }
-    }
-    LaunchedEffect(pendingPlaylistRequest) {
-        val playlistId = pendingPlaylistRequest
-        if (!playlistId.isNullOrBlank()) {
-            selectedPlaylistForView = playlistManager.getPlaylists().firstOrNull { it.id == playlistId }
-            if (selectedPlaylistForView != null) {
-                selectedTab = 2
-            }
-            onPendingPlaylistRequestConsumed()
-        }
-    }
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
     var playlistSubCategory by rememberSaveable { mutableIntStateOf(0) } // 0: Mis Playlists, 1: Top Escuchadas, 2: Historial
@@ -897,27 +861,6 @@ fun MusicScreen(
                             modifier = Modifier.size(20.dp)
                         )
                     }
-                }
-
-                // Global Search Button (busca en toda la biblioteca desde cualquier pestaña)
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
-                        .clickable {
-                            AuraHaptic.click(view)
-                            onOpenGlobalSearch()
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.TravelExplore,
-                        contentDescription = "Búsqueda global",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
                 }
 
                 // Settings Button

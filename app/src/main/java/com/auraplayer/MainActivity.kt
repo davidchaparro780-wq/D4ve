@@ -609,11 +609,6 @@ fun AuraApp(
         }
     }
     var pendingDiscoverQuery by remember { mutableStateOf<String?>(null) }
-    // v7.5.1: búsqueda global y navegación a artista/álbum/playlist desde ella
-    var showGlobalSearch by remember { mutableStateOf(false) }
-    var pendingArtistRequest by remember { mutableStateOf<String?>(null) }
-    var pendingAlbumRequest by remember { mutableStateOf<String?>(null) }
-    var pendingPlaylistRequest by remember { mutableStateOf<String?>(null) }
     var currentMedia by remember { mutableStateOf<MediaModel?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
     val positionState = remember { mutableLongStateOf(0L) }
@@ -3698,8 +3693,7 @@ fun AuraApp(
                             selectedNavTab = tab
                         }
                     },
-                    modifier = Modifier.width(84.dp),
-                    onOpenGlobalSearch = { showGlobalSearch = true }
+                    modifier = Modifier.width(84.dp)
                 )
             }
         AnimatedContent(
@@ -4045,13 +4039,6 @@ fun AuraApp(
                     onAccentChange = onAccentChange,
                     onContinueContext = handleContinueContext,
                     searchFocusRequest = searchFocusRequest,
-                    pendingArtistRequest = pendingArtistRequest,
-                    onPendingArtistRequestConsumed = { pendingArtistRequest = null },
-                    pendingAlbumRequest = pendingAlbumRequest,
-                    onPendingAlbumRequestConsumed = { pendingAlbumRequest = null },
-                    pendingPlaylistRequest = pendingPlaylistRequest,
-                    onPendingPlaylistRequestConsumed = { pendingPlaylistRequest = null },
-                    onOpenGlobalSearch = { showGlobalSearch = true },
                     isRestricted = isRestrictedMode,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -4071,7 +4058,6 @@ fun AuraApp(
                 currentLocalMediaId = currentMedia?.id,
                 onPlayLocalSong = { song -> handlePlayQueue(listOf(song), false) },
                 onPlayLocalQueue = handlePlayQueue,
-                onOpenGlobalSearch = { showGlobalSearch = true },
                 onPreviewTrack = { onlineTrack ->
                     scope.launch {
                         val offlineRecord = downloadEngine.getOfflineRecord(onlineTrack.id, onlineTrack.rawTrackId)
@@ -4256,7 +4242,6 @@ fun AuraApp(
                         isVideo = true
                     )
                 },
-                onOpenGlobalSearch = { showGlobalSearch = true },
                 onHideVideo = { videoToHide ->
                     // Instantly remove from UI and mark in VaultManager so it vanishes immediately
                     vaultManager.markPathAsHidden(videoToHide.path)
@@ -4318,8 +4303,7 @@ fun AuraApp(
                 currentAccent = currentAccent,
                 onAccentChange = onAccentChange,
                 modifier = Modifier.fillMaxSize(),
-                isPlaying = isPlaying,
-                onOpenGlobalSearch = { showGlobalSearch = true }
+                isPlaying = isPlaying
             )
         }
     }
@@ -4997,41 +4981,6 @@ fun AuraApp(
                 onDismiss = { showUpdateDialog = false }
             )
         }
-    }
-
-    // v7.5.1: búsqueda global (canciones, artistas, álbumes y listas de la biblioteca)
-    if (showGlobalSearch) {
-        com.auraplayer.ui.components.GlobalSearchOverlay(
-            librarySongs = songs,
-            playlistManager = playlistManager,
-            favoritesManager = favoritesManager,
-            onDismiss = { showGlobalSearch = false },
-            onPlaySongs = { list, index ->
-                showGlobalSearch = false
-                handleContinueContext(list, index, 0L)
-            },
-            onOpenArtist = { artist ->
-                showGlobalSearch = false
-                pendingArtistRequest = artist
-                selectedNavTab = 0
-            },
-            onOpenAlbum = { album ->
-                showGlobalSearch = false
-                pendingAlbumRequest = album
-                selectedNavTab = 0
-            },
-            onOpenPlaylist = { playlistId ->
-                showGlobalSearch = false
-                pendingPlaylistRequest = playlistId
-                selectedNavTab = 0
-            },
-            onOpenOnlineSearch = { query ->
-                showGlobalSearch = false
-                pendingDiscoverQuery = query
-                selectedNavTab = 1
-            },
-            isRestricted = isRestrictedMode
-        )
     }
 
     // Ryuk: overlay breve (~400ms) cuando TODAS las fuentes fallan (gated por reduced motion)

@@ -4,7 +4,7 @@ import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Pruebas estructurales de la tanda UI 7.5.1. */
+/** Pruebas estructurales de la tanda UI 7.5.1 (sin búsqueda global desde 7.5.2). */
 class V751UiFeaturesTest {
 
     private fun mainFile(relative: String): File {
@@ -66,82 +66,17 @@ class V751UiFeaturesTest {
     }
 
     @Test
-    fun `busqueda global y triggers estan conectados en toda la app`() {
-        val overlay = mainFile("com/auraplayer/ui/components/GlobalSearchOverlay.kt").readText()
-        assertContainsAll(
-            "GlobalSearchOverlay",
-            overlay,
-            listOf(
-                "fun GlobalSearchOverlay(",
-                "val filters = listOf(\"Todo\", \"Canciones\", \"Artistas\", \"Álbumes\", \"Listas\")",
-                "BÚSQUEDAS RECIENTES",
-                "GlobalSearchLogic.filterSongs",
-                "GlobalSearchLogic.filterArtists",
-                "GlobalSearchLogic.filterAlbums",
-                "ACCESOS RÁPIDOS",
-                "Buscar «"
-            )
-        )
-
-        val music = mainFile("com/auraplayer/ui/screens/MusicScreen.kt").readText()
-        assertContainsAll(
-            "MusicScreen",
-            music,
-            listOf(
-                "onOpenGlobalSearch",
-                "pendingArtistRequest",
-                "pendingAlbumRequest",
-                "pendingPlaylistRequest",
-                "TOP CANCIONES",
-                "TAMBIÉN EN TU BIBLIOTECA",
-                "TODAS LAS CANCIONES",
-                "getAllPlayCounts()",
-                "ArtistStatChip"
-            )
-        )
-
-        val main = mainFile("com/auraplayer/MainActivity.kt").readText()
-        assertContainsAll(
-            "MainActivity",
-            main,
-            listOf(
-                "var showGlobalSearch by remember",
-                "GlobalSearchOverlay(",
-                "onOpenGlobalSearch = { showGlobalSearch = true }",
-                "pendingArtistRequest = pendingArtistRequest",
-                "librarySongs = songs",
-                "onPlayHistorySong = { song ->"
-            )
-        )
-
-        val discover = mainFile("com/auraplayer/ui/screens/DiscoverScreen.kt").readText()
-        val video = mainFile("com/auraplayer/ui/screens/VideoScreen.kt").readText()
-        val eq = mainFile("com/auraplayer/ui/screens/EqualizerScreen.kt").readText()
-        val rail = mainFile("com/auraplayer/ui/components/AdaptiveNavRail.kt").readText()
-        listOf(
-            "DiscoverScreen" to discover,
-            "VideoScreen" to video,
-            "EqualizerScreen" to eq,
-            "AdaptiveNavRail" to rail
-        ).forEach { (name, source) ->
-            assertTrue("$name debe exponer onOpenGlobalSearch", source.contains("onOpenGlobalSearch"))
-            assertTrue("$name debe etiquetar la búsqueda global", source.contains("Búsqueda global"))
-        }
-    }
-
-    @Test
-    fun `novedades y version 7_5_1 configuradas`() {
+    fun `novedades y version 7_5_2 configuradas`() {
         val gradle = File(System.getProperty("user.dir") ?: ".", "app/build.gradle.kts").let { direct ->
             if (direct.exists()) direct else File(System.getProperty("user.dir") ?: ".", "build.gradle.kts")
         }.readText()
-        assertTrue(gradle.contains("versionCode = 277"))
-        assertTrue(gradle.contains("versionName = \"7.5.1\""))
+        assertTrue(gradle.contains("versionCode = 278"))
+        assertTrue(gradle.contains("versionName = \"7.5.2\""))
         val enhancements = mainFile("com/auraplayer/util/AppEnhancements.kt").readText()
         assertContainsAll(
             "WhatsNew",
             enhancements,
             listOf(
-                "\"Búsqueda global\" to",
                 "\"Reproductor deslizable\" to",
                 "\"Cola con pestañas\" to",
                 "\"Página de artista completa\" to",

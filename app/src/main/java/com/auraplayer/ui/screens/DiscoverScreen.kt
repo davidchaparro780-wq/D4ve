@@ -163,7 +163,6 @@ fun DiscoverScreen(
     currentLocalMediaId: Long? = null,
     onPlayLocalSong: (com.auraplayer.data.model.MediaModel) -> Unit = {},
     onPlayLocalQueue: (List<com.auraplayer.data.model.MediaModel>, Boolean) -> Unit = { _, _ -> },
-    onOpenGlobalSearch: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -453,27 +452,6 @@ fun DiscoverScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    val globalSearchShape = ChamferShape(6.dp)
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(globalSearchShape)
-                            .background(DeathNoteColors.Panel)
-                            .border(1.dp, DeathNoteColors.PanelBorder, globalSearchShape)
-                            .clickable {
-                                AuraHaptic.click(view)
-                                onOpenGlobalSearch()
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = "Búsqueda global",
-                            tint = accent,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-
                     val micShape = ChamferShape(6.dp)
                     Box(
                         modifier = Modifier
