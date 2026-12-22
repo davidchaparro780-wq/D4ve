@@ -56,6 +56,8 @@ object DeathNoteColors {
     val BloodRed = Color(0xFFB31217)
     val ColdTeal = Color(0xFF2A9D8F)
     val HoloWhite = Color(0xFFF5F5F0)
+    /** Resalte HUD de alto contraste para rótulos y texto sobre superficies oscuras. */
+    val Highlight = Color(0xFFFFD166)
     val InkBlack = Color(0xFF000000)
     val PanelBorder = Color(0x33E6DFD3)
     val PanelBorderSoft = Color(0x1FE6DFD3)

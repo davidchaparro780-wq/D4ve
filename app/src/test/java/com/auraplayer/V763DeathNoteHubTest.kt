@@ -8,7 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Regresiones 7.6.3: DaVE Hub y Carta del Día en HUD Death Note. */
+/** Regresiones 7.6.4: DaVE Hub y Carta del Día en HUD Death Note. */
 class V763DeathNoteHubTest {
 
     private data class Tool(
@@ -160,12 +160,12 @@ class V763DeathNoteHubTest {
     }
 
     @Test
-    fun `version 7_6_3 y novedades configuradas`() {
+    fun `version 7_6_4 y novedades configuradas`() {
         val base = System.getProperty("user.dir") ?: "."
         val direct = File(base, "app/build.gradle.kts")
         val gradle = (if (direct.exists()) direct else File(base, "build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 292"))
-        assertTrue(gradle.contains("versionName = \"7.6.3\""))
+        assertTrue(gradle.contains("versionCode = 293"))
+        assertTrue(gradle.contains("versionName = \"7.6.4\""))
 
         val enhancements = mainSource("com/auraplayer/util/AppEnhancements.kt")
         listOf(

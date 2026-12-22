@@ -312,6 +312,7 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Texto HUD de alto contraste" to "El Hub y la Carta del Día resaltan rótulos, subtítulos, chips y estados con ámbar HUD y hueso brillante para leerse mejor sobre negro.",
         "DaVE Hub HUD Death Note" to "El Hub y la Carta del Día usan paneles chamferados oscuros, bordes rojo sangre y teal, tipografía HUD y cero neón o emojis.",
         "Carta del Día sellada" to "La carta muestra la iluminación lunar en formato HUD monospace, sello rúnico y botón de reproducción rojo sin bucles de animación.",
         "Servicio en reposo" to "En reproducción normal el servicio despierta una vez por segundo; el tick de 150 ms queda reservado para crossfade, 8D, bucle A-B y fade de sueño.",

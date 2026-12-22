@@ -590,7 +590,7 @@ fun DaveMagicHubSheet(
                         Icon(
                             imageVector = Icons.Default.Tune,
                             contentDescription = null,
-                            tint = DeathNoteColors.BloodRed,
+                            tint = DeathNoteColors.Highlight,
                             modifier = Modifier.size(19.dp)
                         )
                     }
@@ -612,7 +612,7 @@ fun DaveMagicHubSheet(
                             fontSize = 8.5.sp,
                             fontWeight = FontWeight.Medium,
                             letterSpacing = 0.9.sp,
-                            color = DeathNoteColors.Muted,
+                            color = DeathNoteColors.Highlight,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -646,7 +646,7 @@ fun DaveMagicHubSheet(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = null,
-                        tint = DeathNoteColors.Bone,
+                        tint = DeathNoteColors.HoloWhite,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -696,7 +696,7 @@ fun DaveMagicHubSheet(
                     onValueChange = { searchQuery = it },
                     singleLine = true,
                     textStyle = TextStyle(
-                        color = DeathNoteColors.Bone,
+                        color = DeathNoteColors.HoloWhite,
                         fontFamily = DeathNoteBodyFamily,
                         fontSize = 13.sp
                     ),
@@ -707,7 +707,7 @@ fun DaveMagicHubSheet(
                             Text(
                                 text = stringResource(R.string.hub_search_placeholder),
                                 fontFamily = DeathNoteBodyFamily,
-                                color = DeathNoteColors.Muted,
+                                color = DeathNoteColors.Bone.copy(alpha = 0.68f),
                                 fontSize = 12.5.sp
                             )
                         }
@@ -778,7 +778,7 @@ fun DaveMagicHubSheet(
                             fontSize = 9.5.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             letterSpacing = 0.8.sp,
-                            color = if (isSelected) DeathNoteColors.HoloWhite else DeathNoteColors.Muted
+                            color = if (isSelected) DeathNoteColors.Highlight else DeathNoteColors.Bone.copy(alpha = 0.82f)
                         )
                     }
                 }
@@ -807,7 +807,7 @@ fun DaveMagicHubSheet(
                         fontFamily = DeathNoteHudFamily,
                         fontSize = 8.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = DeathNoteColors.ColdTeal,
+                        color = DeathNoteColors.Highlight,
                         letterSpacing = 0.85.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -821,7 +821,7 @@ fun DaveMagicHubSheet(
                     items(pinnedTools, key = { "pin_${it.id}" }) { tool ->
                         val pinShape = ChamferShape(6.dp)
                         val pinIconTint = if (tool.isActive) {
-                            DeathNoteColors.BloodRed
+                            DeathNoteColors.Highlight
                         } else {
                             DeathNoteColors.ColdTeal
                         }
@@ -855,7 +855,7 @@ fun DaveMagicHubSheet(
                                 fontFamily = DeathNoteBodyFamily,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = DeathNoteColors.Bone,
+                                color = DeathNoteColors.HoloWhite,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -883,7 +883,7 @@ fun DaveMagicHubSheet(
                         fontFamily = DeathNoteHudFamily,
                         fontSize = 10.5.sp,
                         letterSpacing = 0.6.sp,
-                        color = DeathNoteColors.Muted,
+                        color = DeathNoteColors.Highlight,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
@@ -953,9 +953,9 @@ private fun HubToolCard(
         DeathNoteColors.Panel
     }
     val iconTint = when {
-        tool.isActive -> DeathNoteColors.BloodRed
+        tool.isActive -> DeathNoteColors.Highlight
         isPinned -> DeathNoteColors.ColdTeal
-        else -> DeathNoteColors.Bone.copy(alpha = 0.88f)
+        else -> DeathNoteColors.HoloWhite
     }
     Box(
         modifier = modifier
@@ -1020,7 +1020,7 @@ private fun HubToolCard(
                         HubBadge(text = badge, color = DeathNoteColors.ColdTeal)
                     }
                     DeathNoteHubLogic.activeBadge(tool.isActive)?.let { badge ->
-                        HubBadge(text = badge, color = DeathNoteColors.BloodRed)
+                        HubBadge(text = badge, color = DeathNoteColors.Highlight)
                     }
                 }
             }
@@ -1031,7 +1031,7 @@ private fun HubToolCard(
                     fontFamily = DeathNoteBodyFamily,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = DeathNoteColors.Bone,
+                    color = DeathNoteColors.HoloWhite,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1040,7 +1040,7 @@ private fun HubToolCard(
                     text = tool.subtitle,
                     fontFamily = DeathNoteBodyFamily,
                     fontSize = 9.8.sp,
-                    color = DeathNoteColors.Muted,
+                    color = DeathNoteColors.Bone.copy(alpha = 0.86f),
                     lineHeight = 12.5.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -1129,7 +1129,7 @@ private fun DailyArcaneCard(
             Text(
                 text = rune,
                 fontFamily = DeathNoteHudFamily,
-                color = DeathNoteColors.ColdTeal,
+                color = DeathNoteColors.Highlight,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -1144,7 +1144,7 @@ private fun DailyArcaneCard(
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.15.sp,
-                color = DeathNoteColors.BloodRed,
+                color = DeathNoteColors.Highlight,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1162,7 +1162,7 @@ private fun DailyArcaneCard(
                 text = subtitle,
                 fontFamily = DeathNoteBodyFamily,
                 fontSize = 10.5.sp,
-                color = DeathNoteColors.Muted,
+                color = DeathNoteColors.Bone.copy(alpha = 0.86f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1185,7 +1185,7 @@ private fun DailyArcaneCard(
             Icon(
                 imageVector = Icons.Default.PlayArrow,
                 contentDescription = null,
-                tint = DeathNoteColors.BloodRed,
+                tint = DeathNoteColors.Highlight,
                 modifier = Modifier.size(24.dp)
             )
         }

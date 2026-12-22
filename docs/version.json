@@ -1,8 +1,8 @@
 {
-    "versionCode": 292,
-    "versionName": "7.6.3",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.3/app-release.apk",
-    "changelog": "v7.6.3:\n- Death Note HUD redesign for DaVE Hub and Carta del Dia\n- v7.6.1: reproduccion fluida sin recomposiciones, servicio adaptativo y cache de widget\n- v7.6.0: flujos reactivos, biblioteca dividida, creador configurable, radio en vivo y splash agil\n- aligera animaciones del creador y elimina lag en Playlists/Cuaderno de Reglas (7.5.12)\n- overdrive exclusivo del creador (sello de Kira, plumas, doble Ryuk, golpe de Death Note y splash) (7.5.11)\n- cinemáticas exclusivas del creador (sello Shinigami, ojo ampliado, insignia y bienvenida) (7.5.10)\n- animaciones Death Note mucho más visibles (glifos brillantes, Ryuk con aura y ojos, flash de pista/modo) (7.5.9)\n- cinemáticas Death Note (lluvia de glifos, sombra de Ryuk, giro de página y flash L/Luz) (7.5.8)\n- identidad online estable y ViewModel único de letras (7.5.7)\n- letras sincronizadas por pista, cacheadas sin colisiones y centradas (7.5.6)\n- DaVE Player 7.5.5: corregir velocidad pegada en 2x/efectos persistentes y crossfade que repetía la intro\n- DaVE Player 7.5.4: HUD futurista con mini-reproductor neón, cola arrastrable y guardable, AutoEQ por dispositivo y crossfade HUD\n- DaVE Player 7.5.3: cola por contexto, índice fiable en cola online, historial de búsqueda limpio, mezclas diarias estables y rendimiento de listas\n- DaVE Player 7.5.2: retirar búsqueda global innecesaria\n- DaVE Player 7.5.1: búsqueda global, reproductor deslizable, cola con pestañas, página de artista y mini-reproductor arrastrable\n- DaVE Player 7.5.0: continuidad de sesión, cola, mixes, letras, nube, bloqueo y mejoras UI\n- v7.4.3 pulido de biblioteca, modo incognito, atajos, filtros inteligentes y mantenimiento automatico",
+    "versionCode": 293,
+    "versionName": "7.6.4",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.4/app-release.apk",
+    "changelog": "v7.6.4:\n- Texto HUD de alto contraste en DaVE Hub y Carta del Dia con ambar Highlight y hueso brillante\n- Vector Death Note HUD de 7.6.3 y fluidez 7.6.2 incluidas",
     "fileSizeMb": 9.1,
-    "sha256": "95fd7cce83f64569ccba54d4530e9f2dfb324fa83f17669e746f3e54000bb759"
+    "sha256": "4b12bf2b9e0b39655bff65efb3ac8a6ac65e84978fcb3605f76e98b35e1faa1c"
 }
