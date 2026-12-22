@@ -178,6 +178,8 @@ import com.auraplayer.ui.deathnote.DeathNoteCreatorBadge
 import com.auraplayer.ui.deathnote.DeathNoteChamferButton
 import com.auraplayer.ui.deathnote.DeathNoteDeathTimer
 import com.auraplayer.ui.deathnote.DeathNoteHudRow
+import com.auraplayer.ui.deathnote.DeathNoteTrackChangeOverlay
+import com.auraplayer.ui.deathnote.DeathNoteModeSwitchOverlay
 import com.auraplayer.ui.deathnote.DeathNoteLogic
 import com.auraplayer.ui.deathnote.DeathNoteMetadataPanel
 import com.auraplayer.ui.deathnote.DeathNoteProgressOverlay
@@ -5069,6 +5071,17 @@ fun PlayerScreen(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .padding(end = 10.dp)
+            )
+            // Cinemáticas Death Note: giro de página + tajo de tinta al cambiar
+            // de pista y flash de inversión al alternar modo L / modo Luz.
+            DeathNoteTrackChangeOverlay(
+                trackKey = lyricsSongKey,
+                lMode = lMode,
+                modifier = Modifier.fillMaxSize()
+            )
+            DeathNoteModeSwitchOverlay(
+                lMode = lMode,
+                modifier = Modifier.fillMaxSize()
             )
         }
     }

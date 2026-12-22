@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -27,7 +30,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.auraplayer.audio.RealtimeVisualizerManager
 import com.auraplayer.ui.motion.rememberInfiniteTransition
 import com.auraplayer.ui.theme.rememberIsAppInForeground
@@ -54,6 +61,8 @@ fun DeathNoteAtmosphereLayer(
     var sweepPhase = 0f
     var rotation = 0f
     var hexPhase = 0f
+    var rainPhase = 0f
+    var presencePhase = 0f
     if (live) {
         val transition = rememberInfiniteTransition(label = "dn_atmosphere")
         val s by transition.animateFloat(
@@ -92,10 +101,44 @@ fun DeathNoteAtmosphereLayer(
             ),
             label = "dn_hex_drift"
         )
+        val rn by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    DeathNoteCinematicsLogic.GLYPH_RAIN_PERIOD_MS.toInt(),
+                    easing = LinearEasing
+                ),
+                repeatMode = AnimRepeatMode.Restart
+            ),
+            label = "dn_glyph_rain"
+        )
+        val pr by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    DeathNoteCinematicsLogic.SHADOW_PRESENCE_PERIOD_MS.toInt(),
+                    easing = LinearEasing
+                ),
+                repeatMode = AnimRepeatMode.Restart
+            ),
+            label = "dn_ryuk_presence"
+        )
         scanPhase = s
         sweepPhase = sw
         rotation = rot
         hexPhase = hx
+        rainPhase = rn
+        presencePhase = pr
+    }
+    val density = LocalDensity.current
+    val glyphSizePx = remember(density) { with(density) { 9.5.sp.toPx() } }
+    val glyphPaint = remember {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Typeface.create("serif", Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
     }
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
@@ -220,6 +263,122 @@ fun DeathNoteAtmosphereLayer(
                 originY = h - 92.dp.toPx(),
                 radius = 13.dp.toPx(),
                 phase = 1f - hexPhase
+            )
+        }
+        // Lluvia de glifos Shinigami en bordes: letras/kanji en modo Luz y
+        // piezas de ajedrez/hexágonos en modo L; nunca cruza el centro.
+        val rainBasePhase = if (live) rainPhase else 0.32f
+        val rainPool = DeathNoteCinematicsLogic.glyphPool(lMode)
+        val rainAccent = deathNoteAccentColor(lMode)
+        glyphPaint.textSize = glyphSizePx
+        for (col in 0 until DeathNoteCinematicsLogic.RAIN_COLUMNS) {
+            val colX = DeathNoteCinematicsLogic.glyphColumnX(col, w)
+            for (row in 0 until DeathNoteCinematicsLogic.GLYPH_ROWS) {
+                val seed = col * 31 + row * 17 + 5
+                val cellPhase = DeathNoteCinematicsLogic.glyphCellPhase(rainBasePhase, col, row)
+                val alpha = DeathNoteCinematicsLogic.glyphAlpha(seed, cellPhase) *
+                    (if (live) 1f else 0.55f)
+                if (alpha <= 0.006f) continue
+                val y = DeathNoteCinematicsLogic.glyphFallY(cellPhase, h)
+                val glyph = rainPool[(seed + row) % rainPool.size]
+                val glyphColor = if ((seed and 0x3) == 0) rainAccent else DeathNoteColors.Bone
+                glyphPaint.color = glyphColor.copy(alpha = alpha).toArgb()
+                drawContext.canvas.nativeCanvas.drawText(glyph, colX, y, glyphPaint)
+            }
+        }
+        // Presencia de Ryuk: sombra alada que deriva lentamente y parpadea.
+        val presenceValue = DeathNoteCinematicsLogic.shadowPresenceAlpha(
+            if (live) presencePhase else 0f
+        )
+        if (presenceValue > 0.01f) {
+            val drift = DeathNoteCinematicsLogic.shadowDriftX(
+                if (live) presencePhase else 0f,
+                spanPx = w * 0.10f
+            )
+            val eyeOpen = DeathNoteCinematicsLogic.shadowEyeOpenness(
+                if (live) presencePhase else 0f
+            )
+            drawRyukShadow(
+                cx = w * 0.84f + drift,
+                cy = h * 0.38f,
+                unit = minOf(w, h) * 0.085f,
+                presence = presenceValue,
+                eyeOpen = eyeOpen,
+                accent = rainAccent
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawRyukShadow(
+    cx: Float,
+    cy: Float,
+    unit: Float,
+    presence: Float,
+    eyeOpen: Float,
+    accent: Color
+) {
+    val body = Color.Black.copy(alpha = 0.55f * presence)
+    val rim = DeathNoteColors.Bone.copy(alpha = 0.07f * presence)
+    val stroke = Stroke(width = 1.dp.toPx())
+    val leftWing = Path().apply {
+        moveTo(cx - unit * 0.16f, cy - unit * 0.02f)
+        quadraticTo(cx - unit * 1.15f, cy - unit * 0.80f, cx - unit * 1.70f, cy - unit * 0.18f)
+        quadraticTo(cx - unit * 1.08f, cy - unit * 0.20f, cx - unit * 1.30f, cy + unit * 0.16f)
+        quadraticTo(cx - unit * 0.86f, cy + unit * 0.00f, cx - unit * 0.94f, cy + unit * 0.40f)
+        quadraticTo(cx - unit * 0.48f, cy + unit * 0.18f, cx - unit * 0.16f, cy + unit * 0.34f)
+        close()
+    }
+    val rightWing = Path().apply {
+        moveTo(cx + unit * 0.16f, cy - unit * 0.02f)
+        quadraticTo(cx + unit * 1.15f, cy - unit * 0.80f, cx + unit * 1.70f, cy - unit * 0.18f)
+        quadraticTo(cx + unit * 1.08f, cy - unit * 0.20f, cx + unit * 1.30f, cy + unit * 0.16f)
+        quadraticTo(cx + unit * 0.86f, cy + unit * 0.00f, cx + unit * 0.94f, cy + unit * 0.40f)
+        quadraticTo(cx + unit * 0.48f, cy + unit * 0.18f, cx + unit * 0.16f, cy + unit * 0.34f)
+        close()
+    }
+    drawPath(leftWing, body)
+    drawPath(rightWing, body)
+    drawPath(leftWing, rim, style = stroke)
+    drawPath(rightWing, rim, style = stroke)
+    drawOval(
+        color = body,
+        topLeft = Offset(cx - unit * 0.20f, cy - unit * 0.42f),
+        size = Size(unit * 0.40f, unit * 0.66f)
+    )
+    val earL = Path().apply {
+        moveTo(cx - unit * 0.18f, cy - unit * 0.28f)
+        lineTo(cx - unit * 0.32f, cy - unit * 0.72f)
+        lineTo(cx - unit * 0.05f, cy - unit * 0.38f)
+        close()
+    }
+    val earR = Path().apply {
+        moveTo(cx + unit * 0.18f, cy - unit * 0.28f)
+        lineTo(cx + unit * 0.32f, cy - unit * 0.72f)
+        lineTo(cx + unit * 0.05f, cy - unit * 0.38f)
+        close()
+    }
+    drawPath(earL, body)
+    drawPath(earR, body)
+    val eyeAlpha = (presence * eyeOpen).coerceIn(0f, 1f)
+    if (eyeAlpha > 0.02f) {
+        val eyeY = cy - unit * 0.16f
+        for (side in listOf(-1f, 1f)) {
+            val ex = cx + side * unit * 0.10f
+            drawOval(
+                color = accent.copy(alpha = 0.20f * eyeAlpha),
+                topLeft = Offset(ex - unit * 0.11f, eyeY - unit * 0.07f),
+                size = Size(unit * 0.22f, unit * 0.14f)
+            )
+            drawCircle(
+                color = accent.copy(alpha = 0.88f * eyeAlpha),
+                radius = unit * 0.036f,
+                center = Offset(ex, eyeY)
+            )
+            drawCircle(
+                color = Color.Black.copy(alpha = 0.85f * eyeAlpha),
+                radius = unit * 0.014f,
+                center = Offset(ex, eyeY)
             )
         }
     }
