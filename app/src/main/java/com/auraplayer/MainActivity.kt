@@ -100,6 +100,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LongState
 import androidx.compose.runtime.State
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -182,6 +184,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import com.auraplayer.util.AppLog
 
 private const val TAG = "MainActivity"
@@ -653,8 +657,52 @@ fun AuraApp(
     val fallbackPlayerState = remember {
         kotlinx.coroutines.flow.MutableStateFlow(com.auraplayer.ui.viewmodel.PlayerUiState())
     }
-    val playerState by (playerViewModel?.uiState ?: fallbackPlayerState)
-        .collectAsStateWithLifecycle()
+    // La posición se actualiza 2,5 veces por segundo en positionState; el estado de UI
+    // que consume la raíz se filtra para no recomponer MainActivity en cada tick.
+    val playerUiFlow: kotlinx.coroutines.flow.Flow<com.auraplayer.ui.viewmodel.PlayerUiState> =
+        remember(playerViewModel) {
+            (playerViewModel?.uiState ?: fallbackPlayerState)
+                .map { state ->
+                    state.copy(
+                        positionMs = 0L,
+                        bufferedMs = 0L,
+                        trackArtRevealFraction = 0f,
+                        cooldownRemainingMs = 0L,
+                        sleepTimerRemainingMs = 0L
+                    )
+                }
+                .distinctUntilChanged()
+        }
+    val playerState by playerUiFlow.collectAsStateWithLifecycle(
+        initialValue = (playerViewModel?.uiState?.value ?: fallbackPlayerState.value).copy(
+            positionMs = 0L,
+            bufferedMs = 0L,
+            trackArtRevealFraction = 0f,
+            cooldownRemainingMs = 0L,
+            sleepTimerRemainingMs = 0L
+        )
+    )
+    // Fracción de revelado de carátula como State independiente: se lee en draw,
+    // no recompone la raíz ni la pantalla del reproductor.
+    val revealFractionState = produceState(
+        initialValue = (playerViewModel?.uiState?.value ?: fallbackPlayerState.value)
+            .effectiveTrackArtRevealFraction,
+        key1 = playerViewModel
+    ) {
+        (playerViewModel?.uiState ?: fallbackPlayerState)
+            .map { it.effectiveTrackArtRevealFraction }
+            .distinctUntilChanged()
+            .collect { value = it }
+    }
+    val cuadernoPlayerMarkFlow = remember(playerViewModel) {
+        (playerViewModel?.uiState ?: fallbackPlayerState)
+            .map { state -> state.fortySecondMarkReached to state.currentMedia?.id }
+            .distinctUntilChanged()
+    }
+    val cuadernoPlayerMark by cuadernoPlayerMarkFlow.collectAsStateWithLifecycle(
+        initialValue = (playerViewModel?.uiState?.value ?: fallbackPlayerState.value)
+            .let { it.fortySecondMarkReached to it.currentMedia?.id }
+    )
     LaunchedEffect(sleepTimerManager, playerViewModel) {
         sleepTimerManager.state.collect { timerState ->
             playerViewModel?.updateSleepTimer(timerState)
@@ -681,11 +729,15 @@ fun AuraApp(
     LaunchedEffect(currentMedia, durationMs) {
         playerViewModel?.updateMedia(currentMedia, durationMs)
     }
-    LaunchedEffect(isPlaying, positionState.longValue) {
-        playerViewModel?.updatePlaybackState(
-            isPlaying = isPlaying,
-            positionMs = positionState.longValue
-        )
+    LaunchedEffect(isPlaying, playerViewModel) {
+        val vm = playerViewModel ?: return@LaunchedEffect
+        snapshotFlow { positionState.longValue }
+            .collect { position ->
+                vm.updatePlaybackState(
+                    isPlaying = isPlaying,
+                    positionMs = position
+                )
+            }
     }
     LaunchedEffect(playbackSpeed, playbackPitch) {
         playerViewModel?.updateAudioFx(playbackSpeed, playbackPitch)
@@ -767,12 +819,16 @@ fun AuraApp(
         val profile = userManager.currentUser
         playerViewModel?.updateCreator(profile?.name, profile?.isCreator == true)
     }
-    LaunchedEffect(playerState.isYouTubeOnCooldown) {
-        if (!playerState.isYouTubeOnCooldown) return@LaunchedEffect
-        while (isActive) {
-            playerViewModel?.refreshSourceState()
-            if (playerViewModel?.uiState?.value?.isYouTubeOnCooldown != true) break
-            delay(1000L)
+    LaunchedEffect(playerViewModel) {
+        val vm = playerViewModel ?: return@LaunchedEffect
+        vm.uiState.map { it.isYouTubeOnCooldown }.distinctUntilChanged().collect { inCooldown ->
+            if (inCooldown) {
+                while (isActive) {
+                    vm.refreshSourceState()
+                    if (vm.uiState.value.isYouTubeOnCooldown != true) break
+                    delay(1000L)
+                }
+            }
         }
     }
     // Hooks Phase 3: mantener el flujo de eventos del ViewModel activo para futuros consumidores.
@@ -1168,8 +1224,8 @@ fun AuraApp(
         historySnapshot,
         offlineRecordsMap,
         condenadosEntries,
-        playerState.fortySecondMarkReached,
-        playerState.currentMedia?.id,
+        cuadernoPlayerMark.first,
+        cuadernoPlayerMark.second,
         currentMedia?.id
     ) {
         val reachedKeys = buildSet {
@@ -1177,7 +1233,7 @@ fun AuraApp(
                 if (item.listenedMs >= 40_000L && item.trackId.isNotBlank()) add(item.trackId)
             }
             val active = currentMedia ?: playerState.currentMedia
-            if (playerState.fortySecondMarkReached && active != null) {
+            if (cuadernoPlayerMark.first && active != null) {
                 add(active.rawTrackId.ifBlank { active.id.toString() })
             }
         }
@@ -2447,40 +2503,49 @@ fun AuraApp(
     LaunchedEffect(isPlaying, currentMedia) {
         var lastStatsTime = System.currentTimeMillis()
         var lastResumeSaveMs = 0L
-        while (isActive && isPlaying) {
-            controller?.let {
-                positionState.value = it.currentPosition
-                playerViewModel?.updateBufferedState(it.bufferedPosition)
-                com.auraplayer.audio.AbLooperManager.instance.checkAndLoop(positionState.value) { target ->
-                    it.seekTo(target)
-                }
-                val d = it.duration
-                if (d > 0L) {
-                    durationMs = d
-                } else if (durationMs <= 0L) {
-                    currentMedia?.duration?.let { if (it > 0L) durationMs = it }
-                }
-                sleepTimerManager.onPlaybackProgress(positionState.value, durationMs)
-                if (positionState.value < 800L && durationMs > 20_000L && silenceTrimmerManager.isEnabled) {
-                    val trimStart = silenceTrimmerManager.getTrimmedStartPositionMs(durationMs)
-                    if (trimStart > 0L) {
-                        it.seekTo(trimStart)
+        var pendingStatsSeconds = 0
+        val statsArtist = currentMedia?.artist ?: "Desconocido"
+        try {
+            while (isActive && isPlaying) {
+                controller?.let {
+                    positionState.value = it.currentPosition
+                    com.auraplayer.audio.AbLooperManager.instance.checkAndLoop(positionState.value) { target ->
+                        it.seekTo(target)
+                    }
+                    val d = it.duration
+                    if (d > 0L) {
+                        durationMs = d
+                    } else if (durationMs <= 0L) {
+                        currentMedia?.duration?.let { if (it > 0L) durationMs = it }
+                    }
+                    sleepTimerManager.onPlaybackProgress(positionState.value, durationMs)
+                    if (positionState.value < 800L && durationMs > 20_000L && silenceTrimmerManager.isEnabled) {
+                        val trimStart = silenceTrimmerManager.getTrimmedStartPositionMs(durationMs)
+                        if (trimStart > 0L) {
+                            it.seekTo(trimStart)
+                        }
                     }
                 }
+                val now = System.currentTimeMillis()
+                if (now - lastResumeSaveMs >= 5000L) {
+                    lastResumeSaveMs = now
+                    saveResumePosition()
+                }
+                if (now - lastStatsTime >= 1000L) {
+                    val elapsedSecs = ((now - lastStatsTime) / 1000L).toInt()
+                    lastStatsTime += elapsedSecs * 1000L
+                    pendingStatsSeconds += elapsedSecs
+                    if (com.auraplayer.audio.PlaybackPerformanceLogic.shouldFlushStats(pendingStatsSeconds)) {
+                        statsManager.recordListeningTime(statsArtist, pendingStatsSeconds)
+                        pendingStatsSeconds = 0
+                    }
+                }
+                delay(400)
             }
-            val now = System.currentTimeMillis()
-            if (now - lastResumeSaveMs >= 3000L) {
-                lastResumeSaveMs = now
-                saveResumePosition()
+        } finally {
+            if (pendingStatsSeconds > 0) {
+                statsManager.recordListeningTime(statsArtist, pendingStatsSeconds)
             }
-            if (now - lastStatsTime >= 1000L) {
-                val elapsedSecs = ((now - lastStatsTime) / 1000L).toInt()
-                statsManager.recordListeningTime(currentMedia?.artist ?: "Desconocido", elapsedSecs)
-                loudnessManager.applyLoudness()
-                crossfeedManager.applyCrossfeed()
-                lastStatsTime = now
-            }
-            delay(400)
         }
     }
 
@@ -3819,6 +3884,7 @@ fun AuraApp(
                     songs = songs,
                     isLoading = isLoading,
                     currentMedia = currentMedia,
+                    isPlaying = isPlaying,
                     favoritesManager = favoritesManager,
                     playlistManager = playlistManager,
                     onSongClick = { song ->
@@ -4487,7 +4553,6 @@ fun AuraApp(
             }
             val displayMedia = playerState.currentMedia ?: media
             val displayIsPlaying = playerState.isPlaying
-            val displayPositionMs = playerState.positionMs
             val displayDurationMs = when {
                 playerState.durationMs > 0L -> playerState.durationMs
                 durationMs > 0L -> durationMs
@@ -4499,9 +4564,10 @@ fun AuraApp(
                 uiState = playerState.copy(
                     currentMedia = displayMedia,
                     isPlaying = displayIsPlaying,
-                    positionMs = displayPositionMs,
                     durationMs = displayDurationMs
                 ),
+                positionState = positionState,
+                revealFractionState = revealFractionState,
                 isFavorite = isFav,
                 isJudged = favoritesTrigger.let { favoritesManager.isJudged(media.id) },
                 lastSkipEvent = lastSkipEvent,

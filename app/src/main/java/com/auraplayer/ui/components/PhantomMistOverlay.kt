@@ -9,10 +9,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import com.auraplayer.ui.theme.rememberIsAppInForeground
+import com.auraplayer.ui.theme.rememberReducedMotion
 import kotlin.math.sin
 
 /**
@@ -28,19 +29,24 @@ fun PhantomMistOverlay(
     isPlaying: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "phantom_mist_transition")
-
-    val driftPhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 6.28318f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isPlaying) 12000 else 24000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "drift_phase"
-    )
+    val reducedMotion = rememberReducedMotion()
+    val inForeground = rememberIsAppInForeground()
+    val animate = isPlaying && inForeground && !reducedMotion
+    val driftState = if (animate) {
+        val infiniteTransition = rememberInfiniteTransition(label = "phantom_mist_transition")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 6.28318f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 12000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "drift_phase"
+        )
+    } else null
 
     Canvas(modifier = modifier.fillMaxSize()) {
+        val driftPhase = driftState?.value ?: 0f
         val w = size.width
         val h = size.height
         val particleCount = 20

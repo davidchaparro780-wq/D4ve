@@ -17,6 +17,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import com.auraplayer.audio.RealtimeVisualizerManager
+import com.auraplayer.ui.theme.rememberIsAppInForeground
+import com.auraplayer.ui.theme.rememberReducedMotion
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -38,37 +40,41 @@ fun AuraLiquidCanvas(
     isPlaying: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "aura_liquid_mesh")
-
-    val phaseA by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 6.28318f, // 2 * PI
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 16000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "phase_a"
-    )
-
-    val phaseB by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 6.28318f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 23000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "phase_b"
-    )
-
-    val breathingPulse by infiniteTransition.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1.12f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 8500, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "breathing_pulse"
-    )
+    val reducedMotion = rememberReducedMotion()
+    val inForeground = rememberIsAppInForeground()
+    val animate = isPlaying && inForeground && !reducedMotion
+    val motionStates = if (animate) {
+        val infiniteTransition = rememberInfiniteTransition(label = "aura_liquid_mesh")
+        listOf(
+            infiniteTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 6.28318f, // 2 * PI
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 16000, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "phase_a"
+            ),
+            infiniteTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 6.28318f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 23000, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "phase_b"
+            ),
+            infiniteTransition.animateFloat(
+                initialValue = 0.88f,
+                targetValue = 1.12f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 8500, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "breathing_pulse"
+            )
+        )
+    } else null
 
     val colorsNode1 = remember(primaryColor) {
         listOf(
@@ -119,11 +125,14 @@ fun AuraLiquidCanvas(
 
     Box(modifier = modifier.fillMaxSize()) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            val phaseA = motionStates?.get(0)?.value ?: 0f
+            val phaseB = motionStates?.get(1)?.value ?: 0f
+            val breathingPulse = motionStates?.get(2)?.value ?: 1f
             val w = size.width
             val h = size.height
 
-            val bass = if (isPlaying) RealtimeVisualizerManager.instance.getBassEnergy(true) else 0f
-            val treble = if (isPlaying) RealtimeVisualizerManager.instance.getTrebleEnergy(true) else 0f
+            val bass = if (animate) RealtimeVisualizerManager.instance.getBassEnergy(true) else 0f
+            val treble = if (animate) RealtimeVisualizerManager.instance.getTrebleEnergy(true) else 0f
 
             val dynScale = breathingPulse * (1f + bass * 0.32f)
 

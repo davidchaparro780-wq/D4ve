@@ -70,8 +70,8 @@ class V751UiFeaturesTest {
         val gradle = File(System.getProperty("user.dir") ?: ".", "app/build.gradle.kts").let { direct ->
             if (direct.exists()) direct else File(System.getProperty("user.dir") ?: ".", "build.gradle.kts")
         }.readText()
-        assertTrue(gradle.contains("versionCode = 289"))
-        assertTrue(gradle.contains("versionName = \"7.6.0\""))
+        assertTrue(gradle.contains("versionCode = 290"))
+        assertTrue(gradle.contains("versionName = \"7.6.1\""))
         val enhancements = mainFile("com/auraplayer/util/AppEnhancements.kt").readText()
         assertContainsAll(
             "WhatsNew",

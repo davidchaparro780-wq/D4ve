@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -51,6 +53,40 @@ import com.auraplayer.data.model.MediaModel
 import java.util.Locale
 import kotlin.math.atan2
 
+@Composable
+private fun RetroIpodTimeRow(
+    positionState: State<Long>?,
+    currentPositionMs: Long,
+    durationMs: Long
+) {
+    val pos = positionState?.value ?: currentPositionMs
+    val timeFormatted = String.format(Locale.US, "%d:%02d", (pos / 1000) / 60, (pos / 1000) % 60)
+    val remaining = (durationMs - pos).coerceAtLeast(0L)
+    val remainingFormatted = String.format(
+        Locale.US,
+        "-%d:%02d",
+        remaining / 60000,
+        (remaining / 1000) % 60
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = timeFormatted,
+            fontSize = 9.sp,
+            color = Color(0xFF94A3B8),
+            fontFamily = FontFamily.Monospace
+        )
+        Text(
+            text = remainingFormatted,
+            fontSize = 9.sp,
+            color = Color(0xFF94A3B8),
+            fontFamily = FontFamily.Monospace
+        )
+    }
+}
+
 /**
  * 🕹️ Skin Retro iPod Classic con Click Wheel Táctil Háptica.
  * Réplica interactiva del icónico reproductor con rueda de clic giratoria física:
@@ -62,25 +98,17 @@ import kotlin.math.atan2
 fun RetroIpodSkin(
     song: MediaModel?,
     isPlaying: Boolean,
-    currentPositionMs: Long,
+    currentPositionMs: Long = 0L,
     durationMs: Long,
     onTap: () -> Unit,
     onTogglePlay: () -> Unit,
     onNext: () -> Unit,
     onPrev: () -> Unit,
     onSeekRelative: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    positionState: State<Long>? = null
 ) {
     val view = LocalView.current
-
-    // Formato de tiempo digital
-    val curMins = (currentPositionMs / 1000) / 60
-    val curSecs = (currentPositionMs / 1000) % 60
-    val totalMins = (durationMs / 1000) / 60
-    val totalSecs = (durationMs / 1000) % 60
-    val timeFormatted = String.format(Locale.US, "%d:%02d", curMins, curSecs)
-    val remainingFormatted = String.format(Locale.US, "-%d:%02d", (durationMs - currentPositionMs).coerceAtLeast(0) / 60000, ((durationMs - currentPositionMs).coerceAtLeast(0) / 1000) % 60)
-    val progress = if (durationMs > 0) (currentPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
 
     // Chasis exterior iPod de aluminio satinado
     Box(
@@ -236,35 +264,28 @@ fun RetroIpodSkin(
                                 .clip(RoundedCornerShape(3.dp))
                                 .background(Color(0xFF0F172A))
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(progress)
-                                    .fillMaxSize()
-                                    .background(
-                                        Brush.horizontalGradient(
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val pos = positionState?.value ?: currentPositionMs
+                                val progress = if (durationMs > 0L) {
+                                    (pos.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                                } else 0f
+                                if (progress > 0f) {
+                                    drawRect(
+                                        brush = Brush.horizontalGradient(
                                             listOf(Color(0xFF00F0FF), Color(0xFF38BDF8))
-                                        )
+                                        ),
+                                        topLeft = Offset.Zero,
+                                        size = Size(size.width * progress, size.height)
                                     )
-                            )
+                                }
+                            }
                         }
                         Spacer(modifier = Modifier.height(2.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = timeFormatted,
-                                fontSize = 9.sp,
-                                color = Color(0xFF94A3B8),
-                                fontFamily = FontFamily.Monospace
-                            )
-                            Text(
-                                text = remainingFormatted,
-                                fontSize = 9.sp,
-                                color = Color(0xFF94A3B8),
-                                fontFamily = FontFamily.Monospace
-                            )
-                        }
+                        RetroIpodTimeRow(
+                            positionState = positionState,
+                            currentPositionMs = currentPositionMs,
+                            durationMs = durationMs
+                        )
                     }
                 }
             }

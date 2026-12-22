@@ -231,6 +231,7 @@ fun MusicScreen(
     songs: List<MediaModel>,
     isLoading: Boolean,
     currentMedia: MediaModel?,
+    isPlaying: Boolean = true,
     favoritesManager: FavoritesManager,
     playlistManager: PlaylistManager,
     onSongClick: (MediaModel) -> Unit,
@@ -924,7 +925,8 @@ fun MusicScreen(
         if (isMysterious) {
             com.auraplayer.ui.components.NecronomicScrollText(
                 accentColor = themeSecondary,
-                modifier = Modifier.padding(top = 2.dp, bottom = 4.dp)
+                modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
+                isPlaying = isPlaying
             )
         }
 
@@ -1700,6 +1702,7 @@ fun MusicScreen(
                                             SongListItem(
                                                 song = song,
                                                 isSelected = isSelected,
+                                                isPlaying = isPlaying,
                                                 isFavorite = dnFavoritesRevision.let { favoritesManager.isFavorite(song.id) },
                                                 isJudged = dnFavoritesRevision.let { favoritesManager.isJudged(song.id) },
                                                 rowIndex = songIndex,
@@ -2480,29 +2483,37 @@ private fun MenuOptionItem(
 @Composable
 fun LiveEqualizerIndicator(
     modifier: Modifier = Modifier,
-    barColor: Color = Color(0xFF38BDF8)
+    barColor: Color = Color(0xFF38BDF8),
+    isPlaying: Boolean = true
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "eq_bars")
-    val h1 by infiniteTransition.animateFloat(
-        initialValue = 0.2f, targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(tween(380, easing = LinearEasing), RepeatMode.Reverse),
-        label = "h1"
-    )
-    val h2 by infiniteTransition.animateFloat(
-        initialValue = 0.85f, targetValue = 0.15f,
-        animationSpec = infiniteRepeatable(tween(310, easing = LinearEasing), RepeatMode.Reverse),
-        label = "h2"
-    )
-    val h3 by infiniteTransition.animateFloat(
-        initialValue = 0.3f, targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(tween(460, easing = LinearEasing), RepeatMode.Reverse),
-        label = "h3"
-    )
-    val h4 by infiniteTransition.animateFloat(
-        initialValue = 0.7f, targetValue = 0.25f,
-        animationSpec = infiniteRepeatable(tween(390, easing = LinearEasing), RepeatMode.Reverse),
-        label = "h4"
-    )
+    val reducedMotion = com.auraplayer.ui.theme.rememberReducedMotion()
+    val inForeground = com.auraplayer.ui.theme.rememberIsAppInForeground()
+    val animate = isPlaying && inForeground && !reducedMotion
+    val barStates = if (animate) {
+        val infiniteTransition = rememberInfiniteTransition(label = "eq_bars")
+        listOf(
+            infiniteTransition.animateFloat(
+                initialValue = 0.2f, targetValue = 1.0f,
+                animationSpec = infiniteRepeatable(tween(380, easing = LinearEasing), RepeatMode.Reverse),
+                label = "h1"
+            ),
+            infiniteTransition.animateFloat(
+                initialValue = 0.85f, targetValue = 0.15f,
+                animationSpec = infiniteRepeatable(tween(310, easing = LinearEasing), RepeatMode.Reverse),
+                label = "h2"
+            ),
+            infiniteTransition.animateFloat(
+                initialValue = 0.3f, targetValue = 0.95f,
+                animationSpec = infiniteRepeatable(tween(460, easing = LinearEasing), RepeatMode.Reverse),
+                label = "h3"
+            ),
+            infiniteTransition.animateFloat(
+                initialValue = 0.7f, targetValue = 0.25f,
+                animationSpec = infiniteRepeatable(tween(390, easing = LinearEasing), RepeatMode.Reverse),
+                label = "h4"
+            )
+        )
+    } else null
 
     Canvas(
         modifier = modifier.size(width = 16.dp, height = 14.dp)
@@ -2510,10 +2521,10 @@ fun LiveEqualizerIndicator(
         val barWidth = 2.dp.toPx()
         val spacing = 2.dp.toPx()
 
-        val b1 = (h1 * size.height).coerceAtLeast(2.dp.toPx())
-        val b2 = (h2 * size.height).coerceAtLeast(2.dp.toPx())
-        val b3 = (h3 * size.height).coerceAtLeast(2.dp.toPx())
-        val b4 = (h4 * size.height).coerceAtLeast(2.dp.toPx())
+        val b1 = ((barStates?.get(0)?.value ?: 0.2f) * size.height).coerceAtLeast(2.dp.toPx())
+        val b2 = ((barStates?.get(1)?.value ?: 0.35f) * size.height).coerceAtLeast(2.dp.toPx())
+        val b3 = ((barStates?.get(2)?.value ?: 0.3f) * size.height).coerceAtLeast(2.dp.toPx())
+        val b4 = ((barStates?.get(3)?.value ?: 0.25f) * size.height).coerceAtLeast(2.dp.toPx())
 
         drawRect(com.auraplayer.ui.theme.CursedNotebookColors.Crimson, Offset(0f, size.height - b1), Size(barWidth, b1))
         drawRect(com.auraplayer.ui.theme.CursedNotebookColors.Bone, Offset(barWidth + spacing, size.height - b2), Size(barWidth, b2))
@@ -2653,6 +2664,7 @@ fun SongListItem(
     song: MediaModel,
     isSelected: Boolean,
     isFavorite: Boolean,
+    isPlaying: Boolean = true,
     highlightQuery: String = "",
     extraBadge: String? = null,
     isSelectionMode: Boolean = false,
@@ -2684,9 +2696,10 @@ fun SongListItem(
     // #5 Active track slow crimson pulse on 2dp left indicator (1.6s infinite ONLY while selected in foreground)
     val rowReducedMotion = com.auraplayer.ui.theme.rememberReducedMotion()
     val rowInForeground = com.auraplayer.ui.theme.rememberIsAppInForeground()
-    val activePulseAlpha = if (isSelected && rowInForeground && !rowReducedMotion) {
+    // El pulso se lee dentro de drawBehind: no recompone la fila a 60 fps.
+    val activePulseState = if (isSelected && isPlaying && rowInForeground && !rowReducedMotion) {
         val pulseTransition = rememberInfiniteTransition(label = "active_row_pulse")
-        val a by pulseTransition.animateFloat(
+        pulseTransition.animateFloat(
             initialValue = 1f,
             targetValue = 0.35f,
             animationSpec = infiniteRepeatable(
@@ -2695,10 +2708,7 @@ fun SongListItem(
             ),
             label = "row_indicator_alpha"
         )
-        a
-    } else {
-        1f
-    }
+    } else null
 
     // #5 Ink stroke draws itself horizontally under active track title (500ms)
     val inkStrokeProgress = remember { Animatable(if (isSelected) 1f else 0f) }
@@ -2729,7 +2739,7 @@ fun SongListItem(
             )
             .border(
                 width = if (isSelected) 1.dp else 0.dp,
-                color = if (isSelected) dnRowAccent.copy(alpha = activePulseAlpha * 0.7f) else Color.Transparent,
+                color = if (isSelected) dnRowAccent.copy(alpha = 0.7f) else Color.Transparent,
                 shape = ChamferShape(6.dp)
             )
             .combinedClickable(
@@ -2753,7 +2763,7 @@ fun SongListItem(
                 .drawBehind {
                     if (isSelected) {
                         drawRect(
-                            color = dnRowAccent.copy(alpha = activePulseAlpha),
+                            color = dnRowAccent.copy(alpha = activePulseState?.value ?: 1f),
                             topLeft = Offset.Zero,
                             size = Size(2.dp.toPx(), size.height)
                         )
@@ -2829,7 +2839,7 @@ fun SongListItem(
                             .background(Color.Black.copy(alpha = 0.56f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        LiveEqualizerIndicator(barColor = dnRowAccent)
+                        LiveEqualizerIndicator(barColor = dnRowAccent, isPlaying = isPlaying)
                     }
                 }
             }

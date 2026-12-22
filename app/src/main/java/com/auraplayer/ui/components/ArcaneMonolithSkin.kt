@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.auraplayer.audio.AuraHaptic
 import com.auraplayer.data.model.MediaModel
+import com.auraplayer.ui.theme.rememberIsAppInForeground
+import com.auraplayer.ui.theme.rememberReducedMotion
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -68,32 +70,38 @@ fun ArcaneMonolithSkin(
     modifier: Modifier = Modifier
 ) {
     val view = LocalView.current
-    val infiniteTransition = rememberInfiniteTransition(label = "monolith_transition")
+    val reducedMotion = rememberReducedMotion()
+    val inForeground = rememberIsAppInForeground()
+    val motionActive = isPlaying && inForeground && !reducedMotion
+    val motionTransition = if (motionActive) {
+        rememberInfiniteTransition(label = "monolith_transition")
+    } else null
 
-    // Rotacion de las runas orbitales
-    val runeOrbitAngle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isPlaying) 18000 else 45000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "rune_orbit_angle"
-    )
+    // Rotacion de las runas orbitales (delegada a Canvas)
+    val runeOrbitState = if (motionTransition != null) {
+        motionTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 18000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "rune_orbit_angle"
+        )
+    } else null
 
-    // Pulso de energia del monolito
-    val energyPulse by infiniteTransition.animateFloat(
-        initialValue = 0.8f,
-        targetValue = 1.15f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "energy_pulse"
-    )
-
-    val liveEnergy = if (isPlaying) (bassEnergy * 0.45f) else 0f
-    val dynamicGlow = ((0.55f + liveEnergy) * energyPulse).coerceIn(0.2f, 1f)
+    // Pulso de energia del monolito (delegado a Canvas)
+    val energyPulseState = if (motionTransition != null) {
+        motionTransition.animateFloat(
+            initialValue = 0.8f,
+            targetValue = 1.15f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2200, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "energy_pulse"
+        )
+    } else null
 
     Box(
         modifier = modifier
@@ -143,6 +151,10 @@ fun ArcaneMonolithSkin(
     ) {
         // Fondo Canvas: Columnas de Frecuencia Runicas y Orbita
         Canvas(modifier = Modifier.fillMaxSize()) {
+            val runeOrbitAngle = runeOrbitState?.value ?: 0f
+            val energyPulse = energyPulseState?.value ?: 1f
+            val liveEnergy = if (isPlaying) (bassEnergy * 0.45f) else 0f
+            val dynamicGlow = ((0.55f + liveEnergy) * energyPulse).coerceIn(0.2f, 1f)
             val center = Offset(size.width / 2f, size.height / 2f)
             val w = size.width
             val h = size.height

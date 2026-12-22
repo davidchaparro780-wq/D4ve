@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -93,9 +94,11 @@ fun SquareAlbumArtSkin(
     onVideoError: () -> Unit = {},
     /** Fracción 0..1 de revelado diagonal de la carátula (máscara L); 1 = completa. */
     revealFraction: Float = 1f,
+    revealFractionState: State<Float>? = null,
     /** Modo L: monocromo alto contraste 1.3, acentos teal frío, sin rojo. */
     lMode: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    positionState: State<Long>? = null
 ) {
     val view = LocalView.current
     val reducedMotion = rememberReducedMotion()
@@ -112,10 +115,11 @@ fun SquareAlbumArtSkin(
         label = "album_art_play_scale"
     )
 
-    // #6 Subtle breathing tilt -0.4° <-> 0.4° over 6s ONLY while playing in foreground & not reduced motion
-    val tiltDeg = if (isPlaying && inForeground && !reducedMotion) {
+    // #6 Subtle breathing tilt -0.4° <-> 0.4° over 6s ONLY while playing in foreground & not reduced motion.
+    // El ángulo se lee dentro de graphicsLayer para no recomponer la carátula a 60 fps.
+    val tiltState = if (isPlaying && inForeground && !reducedMotion) {
         val transition = rememberInfiniteTransition(label = "art_breathing_tilt")
-        val angle by transition.animateFloat(
+        transition.animateFloat(
             initialValue = -0.4f,
             targetValue = 0.4f,
             animationSpec = infiniteRepeatable(
@@ -124,10 +128,7 @@ fun SquareAlbumArtSkin(
             ),
             label = "art_tilt_angle"
         )
-        angle
-    } else {
-        0f
-    }
+    } else null
 
     // #6 Cross-fade + expanding radial ink-bleed reveal mask on track change (350ms)
     val revealProgress = remember { Animatable(1f) }
@@ -153,7 +154,7 @@ fun SquareAlbumArtSkin(
             .aspectRatio(1f)
             .graphicsLayer {
                 translationX = dragOffset.value
-                rotationZ = tiltDeg + (dragOffset.value / 42f).coerceIn(-4f, 4f)
+                rotationZ = (tiltState?.value ?: 0f) + (dragOffset.value / 42f).coerceIn(-4f, 4f)
                 scaleX = playingScale
                 scaleY = playingScale
                 alpha = revealAlpha.value
@@ -298,7 +299,7 @@ fun SquareAlbumArtSkin(
             modifier = Modifier
                 .fillMaxSize()
                 .drawWithContent {
-                    val fraction = revealFraction.coerceIn(0f, 1f)
+                    val fraction = (revealFractionState?.value ?: revealFraction).coerceIn(0f, 1f)
                     if (fraction >= 0.999f) {
                         drawContent()
                     } else if (fraction > 0.001f) {
@@ -342,6 +343,7 @@ fun SquareAlbumArtSkin(
                     videoUri = videoCoverUri,
                     isPlaying = isPlaying,
                     currentPositionMs = currentPositionMs,
+                    positionState = positionState,
                     playbackSpeed = playbackSpeed,
                     userAgent = videoCoverUserAgent,
                     onVideoError = onVideoError,

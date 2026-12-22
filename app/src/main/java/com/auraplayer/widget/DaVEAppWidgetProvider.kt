@@ -35,6 +35,10 @@ open class DaVEAppWidgetProvider : AppWidgetProvider() {
     open val layoutRes: Int get() = R.layout.widget_dave_compact
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        if (appWidgetIds.isNotEmpty()) {
+            widgetsPresentCached = true
+            lastWidgetPresenceCheckMs = System.currentTimeMillis()
+        }
         for (appWidgetId in appWidgetIds) {
             updateWidget(context, appWidgetManager, appWidgetId, layoutRes, currentSongCached, isPlayingCached, isFavoriteCached)
         }
@@ -85,6 +89,39 @@ open class DaVEAppWidgetProvider : AppWidgetProvider() {
         private var isPlayingCached: Boolean = false
         private var isFavoriteCached: Boolean = false
         private var currentPositionCached: Long = 0L
+        private var favoriteSongIdCached: Long = Long.MIN_VALUE
+        @Volatile private var widgetsPresentCached: Boolean = false
+        @Volatile private var lastWidgetPresenceCheckMs: Long = 0L
+        private const val WIDGET_PRESENCE_TTL_MS = 5000L
+        private val artworkCache = object : android.util.LruCache<String, Bitmap>(8) {
+            override fun sizeOf(key: String, value: Bitmap): Int = 1
+        }
+
+        /** Evita lecturas de favoritos y RemoteViews cuando no hay widgets colocados. */
+        private fun hasAnyWidget(context: Context): Boolean {
+            val now = System.currentTimeMillis()
+            if (now - lastWidgetPresenceCheckMs < WIDGET_PRESENCE_TTL_MS) {
+                return widgetsPresentCached
+            }
+            val manager = AppWidgetManager.getInstance(context)
+            val present = if (manager == null) {
+                false
+            } else {
+                listOf(
+                    DaVEAppWidgetProvider::class.java,
+                    DaVEAppWidgetSquareProvider::class.java
+                ).any { providerClass ->
+                    try {
+                        manager.getAppWidgetIds(ComponentName(context, providerClass)).isNotEmpty()
+                    } catch (_: Exception) {
+                        false
+                    }
+                }
+            }
+            widgetsPresentCached = present
+            lastWidgetPresenceCheckMs = now
+            return present
+        }
 
         fun updateWidgetFromPlayer(context: Context, player: Player?) {
             if (player == null) return
@@ -109,8 +146,15 @@ open class DaVEAppWidgetProvider : AppWidgetProvider() {
                 )
             }
             currentPositionCached = player.currentPosition.coerceAtLeast(0L)
+            currentSongCached = song
+            isPlayingCached = isPlaying
+            if (!hasAnyWidget(context)) return
             val songId = mediaItem?.mediaId?.toLongOrNull()
-            val isFav = songId?.let { FavoritesManager(context).isFavorite(it) } == true
+            val isFav = if (songId != null && songId == favoriteSongIdCached) {
+                isFavoriteCached
+            } else {
+                songId?.let { FavoritesManager(context).isFavorite(it) } == true
+            }
             updateAllWidgets(context, song, isPlaying, isFav)
         }
 
@@ -118,6 +162,7 @@ open class DaVEAppWidgetProvider : AppWidgetProvider() {
             currentSongCached = song
             isPlayingCached = isPlaying
             isFavoriteCached = isFavorite
+            favoriteSongIdCached = song?.id ?: Long.MIN_VALUE
 
             val appWidgetManager = AppWidgetManager.getInstance(context) ?: return
             val targets = listOf(
@@ -262,8 +307,15 @@ open class DaVEAppWidgetProvider : AppWidgetProvider() {
         }
 
         private fun loadThumbnailBitmap(context: Context, uri: Uri): Bitmap? {
+            val density = context.resources.displayMetrics.density
+            val cacheKey = "${uri}@$density"
+            artworkCache.get(cacheKey)?.let { cached ->
+                if (!cached.isRecycled) return cached
+            }
             val src = com.auraplayer.util.AudioArtworkResolver.resolveBitmap(context, uri, targetSize = 256) ?: return null
-            return getRoundedCornerBitmap(src, 6f, context)
+            val rounded = getRoundedCornerBitmap(src, 6f, context)
+            artworkCache.put(cacheKey, rounded)
+            return rounded
         }
 
         private fun getRoundedCornerBitmap(bitmap: Bitmap, cornerRadiusDp: Float, context: Context): Bitmap {

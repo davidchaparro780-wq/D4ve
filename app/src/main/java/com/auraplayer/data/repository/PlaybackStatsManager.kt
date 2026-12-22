@@ -2,9 +2,7 @@ package com.auraplayer.data.repository
 
 import android.content.Context
 import org.json.JSONObject
-import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Date
 import java.util.Locale
 
 data class ArtistStat(
@@ -19,40 +17,50 @@ data class ArtistStat(
 class PlaybackStatsManager(context: Context) {
 
     private val prefs = context.getSharedPreferences("dave_insights_store", Context.MODE_PRIVATE)
+    private var cachedYearMonthDay: Int = -1
+    private var cachedDayStamp: String = ""
 
-    private fun getTodayKey(): String {
-        return SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(Date())
+    private fun dayStamp(calendar: Calendar): String {
+        val year = calendar.get(Calendar.YEAR)
+        val month = calendar.get(Calendar.MONTH)
+        val day = calendar.get(Calendar.DAY_OF_MONTH)
+        val stampKey = year * 10_000 + (month + 1) * 100 + day
+        if (stampKey != cachedYearMonthDay || cachedDayStamp.isEmpty()) {
+            cachedYearMonthDay = stampKey
+            cachedDayStamp = String.format(Locale.US, "%04d%02d%02d", year, month + 1, day)
+        }
+        return cachedDayStamp
     }
 
+    private fun getTodayKey(calendar: Calendar = Calendar.getInstance()): String =
+        "secs_${dayStamp(calendar)}"
+
     /**
-     * Registra segundos de reproducción activa para una pista y artista
+     * Registra segundos de reproducción activa para una pista y artista.
+     * Agrupa las cuatro métricas en una sola edición asíncrona y reutiliza la fecha/hora
+     * para no crear SimpleDateFormat en cada tick de reproducción.
      */
+    @Synchronized
     fun recordListeningTime(artist: String, seconds: Int) {
         if (seconds <= 0) return
 
-        val todayKey = "secs_${getTodayKey()}"
-        val currentTodaySecs = prefs.getInt(todayKey, 0)
-        prefs.edit().putInt(todayKey, currentTodaySecs + seconds).apply()
-
-        // Total histórico
-        val totalSecs = prefs.getInt("total_secs_all_time", 0)
-        prefs.edit().putInt("total_secs_all_time", totalSecs + seconds).apply()
-
-        // Por hora del día (0..23)
-        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val calendar = Calendar.getInstance()
+        val todayKey = getTodayKey(calendar)
+        val hour = calendar.get(Calendar.HOUR_OF_DAY)
         val hourKey = "hour_$hour"
-        val hourSecs = prefs.getInt(hourKey, 0)
-        prefs.edit().putInt(hourKey, hourSecs + seconds).apply()
-
-        // Por artista
         val cleanArtist = artist.trim().ifEmpty { "Desconocido" }
         val artistKey = "artist_$cleanArtist"
-        val artistSecs = prefs.getInt(artistKey, 0)
-        prefs.edit().putInt(artistKey, artistSecs + seconds).apply()
+
+        val editor = prefs.edit()
+        editor.putInt(todayKey, prefs.getInt(todayKey, 0) + seconds)
+        editor.putInt("total_secs_all_time", prefs.getInt("total_secs_all_time", 0) + seconds)
+        editor.putInt(hourKey, prefs.getInt(hourKey, 0) + seconds)
+        editor.putInt(artistKey, prefs.getInt(artistKey, 0) + seconds)
+        editor.apply()
     }
 
     fun getTodayListeningMinutes(): Int {
-        val todayKey = "secs_${getTodayKey()}"
+        val todayKey = getTodayKey()
         return (prefs.getInt(todayKey, 0) / 60)
     }
 

@@ -9,10 +9,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import com.auraplayer.ui.theme.rememberIsAppInForeground
+import com.auraplayer.ui.theme.rememberReducedMotion
 
 /**
  * Anillos concéntricos de pulso acústico (Aura Ripple Rings).
@@ -26,11 +27,13 @@ fun AuraRippleRings(
     accentColor: Color = Color(0xFF38BDF8),
     ringCount: Int = 3
 ) {
-    if (!isPlaying) return
+    val reducedMotion = rememberReducedMotion()
+    val inForeground = rememberIsAppInForeground()
+    if (!isPlaying || !inForeground || reducedMotion) return
 
     val infiniteTransition = rememberInfiniteTransition(label = "aura_ripples")
 
-    val phase1 by infiniteTransition.animateFloat(
+    val phase1 = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -40,7 +43,7 @@ fun AuraRippleRings(
         label = "phase1"
     )
 
-    val phase2 by infiniteTransition.animateFloat(
+    val phase2 = infiniteTransition.animateFloat(
         initialValue = 0.33f,
         targetValue = 1.33f,
         animationSpec = infiniteRepeatable(
@@ -50,7 +53,7 @@ fun AuraRippleRings(
         label = "phase2"
     )
 
-    val phase3 by infiniteTransition.animateFloat(
+    val phase3 = infiniteTransition.animateFloat(
         initialValue = 0.66f,
         targetValue = 1.66f,
         animationSpec = infiniteRepeatable(
@@ -64,9 +67,9 @@ fun AuraRippleRings(
         val baseRadius = size.minDimension * 0.42f
         val maxExtraRadius = size.minDimension * 0.07f
 
-        val p1 = phase1 % 1f
-        val p2 = phase2 % 1f
-        val p3 = phase3 % 1f
+        val p1 = phase1.value % 1f
+        val p2 = phase2.value % 1f
+        val p3 = phase3.value % 1f
 
         val r1 = baseRadius + (maxExtraRadius * p1)
         val a1 = ((1f - p1) * 0.40f).coerceIn(0f, 1f)

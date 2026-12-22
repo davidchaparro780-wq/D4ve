@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
@@ -22,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.auraplayer.ui.theme.rememberIsAppInForeground
 import com.auraplayer.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -38,11 +41,24 @@ fun ClockTowerWatermark(
     isPlaying: Boolean,
     trackKey: Any?,
     lMode: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    positionState: State<Long>? = null
 ) {
     val reduced = rememberReducedMotion()
     val inForeground = rememberIsAppInForeground()
-    val atEnd = durationMs > 0L && positionMs >= durationMs - 120L && positionMs > 0L
+    var atEnd by remember(positionState, positionMs, durationMs) {
+        mutableStateOf(
+            positionState == null && durationMs > 0L && positionMs >= durationMs - 120L && positionMs > 0L
+        )
+    }
+    if (positionState != null) {
+        LaunchedEffect(positionState, durationMs) {
+            snapshotFlow {
+                val pos = positionState.value
+                durationMs > 0L && pos >= durationMs - 120L && pos > 0L
+            }.distinctUntilChanged().collect { atEnd = it }
+        }
+    }
     var pulse by remember { mutableStateOf(false) }
     LaunchedEffect(atEnd, trackKey, reduced, inForeground) {
         if (atEnd && !reduced && inForeground) {
@@ -54,8 +70,9 @@ fun ClockTowerWatermark(
         }
     }
     val accent = if (lMode) DeathNoteColors.ColdTeal else DeathNoteColors.BloodRed
-    val progress = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
     Canvas(modifier = modifier.fillMaxSize()) {
+        val pos = positionState?.value ?: positionMs
+        val progress = if (durationMs > 0L) (pos.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
         val w = size.width
         val h = size.height
         if (w <= 0f || h <= 0f) return@Canvas

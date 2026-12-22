@@ -29,7 +29,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.auraplayer.data.model.MediaModel
+import com.auraplayer.ui.theme.rememberIsAppInForeground
+import com.auraplayer.ui.theme.rememberReducedMotion
 import java.util.Locale
 
 /**
@@ -59,28 +61,28 @@ import java.util.Locale
 fun RetroDiscmanSkin(
     song: MediaModel?,
     isPlaying: Boolean,
-    currentPositionMs: Long,
+    currentPositionMs: Long = 0L,
     durationMs: Long,
     onTap: () -> Unit,
     onDoubleTap: (Offset) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    positionState: State<Long>? = null
 ) {
-    // Rotación continua de alta velocidad del CD óptico
-    val infiniteTransition = rememberInfiniteTransition(label = "discman_rotation")
-    val cdAngle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "cd_spin"
-    )
-
-    // Formateo de tiempo digital LCD
-    val seconds = (currentPositionMs / 1000) % 60
-    val minutes = (currentPositionMs / 1000) / 60
-    val timeFormatted = String.format(Locale.US, "%02d:%02d", minutes, seconds)
+    // Rotación continua del CD óptico solo reproduciendo, en primer plano y sin reduced motion.
+    val reducedMotion = rememberReducedMotion()
+    val inForeground = rememberIsAppInForeground()
+    val cdAngleState = if (isPlaying && inForeground && !reducedMotion) {
+        val infiniteTransition = rememberInfiniteTransition(label = "discman_rotation")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1800, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "cd_spin"
+        )
+    } else null
 
     Box(
         modifier = modifier
@@ -147,7 +149,7 @@ fun RetroDiscmanSkin(
                 modifier = Modifier
                     .fillMaxSize(0.92f)
                     .graphicsLayer {
-                        if (isPlaying) rotationZ = cdAngle
+                        if (isPlaying && cdAngleState != null) rotationZ = cdAngleState.value
                     }
                     .clip(CircleShape),
                 contentAlignment = Alignment.Center
@@ -296,13 +298,10 @@ fun RetroDiscmanSkin(
                     fontWeight = FontWeight.ExtraBold
                 )
 
-                // Reloj digital
-                Text(
-                    text = timeFormatted,
-                    color = Color(0xFF2DD4BF),
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black
+                // Reloj digital (recompone solo esta etiqueta)
+                DiscmanTimeLabel(
+                    positionState = positionState,
+                    currentPositionMs = currentPositionMs
                 )
             }
         }
@@ -320,4 +319,21 @@ fun RetroDiscmanSkin(
                 .padding(top = 18.dp)
         )
     }
+}
+
+@Composable
+private fun DiscmanTimeLabel(
+    positionState: State<Long>?,
+    currentPositionMs: Long
+) {
+    val pos = positionState?.value ?: currentPositionMs
+    val seconds = (pos / 1000) % 60
+    val minutes = (pos / 1000) / 60
+    Text(
+        text = String.format(Locale.US, "%02d:%02d", minutes, seconds),
+        color = Color(0xFF2DD4BF),
+        fontSize = 11.sp,
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Black
+    )
 }

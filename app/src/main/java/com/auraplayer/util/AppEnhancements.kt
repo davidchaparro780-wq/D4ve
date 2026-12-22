@@ -312,6 +312,12 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Reproducción sin tirones" to "La posición ya no recompone la pantalla principal ni el mini-reproductor: barra, tiempos, letra y skins se actualizan por separado.",
+        "Servicio adaptativo" to "El crossfade, el 8D, el bucle A-B y el fade de sueño usan un tick fino solo cuando hacen falta; en reproducción normal el servicio baja su frecuencia.",
+        "Animaciones que descansan" to "Vinilo, carátulas, partículas, ecualizadores y brillos se pausan en segundo plano, en pausa y con movimiento reducido, con dibujo diferido para no recomponer.",
+        "Estadísticas en lote" to "El tiempo escuchado se acumula y se guarda cada 5 segundos o al pausar, con una sola edición de preferencias y sin crear fechas por tick.",
+        "Widget y carátulas en caché" to "El widget sale sin trabajo si no está colocado y reutiliza carátulas y favoritos en caché; el ecualizador y el crossfeed ignoran valores repetidos.",
+        "Lecturas y disco fuera del hilo" to "Las playlists comparten ajustes en caché, la onda de audio se extrae en segundo plano y los bucles de letras y skins leen la posición sin recomponer.",
         "Cuaderno de Reglas sin tirones" to "Las 5 reglas se calculan en segundo plano conservando el resultado anterior y la rotación de reglas remotas se detiene en segundo plano.",
         "Playlists reactivas" to "Playlists e historial usan flujos reactivos: crear, borrar o añadir canciones se refleja al instante sin sondeos ni listas obsoletas.",
         "Biblioteca más fluida" to "La pestaña de Playlists usa un único LazyColumn y se separó de MusicScreen para un scroll más suave.",

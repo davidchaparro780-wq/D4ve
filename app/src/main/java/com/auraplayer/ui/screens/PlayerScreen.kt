@@ -163,6 +163,7 @@ import com.auraplayer.ui.theme.InkTimeLabel
 import com.auraplayer.ui.theme.inkBleedPressGlow
 import com.auraplayer.ui.theme.notebookHardShadow
 import com.auraplayer.ui.theme.notebookReveal
+import com.auraplayer.ui.theme.rememberIsAppInForeground
 import com.auraplayer.ui.theme.rememberReducedMotion
 import com.auraplayer.data.repository.SettingsManager
 import com.auraplayer.ui.deathnote.DeathNoteAtmosphereLayer
@@ -263,7 +264,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -323,6 +326,7 @@ import com.auraplayer.util.QueueHudLogic
 import com.auraplayer.util.ArtworkPaletteExtractor
 import com.auraplayer.util.DynamicArtworkTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import java.io.File
 import kotlin.math.sin
@@ -391,12 +395,15 @@ fun PlayerScreen(
     modifier: Modifier = Modifier,
     isJudged: Boolean = false,
     showQueueInitially: Boolean = false,
-    lastSkipEvent: com.auraplayer.ui.viewmodel.PlayerEvent.SkipBeforeFortySeconds? = null
+    lastSkipEvent: com.auraplayer.ui.viewmodel.PlayerEvent.SkipBeforeFortySeconds? = null,
+    positionState: State<Long>? = null,
+    revealFractionState: State<Float>? = null
 ) {
     val lyricsUiState by lyricsViewModel.uiState.collectAsStateWithLifecycle()
     val currentMedia = uiState.currentMedia
     val isPlaying = uiState.isPlaying
-    val currentPositionMs = uiState.positionMs
+    val currentPositionState: State<Long> =
+        positionState ?: remember(uiState.positionMs) { mutableLongStateOf(uiState.positionMs) }
     val durationMs = uiState.durationMs
     val isShuffle = uiState.isShuffle
     val repeatMode = uiState.repeatMode
@@ -512,8 +519,12 @@ fun PlayerScreen(
         }
         Toast.makeText(context, label, Toast.LENGTH_SHORT).show()
     }
+    val reducedMotion = rememberReducedMotion()
+    val inForeground = rememberIsAppInForeground()
     var isGyro3dEnabled by rememberSaveable { mutableStateOf(true) }
-    val gyroTiltState = com.auraplayer.audio.rememberGyroscopeTilt(isEnabled = isGyro3dEnabled)
+    val gyroTiltState = com.auraplayer.audio.rememberGyroscopeTilt(
+        isEnabled = isGyro3dEnabled && isPlaying && inForeground && !reducedMotion
+    )
     val realWaveform by com.auraplayer.audio.rememberAudioWaveform(currentMedia)
     var isVideoMode by rememberSaveable {
         mutableStateOf(currentMedia?.isVideo == true ||
@@ -626,33 +637,40 @@ fun PlayerScreen(
         lyricsOffsetStore.set(lyricsSongKey, clamped)
     }
 
-    // v7.5.0: letra sincronizada en pantalla bloqueada / Wear OS
+    // v7.5.0: letra sincronizada en pantalla bloqueada / Wear OS.
+    // Se observa la posición dentro de snapshotFlow para no recomponer la pantalla en cada tick.
     val lockLyricsLines = lyrics?.lines.orEmpty()
-    val lockLyricsActiveIndex = remember(lyrics, currentPositionMs, lyricsOffsetMs) {
-        com.auraplayer.util.LyricsOffsetLogic.activeLineIndex(lockLyricsLines, currentPositionMs, lyricsOffsetMs)
-    }
-    val lockLyricsActiveText = remember(lyrics, lockLyricsActiveIndex) {
-        if (lockLyricsLines.isNotEmpty()) {
-            lockLyricsLines.getOrNull(lockLyricsActiveIndex)?.text.orEmpty()
-        } else {
+    val lockLyricsFallbackText = remember(lyrics) {
+        if (lockLyricsLines.isEmpty()) {
             lyrics?.plainLyrics?.lines()?.firstOrNull { it.isNotBlank() }.orEmpty()
-        }
+        } else ""
     }
-    val lockLyricsNextText = remember(lyrics, lockLyricsActiveIndex) {
-        if (lockLyricsLines.isNotEmpty()) lockLyricsLines.getOrNull(lockLyricsActiveIndex + 1)?.text else null
-    }
-    LaunchedEffect(deathNoteSettings.lyricsOnLockScreen, lyricsSongKey, lockLyricsActiveText, lockLyricsNextText) {
-        if (deathNoteSettings.lyricsOnLockScreen && lockLyricsActiveText.isNotBlank()) {
-            com.auraplayer.util.LyricsLockScreenNotifier.show(
-                context = context,
-                songTitle = currentMedia.title,
-                artist = currentMedia.artist,
-                currentLine = lockLyricsActiveText,
-                nextLine = lockLyricsNextText,
-                isSynced = lyrics?.isSynced == true
-            )
-        } else if (!deathNoteSettings.lyricsOnLockScreen) {
+    LaunchedEffect(deathNoteSettings.lyricsOnLockScreen, lyricsSongKey, lyricsOffsetMs, lyrics) {
+        if (!deathNoteSettings.lyricsOnLockScreen) {
             com.auraplayer.util.LyricsLockScreenNotifier.cancel(context)
+            return@LaunchedEffect
+        }
+        androidx.compose.runtime.snapshotFlow {
+            if (lockLyricsLines.isNotEmpty()) {
+                val pos = currentPositionState.value
+                val idx = com.auraplayer.util.LyricsOffsetLogic.activeLineIndex(lockLyricsLines, pos, lyricsOffsetMs)
+                val current = lockLyricsLines.getOrNull(idx)?.text.orEmpty()
+                val next = lockLyricsLines.getOrNull(idx + 1)?.text
+                current to next
+            } else {
+                lockLyricsFallbackText to null
+            }
+        }.distinctUntilChanged().collect { (activeText, nextText) ->
+            if (activeText.isNotBlank()) {
+                com.auraplayer.util.LyricsLockScreenNotifier.show(
+                    context = context,
+                    songTitle = currentMedia.title,
+                    artist = currentMedia.artist,
+                    currentLine = activeText,
+                    nextLine = nextText,
+                    isSynced = lyrics?.isSynced == true
+                )
+            }
         }
     }
     DisposableEffect(Unit) {
@@ -684,10 +702,14 @@ fun PlayerScreen(
         com.auraplayer.audio.ABRepeatManager.instance.clear()
     }
 
-    LaunchedEffect(currentPositionMs, isAbLoopActive, abLoopA, abLoopB, isPlaying) {
-        if (isAbLoopActive && abLoopA != null && abLoopB != null && isPlaying) {
-            if (currentPositionMs >= abLoopB!!) {
-                onSeek(abLoopA!!)
+    LaunchedEffect(isAbLoopActive, abLoopA, abLoopB, isPlaying) {
+        val startA = abLoopA
+        val endB = abLoopB
+        if (isAbLoopActive && startA != null && endB != null && isPlaying) {
+            androidx.compose.runtime.snapshotFlow { currentPositionState.value }.collect { pos ->
+                if (pos >= endB) {
+                    onSeek(startA)
+                }
             }
         }
     }
@@ -968,14 +990,14 @@ fun PlayerScreen(
 
     // Hardware-accelerated continuous vinyl rotation (RenderThread / GPU execution with zero Compose recomposition)
     val vinylRotation = remember { Animatable(0f) }
-    val reducedMotion = rememberReducedMotion()
 
-    LaunchedEffect(currentMedia.id, reducedMotion) {
+    LaunchedEffect(currentMedia.id, reducedMotion, inForeground) {
         supernovaTrigger = System.currentTimeMillis()
         if (reducedMotion) {
             vinylRotation.snapTo(0f)
             return@LaunchedEffect
         }
+        if (!inForeground) return@LaunchedEffect
         launch {
             vinylRotation.animateTo(
                 targetValue = vinylRotation.value + 720f,
@@ -984,12 +1006,12 @@ fun PlayerScreen(
         }
     }
 
-    LaunchedEffect(isPlaying, reducedMotion) {
+    LaunchedEffect(isPlaying, reducedMotion, inForeground) {
         if (reducedMotion) {
             vinylRotation.snapTo(0f)
             return@LaunchedEffect
         }
-        if (isPlaying) {
+        if (isPlaying && inForeground) {
             while (isActive) {
                 vinylRotation.animateTo(
                     targetValue = vinylRotation.value + 360f,
@@ -1000,18 +1022,23 @@ fun PlayerScreen(
     }
 
     // Anti-Gravity Levitation Oscillation (RenderThread zero-recomposition animation)
-    val infiniteTransition = rememberInfiniteTransition(label = "player_infinite")
-    val levitationPhase = infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2 * Math.PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(if (isPlaying) 3400 else 6000, easing = LinearEasing),
-            repeatMode = AnimRepeatMode.Restart
-        ),
-        label = "levitationPhase"
-    )
-    val levitationModifier = Modifier.graphicsLayer {
-        translationY = kotlin.math.sin(levitationPhase.value) * 6.dp.toPx()
+    // Solo corre reproduciendo, en primer plano y sin reduced motion.
+    val levitationModifier = if (isPlaying && inForeground && !reducedMotion) {
+        val infiniteTransition = rememberInfiniteTransition(label = "player_infinite")
+        val levitationPhase = infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2 * Math.PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(3400, easing = LinearEasing),
+                repeatMode = AnimRepeatMode.Restart
+            ),
+            label = "levitationPhase"
+        )
+        Modifier.graphicsLayer {
+            translationY = kotlin.math.sin(levitationPhase.value) * 6.dp.toPx()
+        }
+    } else {
+        Modifier.graphicsLayer { translationY = 0f }
     }
 
     val audioBadgeText = remember(currentMedia.path) {
@@ -1198,12 +1225,13 @@ fun PlayerScreen(
                 )
                 // Marca de agua de torre del reloj + capa Death Note (scanlines/grid/hex)
                 ClockTowerWatermark(
-                    positionMs = currentPositionMs,
+                    positionMs = 0L,
                     durationMs = effectiveDurationMs,
                     isPlaying = isPlaying,
                     trackKey = currentMedia.id,
                     lMode = lMode,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
+                    positionState = currentPositionState
                 )
                 DeathNoteAtmosphereLayer(
                     modifier = Modifier.fillMaxSize(),
@@ -1298,7 +1326,7 @@ fun PlayerScreen(
             }
 
             if (!isComfortView) {
-                CanvasLoopsOverlay(theme = currentCanvasLoop)
+                CanvasLoopsOverlay(theme = currentCanvasLoop, isPlaying = isPlaying)
                 if (isEdgeLightingEnabled) {
                     EdgeLighting(isPlaying = isPlaying)
                 }
@@ -1392,9 +1420,10 @@ fun PlayerScreen(
                                 maxLines = 1,
                                 softWrap = false
                             )
-                            if (isPlaying) {
+                            if (isPlaying && inForeground && !reducedMotion) {
                                 Spacer(modifier = Modifier.width(5.dp))
-                                val bar1 by infiniteTransition.animateFloat(
+                                val eqTransition = rememberInfiniteTransition(label = "player_eq_bars")
+                                val bar1 by eqTransition.animateFloat(
                                     initialValue = 0.25f,
                                     targetValue = 0.95f,
                                     animationSpec = infiniteRepeatable(
@@ -1403,7 +1432,7 @@ fun PlayerScreen(
                                     ),
                                     label = "eqBar1"
                                 )
-                                val bar2 by infiniteTransition.animateFloat(
+                                val bar2 by eqTransition.animateFloat(
                                     initialValue = 0.85f,
                                     targetValue = 0.30f,
                                     animationSpec = infiniteRepeatable(
@@ -1412,7 +1441,7 @@ fun PlayerScreen(
                                     ),
                                     label = "eqBar2"
                                 )
-                                val bar3 by infiniteTransition.animateFloat(
+                                val bar3 by eqTransition.animateFloat(
                                     initialValue = 0.40f,
                                     targetValue = 1.0f,
                                     animationSpec = infiniteRepeatable(
@@ -2017,7 +2046,7 @@ fun PlayerScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (isPlaying) {
+                                if (isPlaying && inForeground && !reducedMotion) {
                                     val bloomTransition = rememberInfiniteTransition(label = "ambient_stage_bloom")
                                     val bloomPulse = bloomTransition.animateFloat(
                                         initialValue = 0.94f,
@@ -2161,10 +2190,12 @@ fun PlayerScreen(
                                             isPlaying = isPlaying,
                                             accentColor = activeAccent,
                                             revealFraction = uiState.effectiveTrackArtRevealFraction,
+                                            revealFractionState = revealFractionState,
                                             lMode = lMode,
                                             videoCoverUri = if (isVideoCoverEnabled) resolvedVideoCover?.uri else null,
                                             videoCoverUserAgent = if (isVideoCoverEnabled) resolvedVideoCover?.userAgent else null,
-                                            currentPositionMs = currentPositionMs,
+                                            currentPositionMs = 0L,
+                                            positionState = currentPositionState,
                                             playbackSpeed = playbackSpeed,
                                             onVideoError = {
                                                 videoCoverManager.invalidateCache(currentMedia.id)
@@ -2512,7 +2543,8 @@ fun PlayerScreen(
                                 CassetteTapeSkin(
                                     song = currentMedia,
                                     isPlaying = isPlaying,
-                                    currentPositionMs = currentPositionMs,
+                                    currentPositionMs = 0L,
+                                    positionState = currentPositionState,
                                     durationMs = durationMs,
                                     onTogglePlay = onPlayPauseClick,
                                     modifier = Modifier
@@ -2553,7 +2585,8 @@ fun PlayerScreen(
                                 RetroDiscmanSkin(
                                     song = currentMedia,
                                     isPlaying = isPlaying,
-                                    currentPositionMs = currentPositionMs,
+                                    currentPositionMs = 0L,
+                                    positionState = currentPositionState,
                                     durationMs = durationMs,
                                     onTap = {
                                         AuraHaptic.click(view)
@@ -2666,7 +2699,8 @@ fun PlayerScreen(
                                 RetroIpodSkin(
                                     song = currentMedia,
                                     isPlaying = isPlaying,
-                                    currentPositionMs = currentPositionMs,
+                                    currentPositionMs = 0L,
+                                    positionState = currentPositionState,
                                     durationMs = durationMs,
                                     onTap = {
                                         AuraHaptic.click(view)
@@ -2919,7 +2953,7 @@ fun PlayerScreen(
                                                     val activeLineText = if (lyrics.lines.isNotEmpty()) {
                                                         val idx = com.auraplayer.util.LyricsOffsetLogic.activeLineIndex(
                                                             lyrics.lines,
-                                                            currentPositionMs,
+                                                            currentPositionState.value,
                                                             lyricsOffsetMs
                                                         ).coerceAtLeast(0)
                                                         lyrics.lines.getOrNull(idx)?.text ?: ""
@@ -3009,12 +3043,14 @@ fun PlayerScreen(
                                             )
                                         }
                                         val listState = rememberLazyListState()
-                                        val activeIndex = remember(currentPositionMs, lyrics.lines, lyricsOffsetMs) {
-                                            com.auraplayer.util.LyricsOffsetLogic.activeLineIndex(
-                                                lyrics.lines,
-                                                currentPositionMs,
-                                                lyricsOffsetMs
-                                            ).coerceAtLeast(0)
+                                        val activeIndex by remember(lyrics.lines, lyricsOffsetMs) {
+                                            derivedStateOf {
+                                                com.auraplayer.util.LyricsOffsetLogic.activeLineIndex(
+                                                    lyrics.lines,
+                                                    currentPositionState.value,
+                                                    lyricsOffsetMs
+                                                ).coerceAtLeast(0)
+                                            }
                                         }
 
                                         LaunchedEffect(activeIndex, lyrics.lines) {
@@ -3114,7 +3150,7 @@ fun PlayerScreen(
                                                         val nextLineTime = lyrics.lines.getOrNull(index + 1)?.timeMs ?: (line.timeMs + 4500L)
                                                         val lineDuration = (nextLineTime - line.timeMs).coerceIn(1200L, 12000L)
                                                         val effectivePos = com.auraplayer.util.LyricsOffsetLogic.effectivePosition(
-                                                            currentPositionMs,
+                                                            currentPositionState.value,
                                                             lyricsOffsetMs
                                                         )
                                                         val lineElapsed = (effectivePos - line.timeMs).coerceIn(0L, lineDuration)
@@ -3552,7 +3588,8 @@ fun PlayerScreen(
                             .clickable {
                                 AuraHaptic.click(view)
                                 showArcaneFrequencyDialog = true
-                            }
+                            },
+                        isPlaying = isPlaying
                     )
                 }
 
@@ -3573,75 +3610,78 @@ fun PlayerScreen(
                         .fillMaxWidth()
                         .notebookReveal(delayMillis = 260)
                 ) {
-                    val sliderValue = if (effectiveDurationMs > 0L) (currentPositionMs.toFloat() / effectiveDurationMs.toFloat()) else 0f
+                    // La posición se lee aquí dentro: solo este bloque se recompone al avanzar la pista.
+                    PositionAware(currentPositionState) { pos ->
+                        val sliderValue = if (effectiveDurationMs > 0L) (pos.toFloat() / effectiveDurationMs.toFloat()) else 0f
 
-                    DynamicWaveformSeekbar(
-                        modifier = Modifier.semantics {
-                            contentDescription = "Barra de progreso de reproducción"
-                            stateDescription = "${PlayerFormatTime(currentPositionMs)} de ${PlayerFormatTime(effectiveDurationMs)}"
-                        },
-                        progress = sliderValue,
-                        isPlaying = isPlaying,
-                        onSeek = { percent ->
-                            val targetMs = (percent * effectiveDurationMs).toLong()
-                            onSeek(targetMs)
-                        },
-                        activeColor = if (lMode) DeathNoteColors.ColdTeal else CursedNotebookColors.Crimson,
-                        secondaryColor = CursedNotebookColors.Bone,
-                        durationMs = effectiveDurationMs,
-                        waveform = realWaveform,
-                        trackKey = currentMedia.id
-                    )
-                    // Barra fina hueso/rojo con tick de escaneo en movimiento
-                    DeathNoteProgressOverlay(
-                        progress = sliderValue,
-                        isPlaying = isPlaying,
-                        lMode = lMode,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        InkTimeLabel(
-                            text = PlayerFormatTime(currentPositionMs),
-                            color = CursedNotebookColors.Bone
+                        DynamicWaveformSeekbar(
+                            modifier = Modifier.semantics {
+                                contentDescription = "Barra de progreso de reproducción"
+                                stateDescription = "${PlayerFormatTime(pos)} de ${PlayerFormatTime(effectiveDurationMs)}"
+                            },
+                            progress = sliderValue,
+                            isPlaying = isPlaying,
+                            onSeek = { percent ->
+                                val targetMs = (percent * effectiveDurationMs).toLong()
+                                onSeek(targetMs)
+                            },
+                            activeColor = if (lMode) DeathNoteColors.ColdTeal else CursedNotebookColors.Crimson,
+                            secondaryColor = CursedNotebookColors.Bone,
+                            durationMs = effectiveDurationMs,
+                            waveform = realWaveform,
+                            trackKey = currentMedia.id
                         )
-                        val dispA = abPointA ?: abLoopA
-                        val dispB = abPointB ?: abLoopB
-                        val isLoopOn = isAbActive || (isAbLoopActive && dispA != null && dispB != null)
-                        if (isLoopOn && dispA != null && dispB != null) {
-                            Text(
-                                text = "A-B ${PlayerFormatTime(dispA)} → ${PlayerFormatTime(dispB)}",
-                                fontFamily = CursedCondensedFamily,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = CursedNotebookColors.Crimson
+                        // Barra fina hueso/rojo con tick de escaneo en movimiento
+                        DeathNoteProgressOverlay(
+                            progress = sliderValue,
+                            isPlaying = isPlaying,
+                            lMode = lMode,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            InkTimeLabel(
+                                text = PlayerFormatTime(pos),
+                                color = CursedNotebookColors.Bone
                             )
-                        } else if (dispA != null) {
-                            Text(
-                                text = "A ${PlayerFormatTime(dispA)} → [B?]",
-                                fontFamily = CursedCondensedFamily,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = CursedNotebookColors.Crimson
+                            val dispA = abPointA ?: abLoopA
+                            val dispB = abPointB ?: abLoopB
+                            val isLoopOn = isAbActive || (isAbLoopActive && dispA != null && dispB != null)
+                            if (isLoopOn && dispA != null && dispB != null) {
+                                Text(
+                                    text = "A-B ${PlayerFormatTime(dispA)} → ${PlayerFormatTime(dispB)}",
+                                    fontFamily = CursedCondensedFamily,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = CursedNotebookColors.Crimson
+                                )
+                            } else if (dispA != null) {
+                                Text(
+                                    text = "A ${PlayerFormatTime(dispA)} → [B?]",
+                                    fontFamily = CursedCondensedFamily,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = CursedNotebookColors.Crimson
+                                )
+                            }
+                            InkTimeLabel(
+                                text = if (effectiveDurationMs > 0L) PlayerFormatTime(effectiveDurationMs) else "--:--",
+                                color = CursedNotebookColors.Ash
                             )
                         }
-                        InkTimeLabel(
-                            text = if (effectiveDurationMs > 0L) PlayerFormatTime(effectiveDurationMs) else "--:--",
-                            color = CursedNotebookColors.Ash
+                        // Regla de 40s: línea de muerte / pulso SkipBeforeFortySeconds / SELLADO
+                        DeathNoteDeathTimer(
+                            positionMs = pos,
+                            durationMs = effectiveDurationMs,
+                            fortySecondMarkReached = uiState.fortySecondMarkReached,
+                            skipEvent = lastSkipEvent,
+                            lMode = lMode,
+                            modifier = Modifier.padding(top = 3.dp)
                         )
                     }
-                    // Regla de 40s: línea de muerte / pulso SkipBeforeFortySeconds / SELLADO
-                    DeathNoteDeathTimer(
-                        positionMs = currentPositionMs,
-                        durationMs = effectiveDurationMs,
-                        fortySecondMarkReached = uiState.fortySecondMarkReached,
-                        skipEvent = lastSkipEvent,
-                        lMode = lMode,
-                        modifier = Modifier.padding(top = 3.dp)
-                    )
                 }
 
                 AnimatedVisibility(
@@ -3716,12 +3756,12 @@ fun PlayerScreen(
                             .clickable {
                                 AuraHaptic.click(view)
                                 if (abLoopA == null) {
-                                    abLoopA = currentPositionMs
+                                    abLoopA = currentPositionState.value
                                     abLoopB = null
                                     isAbLoopActive = false
                                     Toast.makeText(context, "Punto [A] marcado en ${PlayerFormatTime(abLoopA!!)}. Toca de nuevo para marcar [B]", Toast.LENGTH_SHORT).show()
                                 } else if (abLoopB == null) {
-                                    var targetB = currentPositionMs
+                                    var targetB = currentPositionState.value
                                     if (targetB <= abLoopA!! + 1500L) {
                                         targetB = if (effectiveDurationMs > abLoopA!! + 1500L) {
                                             (abLoopA!! + 3000L).coerceAtMost(effectiveDurationMs)
@@ -4222,11 +4262,11 @@ fun PlayerScreen(
                         onClick = {
                             val rep = com.auraplayer.audio.ABRepeatManager.instance
                             if (abPointA == null) {
-                                rep.setPointA(currentPositionMs)
-                                Toast.makeText(context, "Punto A marcado en ${PlayerFormatTime(currentPositionMs)}", Toast.LENGTH_SHORT).show()
+                                rep.setPointA(currentPositionState.value)
+                                Toast.makeText(context, "Punto A marcado en ${PlayerFormatTime(currentPositionState.value)}", Toast.LENGTH_SHORT).show()
                             } else if (abPointB == null) {
-                                rep.setPointB(currentPositionMs)
-                                Toast.makeText(context, "Punto B marcado en ${PlayerFormatTime(currentPositionMs)} (Bucle Activo)", Toast.LENGTH_SHORT).show()
+                                rep.setPointB(currentPositionState.value)
+                                Toast.makeText(context, "Punto B marcado en ${PlayerFormatTime(currentPositionState.value)} (Bucle Activo)", Toast.LENGTH_SHORT).show()
                             } else {
                                 rep.clear()
                                 Toast.makeText(context, "Bucle A-B reiniciado", Toast.LENGTH_SHORT).show()
@@ -4628,11 +4668,11 @@ fun PlayerScreen(
                         selected = looper.isEnabled,
                         onClick = {
                             if (looper.pointAMs == null) {
-                                looper.setPointA(currentPositionMs)
-                                Toast.makeText(context, "Punto A marcado en ${PlayerFormatTime(currentPositionMs)}", Toast.LENGTH_SHORT).show()
+                                looper.setPointA(currentPositionState.value)
+                                Toast.makeText(context, "Punto A marcado en ${PlayerFormatTime(currentPositionState.value)}", Toast.LENGTH_SHORT).show()
                             } else if (looper.pointBMs == null) {
-                                looper.setPointB(currentPositionMs)
-                                Toast.makeText(context, "Punto B marcado en ${PlayerFormatTime(currentPositionMs)} (Bucle activo)", Toast.LENGTH_SHORT).show()
+                                looper.setPointB(currentPositionState.value)
+                                Toast.makeText(context, "Punto B marcado en ${PlayerFormatTime(currentPositionState.value)} (Bucle activo)", Toast.LENGTH_SHORT).show()
                             } else {
                                 looper.clear()
                                 Toast.makeText(context, "Bucle A-B reiniciado", Toast.LENGTH_SHORT).show()
@@ -6212,32 +6252,36 @@ fun PlayerScreen(
 
     // Synced Lyrics LRC Dialog (Página del Cuaderno)
     if (showSyncedLyricsDialog) {
-        SyncedLyricsDialog(
-            song = currentMedia,
-            currentPositionMs = currentPositionMs,
-            lyricsViewModel = lyricsViewModel,
-            onSeekTo = onSeek,
-            onDismiss = { showSyncedLyricsDialog = false },
-            lMode = isLModeActive,
-            isCreator = uiState.isCreator,
-            offsetMs = lyricsOffsetMs,
-            onOffsetChange = updateLyricsOffset
-        )
+        PositionAware(currentPositionState) { pos ->
+            SyncedLyricsDialog(
+                song = currentMedia,
+                currentPositionMs = pos,
+                lyricsViewModel = lyricsViewModel,
+                onSeekTo = onSeek,
+                onDismiss = { showSyncedLyricsDialog = false },
+                lMode = isLModeActive,
+                isCreator = uiState.isCreator,
+                offsetMs = lyricsOffsetMs,
+                onOffsetChange = updateLyricsOffset
+            )
+        }
     }
 
     // Retro iPod Classic Skin Dialog
     if (showIpodClassicDialog) {
-        IpodClassicSkin(
-            song = currentMedia,
-            isPlaying = isPlaying,
-            currentPositionMs = currentPositionMs,
-            durationMs = durationMs,
-            onTogglePlay = onPlayPauseClick,
-            onNext = onNextClick,
-            onPrevious = onPreviousClick,
-            onSeekRelative = onSeekRelative,
-            onDismiss = { showIpodClassicDialog = false }
-        )
+        PositionAware(currentPositionState) { pos ->
+            IpodClassicSkin(
+                song = currentMedia,
+                isPlaying = isPlaying,
+                currentPositionMs = pos,
+                durationMs = durationMs,
+                onTogglePlay = onPlayPauseClick,
+                onNext = onNextClick,
+                onPrevious = onPreviousClick,
+                onSeekRelative = onSeekRelative,
+                onDismiss = { showIpodClassicDialog = false }
+            )
+        }
     }
 
     // Audio Quality Inspector Dialog
@@ -6286,16 +6330,18 @@ fun PlayerScreen(
 
     // Modo Boombox 80s Retro Stereo Dialog
     if (showBoomboxDialog) {
-        Boombox80sDialog(
-            currentMedia = currentMedia,
-            isPlaying = isPlaying,
-            currentPosition = currentPositionMs,
-            duration = durationMs,
-            onPlayPauseClick = onPlayPauseClick,
-            onNextClick = onNextClick,
-            onPreviousClick = onPreviousClick,
-            onDismiss = { showBoomboxDialog = false }
-        )
+        PositionAware(currentPositionState) { pos ->
+            Boombox80sDialog(
+                currentMedia = currentMedia,
+                isPlaying = isPlaying,
+                currentPosition = pos,
+                duration = durationMs,
+                onPlayPauseClick = onPlayPauseClick,
+                onNextClick = onNextClick,
+                onPreviousClick = onPreviousClick,
+                onDismiss = { showBoomboxDialog = false }
+            )
+        }
     }
 
     // Modo Retro Arcade 16-Bit Dialog
@@ -6336,30 +6382,34 @@ fun PlayerScreen(
 
     // Modo Supercar Cockpit GT Dialog
     if (showSupercarDialog) {
-        SupercarCockpitDialog(
-            currentMedia = currentMedia,
-            isPlaying = isPlaying,
-            currentPositionMs = currentPositionMs,
-            durationMs = effectiveDurationMs,
-            onPlayPauseClick = onPlayPauseClick,
-            onNextClick = onNextClick,
-            onPreviousClick = onPreviousClick,
-            onDismiss = { showSupercarDialog = false }
-        )
+        PositionAware(currentPositionState) { pos ->
+            SupercarCockpitDialog(
+                currentMedia = currentMedia,
+                isPlaying = isPlaying,
+                currentPositionMs = pos,
+                durationMs = effectiveDurationMs,
+                onPlayPauseClick = onPlayPauseClick,
+                onNextClick = onNextClick,
+                onPreviousClick = onPreviousClick,
+                onDismiss = { showSupercarDialog = false }
+            )
+        }
     }
 
     // Modo Minidisc Hi-MD 2000s Dialog
     if (showMinidiscDialog) {
-        MinidiscRetroDialog(
-            currentMedia = currentMedia,
-            isPlaying = isPlaying,
-            currentPositionMs = currentPositionMs,
-            durationMs = effectiveDurationMs,
-            onPlayPauseClick = onPlayPauseClick,
-            onNextClick = onNextClick,
-            onPreviousClick = onPreviousClick,
-            onDismiss = { showMinidiscDialog = false }
-        )
+        PositionAware(currentPositionState) { pos ->
+            MinidiscRetroDialog(
+                currentMedia = currentMedia,
+                isPlaying = isPlaying,
+                currentPositionMs = pos,
+                durationMs = effectiveDurationMs,
+                onPlayPauseClick = onPlayPauseClick,
+                onNextClick = onNextClick,
+                onPreviousClick = onPreviousClick,
+                onDismiss = { showMinidiscDialog = false }
+            )
+        }
     }
 
     // Aura Holo-Cockpit 2077 Dialog
@@ -6403,16 +6453,18 @@ fun PlayerScreen(
 
     // Modo Conducción / Coche Inteligente Dialog
     if (showCarDriveModeDialog) {
-        CarDriveModeDialog(
-            song = currentMedia,
-            isPlaying = isPlaying,
-            currentPositionMs = currentPositionMs,
-            durationMs = durationMs,
-            onPlayPause = onPlayPauseClick,
-            onNext = onNextClick,
-            onPrevious = onPreviousClick,
-            onDismiss = { showCarDriveModeDialog = false }
-        )
+        PositionAware(currentPositionState) { pos ->
+            CarDriveModeDialog(
+                song = currentMedia,
+                isPlaying = isPlaying,
+                currentPositionMs = pos,
+                durationMs = durationMs,
+                onPlayPause = onPlayPauseClick,
+                onNext = onNextClick,
+                onPrevious = onPreviousClick,
+                onDismiss = { showCarDriveModeDialog = false }
+            )
+        }
     }
 
     // Cazador Musical (Song Hunter) Dialog
@@ -6468,7 +6520,11 @@ fun PlayerScreen(
 
     // Party Link / Silent Disco Dialog
     if (showPartyLinkDialog) {
-        val currentPosState = remember(currentPositionMs) { androidx.compose.runtime.mutableStateOf(currentPositionMs) }
+        val currentPosState = remember { androidx.compose.runtime.mutableStateOf(0L) }
+        LaunchedEffect(Unit) {
+            currentPosState.value = currentPositionState.value
+            androidx.compose.runtime.snapshotFlow { currentPositionState.value }.collect { currentPosState.value = it }
+        }
         PartyLinkDialog(
             partyManager = partyLinkManager,
             currentMedia = currentMedia,
@@ -6686,4 +6742,16 @@ private fun QueueCompactSongRow(
             )
         }
     }
+}
+
+/**
+ * Lee la posición de reproducción dentro de su propio ámbito de recomposición
+ * para que la pantalla principal no se recomponga en cada tick de posición.
+ */
+@Composable
+private fun PositionAware(
+    positionState: State<Long>,
+    content: @Composable (Long) -> Unit
+) {
+    content(positionState.value)
 }

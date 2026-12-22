@@ -66,11 +66,13 @@ val bandLevels = FloatArray(10) { 0f }
         private set
 
     fun setProfileIndex(index: Int) {
+        if (currentProfileIndex == index) return
         currentProfileIndex = index
         persistSettings()
     }
 
     fun setCustomPreset() {
+        if (currentPresetIndex == -1) return
         currentPresetIndex = -1
         persistSettings()
     }
@@ -199,6 +201,7 @@ val bandLevels = FloatArray(10) { 0f }
     }
 
     fun setEnabled(enable: Boolean) {
+        if (isEnabled == enable) return
         isEnabled = enable
         equalizer?.enabled = enable
         bassBoost?.enabled = enable
@@ -223,6 +226,7 @@ val bandLevels = FloatArray(10) { 0f }
     }
 
     fun setSpatial8DEnabled(enabled: Boolean) {
+        if (isSpatial8DEnabled == enabled) return
         isSpatial8DEnabled = enabled
         try {
             presetReverb?.enabled = enabled
@@ -302,7 +306,9 @@ val bandLevels = FloatArray(10) { 0f }
 
     fun setBandLevel(bandIndex: Int, levelDb: Float) {
         if (bandIndex in 0 until 10) {
-            bandLevels[bandIndex] = levelDb.coerceIn(-12f, 12f)
+            val clamped = levelDb.coerceIn(-12f, 12f)
+            if (bandLevels[bandIndex] == clamped && currentPresetIndex == -1) return
+            bandLevels[bandIndex] = clamped
             currentPresetIndex = -1
             applyBandsToHardware()
             persistSettings()
@@ -349,8 +355,7 @@ val bandLevels = FloatArray(10) { 0f }
         }
     }
 
-    fun setBassBoostStrength(strength: Short) {
-        bassStrength = strength.coerceIn(0, 1000)
+    private fun applyBassBoostToHardware() {
         try {
             if (bassBoost?.strengthSupported == true) {
                 bassBoost?.setStrength(bassStrength)
@@ -358,11 +363,9 @@ val bandLevels = FloatArray(10) { 0f }
         } catch (e: Exception) {
             AppLog.e(TAG, "No se pudo aplicar la intensidad de graves", e)
         }
-        persistSettings()
     }
 
-    fun setVirtualizerStrength(strength: Short) {
-        virtualizerStrength = strength.coerceIn(0, 1000)
+    private fun applyVirtualizerToHardware() {
         try {
             if (virtualizer?.strengthSupported == true) {
                 virtualizer?.setStrength(virtualizerStrength)
@@ -370,16 +373,37 @@ val bandLevels = FloatArray(10) { 0f }
         } catch (e: Exception) {
             AppLog.e(TAG, "No se pudo aplicar la intensidad del virtualizador", e)
         }
-        persistSettings()
     }
 
-    fun setLoudnessGain(gainMb: Int) {
-        loudnessGain = gainMb.coerceIn(0, 1000)
+    private fun applyLoudnessToHardware() {
         try {
             loudnessEnhancer?.setTargetGain(loudnessGain)
         } catch (e: Exception) {
             AppLog.e(TAG, "No se pudo aplicar la sonoridad (Loudness Enhancer)", e)
         }
+    }
+
+    fun setBassBoostStrength(strength: Short) {
+        val clamped = strength.coerceIn(0, 1000)
+        if (bassStrength == clamped) return
+        bassStrength = clamped
+        applyBassBoostToHardware()
+        persistSettings()
+    }
+
+    fun setVirtualizerStrength(strength: Short) {
+        val clamped = strength.coerceIn(0, 1000)
+        if (virtualizerStrength == clamped) return
+        virtualizerStrength = clamped
+        applyVirtualizerToHardware()
+        persistSettings()
+    }
+
+    fun setLoudnessGain(gainMb: Int) {
+        val clamped = gainMb.coerceIn(0, 1000)
+        if (loudnessGain == clamped) return
+        loudnessGain = clamped
+        applyLoudnessToHardware()
         persistSettings()
     }
 
@@ -513,9 +537,9 @@ val bandLevels = FloatArray(10) { 0f }
         }
         currentPresetIndex = presetIndex
         applyBandsToHardware()
-        setBassBoostStrength(bassStrength)
-        setVirtualizerStrength(virtualizerStrength)
-        setLoudnessGain(loudnessGain)
+        applyBassBoostToHardware()
+        applyVirtualizerToHardware()
+        applyLoudnessToHardware()
         persistSettings()
     }
 

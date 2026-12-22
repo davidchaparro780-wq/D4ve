@@ -16,6 +16,7 @@ class LoudnessNormalizerManager private constructor(context: Context) {
     var isEnabled: Boolean
         get() = prefs.getBoolean("loudness_normalizer_enabled", false)
         set(value) {
+            if (isEnabled == value) return
             prefs.edit().putBoolean("loudness_normalizer_enabled", value).apply()
             applyLoudness()
         }
@@ -24,6 +25,7 @@ class LoudnessNormalizerManager private constructor(context: Context) {
     var targetMode: Int
         get() = prefs.getInt("loudness_target_mode", 0)
         set(value) {
+            if (targetMode == value) return
             prefs.edit().putInt("loudness_target_mode", value).apply()
             applyLoudness()
         }

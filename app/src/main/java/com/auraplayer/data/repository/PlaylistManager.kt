@@ -43,6 +43,9 @@ class PlaylistManager(context: Context) {
             val stateFlow: StateFlow<List<Playlist>> = state.asStateFlow()
             val revision = MutableStateFlow(0)
             val revisionFlow: StateFlow<Int> = revision.asStateFlow()
+            @Volatile var settingsLoaded: Boolean = false
+            @Volatile var crossfadeSeconds: Int = com.auraplayer.audio.PlaybackPolishLogic.DEFAULT_CROSSFADE_SECONDS
+            @Volatile var replayGainEnabled: Boolean = true
         }
 
         private val caches = java.util.WeakHashMap<SharedPreferences, PlaylistCache>()
@@ -437,13 +440,16 @@ class PlaylistManager(context: Context) {
             if (root.has("theme_accent")) {
                 editor.putString("theme_accent", root.getString("theme_accent"))
             }
-            if (root.has("crossfade_sec")) {
-                editor.putInt(
-                    "audio_crossfade_sec",
-                    com.auraplayer.audio.PlaybackPolishLogic.normalizeCrossfadeSeconds(root.getInt("crossfade_sec"))
-                )
-            }
+            val importedCrossfade = if (root.has("crossfade_sec")) {
+                val normalized = com.auraplayer.audio.PlaybackPolishLogic.normalizeCrossfadeSeconds(root.getInt("crossfade_sec"))
+                editor.putInt("audio_crossfade_sec", normalized)
+                normalized
+            } else null
             editor.apply()
+            if (importedCrossfade != null) {
+                cache.crossfadeSeconds = importedCrossfade
+                cache.settingsLoaded = true
+            }
             if (playlistsChanged) reloadCacheFromPrefs()
             true
         } catch (e: Exception) {
@@ -454,15 +460,29 @@ class PlaylistManager(context: Context) {
 
     // --- DJ CROSSFADE SETTINGS (Poweramp Style) ---
 
+    private fun ensurePlaybackSettingsLoaded() {
+        if (cache.settingsLoaded) return
+        synchronized(cache) {
+            if (!cache.settingsLoaded) {
+                cache.crossfadeSeconds = com.auraplayer.audio.PlaybackPolishLogic.normalizeCrossfadeSeconds(
+                    prefs.getInt("audio_crossfade_sec", com.auraplayer.audio.PlaybackPolishLogic.DEFAULT_CROSSFADE_SECONDS)
+                )
+                cache.replayGainEnabled = prefs.getBoolean("audio_replay_gain", true)
+                cache.settingsLoaded = true
+            }
+        }
+    }
+
     fun getCrossfadeSeconds(): Int {
-        return com.auraplayer.audio.PlaybackPolishLogic.normalizeCrossfadeSeconds(
-            prefs.getInt("audio_crossfade_sec", com.auraplayer.audio.PlaybackPolishLogic.DEFAULT_CROSSFADE_SECONDS)
-        )
+        ensurePlaybackSettingsLoaded()
+        return cache.crossfadeSeconds
     }
 
     fun setCrossfadeSeconds(sec: Int) {
         val normalized = com.auraplayer.audio.PlaybackPolishLogic.normalizeCrossfadeSeconds(sec)
         prefs.edit().putInt("audio_crossfade_sec", normalized).apply()
+        cache.crossfadeSeconds = normalized
+        cache.settingsLoaded = true
     }
 
     // --- CYBER THEME ACCENT (BlackPlayer Style) ---
@@ -493,11 +513,14 @@ class PlaylistManager(context: Context) {
     // --- SPOTIFY REPLAYGAIN & AUTOPLAY ---
 
     fun isReplayGainEnabled(): Boolean {
-        return prefs.getBoolean("audio_replay_gain", true)
+        ensurePlaybackSettingsLoaded()
+        return cache.replayGainEnabled
     }
 
     fun setReplayGainEnabled(enabled: Boolean) {
         prefs.edit().putBoolean("audio_replay_gain", enabled).apply()
+        cache.replayGainEnabled = enabled
+        cache.settingsLoaded = true
     }
 
     fun isAutoplayEnabled(): Boolean {

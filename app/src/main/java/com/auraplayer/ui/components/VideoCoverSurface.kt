@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
@@ -35,6 +37,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import com.auraplayer.audio.RealtimeVisualizerManager
 import com.auraplayer.util.AppLog
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.abs
 
 /**
@@ -51,7 +54,8 @@ fun VideoCoverSurface(
     playbackSpeed: Float = 1.0f,
     userAgent: String? = null,
     modifier: Modifier = Modifier,
-    onVideoError: () -> Unit = {}
+    onVideoError: () -> Unit = {},
+    positionState: State<Long>? = null
 ) {
     val context = LocalContext.current
     var isFirstFrameReady by remember(videoUri) { mutableStateOf(false) }
@@ -123,28 +127,57 @@ fun VideoCoverSurface(
         } catch (_: Throwable) {}
     }
 
-    // Sincronizar posición del video con el tiempo actual de la canción
-    LaunchedEffect(exoPlayer, isPlayerReady, currentPositionMs) {
-        val player = exoPlayer ?: return@LaunchedEffect
-        if (!isPlayerReady) return@LaunchedEffect
-        try {
-            val vDur = player.duration
-            if (vDur > 0L) {
-                val targetPos = if (vDur >= 25_000L) {
-                    currentPositionMs.coerceIn(0L, (vDur - 400L).coerceAtLeast(0L))
-                } else {
-                    currentPositionMs % vDur
+    // Sincronizar posición del video con el tiempo actual de la canción sin recomponer.
+    if (positionState != null) {
+        LaunchedEffect(exoPlayer, isPlayerReady, positionState) {
+            val player = exoPlayer ?: return@LaunchedEffect
+            if (!isPlayerReady) return@LaunchedEffect
+            snapshotFlow { positionState.value }
+                .distinctUntilChanged()
+                .collect { position ->
+                    try {
+                        val vDur = player.duration
+                        if (vDur > 0L) {
+                            val targetPos = if (vDur >= 25_000L) {
+                                position.coerceIn(0L, (vDur - 400L).coerceAtLeast(0L))
+                            } else {
+                                position % vDur
+                            }
+                            if (!hasInitialSeekDone) {
+                                hasInitialSeekDone = true
+                                if (abs(player.currentPosition - targetPos) > 600L) {
+                                    player.seekTo(targetPos)
+                                }
+                            } else if (abs(player.currentPosition - targetPos) > 1800L) {
+                                player.seekTo(targetPos)
+                            }
+                        }
+                    } catch (_: Throwable) {}
                 }
-                if (!hasInitialSeekDone) {
-                    hasInitialSeekDone = true
-                    if (abs(player.currentPosition - targetPos) > 600L) {
+        }
+    } else {
+        LaunchedEffect(exoPlayer, isPlayerReady, currentPositionMs) {
+            val player = exoPlayer ?: return@LaunchedEffect
+            if (!isPlayerReady) return@LaunchedEffect
+            try {
+                val vDur = player.duration
+                if (vDur > 0L) {
+                    val targetPos = if (vDur >= 25_000L) {
+                        currentPositionMs.coerceIn(0L, (vDur - 400L).coerceAtLeast(0L))
+                    } else {
+                        currentPositionMs % vDur
+                    }
+                    if (!hasInitialSeekDone) {
+                        hasInitialSeekDone = true
+                        if (abs(player.currentPosition - targetPos) > 600L) {
+                            player.seekTo(targetPos)
+                        }
+                    } else if (abs(player.currentPosition - targetPos) > 1800L) {
                         player.seekTo(targetPos)
                     }
-                } else if (abs(player.currentPosition - targetPos) > 1800L) {
-                    player.seekTo(targetPos)
                 }
-            }
-        } catch (_: Throwable) {}
+            } catch (_: Throwable) {}
+        }
     }
 
     DisposableEffect(exoPlayer) {

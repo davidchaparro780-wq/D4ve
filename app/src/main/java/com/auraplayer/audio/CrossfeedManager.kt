@@ -16,6 +16,7 @@ class CrossfeedManager private constructor(context: Context) {
     var isEnabled: Boolean
         get() = prefs.getBoolean("crossfeed_enabled", false)
         set(value) {
+            if (isEnabled == value) return
             prefs.edit().putBoolean("crossfeed_enabled", value).apply()
             applyCrossfeed()
         }
@@ -24,6 +25,7 @@ class CrossfeedManager private constructor(context: Context) {
     var level: Int
         get() = prefs.getInt("crossfeed_level", 1)
         set(value) {
+            if (level == value) return
             prefs.edit().putInt("crossfeed_level", value).apply()
             applyCrossfeed()
         }

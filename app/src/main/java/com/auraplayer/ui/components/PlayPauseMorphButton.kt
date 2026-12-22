@@ -75,9 +75,10 @@ fun PlayPauseMorphButton(
     val rippleJobHolder = remember { arrayOfNulls<Job>(1) }
 
     // #3 Subtle red ring pulse ONLY while playing in foreground (stops immediately on pause/background)
-    val ringScale = if (isPlaying && inForeground && !reducedMotion) {
+    // El estado animado se lee dentro de graphicsLayer para no recomponer el botón a 60 fps.
+    val ringScaleState = if (isPlaying && inForeground && !reducedMotion) {
         val transition = rememberInfiniteTransition(label = "play_ring_pulse")
-        val value by transition.animateFloat(
+        transition.animateFloat(
             initialValue = 1f,
             targetValue = 1.03f,
             animationSpec = infiniteRepeatable(
@@ -86,10 +87,7 @@ fun PlayPauseMorphButton(
             ),
             label = "ringPulseScale"
         )
-        value
-    } else {
-        1f
-    }
+    } else null
 
     val ringColor = primaryColor
     val bgColor by animateColorAsState(
@@ -143,6 +141,7 @@ fun PlayPauseMorphButton(
                 modifier = Modifier
                     .size(size + 10.dp)
                     .graphicsLayer {
+                        val ringScale = ringScaleState?.value ?: 1f
                         scaleX = ringScale
                         scaleY = ringScale
                     }

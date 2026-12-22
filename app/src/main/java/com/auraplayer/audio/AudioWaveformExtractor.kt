@@ -37,28 +37,25 @@ object AudioWaveformExtractor {
     fun getCachedWaveform(songId: Long): FloatArray? = memoryCache.get(songId)
 
     suspend fun getWaveform(context: Context, song: MediaModel): FloatArray {
-        // 1. Verificar caché en memoria
+        // 1. Verificar caché en memoria (sin tocar disco ni hilo principal)
         memoryCache.get(song.id)?.let { return it }
 
-        // 2. Verificar caché en disco
-        val diskCacheFile = File(getCacheDir(context), "${song.id}.wf")
-        if (diskCacheFile.exists()) {
-            val cached = loadFromDisk(diskCacheFile)
-            if (cached != null && cached.size == WAVEFORM_POINTS) {
-                memoryCache.put(song.id, cached)
-                return cached
+        // 2-4. Disco y extracción fuera del hilo principal (evita jank en la UI)
+        return withContext(Dispatchers.IO) {
+            memoryCache.get(song.id)?.let { return@withContext it }
+            val diskCacheFile = File(getCacheDir(context), "${song.id}.wf")
+            if (diskCacheFile.exists()) {
+                val cached = loadFromDisk(diskCacheFile)
+                if (cached != null && cached.size == WAVEFORM_POINTS) {
+                    memoryCache.put(song.id, cached)
+                    return@withContext cached
+                }
             }
+            val extracted = extractWaveformFromFile(context, song)
+            memoryCache.put(song.id, extracted)
+            saveToDisk(diskCacheFile, extracted)
+            extracted
         }
-
-        // 3. Extraer envolvente real en hilo de fondo IO
-        val extracted = withContext(Dispatchers.IO) {
-            extractWaveformFromFile(context, song)
-        }
-
-        // 4. Guardar en cachés
-        memoryCache.put(song.id, extracted)
-        saveToDisk(diskCacheFile, extracted)
-        return extracted
     }
 
     private fun getCacheDir(context: Context): File {

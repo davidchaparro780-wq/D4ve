@@ -25,7 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -41,6 +42,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.auraplayer.data.model.MediaModel
+import com.auraplayer.ui.theme.rememberIsAppInForeground
+import com.auraplayer.ui.theme.rememberReducedMotion
 
 /**
  * Skin Retro Vintage: Cassette Tape Interactivo (Años 80/90).
@@ -54,22 +57,29 @@ fun CassetteTapeSkin(
     currentPositionMs: Long,
     durationMs: Long,
     onTogglePlay: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    positionState: State<Long>? = null
 ) {
-    val progress = if (durationMs > 0) (currentPositionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-
-    val infiniteTransition = rememberInfiniteTransition(label = "cassette_spool")
-    val spoolAngle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "spool_rotation"
-    )
-
-    val currentSpoolAngle = if (isPlaying) spoolAngle else 0f
+    val reducedMotion = rememberReducedMotion()
+    val inForeground = rememberIsAppInForeground()
+    val motionActive = isPlaying && inForeground && !reducedMotion
+    val spoolState = if (motionActive) {
+        val infiniteTransition = rememberInfiniteTransition(label = "cassette_spool")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2400, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "spool_rotation"
+        )
+    } else null
+    val angleProvider: () -> Float = { if (motionActive) spoolState?.value ?: 0f else 0f }
+    val progressProvider: () -> Float = {
+        val pos = positionState?.value ?: currentPositionMs
+        if (durationMs > 0L) (pos.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+    }
 
     Box(
         modifier = modifier
@@ -156,8 +166,8 @@ fun CassetteTapeSkin(
                 ) {
                     // Bobina izquierda (con cinta restante)
                     CassetteSpool(
-                        angle = currentSpoolAngle,
-                        tapeThicknessRatio = 1.0f - (progress * 0.65f)
+                        angleProvider = angleProvider,
+                        tapeThicknessProvider = { 1.0f - (progressProvider() * 0.65f) }
                     )
 
                     // Cinta magnética central
@@ -172,8 +182,8 @@ fun CassetteTapeSkin(
 
                     // Bobina derecha (con cinta acumulada)
                     CassetteSpool(
-                        angle = currentSpoolAngle,
-                        tapeThicknessRatio = 0.35f + (progress * 0.65f)
+                        angleProvider = angleProvider,
+                        tapeThicknessProvider = { 0.35f + (progressProvider() * 0.65f) }
                     )
                 }
             }
@@ -212,25 +222,27 @@ private fun CornerScrew(modifier: Modifier = Modifier) {
 
 @Composable
 private fun CassetteSpool(
-    angle: Float,
-    tapeThicknessRatio: Float
+    angleProvider: () -> Float,
+    tapeThicknessProvider: () -> Float
 ) {
     Box(
         modifier = Modifier.size(50.dp),
         contentAlignment = Alignment.Center
     ) {
-        // Capa exterior de cinta magnética marrón
-        Canvas(modifier = Modifier.size((28 + (16 * tapeThicknessRatio)).dp)) {
+        // Capa exterior de cinta magnética marrón (el grosor se lee en draw, sin relayout)
+        Canvas(modifier = Modifier.size(44.dp)) {
+            val ratio = tapeThicknessProvider().coerceIn(0f, 1f)
             drawCircle(
-                color = Color(0xFF3B2317) // Color cinta de óxido de hierro
+                color = Color(0xFF3B2317), // Color cinta de óxido de hierro
+                radius = (28.dp.toPx() + 16.dp.toPx() * ratio) / 2f
             )
         }
 
-        // Carrete plástico blanco dentado que gira
+        // Carrete plástico blanco dentado que gira (rotación diferida a graphicsLayer)
         Box(
             modifier = Modifier
                 .size(24.dp)
-                .rotate(angle)
+                .graphicsLayer { rotationZ = angleProvider() }
                 .clip(CircleShape)
                 .background(Color.White)
                 .border(1.dp, Color(0xFFCBD5E1), CircleShape),

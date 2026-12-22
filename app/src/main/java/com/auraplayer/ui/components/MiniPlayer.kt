@@ -56,12 +56,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -99,7 +101,9 @@ import com.auraplayer.ui.theme.FuturisticCutShape
 import com.auraplayer.ui.theme.FuturisticHudColors
 import com.auraplayer.ui.theme.hudCornerBrackets
 import com.auraplayer.ui.theme.notebookButtonScale
+import com.auraplayer.ui.theme.rememberIsAppInForeground
 import com.auraplayer.ui.theme.rememberReducedMotion
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -122,7 +126,9 @@ fun MiniPlayer(
     isMysterious: Boolean = false,
     modifier: Modifier = Modifier,
     isFavorite: Boolean = false,
-    onToggleFavorite: (() -> Unit)? = null
+    onToggleFavorite: (() -> Unit)? = null,
+    positionState: State<Long>? = null,
+    durationMs: Long = 0L
 ) {
     val view = LocalView.current
     val coroutineScope = rememberCoroutineScope()
@@ -130,6 +136,8 @@ fun MiniPlayer(
     val dragOffsetY = remember { Animatable(0f) }
     var accumulatedDragY by remember { mutableFloatStateOf(0f) }
     val reducedMotion = rememberReducedMotion()
+    val inForeground = rememberIsAppInForeground()
+    val motionActive = isPlaying && inForeground && !reducedMotion
     var showQuickActions by remember { mutableStateOf(false) }
     val accent = if (isMysterious) FuturisticHudColors.Violet else FuturisticHudColors.Cyan
     val secondaryAccent = if (isMysterious) FuturisticHudColors.Magenta else FuturisticHudColors.Violet
@@ -149,16 +157,18 @@ fun MiniPlayer(
             var artworkFailed by remember(currentMedia.id, currentMedia.artworkUri) { mutableStateOf(false) }
             val hasUsableArtwork = DiscoverHudLogic.miniArtworkHasUsableUri(currentMedia.artworkUri?.toString()) && !artworkFailed
 
-            val hudTransition = rememberInfiniteTransition(label = "mini_hud")
-            val scanProgress by hudTransition.animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(2400, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                ),
-                label = "mini_scan"
-            )
+            val scanProgressState = if (motionActive) {
+                val hudTransition = rememberInfiniteTransition(label = "mini_hud")
+                hudTransition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(2400, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart
+                    ),
+                    label = "mini_scan"
+                )
+            } else null
 
             Box(
                 modifier = Modifier
@@ -228,18 +238,33 @@ fun MiniPlayer(
                 )
 
                 val miniIconRot = remember { Animatable(0f) }
-                LaunchedEffect(isPlaying, reducedMotion) {
-                    if (reducedMotion) miniIconRot.snapTo(0f)
-                    else {
+                LaunchedEffect(isPlaying, reducedMotion, inForeground) {
+                    if (reducedMotion) {
+                        miniIconRot.snapTo(0f)
+                    } else if (inForeground) {
                         miniIconRot.snapTo(-90f)
                         miniIconRot.animateTo(0f, tween(140, easing = FastOutSlowInEasing))
                     }
                 }
-                val miniLinearProgress by androidx.compose.animation.core.animateFloatAsState(
-                    targetValue = progress.coerceIn(0f, 1f),
-                    animationSpec = tween(durationMillis = if (reducedMotion) 0 else 120, easing = LinearEasing),
-                    label = "mini_progress_linear"
-                )
+                // El progreso se lee en draw/semántica: no recompone el mini-reproductor a 2,5 Hz.
+                val effectiveMiniDuration = if (durationMs > 0L) durationMs else (currentMedia.duration)
+                val progressAnim = remember { Animatable(progress.coerceIn(0f, 1f)) }
+                LaunchedEffect(positionState, durationMs, currentMedia.id, reducedMotion, progress) {
+                    if (positionState == null) {
+                        val target = progress.coerceIn(0f, 1f)
+                        if (reducedMotion) progressAnim.snapTo(target)
+                        else progressAnim.animateTo(target, tween(durationMillis = 120, easing = LinearEasing))
+                        return@LaunchedEffect
+                    }
+                    snapshotFlow { positionState.value }
+                        .collectLatest { pos ->
+                            val target = if (effectiveMiniDuration > 0L) {
+                                (pos.toFloat() / effectiveMiniDuration.toFloat()).coerceIn(0f, 1f)
+                            } else 0f
+                            if (reducedMotion) progressAnim.snapTo(target)
+                            else progressAnim.animateTo(target, tween(durationMillis = 120, easing = LinearEasing))
+                        }
+                }
 
                 Box(
                     modifier = Modifier
@@ -400,7 +425,7 @@ fun MiniPlayer(
                                     MiniPlayerArtworkPlaceholder(modifier = Modifier.size(46.dp))
                                 }
                                 Canvas(modifier = Modifier.fillMaxSize()) {
-                                    val y = size.height * (if (reducedMotion) 0.35f else scanProgress)
+                                    val y = size.height * (scanProgressState?.value ?: 0.35f)
                                     drawLine(
                                         color = accent.copy(alpha = 0.4f),
                                         start = Offset(0f, y),
@@ -432,7 +457,7 @@ fun MiniPlayer(
                                     )
                                     if (isPlaying) {
                                         LiveEqualizerMini(
-                                            isPlaying = true,
+                                            isPlaying = motionActive,
                                             barColor = accent,
                                             modifier = Modifier.padding(start = 6.dp)
                                         )
@@ -516,7 +541,7 @@ fun MiniPlayer(
                                             listOf(accent, secondaryAccent, FuturisticHudColors.Magenta, accent)
                                         ),
                                         startAngle = -90f,
-                                        sweepAngle = 360f * miniLinearProgress,
+                                        sweepAngle = 360f * progressAnim.value.coerceIn(0f, 1f),
                                         useCenter = false,
                                         topLeft = Offset(inset, inset),
                                         size = Size(size.width - stroke, size.height - stroke),
@@ -595,7 +620,7 @@ fun MiniPlayer(
                                 .height(3.dp)
                                 .semantics {
                                     contentDescription = "Progreso de reproducción"
-                                    progressBarRangeInfo = ProgressBarRangeInfo(progress.coerceIn(0f, 1f), 0f..1f)
+                                    progressBarRangeInfo = ProgressBarRangeInfo(progressAnim.value.coerceIn(0f, 1f), 0f..1f)
                                 }
                         ) {
                             val w = size.width
@@ -606,7 +631,7 @@ fun MiniPlayer(
                                 topLeft = Offset.Zero,
                                 size = Size(w * 0.5f, h)
                             )
-                            val barW = w * miniLinearProgress
+                            val barW = w * progressAnim.value.coerceIn(0f, 1f)
                             if (barW > 0f) {
                                 drawRect(
                                     brush = Brush.horizontalGradient(

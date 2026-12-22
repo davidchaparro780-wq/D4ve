@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.auraplayer.audio.RealtimeVisualizerManager
+import com.auraplayer.ui.theme.rememberIsAppInForeground
+import com.auraplayer.ui.theme.rememberReducedMotion
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -36,16 +38,21 @@ fun NeonPlasmaCrown(
     secondaryColor: Color = Color(0xFFEC4899),
     rayCount: Int = 28
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "plasma_crown")
-    val rotationPhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2 * Math.PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(4500, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "rotationPhase"
-    )
+    val reducedMotion = rememberReducedMotion()
+    val inForeground = rememberIsAppInForeground()
+    val animate = isPlaying && inForeground && !reducedMotion
+    val rotationState = if (animate) {
+        val infiniteTransition = rememberInfiniteTransition(label = "plasma_crown")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2 * Math.PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(4500, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "rotationPhase"
+        )
+    } else null
 
     val cachedPath = remember { Path() }
     val brushColors = remember(primaryColor, secondaryColor) {
@@ -61,6 +68,7 @@ fun NeonPlasmaCrown(
     }
 
     Canvas(modifier = modifier.fillMaxSize()) {
+        val rotationPhase = rotationState?.value ?: 0f
         val centerX = size.width / 2f
         val centerY = size.height / 2f
         val center = Offset(centerX, centerY)
@@ -74,7 +82,7 @@ fun NeonPlasmaCrown(
         for (i in 0..rayCount) {
             val idx = i % rayCount
             val angle = (idx * angleStep) + rotationPhase
-            val energy = if (isPlaying) visManager.getBand(idx, rayCount, isPlaying) else 0.04f
+            val energy = if (animate) visManager.getBand(idx, rayCount, isPlaying) else 0.04f
             val waveOffset = (sin(angle * 4.0 + rotationPhase * 2.0) * 0.35 + 0.65).toFloat()
             val rayLength = (energy * waveOffset * size.minDimension * 0.080f)
             val r = baseRadius + rayLength
@@ -94,7 +102,7 @@ fun NeonPlasmaCrown(
             path = cachedPath,
             brush = sweepBrush,
             style = Stroke(
-                width = if (isPlaying) 3.0f else 1.2f,
+                width = if (animate) 3.0f else 1.2f,
                 cap = StrokeCap.Round
             )
         )

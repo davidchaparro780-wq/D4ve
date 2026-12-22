@@ -15,6 +15,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import com.auraplayer.ui.motion.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -101,6 +102,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -1916,63 +1920,63 @@ fun BentoCard(
 @Composable
 fun AnimatedEqualizerBars(
     modifier: Modifier = Modifier,
-    color: Color = DeathNoteColors.BloodRed
+    color: Color = DeathNoteColors.BloodRed,
+    isPlaying: Boolean = true
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "eq_bars")
-    val bar1 by infiniteTransition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(420, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "b1"
-    )
-    val bar2 by infiniteTransition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 0.20f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(310, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "b2"
-    )
-    val bar3 by infiniteTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(520, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "b3"
-    )
+    val reducedMotion = com.auraplayer.ui.theme.rememberReducedMotion()
+    val inForeground = com.auraplayer.ui.theme.rememberIsAppInForeground()
+    val animate = isPlaying && inForeground && !reducedMotion
+    val barStates = if (animate) {
+        val infiniteTransition = rememberInfiniteTransition(label = "eq_bars")
+        listOf(
+            infiniteTransition.animateFloat(
+                initialValue = 0.25f,
+                targetValue = 0.95f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(420, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "b1"
+            ),
+            infiniteTransition.animateFloat(
+                initialValue = 0.85f,
+                targetValue = 0.20f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(310, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "b2"
+            ),
+            infiniteTransition.animateFloat(
+                initialValue = 0.35f,
+                targetValue = 1.0f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(520, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "b3"
+            )
+        )
+    } else null
 
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.Bottom
-    ) {
-        Box(
-            modifier = Modifier
-                .width(3.dp)
-                .fillMaxHeight(bar1)
-                .clip(RoundedCornerShape(1.dp))
-                .background(color)
-        )
-        Box(
-            modifier = Modifier
-                .width(3.dp)
-                .fillMaxHeight(bar3)
-                .clip(RoundedCornerShape(1.dp))
-                .background(color)
-        )
-        Box(
-            modifier = Modifier
-                .width(3.dp)
-                .fillMaxHeight(bar2)
-                .clip(RoundedCornerShape(1.dp))
-                .background(color)
-        )
+    Canvas(modifier = modifier) {
+        val gap = 2.dp.toPx()
+        val barWidth = ((size.width - gap * 2f) / 3f).coerceAtLeast(1f)
+        val heights = if (animate && barStates != null) {
+            floatArrayOf(barStates[0].value, barStates[2].value, barStates[1].value)
+        } else {
+            floatArrayOf(0.25f, 0.35f, 0.55f)
+        }
+        val corner = CornerRadius(1.dp.toPx(), 1.dp.toPx())
+        for (i in 0 until 3) {
+            val h = (heights[i].coerceIn(0f, 1f) * size.height).coerceAtLeast(1.5.dp.toPx())
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(i * (barWidth + gap), size.height - h),
+                size = Size(barWidth, h),
+                cornerRadius = corner
+            )
+        }
     }
 }
 
@@ -2085,7 +2089,8 @@ fun OnlineTrackCard(
                 ) {
                     AnimatedEqualizerBars(
                         modifier = Modifier.size(16.dp),
-                        color = accent
+                        color = accent,
+                        isPlaying = isPlayingThis
                     )
                 }
             }
@@ -2143,7 +2148,7 @@ fun OnlineTrackCard(
                     border = if (track.isPreview) DeathNoteColors.PanelBorderSoft else DeathNoteColors.PanelBorder
                 )
                 if (isPlayingThis) {
-                    AnimatedEqualizerBars(modifier = Modifier.size(9.dp), color = accent)
+                    AnimatedEqualizerBars(modifier = Modifier.size(9.dp), color = accent, isPlaying = isPlayingThis)
                 }
             }
 

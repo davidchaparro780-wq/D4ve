@@ -9,10 +9,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import com.auraplayer.ui.theme.rememberIsAppInForeground
+import com.auraplayer.ui.theme.rememberReducedMotion
 import kotlin.random.Random
 
 enum class CanvasLoopTheme(val label: String) {
@@ -29,22 +30,28 @@ enum class CanvasLoopTheme(val label: String) {
 @Composable
 fun CanvasLoopsOverlay(
     theme: CanvasLoopTheme,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isPlaying: Boolean = true
 ) {
     if (theme == CanvasLoopTheme.OFF) return
-
-    val transition = rememberInfiniteTransition(label = "canvas_loop")
-    val progress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "loop_progress"
-    )
+    val reducedMotion = rememberReducedMotion()
+    val inForeground = rememberIsAppInForeground()
+    val animate = isPlaying && inForeground && !reducedMotion
+    val progressState = if (animate) {
+        val transition = rememberInfiniteTransition(label = "canvas_loop")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "loop_progress"
+        )
+    } else null
 
     Canvas(modifier = modifier.fillMaxSize()) {
+        val progress = progressState?.value ?: 0f
         val width = size.width
         val height = size.height
 

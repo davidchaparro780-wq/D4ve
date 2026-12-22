@@ -18,13 +18,12 @@ internal fun MiniPlayerScaffoldHost(
     onToggleFavorite: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
-    val pos = positionState.value
-    val effectiveDuration = if (durationMs > 0L) durationMs else (currentMedia?.duration ?: 0L)
-    val progress = if (effectiveDuration > 0L) pos.toFloat() / effectiveDuration.toFloat() else 0f
     com.auraplayer.ui.components.MiniPlayer(
         currentMedia = currentMedia,
         isPlaying = isPlaying,
-        progress = progress,
+        progress = 0f,
+        positionState = positionState,
+        durationMs = durationMs,
         isMysterious = isMysterious,
         onPlayPauseClick = onPlayPauseClick,
         onNextClick = onNextClick,

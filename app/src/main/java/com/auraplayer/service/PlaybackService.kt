@@ -69,6 +69,8 @@ class PlaybackService : MediaLibraryService() {
     }
     private var mediaSession: MediaLibrarySession? = null
     private var lastWidgetUpdateMs = 0L
+    private var silenceTrimmer: com.auraplayer.audio.SilenceTrimmerManager? = null
+    private var lastAppliedPlayerVolume: Float = -1f
     lateinit var player: ExoPlayer
     private var crossfadeDeckPlayer: ExoPlayer? = null
     private var isOverlapActive = false
@@ -85,6 +87,18 @@ class PlaybackService : MediaLibraryService() {
     private var replayGainFactor: Float = 1f
     private var replayGainJob: Job? = null
     private lateinit var appPlaylistManager: com.auraplayer.data.repository.PlaylistManager
+
+    /** Aplica el volumen solo cuando cambia de forma audible (evita writes redundantes cada tick). */
+    private fun applyPlayerVolume(volume: Float) {
+        val target = volume.coerceIn(0f, 1f)
+        if (kotlin.math.abs(target - lastAppliedPlayerVolume) > 0.0005f) {
+            lastAppliedPlayerVolume = target
+            try {
+                player.volume = target
+            } catch (_: Exception) {
+            }
+        }
+    }
 
     private fun refreshReplayGainForCurrentItem(p: Player) {
         replayGainJob?.cancel()
@@ -226,8 +240,8 @@ class PlaybackService : MediaLibraryService() {
             .setAudioAttributes(audioAttributes, /* handleAudioFocus= */ false)
             .build()
 
-        val silenceTrimmer = com.auraplayer.audio.SilenceTrimmerManager.getInstance(this)
-        player.skipSilenceEnabled = silenceTrimmer.isEnabled
+        silenceTrimmer = com.auraplayer.audio.SilenceTrimmerManager.getInstance(this)
+        player.skipSilenceEnabled = silenceTrimmer?.isEnabled == true
 
         EqualizerManager.instance.initPrefs(this)
         EqualizerManager.instance.attachToAudioSession(player.audioSessionId)
@@ -267,7 +281,7 @@ class PlaybackService : MediaLibraryService() {
                     overlapSourceIndex = -1
                     try { deck?.pause() } catch (_: Exception) {}
                     try { deck?.stop() } catch (_: Exception) {}
-                    player.volume = currentEffectiveFactor
+                    applyPlayerVolume(currentEffectiveFactor)
                     // Si la pista entrante ya sonó en el deck durante el crossfade, continuar
                     // desde esa posición en vez de repetir su introducción desde 0.
                     if (reason == androidx.media3.common.Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
@@ -286,7 +300,8 @@ class PlaybackService : MediaLibraryService() {
                 EqualizerManager.instance.setReplayGainEnabled(playlistManager.isReplayGainEnabled())
                 refreshReplayGainForCurrentItem(player)
                 com.auraplayer.audio.LoudnessNormalizerManager.getInstance(this@PlaybackService).applyLoudness()
-                val st = com.auraplayer.audio.SilenceTrimmerManager.getInstance(this@PlaybackService)
+                val st = silenceTrimmer ?: com.auraplayer.audio.SilenceTrimmerManager
+                    .getInstance(this@PlaybackService).also { silenceTrimmer = it }
                 player.skipSilenceEnabled = st.isEnabled
                 val startTrimMs = st.getTrimmedStartPositionMs(player.duration)
                 if (startTrimMs > 0 && player.currentPosition < startTrimMs) {
@@ -307,7 +322,7 @@ class PlaybackService : MediaLibraryService() {
                     try { crossfadeDeckPlayer?.stop() } catch (_: Exception) {}
                 }
                 if (!isPlaying) {
-                    player.volume = currentEffectiveFactor
+                    applyPlayerVolume(currentEffectiveFactor)
                 }
                 com.auraplayer.widget.DaVEAppWidgetProvider.updateWidgetFromPlayer(this@PlaybackService, player)
             }
@@ -345,8 +360,10 @@ class PlaybackService : MediaLibraryService() {
                 }
                 if (!player.isPlaying) {
                     // Restaura volumen si se canceló el temporizador mientras estaba en pausa.
-                    if (!sleepEndActive && SleepTimerManager.globalTimedDeadlineMs == 0L && player.volume < 0.999f) {
-                        player.volume = 1f
+                    if (!sleepEndActive && SleepTimerManager.globalTimedDeadlineMs == 0L &&
+                        (player.volume < 0.999f || lastAppliedPlayerVolume < 0.999f)
+                    ) {
+                        applyPlayerVolume(1f)
                         currentEffectiveFactor = 1f
                     }
                     // Mantiene el countdown del widget actualizado en pausa mientras Hora de Muerte esté activo.
@@ -369,7 +386,8 @@ class PlaybackService : MediaLibraryService() {
                 }
 
                 // Smart Silence Trimmer: Outro Skip
-                val st = com.auraplayer.audio.SilenceTrimmerManager.getInstance(this@PlaybackService)
+                val st = silenceTrimmer ?: com.auraplayer.audio.SilenceTrimmerManager
+                    .getInstance(this@PlaybackService).also { silenceTrimmer = it }
                 if (st.isEnabled && !sleepEndActive && player.duration > 20_000L && st.shouldTrimOutro(player.currentPosition, player.duration)) {
                     if (player.hasNextMediaItem()) {
                         player.seekToNextMediaItem()
@@ -450,12 +468,12 @@ class PlaybackService : MediaLibraryService() {
                             runCatching { deck.playbackParameters = player.playbackParameters }
                             val progress = (1f - (remainingMs.toFloat() / crossfadeMs.toFloat())).coerceIn(0f, 1f)
                             val (outGain, inGain) = PlaybackPolishLogic.crossfadeGains(progress)
-                            player.volume = (outGain * effectiveFactor).coerceIn(0f, 1f)
+                            applyPlayerVolume((outGain * effectiveFactor).coerceIn(0f, 1f))
                             deck.volume = (inGain * effectiveFactor).coerceIn(0f, 1f)
 
                             if (remainingMs <= PlaybackPolishLogic.CROSSFADE_HANDOFF_REMAINING_MS) {
                                 handoffCrossfadeToNext()
-                                player.volume = effectiveFactor
+                                applyPlayerVolume(effectiveFactor)
                             }
                         }
                     } else {
@@ -464,7 +482,7 @@ class PlaybackService : MediaLibraryService() {
                                 // La pista actual terminó justo antes de que el bucle hiciera el handoff:
                                 // continuar la siguiente desde donde la dejó el deck, no desde 0.
                                 handoffCrossfadeToNext()
-                                player.volume = effectiveFactor
+                                applyPlayerVolume(effectiveFactor)
                             } else {
                                 isOverlapActive = false
                                 overlapSourceMediaId = null
@@ -476,7 +494,7 @@ class PlaybackService : MediaLibraryService() {
                             overlapSourceMediaId = null
                             overlapSourceIndex = -1
                         }
-                        player.volume = effectiveFactor
+                        applyPlayerVolume(effectiveFactor)
                     }
                 } else {
                     if (isOverlapActive) {
@@ -488,17 +506,37 @@ class PlaybackService : MediaLibraryService() {
                         overlapSourceMediaId = null
                         overlapSourceIndex = -1
                     }
-                    player.volume = effectiveFactor
+                    applyPlayerVolume(effectiveFactor)
                 }
 
-                if (player.isPlaying) {
-                    val now = System.currentTimeMillis()
-                    if (now - lastWidgetUpdateMs >= 1000L) {
-                        lastWidgetUpdateMs = now
+                // Widget: refresco por segundo para progreso/countdown; si no hay widgets
+                // colocados el proveedor sale sin construir RemoteViews ni decodificar carátulas.
+                val activeDeadlineForWidget = SleepTimerManager.globalTimedDeadlineMs
+                val nowWidget = System.currentTimeMillis()
+                if (com.auraplayer.audio.PlaybackPerformanceLogic.shouldRefreshWidget(
+                        isPlaying = player.isPlaying,
+                        timedDeadlineMs = activeDeadlineForWidget,
+                        nowMs = nowWidget
+                    )
+                ) {
+                    if (nowWidget - lastWidgetUpdateMs >= com.auraplayer.audio.PlaybackPerformanceLogic.WIDGET_COUNTDOWN_INTERVAL_MS) {
+                        lastWidgetUpdateMs = nowWidget
                         com.auraplayer.widget.DaVEAppWidgetProvider.updateWidgetFromPlayer(this@PlaybackService, player)
                     }
                 }
-                delay(150)
+                delay(
+                    com.auraplayer.audio.PlaybackPerformanceLogic.serviceTickDelayMs(
+                        isOverlapActive = isOverlapActive,
+                        is8DEnabled = is8D,
+                        abLoopActive = com.auraplayer.audio.ABRepeatManager.instance.isActive.value ||
+                            com.auraplayer.audio.AbLooperManager.instance.isEnabled,
+                        crossfadeSeconds = crossfadeSec,
+                        remainingMs = (player.duration - player.currentPosition).coerceAtLeast(0L),
+                        timedSleepDeadlineMs = timedDeadline,
+                        nowMs = nowMs,
+                        endOfTrackFadeActive = sleepEndActive
+                    )
+                )
             }
         }
 
