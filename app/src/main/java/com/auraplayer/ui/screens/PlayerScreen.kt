@@ -5062,6 +5062,7 @@ fun PlayerScreen(
             ShinigamiEyeCorner(
                 active = shinigamiEyesEnabled,
                 lMode = lMode,
+                isCreator = uiState.isCreator,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 74.dp, end = 12.dp)

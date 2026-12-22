@@ -40,6 +40,9 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -227,6 +230,7 @@ fun ShinigamiEyesToggle(
 fun ShinigamiEyeCorner(
     active: Boolean,
     lMode: Boolean,
+    isCreator: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     if (!active) return
@@ -249,15 +253,66 @@ fun ShinigamiEyeCorner(
     }
     val blinkScaleY = if (live && phase in 0.86f..0.92f) 0.12f else 1f
     val accent = deathNoteAccentColor(lMode)
+    val opposite = if (lMode) DeathNoteColors.BloodRed else DeathNoteColors.ColdTeal
+    val glow = if (isCreator && live) {
+        0.70f + 0.30f * kotlin.math.abs(kotlin.math.sin(phase * Math.PI.toFloat()))
+    } else 1f
+    val boxSize = if (isCreator) 38.dp else 32.dp
     Box(
         modifier = modifier
-            .size(32.dp)
+            .size(boxSize)
             .clip(ChamferShape(6.dp))
             .background(DeathNoteColors.Panel.copy(alpha = 0.88f))
-            .border(1.dp, accent.copy(alpha = 0.70f), ChamferShape(6.dp)),
+            .border(
+                width = if (isCreator) 1.4.dp else 1.dp,
+                color = accent.copy(alpha = (if (isCreator) 0.88f else 0.70f) * glow),
+                shape = ChamferShape(6.dp)
+            ),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            if (isCreator) {
+                val c = Offset(size.width / 2f, size.height / 2f)
+                val rr = size.minDimension * 0.42f
+                drawCircle(
+                    color = accent.copy(alpha = 0.14f * glow),
+                    radius = rr * 1.05f,
+                    center = c
+                )
+                rotate(degrees = if (live) phase * 360f else 0f, pivot = c) {
+                    val hex = Path().apply {
+                        for (i in 0..5) {
+                            val a = Math.toRadians(60.0 * i - 90.0)
+                            val x = c.x + kotlin.math.cos(a).toFloat() * rr
+                            val y = c.y + kotlin.math.sin(a).toFloat() * rr
+                            if (i == 0) moveTo(x, y) else lineTo(x, y)
+                        }
+                        close()
+                    }
+                    drawPath(
+                        path = hex,
+                        color = accent.copy(alpha = 0.75f * glow),
+                        style = Stroke(width = 1.2.dp.toPx())
+                    )
+                }
+                for (i in 0 until 4) {
+                    val a = Math.toRadians(i * 90.0 + if (live) phase * 360.0 else 0.0)
+                    val r1 = rr * 1.00f
+                    val r2 = rr * 1.12f
+                    drawLine(
+                        color = opposite.copy(alpha = 0.70f * glow),
+                        start = Offset(
+                            c.x + kotlin.math.cos(a).toFloat() * r1,
+                            c.y + kotlin.math.sin(a).toFloat() * r1
+                        ),
+                        end = Offset(
+                            c.x + kotlin.math.cos(a).toFloat() * r2,
+                            c.y + kotlin.math.sin(a).toFloat() * r2
+                        ),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                }
+            }
             // Esquinas y punto de estado
             drawLine(accent, Offset(0f, 6.dp.toPx()), Offset(0f, 0f), 1.dp.toPx())
             drawLine(accent, Offset(0f, 0f), Offset(6.dp.toPx(), 0f), 1.dp.toPx())
@@ -269,10 +324,10 @@ fun ShinigamiEyeCorner(
         }
         Icon(
             imageVector = Icons.Default.Visibility,
-            contentDescription = "Shinigami Eyes activo",
+            contentDescription = if (isCreator) "Shinigami Eyes de creador activo" else "Shinigami Eyes activo",
             tint = accent,
             modifier = Modifier
-                .size(18.dp)
+                .size(if (isCreator) 20.dp else 18.dp)
                 .graphicsLayer { scaleY = blinkScaleY }
         )
     }

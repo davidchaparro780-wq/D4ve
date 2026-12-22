@@ -68,6 +68,7 @@ fun DeathNoteAtmosphereLayer(
     var presencePhase = 0f
     var creatorGlyphPhase = 0f
     var creatorEyePhase = 0f
+    var creatorFeatherPhase = 0f
     if (live) {
         val transition = rememberInfiniteTransition(label = "dn_atmosphere")
         val s by transition.animateFloat(
@@ -163,8 +164,21 @@ fun DeathNoteAtmosphereLayer(
             ),
             label = "dn_creator_eye"
         )
+        val cf by creatorTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    CreatorCinematicsLogic.CREATOR_RAIN_PERIOD_MS.toInt(),
+                    easing = LinearEasing
+                ),
+                repeatMode = AnimRepeatMode.Restart
+            ),
+            label = "dn_creator_feathers"
+        )
         creatorGlyphPhase = cg
         creatorEyePhase = ce
+        creatorFeatherPhase = cf
     }
     val density = LocalDensity.current
     val glyphSizePx = remember(density) { with(density) { 13.5.sp.toPx() } }
@@ -386,6 +400,94 @@ fun DeathNoteAtmosphereLayer(
                 presence = presenceValue,
                 eyeOpen = eyeOpen,
                 accent = rainAccent
+            )
+        }
+        // Overdrive del creador: segunda sombra de Ryuk escoltando por la
+        // izquierda, con fase desplazada y deriva opuesta.
+        if (creatorActive && live) {
+            val shifted = presencePhase + 0.42f
+            val secondPhase = if (shifted >= 1f) shifted - 1f else shifted
+            val secondPresence = DeathNoteCinematicsLogic.shadowPresenceAlpha(secondPhase)
+            if (secondPresence > 0.01f) {
+                val drift2 = DeathNoteCinematicsLogic.shadowDriftX(
+                    secondPhase,
+                    spanPx = w * 0.08f
+                )
+                val eyeOpen2 = DeathNoteCinematicsLogic.shadowEyeOpenness(secondPhase)
+                drawRyukShadow(
+                    cx = w * 0.17f - drift2,
+                    cy = h * 0.26f,
+                    unit = minOf(w, h) * 0.085f,
+                    presence = secondPresence * 0.9f,
+                    eyeOpen = eyeOpen2,
+                    accent = rainAccent
+                )
+            }
+        }
+        // Overdrive del creador: plumas flotantes rojas/teal en todas las
+        // pantallas con atmósfera (reproductor, letras y reglas).
+        if (creatorActive && live) {
+            for (i in 0 until CreatorCinematicsLogic.FEATHER_COUNT) {
+                val fp = CreatorCinematicsLogic.featherSeedPhase(creatorFeatherPhase, i)
+                val fa = CreatorCinematicsLogic.featherAlpha(fp)
+                if (fa <= 0.02f) continue
+                val fx = CreatorCinematicsLogic.featherX(i + 11, fp, w)
+                val fy = CreatorCinematicsLogic.featherY(fp, h)
+                if (fy < -30f || fy > h + 30f) continue
+                val rot = CreatorCinematicsLogic.featherRotation(fp, i + 11)
+                val fs = minOf(w, h) * (0.022f + (i % 3) * 0.005f)
+                drawCreatorFeather(fx, fy, fs, rot, fa, rainAccent)
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawCreatorFeather(
+    cx: Float,
+    cy: Float,
+    size: Float,
+    rotationDeg: Float,
+    alpha: Float,
+    accent: Color
+) {
+    if (size <= 0f || alpha <= 0f) return
+    drawCircle(
+        color = accent.copy(alpha = 0.09f * alpha),
+        radius = size * 2.2f,
+        center = Offset(cx, cy)
+    )
+    rotate(degrees = rotationDeg, pivot = Offset(cx, cy)) {
+        val feather = Path().apply {
+            moveTo(cx, cy - size * 1.5f)
+            quadraticTo(cx + size * 0.85f, cy - size * 0.2f, cx, cy + size * 1.7f)
+            quadraticTo(cx - size * 0.85f, cy - size * 0.2f, cx, cy - size * 1.5f)
+            close()
+        }
+        drawPath(feather, accent.copy(alpha = 0.55f * alpha))
+        drawPath(
+            path = feather,
+            color = DeathNoteColors.HoloWhite.copy(alpha = 0.34f * alpha),
+            style = Stroke(width = 1.dp.toPx())
+        )
+        drawLine(
+            color = DeathNoteColors.Void.copy(alpha = 0.50f * alpha),
+            start = Offset(cx, cy - size * 1.3f),
+            end = Offset(cx, cy + size * 1.5f),
+            strokeWidth = 1.1.dp.toPx()
+        )
+        for (k in 0 until 3) {
+            val by = cy - size * 0.5f + k * size * 0.55f
+            drawLine(
+                color = accent.copy(alpha = 0.36f * alpha),
+                start = Offset(cx, by),
+                end = Offset(cx + size * 0.40f, by - size * 0.24f),
+                strokeWidth = 0.85.dp.toPx()
+            )
+            drawLine(
+                color = accent.copy(alpha = 0.36f * alpha),
+                start = Offset(cx, by),
+                end = Offset(cx - size * 0.40f, by - size * 0.24f),
+                strokeWidth = 0.85.dp.toPx()
             )
         }
     }

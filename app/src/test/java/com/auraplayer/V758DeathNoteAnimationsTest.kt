@@ -175,8 +175,8 @@ class V758DeathNoteAnimationsTest {
         val base = System.getProperty("user.dir") ?: "."
         val direct = File(base, "app/build.gradle.kts")
         val gradle = (if (direct.exists()) direct else File(base, "build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 286"))
-        assertTrue(gradle.contains("versionName = \"7.5.10\""))
+        assertTrue(gradle.contains("versionCode = 287"))
+        assertTrue(gradle.contains("versionName = \"7.5.11\""))
 
         val enhancements = mainSource("com/auraplayer/util/AppEnhancements.kt")
         assertTrue(enhancements.contains("\"Lluvia de glifos Shinigami\" to"))
