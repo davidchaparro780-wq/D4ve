@@ -97,7 +97,9 @@ fun SyncedLyricsDialog(
     lyricsManager: SyncedLyricsManager,
     onSeekTo: (Long) -> Unit,
     onDismiss: () -> Unit,
-    lMode: Boolean = false
+    lMode: Boolean = false,
+    offsetMs: Long = 0L,
+    onOffsetChange: (Long) -> Unit = {}
 ) {
     val context = LocalContext.current
     val reduced = rememberReducedMotion()
@@ -169,9 +171,12 @@ fun SyncedLyricsDialog(
         }
     }
 
-    val activeIndex = remember(document, currentPositionMs) {
+    val activeIndex = remember(document, currentPositionMs, offsetMs) {
         if (document.isSynced && document.lines.isNotEmpty()) {
-            LrcParser.activeLineIndex(document.lines, currentPositionMs)
+            LrcParser.activeLineIndex(
+                document.lines,
+                com.auraplayer.util.LyricsOffsetLogic.effectivePosition(currentPositionMs, offsetMs)
+            )
         } else -1
     }
 
@@ -349,6 +354,44 @@ fun SyncedLyricsDialog(
                                     text = "LÍNEA ${(activeIndex + 1).coerceAtLeast(1).toString().padStart(2, '0')}/${document.lines.size.toString().padStart(2, '0')}",
                                     accent = accent,
                                     lMode = lMode
+                                )
+                                // Retardo de sincronía ±0.5 s
+                                Text(
+                                    text = "-0.5",
+                                    fontFamily = DeathNoteHudFamily,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accent,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .clickable {
+                                            onOffsetChange(
+                                                com.auraplayer.util.LyricsOffsetLogic.adjust(offsetMs, -500L)
+                                            )
+                                        }
+                                        .padding(horizontal = 5.dp, vertical = 4.dp)
+                                )
+                                Text(
+                                    text = com.auraplayer.util.LyricsOffsetLogic.formatOffset(offsetMs),
+                                    fontFamily = DeathNoteHudFamily,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DeathNoteColors.Bone
+                                )
+                                Text(
+                                    text = "+0.5",
+                                    fontFamily = DeathNoteHudFamily,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accent,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .clickable {
+                                            onOffsetChange(
+                                                com.auraplayer.util.LyricsOffsetLogic.adjust(offsetMs, 500L)
+                                            )
+                                        }
+                                        .padding(horizontal = 5.dp, vertical = 4.dp)
                                 )
                                 Spacer(modifier = Modifier.weight(1f))
                                 // Traducción opcional

@@ -42,6 +42,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.ContentCut
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import android.os.Build
 import android.content.Intent
@@ -73,6 +75,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -148,6 +151,25 @@ fun SettingsScreen(
     }
     var autoBackupEnabled by remember { mutableStateOf(settings.autoBackupEnabled) }
     var showWhatsNewDialog by remember { mutableStateOf(false) }
+    // v7.5.0: bloqueo de app, modo restringido, nube y reconocimiento musical
+    val appLockStore = remember { com.auraplayer.util.AppLockStore(context) }
+    var appLockConfig by remember { mutableStateOf(appLockStore.config()) }
+    var showPinDialog by remember { mutableStateOf(false) }
+    var pinInput by remember { mutableStateOf("") }
+    var pinConfirm by remember { mutableStateOf("") }
+    var pinError by remember { mutableStateOf<String?>(null) }
+    var showAuddDialog by remember { mutableStateOf(false) }
+    var auddInput by remember { mutableStateOf(settings.auddToken) }
+    var cloudFolderLabel by remember { mutableStateOf(com.auraplayer.util.CloudBackup.folderName(context).orEmpty()) }
+    val cloudTreeLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            com.auraplayer.util.CloudBackup.setTreeUri(context, uri)
+            cloudFolderLabel = com.auraplayer.util.CloudBackup.folderName(context).orEmpty()
+            Toast.makeText(context, "Carpeta de nube vinculada", Toast.LENGTH_SHORT).show()
+        }
+    }
     val isWideScreen = LocalConfiguration.current.screenWidthDp >= 700
     val horizontalScreenPadding = if (isWideScreen) 88.dp else 16.dp
 
@@ -620,6 +642,82 @@ fun SettingsScreen(
                                 settings.setKeepScreenOnInPlayerEnabled(it)
                             }
                         )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Texto grande (accesibilidad)",
+                            subtitle = "Aumenta el tamaño de todos los textos de la app para leerlos mejor",
+                            icon = Icons.Default.Visibility,
+                            checked = settings.largeTextEnabled,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.updateLargeTextEnabled(it)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Letra en pantalla bloqueada",
+                            subtitle = "Muestra la línea actual de la letra sincronizada en la pantalla de bloqueo y relojes",
+                            icon = Icons.Default.Notifications,
+                            checked = settings.lyricsOnLockScreen,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.updateLyricsOnLockScreen(it)
+                            }
+                        )
+                    }
+                }
+
+                // Section 3.5: Descargas inteligentes
+                item {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    SettingsSectionHeader(title = "DESCARGAS INTELIGENTES", icon = Icons.Default.Download)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    SettingsGroupCard {
+                        SettingsToggleRow(
+                            title = "Descargar solo con Wi-Fi",
+                            subtitle = "Las descargas quedan en pausa esperando una red Wi-Fi (no gastan datos móviles)",
+                            icon = Icons.Default.Settings,
+                            checked = settings.downloadWifiOnly,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.updateDownloadWifiOnly(it)
+                                com.auraplayer.worker.DownloadQueueWorker.enqueue(context)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsActionRow(
+                            title = "Descargas simultáneas",
+                            subtitle = "Número máximo de pistas descargando al mismo tiempo (1-4)",
+                            icon = Icons.Default.Download,
+                            actionText = "${settings.maxConcurrentDownloads}",
+                            onClick = {
+                                AuraHaptic.click(view)
+                                val next = if (settings.maxConcurrentDownloads >= 4) 1 else settings.maxConcurrentDownloads + 1
+                                settings.updateMaxConcurrentDownloads(next)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Reintento automático",
+                            subtitle = "Reintenta las descargas con error de red de forma inteligente",
+                            icon = Icons.Default.Refresh,
+                            checked = settings.downloadAutoRetry,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.updateDownloadAutoRetry(it)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Descargar favoritos automáticamente",
+                            subtitle = "Cuando marcás un favorito en línea, se descarga solo si la red lo permite",
+                            icon = Icons.Default.Favorite,
+                            checked = settings.autoDownloadFavorites,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.updateAutoDownloadFavorites(it)
+                            }
+                        )
                     }
                 }
 
@@ -693,6 +791,20 @@ fun SettingsScreen(
                                 showSensitivityDialog = true
                             }
                         )
+                        SettingsDivider()
+                        SettingsActionRow(
+                            title = "Estilo de los widgets",
+                            subtitle = "Colores de fondo, texto y acento para los widgets de inicio",
+                            icon = Icons.Default.ColorLens,
+                            actionText = com.auraplayer.util.WidgetStyleLogic.styleFor(settings.widgetStyle).label.uppercase(),
+                            onClick = {
+                                AuraHaptic.click(view)
+                                val next = com.auraplayer.util.WidgetStyleLogic.next(settings.widgetStyle)
+                                settings.updateWidgetStyle(next.key)
+                                com.auraplayer.widget.DaVEAppWidgetProvider.refreshAll(context)
+                                Toast.makeText(context, "Widget: ${next.label}", Toast.LENGTH_SHORT).show()
+                            }
+                        )
                     }
                 }
 
@@ -714,6 +826,79 @@ fun SettingsScreen(
                                 Toast.makeText(
                                     context,
                                     if (it) "Huella digital habilitada para la Bóveda" else "Huella digital deshabilitada",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Bloqueo de la app",
+                            subtitle = if (appLockConfig.enabled) "Protegida con huella o PIN al abrir y volver tras el tiempo de espera" else "Pide huella o PIN para entrar en DaVE Player",
+                            icon = Icons.Default.Lock,
+                            checked = appLockConfig.enabled,
+                            onCheckedChange = { enabled ->
+                                AuraHaptic.click(view)
+                                if (enabled) {
+                                    pinInput = ""
+                                    pinConfirm = ""
+                                    pinError = null
+                                    showPinDialog = true
+                                } else {
+                                    appLockStore.setEnabled(false)
+                                    appLockStore.clearBackground()
+                                    appLockConfig = appLockStore.config()
+                                    Toast.makeText(context, "Bloqueo de la app desactivado", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsActionRow(
+                            title = "PIN de la app",
+                            subtitle = if (appLockConfig.hasCredential) "PIN configurado (4-8 dígitos, guardado cifrado)" else "Sin PIN configurado: crea uno de 4 a 8 dígitos",
+                            icon = Icons.Default.Lock,
+                            actionText = if (appLockConfig.hasCredential) "CAMBIAR" else "CREAR",
+                            onClick = {
+                                AuraHaptic.click(view)
+                                pinInput = ""
+                                pinConfirm = ""
+                                pinError = null
+                                showPinDialog = true
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsActionRow(
+                            title = "Tiempo antes de pedir desbloqueo",
+                            subtitle = "Cuánto puede estar DaVE en segundo plano antes de volver a pedir acceso",
+                            icon = Icons.Default.ScreenLockPortrait,
+                            actionText = when (appLockConfig.timeoutSec) {
+                                0 -> "AL INSTANTE"
+                                15 -> "15 SEG"
+                                30 -> "30 SEG"
+                                60 -> "1 MIN"
+                                300 -> "5 MIN"
+                                else -> "${appLockConfig.timeoutSec} S"
+                            },
+                            onClick = {
+                                AuraHaptic.click(view)
+                                val options = listOf(0, 15, 30, 60, 300)
+                                val next = options[(options.indexOf(appLockConfig.timeoutSec).coerceAtLeast(0) + 1) % options.size]
+                                appLockStore.setTimeoutSec(next)
+                                appLockConfig = appLockStore.config()
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Modo restringido",
+                            subtitle = "Solo Biblioteca y Videos: oculta Explorar, Ecualizador, Descargas, Bóveda y las acciones de borrar o editar",
+                            icon = Icons.Default.Shield,
+                            checked = appLockConfig.restrictedMode,
+                            onCheckedChange = { enabled ->
+                                AuraHaptic.click(view)
+                                appLockStore.setRestrictedMode(enabled)
+                                appLockConfig = appLockStore.config()
+                                Toast.makeText(
+                                    context,
+                                    if (enabled) "Modo restringido activado" else "Modo restringido desactivado",
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }
@@ -762,6 +947,94 @@ fun SettingsScreen(
                             onClick = {
                                 AuraHaptic.heavy(view)
                                 onCheckUpdate()
+                            }
+                        )
+                    }
+                }
+
+                // Section 5.5: Nube y reconocimiento musical
+                item {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    SettingsSectionHeader(title = "NUBE & RECONOCIMIENTO", icon = Icons.Default.Backup)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    SettingsGroupCard {
+                        SettingsActionRow(
+                            title = "Carpeta de Google Drive / nube",
+                            subtitle = if (cloudFolderLabel.isBlank()) "Elige una carpeta para replicar tus copias de seguridad (funciona con Google Drive, Drive local y otros proveedores)" else "Carpeta vinculada: $cloudFolderLabel",
+                            icon = Icons.Default.Backup,
+                            actionText = if (cloudFolderLabel.isBlank()) "ELEGIR" else "CAMBIAR",
+                            onClick = {
+                                AuraHaptic.click(view)
+                                cloudTreeLauncher.launch(null)
+                            }
+                        )
+                        if (cloudFolderLabel.isNotBlank()) {
+                            SettingsDivider()
+                            SettingsActionRow(
+                                title = "Subir copia ahora",
+                                subtitle = "Guarda una copia JSON en la nube y conserva las 5 más recientes",
+                                icon = Icons.Default.Backup,
+                                actionText = "SUBIR",
+                                onClick = {
+                                    AuraHaptic.click(view)
+                                    coroutineScope.launch {
+                                        val result = com.auraplayer.util.CloudBackup.uploadCurrent(context, backupManager)
+                                        Toast.makeText(
+                                            context,
+                                            result.fold(
+                                                onSuccess = { "Copia subida a la nube: $it" },
+                                                onFailure = { "No se pudo subir: ${it.message}" }
+                                            ),
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
+                            )
+                            SettingsDivider()
+                            SettingsActionRow(
+                                title = "Restaurar última copia de la nube",
+                                subtitle = "Importa la copia más reciente de la carpeta vinculada",
+                                icon = Icons.Default.Refresh,
+                                actionText = "RESTAURAR",
+                                onClick = {
+                                    AuraHaptic.click(view)
+                                    coroutineScope.launch {
+                                        val result = com.auraplayer.util.CloudBackup.restoreLatest(context, backupManager)
+                                        Toast.makeText(
+                                            context,
+                                            result.fold(
+                                                onSuccess = { it.toMessage() },
+                                                onFailure = { "No se pudo restaurar: ${it.message}" }
+                                            ),
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
+                            )
+                            SettingsDivider()
+                            SettingsActionRow(
+                                title = "Desvincular carpeta de nube",
+                                subtitle = "Deja de subir copias automáticamente a esa carpeta",
+                                icon = Icons.Default.AutoDelete,
+                                actionText = "QUITAR",
+                                onClick = {
+                                    AuraHaptic.click(view)
+                                    com.auraplayer.util.CloudBackup.clearTreeUri(context)
+                                    cloudFolderLabel = ""
+                                    Toast.makeText(context, "Carpeta de nube desvinculada", Toast.LENGTH_SHORT).show()
+                                }
+                            )
+                        }
+                        SettingsDivider()
+                        SettingsActionRow(
+                            title = "Token de reconocimiento musical (AudD)",
+                            subtitle = if (settings.auddToken.isBlank()) "Necesario para el botón «Reconocer música» de Explorar" else "Token configurado: listo para reconocer canciones",
+                            icon = Icons.Default.LibraryMusic,
+                            actionText = if (settings.auddToken.isBlank()) "CONFIGURAR" else "CAMBIAR",
+                            onClick = {
+                                AuraHaptic.click(view)
+                                auddInput = settings.auddToken
+                                showAuddDialog = true
                             }
                         )
                     }
@@ -1096,6 +1369,124 @@ fun SettingsScreen(
         com.auraplayer.ui.components.WhatsNewDialog(
             versionName = appVersion,
             onDismiss = { showWhatsNewDialog = false }
+        )
+    }
+
+    if (showPinDialog) {
+        AlertDialog(
+            onDismissRequest = { showPinDialog = false },
+            title = { Text("PIN de bloqueo de la app", color = Color.White, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Elige un PIN de 4 a 8 dígitos. También podrás usar tu huella si está disponible.",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 12.sp
+                    )
+                    OutlinedTextField(
+                        value = pinInput,
+                        onValueChange = { value ->
+                            pinInput = value.filter { it.isDigit() }.take(8)
+                            pinError = null
+                        },
+                        label = { Text("PIN nuevo") },
+                        singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = pinConfirm,
+                        onValueChange = { value ->
+                            pinConfirm = value.filter { it.isDigit() }.take(8)
+                            pinError = null
+                        },
+                        label = { Text("Repite el PIN") },
+                        singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (pinError != null) {
+                        Text(pinError ?: "", color = Color(0xFFF87171), fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    when {
+                        !com.auraplayer.util.AppLockLogic.isValidPin(pinInput) ->
+                            pinError = "El PIN debe tener entre 4 y 8 dígitos."
+                        pinInput != pinConfirm ->
+                            pinError = "Los PIN no coinciden."
+                        else -> {
+                            appLockStore.setPin(pinInput)
+                            appLockStore.setEnabled(true)
+                            appLockConfig = appLockStore.config()
+                            pinInput = ""
+                            pinConfirm = ""
+                            showPinDialog = false
+                            Toast.makeText(context, "Bloqueo de la app activado con PIN", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }) {
+                    Text("Guardar", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPinDialog = false }) {
+                    Text("Cancelar", color = Color(0xFF94A3B8))
+                }
+            },
+            containerColor = Color(0xFF101422),
+            shape = RoundedCornerShape(20.dp)
+        )
+    }
+
+    if (showAuddDialog) {
+        AlertDialog(
+            onDismissRequest = { showAuddDialog = false },
+            title = { Text("Token de AudD", color = Color.White, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Pega aquí tu API token de audd.io. Se guarda solo en este dispositivo y se usa para reconocer la música que suena cerca.",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 12.sp
+                    )
+                    OutlinedTextField(
+                        value = auddInput,
+                        onValueChange = { auddInput = it.trim() },
+                        label = { Text("API token") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    settings.updateAuddToken(auddInput)
+                    showAuddDialog = false
+                    Toast.makeText(
+                        context,
+                        if (auddInput.isBlank()) "Token eliminado" else "Token guardado",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }) {
+                    Text("Guardar", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAuddDialog = false }) {
+                    Text("Cancelar", color = Color(0xFF94A3B8))
+                }
+            },
+            containerColor = Color(0xFF101422),
+            shape = RoundedCornerShape(20.dp)
         )
     }
 }

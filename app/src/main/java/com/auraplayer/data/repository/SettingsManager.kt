@@ -57,6 +57,79 @@ class SettingsManager private constructor(context: Context) {
     var autoBackupEnabled by mutableStateOf(prefs.getBoolean(KEY_AUTO_BACKUP, true))
         private set
 
+    // v7.5.0: accesibilidad, letra en bloqueo, descargas inteligentes, widget, nube y reconocimiento
+    var largeTextEnabled by mutableStateOf(prefs.getBoolean(KEY_LARGE_TEXT, false))
+        private set
+
+    var lyricsOnLockScreen by mutableStateOf(prefs.getBoolean(KEY_LYRICS_LOCK, false))
+        private set
+
+    var downloadWifiOnly by mutableStateOf(prefs.getBoolean(KEY_DL_WIFI_ONLY, false))
+        private set
+
+    var maxConcurrentDownloads by mutableIntStateOf(prefs.getInt(KEY_DL_MAX_CONCURRENT, 2))
+        private set
+
+    var downloadAutoRetry by mutableStateOf(prefs.getBoolean(KEY_DL_AUTO_RETRY, true))
+        private set
+
+    var autoDownloadFavorites by mutableStateOf(prefs.getBoolean(KEY_DL_AUTO_FAV, false))
+        private set
+
+    var widgetStyle by mutableStateOf(prefs.getString(KEY_WIDGET_STYLE, "dark") ?: "dark")
+        private set
+
+    var cloudBackupTreeUri by mutableStateOf(prefs.getString(KEY_CLOUD_TREE_URI, "") ?: "")
+        private set
+
+    var auddToken by mutableStateOf(prefs.getString(KEY_AUDD_TOKEN, "") ?: "")
+        private set
+
+    fun updateLargeTextEnabled(enabled: Boolean) {
+        largeTextEnabled = enabled
+        prefs.edit().putBoolean(KEY_LARGE_TEXT, enabled).apply()
+    }
+
+    fun updateLyricsOnLockScreen(enabled: Boolean) {
+        lyricsOnLockScreen = enabled
+        prefs.edit().putBoolean(KEY_LYRICS_LOCK, enabled).apply()
+    }
+
+    fun updateDownloadWifiOnly(enabled: Boolean) {
+        downloadWifiOnly = enabled
+        prefs.edit().putBoolean(KEY_DL_WIFI_ONLY, enabled).apply()
+    }
+
+    fun updateMaxConcurrentDownloads(count: Int) {
+        maxConcurrentDownloads = count.coerceIn(1, 4)
+        prefs.edit().putInt(KEY_DL_MAX_CONCURRENT, maxConcurrentDownloads).apply()
+    }
+
+    fun updateDownloadAutoRetry(enabled: Boolean) {
+        downloadAutoRetry = enabled
+        prefs.edit().putBoolean(KEY_DL_AUTO_RETRY, enabled).apply()
+    }
+
+    fun updateAutoDownloadFavorites(enabled: Boolean) {
+        autoDownloadFavorites = enabled
+        prefs.edit().putBoolean(KEY_DL_AUTO_FAV, enabled).apply()
+    }
+
+    fun updateWidgetStyle(style: String) {
+        widgetStyle = style
+        prefs.edit().putString(KEY_WIDGET_STYLE, style).apply()
+    }
+
+    fun updateCloudBackupTreeUri(uri: String) {
+        cloudBackupTreeUri = uri
+        prefs.edit().putString(KEY_CLOUD_TREE_URI, uri).apply()
+    }
+
+    fun updateAuddToken(token: String) {
+        auddToken = token.trim()
+        prefs.edit().putString(KEY_AUDD_TOKEN, auddToken).apply()
+    }
+
     // Phase 3 Death Note: modo L (paleta fría, arte monocromo, sin sello rojo)
     var lModeEnabled by mutableStateOf(prefs.getBoolean(KEY_L_MODE, false))
         private set
@@ -281,6 +354,15 @@ class SettingsManager private constructor(context: Context) {
         private const val KEY_SOULSEEK_PASSWORD = "soulseek_password"
         private const val KEY_SLSKD_URL = "slskd_url"
         private const val KEY_SLSKD_API_KEY = "slskd_api_key"
+        private const val KEY_LARGE_TEXT = "large_text_enabled"
+        private const val KEY_LYRICS_LOCK = "lyrics_on_lock_screen"
+        private const val KEY_DL_WIFI_ONLY = "download_wifi_only"
+        private const val KEY_DL_MAX_CONCURRENT = "download_max_concurrent"
+        private const val KEY_DL_AUTO_RETRY = "download_auto_retry"
+        private const val KEY_DL_AUTO_FAV = "auto_download_favorites"
+        private const val KEY_WIDGET_STYLE = "widget_style"
+        private const val KEY_CLOUD_TREE_URI = "cloud_backup_tree_uri"
+        private const val KEY_AUDD_TOKEN = "audd_api_token"
 
         @Volatile
         private var INSTANCE: SettingsManager? = null

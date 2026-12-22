@@ -272,6 +272,15 @@ object AutoBackup {
             file.writeText(content)
             rotateBackups(dir)
             AppLog.i("AutoBackup", "Copia automática guardada: ${file.name}")
+            // Si el usuario configuró una carpeta en la nube (Google Drive vía SAF), replica la copia.
+            try {
+                if (CloudBackup.getTreeUri(context) != null) {
+                    CloudBackup.uploadContent(context, content, stamp)
+                        .onFailure { AppLog.w("AutoBackup", "No se pudo replicar la copia en la nube: ${it.message}") }
+                }
+            } catch (e: Exception) {
+                AppLog.w("AutoBackup", "Error replicando la copia en la nube", e)
+            }
             Result.success(file)
         } catch (e: Exception) {
             AppLog.w("AutoBackup", "Falló la copia automática", e)
@@ -303,14 +312,19 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
-        "Interfaz más limpia" to "Biblioteca, Explorar y Reproductor con el mismo estilo plano, iconos vectoriales y sin emojis sueltos.",
-        "Títulos impecables" to "Se limpian etiquetas tipo (Official Video), canales VEVO o Topic y se separa Artista - Título.",
-        "Modo incógnito" to "Escucha sin dejar rastro: no guarda historial, contadores ni reanudación.",
-        "Búsqueda por voz" to "Pulsa el micrófono en la barra de búsqueda y di el título o artista.",
-        "Atajos del launcher" to "Mantén pulsado el icono de DaVE para Aleatorio, Buscar, Descargas o Bóveda.",
-        "Listas inteligentes" to "Filtros para encontrar canciones sin carátula, sin artista o añadidas este mes.",
-        "Continuar escuchando" to "Playlists y álbumes retoman la canción donde la dejaste.",
-        "Copias automáticas" to "Copia de seguridad local semanal y limpieza automática de caché configurables en Ajustes."
+        "Continuidad total" to "Retoma la cola, el modo aleatorio, la repetición y la posición exacta por dispositivo de salida (auriculares, Bluetooth o altavoz).",
+        "Cola real" to "Administra la cola desde el mini-reproductor: salta, elimina o vacía canciones sin salir de la pantalla actual.",
+        "Para ti cada día" to "Mixes diarios con tus favoritos, clásicos y novedades, con historial de escuchas.",
+        "Tablet y horizontal" to "Barra lateral de navegación y distribución adaptativa en pantallas anchas.",
+        "Letras a tu ritmo" to "Ajusta el retardo de la letra sincronizada ±0.5 s y mírala en la pantalla bloqueada.",
+        "Editor de etiquetas completo" to "Edita título, artista, álbum, género, año y carátula con autocompletado de metadatos.",
+        "Listas portables" to "Exporta e importa playlists en M3U8 y XSPF, y compártelas como texto.",
+        "Descargas inteligentes" to "Solo Wi-Fi, hasta 4 descargas simultáneas, reintento automático y descarga automática de favoritos.",
+        "Gestos del reproductor" to "Doble toque para ±10 s, pulsación larga para 2x y desliza para cambiar de canción.",
+        "Widgets a tu estilo" to "Nuevo widget 2×2 y cuatro estilos de color para los widgets de inicio.",
+        "Bloqueo y modo restringido" to "Protege DaVE Player con huella o PIN y activa un modo restringido para invitados.",
+        "Nube y reconocimiento" to "Copia automática en Google Drive vía SAF y reconoce la música que suena cerca.",
+        "Accesibilidad" to "Texto grande opcional y descripciones accesibles en los controles principales."
     )
 }
 

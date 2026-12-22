@@ -16,7 +16,9 @@ import com.auraplayer.R
 import com.auraplayer.audio.SleepTimerManager
 import com.auraplayer.data.model.MediaModel
 import com.auraplayer.data.repository.FavoritesManager
+import com.auraplayer.data.repository.SettingsManager
 import com.auraplayer.service.PlaybackService
+import com.auraplayer.util.WidgetStyleLogic
 
 /**
  * Widget de escritorio Death Note HUD para DaVE Player.
@@ -28,11 +30,13 @@ import com.auraplayer.service.PlaybackService
  * - Estado vacío: `// SIN REPRODUCCIÓN`.
  * - Al tocar el widget abre la app directamente en Now Playing.
  */
-class DaVEAppWidgetProvider : AppWidgetProvider() {
+open class DaVEAppWidgetProvider : AppWidgetProvider() {
+
+    open val layoutRes: Int get() = R.layout.widget_dave_compact
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         for (appWidgetId in appWidgetIds) {
-            updateWidget(context, appWidgetManager, appWidgetId, currentSongCached, isPlayingCached, isFavoriteCached)
+            updateWidget(context, appWidgetManager, appWidgetId, layoutRes, currentSongCached, isPlayingCached, isFavoriteCached)
         }
     }
 
@@ -116,23 +120,50 @@ class DaVEAppWidgetProvider : AppWidgetProvider() {
             isFavoriteCached = isFavorite
 
             val appWidgetManager = AppWidgetManager.getInstance(context) ?: return
-            val thisWidget = ComponentName(context, DaVEAppWidgetProvider::class.java)
-            val appWidgetIds = appWidgetManager.getAppWidgetIds(thisWidget) ?: return
-
-            for (appWidgetId in appWidgetIds) {
-                updateWidget(context, appWidgetManager, appWidgetId, song, isPlaying, isFavorite)
+            val targets = listOf(
+                DaVEAppWidgetProvider::class.java to R.layout.widget_dave_compact,
+                DaVEAppWidgetSquareProvider::class.java to R.layout.widget_dave_square
+            )
+            for ((providerClass, layout) in targets) {
+                val ids = try {
+                    appWidgetManager.getAppWidgetIds(ComponentName(context, providerClass))
+                } catch (_: Exception) {
+                    null
+                } ?: continue
+                for (appWidgetId in ids) {
+                    updateWidget(context, appWidgetManager, appWidgetId, layout, song, isPlaying, isFavorite)
+                }
             }
+        }
+
+        /** Re-pinta los widgets con el estilo configurado (p. ej. tras cambiar de tema). */
+        fun refreshAll(context: Context) {
+            updateAllWidgets(context, currentSongCached, isPlayingCached, isFavoriteCached)
         }
 
         private fun updateWidget(
             context: Context,
             appWidgetManager: AppWidgetManager,
             appWidgetId: Int,
+            layoutRes: Int,
             song: MediaModel?,
             isPlaying: Boolean,
             isFavorite: Boolean = false
         ) {
-            val views = RemoteViews(context.packageName, R.layout.widget_dave_compact)
+            val views = RemoteViews(context.packageName, layoutRes)
+            val palette = WidgetStyleLogic.styleFor(SettingsManager.getInstance(context).widgetStyle)
+            val bgRes = when (palette.key) {
+                "oled" -> R.drawable.widget_bg_oled
+                "crimson" -> R.drawable.widget_bg_crimson
+                "violet" -> R.drawable.widget_bg_violet
+                "light" -> R.drawable.widget_bg_light
+                else -> R.drawable.widget_bg
+            }
+            views.setInt(R.id.widget_root, "setBackgroundResource", bgRes)
+            views.setTextColor(R.id.widget_song_title, palette.textPrimary)
+            views.setTextColor(R.id.widget_song_artist, palette.textSecondary)
+            views.setTextColor(R.id.widget_label, palette.accent)
+            views.setTextColor(R.id.widget_sleep_countdown, palette.accent)
 
             val timedDeadline = SleepTimerManager.globalTimedDeadlineMs
             val endOfTrack = SleepTimerManager.globalEndOfTrackActive

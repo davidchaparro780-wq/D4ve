@@ -74,7 +74,9 @@ import java.net.URL
 fun TagEditorDialog(
     song: MediaModel,
     onDismiss: () -> Unit,
-    onSave: (newTitle: String, newArtist: String, newAlbum: String, newCoverUri: Uri?) -> Unit
+    initialGenre: String = "",
+    initialYear: String = "",
+    onSave: (newTitle: String, newArtist: String, newAlbum: String, newGenre: String, newYear: String, newCoverUri: Uri?) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -82,6 +84,8 @@ fun TagEditorDialog(
     var title by remember { mutableStateOf(song.title) }
     var artist by remember { mutableStateOf(song.artist) }
     var album by remember { mutableStateOf(song.album) }
+    var genre by remember { mutableStateOf(initialGenre) }
+    var year by remember { mutableStateOf(initialYear) }
     var customCoverUri by remember { mutableStateOf<Uri?>(null) }
     var selectedWebCoverUrl by remember { mutableStateOf<String?>(null) }
 
@@ -437,6 +441,74 @@ fun TagEditorDialog(
                         focusedLabelColor = MaterialTheme.colorScheme.primary
                     )
                 )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = genre,
+                        onValueChange = { genre = it },
+                        label = { Text("Género") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.surfaceVariant,
+                            focusedLabelColor = MaterialTheme.colorScheme.primary
+                        )
+                    )
+                    OutlinedTextField(
+                        value = year,
+                        onValueChange = { value -> year = value.filter { it.isDigit() }.take(4) },
+                        label = { Text("Año") },
+                        singleLine = true,
+                        modifier = Modifier.width(104.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.surfaceVariant,
+                            focusedLabelColor = MaterialTheme.colorScheme.primary
+                        )
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(
+                        onClick = {
+                            val query = "${artist.ifBlank { song.artist }} ${title.ifBlank { song.title }}".trim()
+                            if (query.isBlank()) return@TextButton
+                            scope.launch {
+                                val results = CoverArtSearchService.searchCover(query)
+                                val first = results.firstOrNull()
+                                if (first != null) {
+                                    if (first.title.isNotBlank()) title = first.title
+                                    if (first.artist.isNotBlank()) artist = first.artist
+                                    if (first.album.isNotBlank()) album = first.album
+                                    android.widget.Toast.makeText(context, "Metadatos completados en línea", android.widget.Toast.LENGTH_SHORT).show()
+                                } else {
+                                    android.widget.Toast.makeText(context, "Sin coincidencias en línea", android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
+                        modifier = Modifier.height(34.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = null,
+                            tint = Color(0xFF38BDF8),
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Auto-completar metadatos", fontSize = 11.sp, color = Color(0xFF38BDF8))
+                    }
+                }
             }
         },
         confirmButton = {
@@ -445,20 +517,22 @@ fun TagEditorDialog(
                     val cleanTitle = title.trim().ifEmpty { song.title }
                     val cleanArtist = artist.trim().ifEmpty { song.artist }
                     val cleanAlbum = album.trim().ifEmpty { song.album }
+                    val cleanGenre = genre.trim()
+                    val cleanYear = year.trim()
 
                     if (removeCoverRequested) {
-                        onSave(cleanTitle, cleanArtist, cleanAlbum, Uri.EMPTY)
+                        onSave(cleanTitle, cleanArtist, cleanAlbum, cleanGenre, cleanYear, Uri.EMPTY)
                         onDismiss()
                     } else {
                         val webUrl = selectedWebCoverUrl
                         if (webUrl != null) {
                             scope.launch {
                                 val localUri = downloadCoverToLocal(context, webUrl, song.id)
-                                onSave(cleanTitle, cleanArtist, cleanAlbum, localUri ?: customCoverUri)
+                                onSave(cleanTitle, cleanArtist, cleanAlbum, cleanGenre, cleanYear, localUri ?: customCoverUri)
                                 onDismiss()
                             }
                         } else {
-                            onSave(cleanTitle, cleanArtist, cleanAlbum, customCoverUri)
+                            onSave(cleanTitle, cleanArtist, cleanAlbum, cleanGenre, cleanYear, customCoverUri)
                             onDismiss()
                         }
                     }

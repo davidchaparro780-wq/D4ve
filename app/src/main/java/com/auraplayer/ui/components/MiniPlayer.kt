@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -102,6 +103,7 @@ fun MiniPlayer(
     onPlayPauseClick: () -> Unit,
     onNextClick: () -> Unit,
     onPreviousClick: () -> Unit = {},
+    onQueueClick: () -> Unit = {},
     onClick: () -> Unit,
     isMysterious: Boolean = false,
     modifier: Modifier = Modifier
@@ -414,6 +416,22 @@ fun MiniPlayer(
                                     contentDescription = androidx.compose.ui.res.stringResource(com.auraplayer.R.string.action_next),
                                     tint = CursedNotebookColors.Bone,
                                     modifier = Modifier.size(21.dp)
+                                )
+                            }
+
+                            // Cola de reproducción
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .semantics { contentDescription = "Ver cola de reproducción" }
+                                    .clickable { onQueueClick() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                                    contentDescription = "Ver cola de reproducción",
+                                    tint = CursedNotebookColors.Ash,
+                                    modifier = Modifier.size(19.dp)
                                 )
                             }
                         }

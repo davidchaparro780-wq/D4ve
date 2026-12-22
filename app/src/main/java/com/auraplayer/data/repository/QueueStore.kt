@@ -19,14 +19,23 @@ data class SavedQueue(
     val entries: List<SavedQueueEntry>,
     val currentIndex: Int,
     val positionMs: Long,
-    val wasPlaying: Boolean
+    val wasPlaying: Boolean,
+    val shuffleEnabled: Boolean = false,
+    val repeatMode: Int = 0
 )
 
 class QueueStore(context: Context) {
 
     private val prefs = context.getSharedPreferences("dave_playback_queue", Context.MODE_PRIVATE)
 
-    fun save(entries: List<SavedQueueEntry>, currentIndex: Int, positionMs: Long, isPlaying: Boolean) {
+    fun save(
+        entries: List<SavedQueueEntry>,
+        currentIndex: Int,
+        positionMs: Long,
+        isPlaying: Boolean,
+        shuffleEnabled: Boolean = false,
+        repeatMode: Int = 0
+    ) {
         if (entries.isEmpty()) {
             clear()
             return
@@ -51,6 +60,8 @@ class QueueStore(context: Context) {
                 .putInt("index", currentIndex)
                 .putLong("position", positionMs)
                 .putBoolean("playing", isPlaying)
+                .putBoolean("shuffle", shuffleEnabled)
+                .putInt("repeat", repeatMode)
                 .apply()
         } catch (e: Exception) {
             AppLog.w("QueueStore", "No se pudo guardar la cola de reproducción", e)
@@ -79,7 +90,9 @@ class QueueStore(context: Context) {
                 entries = entries,
                 currentIndex = prefs.getInt("index", 0).coerceIn(0, entries.lastIndex),
                 positionMs = prefs.getLong("position", 0L),
-                wasPlaying = prefs.getBoolean("playing", false)
+                wasPlaying = prefs.getBoolean("playing", false),
+                shuffleEnabled = prefs.getBoolean("shuffle", false),
+                repeatMode = prefs.getInt("repeat", 0)
             )
         } catch (e: Exception) {
             AppLog.w("QueueStore", "No se pudo leer la cola guardada", e)

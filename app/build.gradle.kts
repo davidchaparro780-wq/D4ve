@@ -16,8 +16,8 @@ android {
         applicationId = "com.auraplayer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 275
-        versionName = "7.4.3"
+        versionCode = 276
+        versionName = "7.5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -131,6 +131,9 @@ dependencies {
 
     // WorkManager for Automatic Background Update Checks
     implementation("androidx.work:work-runtime-ktx:2.9.1")
+
+    // Baseline Profiles para arranque más rápido (v7.5.0)
+    implementation("androidx.profileinstaller:profileinstaller:1.3.1")
 
     // ZXing for Offline QR Code Sharing
     implementation("com.google.zxing:core:3.5.3")

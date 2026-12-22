@@ -19,13 +19,17 @@ import com.auraplayer.data.model.inferIsPreview
 import com.auraplayer.data.model.isPreviewAudioUrl
 import com.auraplayer.data.model.mimeTypeForAudioFormat
 import com.auraplayer.data.model.normalizeRealSourceName
+import com.auraplayer.util.DownloadSmartRules
+import com.auraplayer.util.NetworkStateLogic
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,6 +47,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
+
+private const val WIFI_WAIT_MESSAGE = "Esperando Wi-Fi…"
 
 sealed class DownloadStatus {
     object Idle : DownloadStatus()
@@ -202,6 +208,49 @@ class DownloadEngine(
     private val activeConnections = ConcurrentHashMap<String, HttpURLConnection>()
     private val activeStreams = ConcurrentHashMap<String, java.io.InputStream>()
     private val jobLock = Any()
+    // Límite de descargas simultáneas + reintento automático (v7.5.0)
+    private val slotLock = Any()
+    private var activeDownloadSlots = 0
+    private val downloadSlotWaiters = ArrayDeque<CompletableDeferred<Unit>>()
+    private val retryAttempts = ConcurrentHashMap<String, Int>()
+
+    private suspend fun acquireDownloadSlot() {
+        val maxConcurrent = DownloadSmartRules.effectiveMaxConcurrent(
+            SettingsManager.getInstance(context).maxConcurrentDownloads
+        )
+        val waiter: CompletableDeferred<Unit>? = synchronized(slotLock) {
+            if (activeDownloadSlots < maxConcurrent) {
+                activeDownloadSlots++
+                null
+            } else {
+                CompletableDeferred<Unit>().also { downloadSlotWaiters.addLast(it) }
+            }
+        }
+        if (waiter != null) {
+            try {
+                waiter.await()
+            } catch (e: CancellationException) {
+                val wasWaiting = synchronized(slotLock) { downloadSlotWaiters.remove(waiter) }
+                if (!wasWaiting) {
+                    // El turno ya nos había sido transferido antes de cancelarnos.
+                    releaseDownloadSlot()
+                }
+                throw e
+            }
+        }
+    }
+
+    private fun releaseDownloadSlot() {
+        val next: CompletableDeferred<Unit>? = synchronized(slotLock) {
+            while (downloadSlotWaiters.isNotEmpty()) {
+                val candidate = downloadSlotWaiters.removeFirst()
+                if (!candidate.isCompleted && !candidate.isCancelled) return@synchronized candidate
+            }
+            if (activeDownloadSlots > 0) activeDownloadSlots--
+            null
+        }
+        next?.complete(Unit)
+    }
 
     private val _downloadQueue = MutableStateFlow<List<String>>(emptyList())
     val downloadQueue: StateFlow<List<String>> = _downloadQueue.asStateFlow()
@@ -725,31 +774,32 @@ class DownloadEngine(
      * una interrupción del proceso). Reanuda cada pista con el .part existente.
      */
     suspend fun processPendingQueue(): Int {
+        val settings = SettingsManager.getInstance(context)
+        // Descargas solo Wi-Fi: el worker tiene constraint UNMETERED, pero si el usuario
+        // cambió de red o desactivó la opción, respetamos la regla igualmente.
+        if (DownloadSmartRules.isWifiOnlyBlocked(settings.downloadWifiOnly, NetworkStateLogic.isOnWifi(context))) {
+            return 0
+        }
+        if (!NetworkStateLogic.isOnline(context)) return 0
         val pending = synchronized(pendingQueueLock) { pendingQueueTracks.values.toList() }
         var processed = 0
         for (track in pending) {
             if (activeJobs.containsKey(track.id)) continue
-            var attemptError = false
+            if (!track.effectiveDownloadable) {
+                removePendingQueueTrack(track.id)
+                continue
+            }
+            val staleState = _downloadStates.value[track.id]
+            if (staleState is DownloadStatus.Downloading || staleState is DownloadStatus.Tagging) {
+                // Estado huérfano de un proceso anterior: lo tratamos como pausa reanudable.
+                _downloadStates.value = _downloadStates.value + (track.id to DownloadStatus.Paused(0, "Reanudando…"))
+            }
             try {
-                if (!track.effectiveDownloadable) {
-                    removePendingQueueTrack(track.id)
-                    continue
-                }
-                downloadTrack(
-                    track = track,
-                    onComplete = { removePendingQueueTrack(track.id) },
-                    onError = { attemptError = true }
-                )
-                processed++
+                if (enqueueDownload(track)) processed++
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "Fallo procesando cola durable para ${track.id}: ${e.message}")
-                attemptError = true
-            } finally {
-                if (!attemptError || getStatus(track.id) !is DownloadStatus.Downloading) {
-                    removePendingQueueTrack(track.id)
-                }
             }
         }
         return processed
@@ -808,6 +858,18 @@ class DownloadEngine(
             updateState(track.id, DownloadStatus.Error(message))
             return false
         }
+        val settings = SettingsManager.getInstance(context)
+        if (DownloadSmartRules.isWifiOnlyBlocked(settings.downloadWifiOnly, NetworkStateLogic.isOnWifi(context))) {
+            if (activeJobs.containsKey(track.id)) return false
+            val queuedProgress = (_downloadStates.value[track.id] as? DownloadStatus.Paused)?.progress
+                ?: (_downloadStates.value[track.id] as? DownloadStatus.Downloading)?.progress
+                ?: 0
+            _trackRegistry.value = _trackRegistry.value + (track.id to track)
+            updateState(track.id, DownloadStatus.Paused(queuedProgress, WIFI_WAIT_MESSAGE))
+            addPendingQueueTrack(track)
+            runCatching { com.auraplayer.worker.DownloadQueueWorker.enqueue(context) }
+            return true
+        }
         synchronized(jobLock) {
             // Bloquea reencolar mientras el job anterior (aunque esté cancelándose) siga vivo:
             // evita que su finally pise el estado del nuevo intento.
@@ -823,9 +885,13 @@ class DownloadEngine(
             addPendingQueueTrack(track)
             runCatching { com.auraplayer.worker.DownloadQueueWorker.enqueue(context) }
             val job = engineScope.launch(start = CoroutineStart.LAZY) {
+                var slotHeld = false
                 try {
+                    acquireDownloadSlot()
+                    slotHeld = true
                     downloadTrack(track = track)
                 } finally {
+                    if (slotHeld) releaseDownloadSlot()
                     val self = currentCoroutineContext()[Job]
                     var streamToClose: java.io.InputStream? = null
                     var connectionToClose: HttpURLConnection? = null
@@ -844,6 +910,37 @@ class DownloadEngine(
                     if (clearPending) removePendingQueueTrack(track.id)
                     streamToClose?.let { runCatching { it.close() } }
                     connectionToClose?.let { runCatching { it.disconnect() } }
+                    if (clearPending) {
+                        val finalStatus = _downloadStates.value[track.id]
+                        if (finalStatus is DownloadStatus.Completed) {
+                            retryAttempts.remove(track.id)
+                        } else if (finalStatus is DownloadStatus.Error) {
+                            val attempt = retryAttempts[track.id] ?: 0
+                            val smart = SettingsManager.getInstance(context)
+                            val restricted = DownloadSmartRules.isRestrictedErrorMessage(finalStatus.message)
+                            val hasNetwork = NetworkStateLogic.isOnline(context)
+                            if (DownloadSmartRules.shouldAutoRetry(
+                                    autoRetryEnabled = smart.downloadAutoRetry,
+                                    attempt = attempt,
+                                    maxAttempts = 2,
+                                    hasNetwork = hasNetwork,
+                                    isRestrictedError = restricted
+                                )
+                            ) {
+                                retryAttempts[track.id] = attempt + 1
+                                val delayMs = DownloadSmartRules.retryDelayMs(attempt + 1)
+                                engineScope.launch {
+                                    delay(delayMs)
+                                    val current = _downloadStates.value[track.id]
+                                    if (current is DownloadStatus.Error && !activeJobs.containsKey(track.id) &&
+                                        NetworkStateLogic.isOnline(context)
+                                    ) {
+                                        enqueueDownload(track)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
             activeJobs[track.id] = job
@@ -851,6 +948,8 @@ class DownloadEngine(
             return true
         }
     }
+
+
 
     fun pauseDownload(trackId: String) {
         val status = _downloadStates.value[trackId]

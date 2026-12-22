@@ -43,8 +43,13 @@ class DownloadQueueWorker(
         private const val WORK_NAME = "dave_durable_download_queue"
 
         fun enqueue(context: Context) {
+            val wifiOnly = try {
+                com.auraplayer.data.repository.SettingsManager.getInstance(context.applicationContext).downloadWifiOnly
+            } catch (_: Throwable) {
+                false
+            }
             val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
                 .build()
             val request = OneTimeWorkRequestBuilder<DownloadQueueWorker>()
                 .setConstraints(constraints)

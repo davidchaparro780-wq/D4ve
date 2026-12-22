@@ -227,6 +227,8 @@ class BackupManager(private val context: Context) {
                 val trimmed = text.trimStart()
                 if (trimmed.startsWith("#EXTM3U", ignoreCase = true) || trimmed.contains("#EXTINF:", ignoreCase = true)) {
                     importM3uText(text)
+                } else if (trimmed.startsWith("<?xml", ignoreCase = true) || trimmed.startsWith("<playlist", ignoreCase = true)) {
+                    importXspfText(text)
                 } else {
                     val snapshot = BackupCodec.decode(text)
                         ?: return Result.failure(IllegalArgumentException("El archivo seleccionado no es una copia válida"))
@@ -427,6 +429,26 @@ class BackupManager(private val context: Context) {
             BackupSummary(
                 playlists = playlistsRestored,
                 tracksMatched = matchedTracks
+            )
+        )
+    }
+
+    private suspend fun importXspfText(raw: String): Result<BackupSummary> {
+        val parsed = com.auraplayer.util.PlaylistPortability.parseXspf(raw)
+            ?: return Result.failure(IllegalArgumentException("La lista XSPF está vacía o no es válida"))
+        val songs = runCatching { MediaRepository(context).loadAudioFiles() }.getOrDefault(emptyList())
+        val ids = com.auraplayer.util.PlaylistPortability.matchToSongs(parsed, songs)
+        if (ids.isEmpty() && parsed.tracks.isEmpty()) {
+            return Result.failure(IllegalArgumentException("La lista XSPF no contiene canciones"))
+        }
+        val name = parsed.name.ifBlank { "Lista importada" }
+        val existing = playlistManager.getPlaylists().firstOrNull { it.name == name }
+        val playlistId = existing?.id ?: playlistManager.createPlaylist(name).id
+        ids.forEach { id -> playlistManager.addSongToPlaylist(playlistId, id) }
+        return Result.success(
+            BackupSummary(
+                playlists = 1,
+                tracksMatched = ids.size
             )
         )
     }

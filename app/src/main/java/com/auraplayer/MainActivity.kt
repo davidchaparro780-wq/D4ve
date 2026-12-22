@@ -325,17 +325,34 @@ class MainActivity : ComponentActivity() {
                 currentAccent
             }
 
-            AuraTheme(accent = effectiveAccent, dynamicColor = settingsManager.isDynamicColorEnabled()) {
-                AuraApp(
-                    playlistManager = playlistManager,
-                    currentAccent = effectiveAccent,
-                    onAccentChange = { newAccent ->
-                        playlistManager.setThemeAccent(newAccent)
-                        currentAccent = newAccent
-                        settingsManager.setDynamicColorEnabled(false)
-                    },
-                    onAccentRestored = { restoredAccent -> currentAccent = restoredAccent }
-                )
+            // v7.5.0: texto grande de accesibilidad sin alterar el resto de la interfaz
+            val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+            val largeTextEnabled = settingsManager.largeTextEnabled
+            val effectiveDensity = remember(baseDensity, largeTextEnabled) {
+                if (largeTextEnabled) {
+                    androidx.compose.ui.unit.Density(
+                        baseDensity.density,
+                        (baseDensity.fontScale * 1.2f).coerceAtMost(1.6f)
+                    )
+                } else {
+                    baseDensity
+                }
+            }
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides effectiveDensity
+            ) {
+                AuraTheme(accent = effectiveAccent, dynamicColor = settingsManager.isDynamicColorEnabled()) {
+                    AuraApp(
+                        playlistManager = playlistManager,
+                        currentAccent = effectiveAccent,
+                        onAccentChange = { newAccent ->
+                            playlistManager.setThemeAccent(newAccent)
+                            currentAccent = newAccent
+                            settingsManager.setDynamicColorEnabled(false)
+                        },
+                        onAccentRestored = { restoredAccent -> currentAccent = restoredAccent }
+                    )
+                }
             }
         }
     }
@@ -484,6 +501,22 @@ fun AuraApp(
     val scope = rememberCoroutineScope()
     val mediaRepository = remember { MediaRepository(context) }
     val queueStore = remember { QueueStore(context) }
+    val outputPositionStore = remember { com.auraplayer.util.OutputPositionStore(context) }
+    val appLockStore = remember { com.auraplayer.util.AppLockStore(context) }
+    val initialLockConfig = remember { appLockStore.config() }
+    var appLockConfig by remember { mutableStateOf(initialLockConfig) }
+    var isAppLocked by remember {
+        mutableStateOf(
+            com.auraplayer.util.AppLockLogic.shouldLock(
+                enabled = initialLockConfig.enabled,
+                hasCredential = initialLockConfig.hasCredential,
+                lastBackgroundAt = 0L,
+                nowMs = System.currentTimeMillis(),
+                timeoutSec = initialLockConfig.timeoutSec
+            )
+        )
+    }
+    val isRestrictedMode = appLockConfig.restrictedMode
     val favoritesManager = remember { FavoritesManager(context) }
     val sleepTimerManager = remember { SleepTimerManager(context.applicationContext) }
     val lyricsManager = remember { LyricsManager(context) }
@@ -570,6 +603,11 @@ fun AuraApp(
     var isLoading by remember { mutableStateOf(false) }
 
     var selectedNavTab by rememberSaveable { mutableIntStateOf(0) } // 0: Music, 1: Videos, 2: Equalizer
+    LaunchedEffect(appLockConfig.restrictedMode, selectedNavTab) {
+        if (!com.auraplayer.util.AppLockLogic.isTabAllowed(selectedNavTab, isRestrictedMode)) {
+            selectedNavTab = 0
+        }
+    }
     var pendingDiscoverQuery by remember { mutableStateOf<String?>(null) }
     var currentMedia by remember { mutableStateOf<MediaModel?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
@@ -638,6 +676,7 @@ fun AuraApp(
     }
 
     var showPlayerScreen by remember { mutableStateOf(false) }
+    var openQueueOnNextPlayer by remember { mutableStateOf(false) }
     val pendingOpenPlayer = MainActivity.pendingOpenNowPlaying
     LaunchedEffect(pendingOpenPlayer) {
         if (pendingOpenPlayer) {
@@ -881,7 +920,29 @@ fun AuraApp(
                     )
                     .build()
             }
-            ctrl.setMediaItems(items, saved.currentIndex, saved.positionMs)
+            // v7.5.0: continuidad total de sesión (posición por dispositivo de salida + modos)
+            val savedEntry = saved.entries.getOrNull(saved.currentIndex.coerceIn(0, (saved.entries.size - 1).coerceAtLeast(0)))
+            val savedEntryId = savedEntry?.id ?: 0L
+            val outputKey = com.auraplayer.util.PlaybackExtras.currentOutputKey(context)
+            val startPositionMs = com.auraplayer.util.PlaybackExtras.resolveStartPosition(
+                savedPositionMs = saved.positionMs,
+                savedEntryId = savedEntryId,
+                savedCurrentId = savedEntryId,
+                outputPositionMs = outputPositionStore.load(outputKey, savedEntryId)
+            )
+            ctrl.setMediaItems(items, saved.currentIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0)), startPositionMs)
+            ctrl.shuffleModeEnabled = saved.shuffleEnabled
+            ctrl.repeatMode = when (saved.repeatMode) {
+                1 -> Player.REPEAT_MODE_ALL
+                2 -> Player.REPEAT_MODE_ONE
+                else -> Player.REPEAT_MODE_OFF
+            }
+            isShuffle = saved.shuffleEnabled
+            repeatMode = when (saved.repeatMode) {
+                1 -> RepeatMode.ALL
+                2 -> RepeatMode.ONE
+                else -> RepeatMode.OFF
+            }
             ctrl.pause()
         } catch (e: Exception) {
             AppLog.e(TAG, "No se pudo restaurar la cola guardada", e)
@@ -889,7 +950,7 @@ fun AuraApp(
     }
 
     // Persist the playback queue whenever tracks or playback state change
-    LaunchedEffect(queueVersion, isPlaying, currentMedia) {
+    LaunchedEffect(queueVersion, isPlaying, currentMedia, isShuffle, repeatMode) {
         val ctrl = controller ?: return@LaunchedEffect
         if (ctrl.mediaItemCount == 0) return@LaunchedEffect
         val entries = (0 until ctrl.mediaItemCount).map { i ->
@@ -907,7 +968,36 @@ fun AuraApp(
                 durationMs = known?.duration ?: meta.extras?.getLong("duration_ms", 0L) ?: 0L
             )
         }
-        queueStore.save(entries, ctrl.currentMediaItemIndex, ctrl.currentPosition, ctrl.isPlaying)
+        queueStore.save(
+            entries = entries,
+            currentIndex = ctrl.currentMediaItemIndex,
+            positionMs = ctrl.currentPosition,
+            isPlaying = ctrl.isPlaying,
+            shuffleEnabled = isShuffle,
+            repeatMode = when (repeatMode) {
+                RepeatMode.ALL -> 1
+                RepeatMode.ONE -> 2
+                else -> 0
+            }
+        )
+    }
+
+    // v7.5.0: guardado periódico de posición por dispositivo de salida (continuidad total)
+    LaunchedEffect(isPlaying, currentMedia?.id) {
+        if (!isPlaying) return@LaunchedEffect
+        while (isActive) {
+            delay(5000L)
+            val ctrl = MainActivity.activeController ?: controller ?: continue
+            val curr = currentMedia ?: continue
+            val posMs = ctrl.currentPosition.coerceAtLeast(positionState.value.coerceAtLeast(0L))
+            if (curr.id > 0L && posMs > 0L) {
+                outputPositionStore.save(
+                    com.auraplayer.util.PlaybackExtras.currentOutputKey(context),
+                    curr.id,
+                    posMs
+                )
+            }
+        }
     }
 
 
@@ -1414,6 +1504,19 @@ fun AuraApp(
                 checkClipboardForMediaLinks()
                 accountCheckTick++
                 globalConfigRefreshTick++
+                // v7.5.0: refrescar configuración de bloqueo y decidir si hay que pedir desbloqueo
+                val latestLockConfig = appLockStore.config()
+                appLockConfig = latestLockConfig
+                if (com.auraplayer.util.AppLockLogic.shouldLock(
+                        enabled = latestLockConfig.enabled,
+                        hasCredential = latestLockConfig.hasCredential,
+                        lastBackgroundAt = appLockStore.lastBackgroundAt(),
+                        nowMs = System.currentTimeMillis(),
+                        timeoutSec = latestLockConfig.timeoutSec
+                    )
+                ) {
+                    isAppLocked = true
+                }
                 // Al volver del correo/browser, refresca el estado de verificación solo.
                 val current = userManager.currentUser
                 if (current != null && !current.isGuest && !current.isEmailVerified) {
@@ -1428,6 +1531,17 @@ fun AuraApp(
                             ).show()
                         }
                     }
+                }
+            } else if (event == Lifecycle.Event.ON_STOP) {
+                // Recordar el momento de salida para el tiempo de espera del bloqueo
+                appLockStore.markBackground()
+                val curr = currentMedia
+                if (curr != null && curr.id > 0L && positionState.value > 0L) {
+                    outputPositionStore.save(
+                        com.auraplayer.util.PlaybackExtras.currentOutputKey(context),
+                        curr.id,
+                        positionState.value
+                    )
                 }
             }
         }
@@ -2430,6 +2544,39 @@ fun AuraApp(
         }
     }
 
+    // v7.5.0: auto-descarga de favoritos (si la pista procede de una fuente online conocida)
+    val maybeAutoDownloadFavorite: (MediaModel, Boolean) -> Unit = { model, isNowFavorite ->
+        val smart = SettingsManager.getInstance(context)
+        if (smart.autoDownloadFavorites && isNowFavorite) {
+            val registryTrack = downloadEngine.trackRegistry.value[model.rawTrackId]
+                ?: downloadEngine.trackRegistry.value[model.id.toString()]
+            val localPathExists = model.path.isNotBlank() && java.io.File(model.path).exists()
+            val alreadyDownloaded = registryTrack?.let {
+                !downloadEngine.resolveLocalUri(it).isNullOrBlank()
+            } ?: model.isDownloadable.not() || localPathExists
+            if (registryTrack != null && com.auraplayer.util.DownloadSmartRules.shouldAutoDownloadFavorite(
+                    enabled = smart.autoDownloadFavorites,
+                    isFavorite = isNowFavorite,
+                    alreadyDownloaded = alreadyDownloaded,
+                    isLocalFile = localPathExists
+                )
+            ) {
+                scope.launch(Dispatchers.IO) {
+                    val queued = downloadEngine.enqueueDownload(registryTrack)
+                    if (queued) {
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(
+                                context,
+                                "Favorito añadido a descargas: ${registryTrack.title}",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // Atajos del launcher (mantener pulsado el icono de la app)
     var searchFocusRequest by remember { mutableIntStateOf(0) }
     LaunchedEffect(MainActivity.pendingShortcut) {
@@ -3088,6 +3235,9 @@ fun AuraApp(
         return
     }
 
+    // v7.5.0: diseño adaptativo tablet / landscape ancho
+    val isWideLayout = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 700
+
     // Main Container with Animated Fullscreen Player & Update Dialog
     Box(modifier = Modifier.fillMaxSize()) {
         val activeBanner = GlobalConfigLogic.activeBannerText(globalConfig, dismissedBannerSig)
@@ -3414,7 +3564,12 @@ fun AuraApp(
                     onPreviousClick = {
                         controller?.seekToPreviousMediaItem()
                     },
+                    onQueueClick = {
+                        openQueueOnNextPlayer = true
+                        showPlayerScreen = true
+                    },
                     onClick = {
+                        openQueueOnNextPlayer = false
                         showPlayerScreen = true
                     }
                 )
@@ -3425,6 +3580,7 @@ fun AuraApp(
                 val tab2Scale by animateFloatAsState(targetValue = if (selectedNavTab == 2) 1.04f else 1.0f, animationSpec = tween(140, easing = FastOutSlowInEasing), label = "tab2")
                 val tab3Scale by animateFloatAsState(targetValue = if (selectedNavTab == 3) 1.04f else 1.0f, animationSpec = tween(140, easing = FastOutSlowInEasing), label = "tab3")
 
+                if (!isWideLayout) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -3521,9 +3677,25 @@ fun AuraApp(
                         )
                     }
                 }
+                }
             }
         }
     ) { innerPadding ->
+        androidx.compose.foundation.layout.Row(
+            modifier = Modifier.padding(innerPadding).fillMaxSize()
+        ) {
+            if (isWideLayout) {
+                com.auraplayer.ui.components.AdaptiveNavRail(
+                    selectedTab = selectedNavTab,
+                    restricted = isRestrictedMode,
+                    onSelectTab = { tab ->
+                        if (com.auraplayer.util.AppLockLogic.isTabAllowed(tab, isRestrictedMode)) {
+                            selectedNavTab = tab
+                        }
+                    },
+                    modifier = Modifier.width(84.dp)
+                )
+            }
         AnimatedContent(
             targetState = selectedNavTab,
             transitionSpec = {
@@ -3554,7 +3726,7 @@ fun AuraApp(
                 }
             },
             label = "MainTabNavTransition",
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier.weight(1f).fillMaxSize()
         ) { targetTab ->
             when (targetTab) {
             0 -> {
@@ -3627,7 +3799,10 @@ fun AuraApp(
                             Toast.makeText(context, "'${song.title}' añadida a la cola", Toast.LENGTH_SHORT).show()
                         }
                     },
-                    onSaveTags = { song, newTitle, newArtist, newAlbum, newCoverUri ->
+                    onSaveTags = { song, newTitle, newArtist, newAlbum, newGenre, newYear, newCoverUri ->
+                        if (isRestrictedMode) {
+                            Toast.makeText(context, "No disponible en modo restringido", Toast.LENGTH_SHORT).show()
+                        } else {
                         var finalCoverUri = song.artworkUri
                         if (newCoverUri == Uri.EMPTY) {
                             // Usuario solicitó explícitamente quitar la carátula personalizada
@@ -3651,6 +3826,8 @@ fun AuraApp(
                             title = newTitle,
                             artist = newArtist,
                             album = newAlbum,
+                            genre = newGenre,
+                            year = newYear,
                             customCoverPath = finalCoverUri?.toString() ?: ""
                         )
                         // Escribir también físicamente en el archivo MP3 / MediaStore en segundo plano
@@ -3662,7 +3839,9 @@ fun AuraApp(
                                 title = newTitle,
                                 artist = newArtist,
                                 album = newAlbum,
-                                coverUri = finalCoverUri
+                                coverUri = finalCoverUri,
+                                genre = newGenre,
+                                year = newYear
                             )
                         }
                         songs = songs.map {
@@ -3692,9 +3871,14 @@ fun AuraApp(
                             }
                         }
                         Toast.makeText(context, "Etiquetas y carátula actualizadas", Toast.LENGTH_SHORT).show()
+                        }
                     },
                     onDeleteSong = { song ->
-                        handleDeleteSong(song)
+                        if (isRestrictedMode) {
+                            Toast.makeText(context, "No disponible en modo restringido", Toast.LENGTH_SHORT).show()
+                        } else {
+                            handleDeleteSong(song)
+                        }
                     },
                     onFetchCover = { song ->
                         scope.launch(Dispatchers.IO) {
@@ -3850,10 +4034,12 @@ fun AuraApp(
                     remoteNotebookRules = globalConfig.notebookRules,
                     onPlayQueue = handlePlayQueue,
                     onFavoritesChanged = { favoritesTrigger++ },
+                    onFavoriteToggled = { model, nowFav -> maybeAutoDownloadFavorite(model, nowFav) },
                     currentAccent = currentAccent,
                     onAccentChange = onAccentChange,
                     onContinueContext = handleContinueContext,
                     searchFocusRequest = searchFocusRequest,
+                    isRestricted = isRestrictedMode,
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -4121,7 +4307,8 @@ fun AuraApp(
             )
         }
     }
-}
+        }
+    }
 
     // Animated Fullscreen Audio Player Screen (Smooth 120Hz spring expansion + slide)
     AnimatedVisibility(
@@ -4197,6 +4384,7 @@ fun AuraApp(
                 isJudged = favoritesTrigger.let { favoritesManager.isJudged(media.id) },
                 lastSkipEvent = lastSkipEvent,
                 isShakeEnabled = isShakeEnabled,
+                showQueueInitially = openQueueOnNextPlayer,
                 lyrics = lyrics,
                 isLoadingLyrics = isLoadingLyrics,
                 queueSongs = controllerQueue,
@@ -4290,8 +4478,9 @@ fun AuraApp(
                     repeatMode = next
                 },
                 onToggleFavorite = {
-                    favoritesManager.toggleFavorite(media.id)
+                    val nowFavorite = favoritesManager.toggleFavorite(media.id)
                     favoritesTrigger++
+                    maybeAutoDownloadFavorite(media, nowFavorite)
                 },
                 onToggleShake = {
                     isShakeEnabled = !isShakeEnabled
@@ -4394,7 +4583,10 @@ fun AuraApp(
                         }
                     }
                 },
-                onDismiss = { showPlayerScreen = false },
+                onDismiss = {
+                    showPlayerScreen = false
+                    openQueueOnNextPlayer = false
+                },
                 modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
             )
         }
@@ -4620,7 +4812,10 @@ fun AuraApp(
     ) {
         SettingsScreen(
             appVersion = com.auraplayer.BuildConfig.VERSION_NAME,
-            onDismiss = { showSettingsScreen = false },
+            onDismiss = {
+                showSettingsScreen = false
+                appLockConfig = appLockStore.config()
+            },
             onRescanLibrary = {
                 scope.launch {
                     val reloaded = mediaRepository.loadAudioFiles().map(applyTagOverride)
@@ -4820,6 +5015,19 @@ fun AuraApp(
             onDismiss = {
                 com.auraplayer.util.WhatsNew.markSeen(context, BuildConfig.VERSION_CODE)
                 showWhatsNew = false
+            }
+        )
+    }
+
+    // v7.5.0: bloqueo de la app con huella o PIN (cubre toda la interfaz)
+    if (isAppLocked && appLockConfig.hasCredential) {
+        com.auraplayer.ui.components.AppLockOverlay(
+            pinHash = appLockConfig.pinHash,
+            biometricAvailable = com.auraplayer.util.BiometricHelper.isBiometricAvailable(context),
+            onUnlocked = {
+                isAppLocked = false
+                appLockStore.clearBackground()
+                appLockConfig = appLockStore.config()
             }
         )
     }

@@ -228,6 +228,7 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.TextDecrease
@@ -255,6 +256,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -363,6 +365,7 @@ fun PlayerScreen(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     isJudged: Boolean = false,
+    showQueueInitially: Boolean = false,
     lastSkipEvent: com.auraplayer.ui.viewmodel.PlayerEvent.SkipBeforeFortySeconds? = null
 ) {
     val currentMedia = uiState.currentMedia
@@ -544,8 +547,56 @@ fun PlayerScreen(
     var showCutterDialog by remember { mutableStateOf(false) }
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
     var showLyricsView by remember { mutableStateOf(false) }
-    var showQueueSheet by remember { mutableStateOf(false) }
+    var showQueueSheet by remember { mutableStateOf(showQueueInitially) }
     var showMoreToolsSheet by remember { mutableStateOf(false) }
+
+    // v7.5.0: retardo de letras sincronizadas (±0.5 s) persistido por canción
+    val lyricsOffsetStore = remember { com.auraplayer.util.LyricsOffsetStore(context) }
+    val lyricsSongKey = remember(currentMedia.id, currentMedia.rawTrackId) {
+        if (currentMedia.rawTrackId.isNotBlank()) "raw_${currentMedia.rawTrackId}" else "id_${currentMedia.id}"
+    }
+    var lyricsOffsetMs by remember(lyricsSongKey) { mutableStateOf(lyricsOffsetStore.get(lyricsSongKey)) }
+    val updateLyricsOffset: (Long) -> Unit = { rawOffset ->
+        val clamped = rawOffset.coerceIn(
+            -com.auraplayer.util.LyricsOffsetLogic.MAX_ABS_MS,
+            com.auraplayer.util.LyricsOffsetLogic.MAX_ABS_MS
+        )
+        lyricsOffsetMs = clamped
+        lyricsOffsetStore.set(lyricsSongKey, clamped)
+    }
+
+    // v7.5.0: letra sincronizada en pantalla bloqueada / Wear OS
+    val lockLyricsLines = lyrics?.lines.orEmpty()
+    val lockLyricsActiveIndex = remember(lyrics, currentPositionMs, lyricsOffsetMs) {
+        com.auraplayer.util.LyricsOffsetLogic.activeLineIndex(lockLyricsLines, currentPositionMs, lyricsOffsetMs)
+    }
+    val lockLyricsActiveText = remember(lyrics, lockLyricsActiveIndex) {
+        if (lockLyricsLines.isNotEmpty()) {
+            lockLyricsLines.getOrNull(lockLyricsActiveIndex)?.text.orEmpty()
+        } else {
+            lyrics?.plainLyrics?.lines()?.firstOrNull { it.isNotBlank() }.orEmpty()
+        }
+    }
+    val lockLyricsNextText = remember(lyrics, lockLyricsActiveIndex) {
+        if (lockLyricsLines.isNotEmpty()) lockLyricsLines.getOrNull(lockLyricsActiveIndex + 1)?.text else null
+    }
+    LaunchedEffect(deathNoteSettings.lyricsOnLockScreen, currentMedia.id, lockLyricsActiveText, lockLyricsNextText) {
+        if (deathNoteSettings.lyricsOnLockScreen && lockLyricsActiveText.isNotBlank()) {
+            com.auraplayer.util.LyricsLockScreenNotifier.show(
+                context = context,
+                songTitle = currentMedia.title,
+                artist = currentMedia.artist,
+                currentLine = lockLyricsActiveText,
+                nextLine = lockLyricsNextText,
+                isSynced = lyrics?.isSynced == true
+            )
+        } else if (!deathNoteSettings.lyricsOnLockScreen) {
+            com.auraplayer.util.LyricsLockScreenNotifier.cancel(context)
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { com.auraplayer.util.LyricsLockScreenNotifier.cancel(context) }
+    }
     var showAudioSpecSheet by remember { mutableStateOf(false) }
     var visualizerMode by remember { mutableIntStateOf(0) } // 0: Spectrum bars, 1: Neon wave, 2: Radial pulse, 3: Starfield
     var lyricsFontSizeMultiplier by remember { mutableFloatStateOf(1.0f) }
@@ -932,6 +983,9 @@ fun PlayerScreen(
         }
     }
 
+    val latestSpeedForGestures by androidx.compose.runtime.rememberUpdatedState(playbackSpeed)
+    val latestPitchForGestures by androidx.compose.runtime.rememberUpdatedState(playbackPitch)
+
     Surface(
         modifier = modifier
             .fillMaxSize()
@@ -978,6 +1032,70 @@ fun PlayerScreen(
                             }
                         }
                     }
+                )
+            }
+            // v7.5.0: gestos rápidos del reproductor
+            // - Doble toque izquierda/derecha: ±10 s
+            // - Pulsación larga: velocidad 2x temporal (se restaura al soltar)
+            .pointerInput(isPocketLocked) {
+                if (isPocketLocked) return@pointerInput
+                var boosted = false
+                detectTapGestures(
+                    onDoubleTap = { offset ->
+                        val seekBack = offset.x < size.width / 2f
+                        onSeekRelative(if (seekBack) -10000L else 10000L)
+                        hudIcon = if (seekBack) Icons.Default.FastRewind else Icons.Default.FastForward
+                        hudPercent = 0.5f
+                        hudText = if (seekBack) "Retroceder 10 s" else "Avanzar 10 s"
+                        isHudVisible = true
+                        AuraHaptic.click(view)
+                    },
+                    onLongPress = {
+                        boosted = true
+                        onAudioFxChange(2.0f, latestPitchForGestures)
+                        hudIcon = Icons.Default.FastForward
+                        hudPercent = 0.8f
+                        hudText = "Velocidad 2x (mantén pulsado)"
+                        isHudVisible = true
+                        AuraHaptic.heavy(view)
+                    },
+                    onPress = {
+                        try {
+                            tryAwaitRelease()
+                        } finally {
+                            if (boosted) {
+                                boosted = false
+                                onAudioFxChange(latestSpeedForGestures, latestPitchForGestures)
+                                hudText = "Velocidad ${"%.1f".format(latestSpeedForGestures)}x"
+                                isHudVisible = true
+                            }
+                        }
+                    }
+                )
+            }
+            // - Deslizar horizontal: siguiente / anterior canción
+            .pointerInput(isPocketLocked) {
+                if (isPocketLocked) return@pointerInput
+                var totalDrag = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { totalDrag = 0f },
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        totalDrag += dragAmount
+                    },
+                    onDragEnd = {
+                        if (kotlin.math.abs(totalDrag) > 140f) {
+                            val nextTrack = totalDrag < 0f
+                            if (nextTrack) onNextClick() else onPreviousClick()
+                            hudIcon = if (nextTrack) Icons.Default.SkipNext else Icons.Default.SkipPrevious
+                            hudPercent = 0.5f
+                            hudText = if (nextTrack) "Siguiente canción" else "Canción anterior"
+                            isHudVisible = true
+                            AuraHaptic.heavy(view)
+                        }
+                        totalDrag = 0f
+                    },
+                    onDragCancel = { totalDrag = 0f }
                 )
             },
         color = Color(0xFF070A12)
@@ -2598,7 +2716,11 @@ fun PlayerScreen(
                                                 onClick = {
                                                     AuraHaptic.click(view)
                                                     val activeLineText = if (lyrics.lines.isNotEmpty()) {
-                                                        val idx = lyrics.lines.indexOfLast { currentPositionMs >= it.timeMs }.coerceAtLeast(0)
+                                                        val idx = com.auraplayer.util.LyricsOffsetLogic.activeLineIndex(
+                                                            lyrics.lines,
+                                                            currentPositionMs,
+                                                            lyricsOffsetMs
+                                                        ).coerceAtLeast(0)
                                                         lyrics.lines.getOrNull(idx)?.text ?: ""
                                                     } else {
                                                         lyrics.plainLyrics?.lines()?.firstOrNull { it.isNotBlank() } ?: ""
@@ -2633,10 +2755,65 @@ fun PlayerScreen(
                                     }
 
                                     if (lyrics.lines.isNotEmpty()) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(bottom = 6.dp),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "Ajuste de letra",
+                                                fontSize = 10.sp,
+                                                color = Color(0xFF94A3B8),
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = "-0.5 s",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFF38BDF8),
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable {
+                                                        AuraHaptic.tick(view)
+                                                        updateLyricsOffset(
+                                                            com.auraplayer.util.LyricsOffsetLogic.adjust(lyricsOffsetMs, -500L)
+                                                        )
+                                                    }
+                                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                            )
+                                            Text(
+                                                text = com.auraplayer.util.LyricsOffsetLogic.formatOffset(lyricsOffsetMs),
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White,
+                                                modifier = Modifier.padding(horizontal = 4.dp)
+                                            )
+                                            Text(
+                                                text = "+0.5 s",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFF38BDF8),
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable {
+                                                        AuraHaptic.tick(view)
+                                                        updateLyricsOffset(
+                                                            com.auraplayer.util.LyricsOffsetLogic.adjust(lyricsOffsetMs, 500L)
+                                                        )
+                                                    }
+                                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                            )
+                                        }
                                         val listState = rememberLazyListState()
-                                        val activeIndex = remember(currentPositionMs, lyrics.lines) {
-                                            val idx = lyrics.lines.indexOfLast { currentPositionMs >= it.timeMs }
-                                            if (idx >= 0) idx else 0
+                                        val activeIndex = remember(currentPositionMs, lyrics.lines, lyricsOffsetMs) {
+                                            com.auraplayer.util.LyricsOffsetLogic.activeLineIndex(
+                                                lyrics.lines,
+                                                currentPositionMs,
+                                                lyricsOffsetMs
+                                            ).coerceAtLeast(0)
                                         }
 
                                         LaunchedEffect(activeIndex) {
@@ -2720,7 +2897,11 @@ fun PlayerScreen(
                                                     ) {
                                                         val nextLineTime = lyrics.lines.getOrNull(index + 1)?.timeMs ?: (line.timeMs + 4500L)
                                                         val lineDuration = (nextLineTime - line.timeMs).coerceIn(1200L, 12000L)
-                                                        val lineElapsed = (currentPositionMs - line.timeMs).coerceIn(0L, lineDuration)
+                                                        val effectivePos = com.auraplayer.util.LyricsOffsetLogic.effectivePosition(
+                                                            currentPositionMs,
+                                                            lyricsOffsetMs
+                                                        )
+                                                        val lineElapsed = (effectivePos - line.timeMs).coerceIn(0L, lineDuration)
                                                         val lineProgress = (lineElapsed.toFloat() / lineDuration.toFloat()).coerceIn(0f, 1f)
                                                         val bassPulse = if (isPlaying) com.auraplayer.audio.RealtimeVisualizerManager.instance.getBassEnergy(true) else 0f
 
@@ -4883,6 +5064,34 @@ fun PlayerScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                         }
+                        if (queueDisplay.size > 1) {
+                            IconButton(
+                                onClick = {
+                                    AuraHaptic.click(view)
+                                    val ctrl = MainActivity.activeController
+                                    if (ctrl != null) {
+                                        runCatching {
+                                            val currentIdx = ctrl.currentMediaItemIndex
+                                            while (ctrl.mediaItemCount > currentIdx + 1) {
+                                                ctrl.removeMediaItem(ctrl.mediaItemCount - 1)
+                                            }
+                                            repeat(currentIdx.coerceAtLeast(0)) {
+                                                ctrl.removeMediaItem(0)
+                                            }
+                                        }
+                                    }
+                                    queueDisplay = queueDisplay.filter { it.id == currentMedia.id }
+                                        .ifEmpty { listOf(currentMedia) }
+                                    Toast.makeText(context, "Cola vaciada", Toast.LENGTH_SHORT).show()
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteSweep,
+                                    contentDescription = "Vaciar cola (dejar solo la canción actual)",
+                                    tint = Color(0xFFF87171)
+                                )
+                            }
+                        }
                         IconButton(onClick = { showQueueSheet = false }) {
                             Icon(
                                 imageVector = Icons.Default.KeyboardArrowDown,
@@ -5325,7 +5534,9 @@ fun PlayerScreen(
             lyricsManager = syncedLyricsManager,
             onSeekTo = onSeek,
             onDismiss = { showSyncedLyricsDialog = false },
-            lMode = isLModeActive
+            lMode = isLModeActive,
+            offsetMs = lyricsOffsetMs,
+            onOffsetChange = updateLyricsOffset
         )
     }
 

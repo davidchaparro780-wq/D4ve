@@ -28,22 +28,24 @@ object AudioTagWriter {
         title: String,
         artist: String,
         album: String,
-        coverUri: Uri? = null
+        coverUri: Uri? = null,
+        genre: String = "",
+        year: String = ""
     ): Boolean {
         if (filePath.isBlank()) return false
         val file = File(filePath)
         if (!file.exists() || !file.canWrite()) {
             // Intentar actualizar al menos MediaStore si el archivo no permite escritura directa
-            updateMediaStoreMetadata(context, songId, title, artist, album)
+            updateMediaStoreMetadata(context, songId, title, artist, album, year)
             return false
         }
 
         return try {
             if (file.extension.equals("mp3", ignoreCase = true)) {
                 val coverBytes = loadCoverBytes(context, coverUri)
-                writeId3v23ToMp3(file, title, artist, album, coverBytes)
+                writeId3v23ToMp3(file, title, artist, album, genre, year, coverBytes)
             }
-            updateMediaStoreMetadata(context, songId, title, artist, album)
+            updateMediaStoreMetadata(context, songId, title, artist, album, year)
             MediaScannerConnection.scanFile(context, arrayOf(file.absolutePath), null, null)
             true
         } catch (t: Throwable) {
@@ -57,6 +59,8 @@ object AudioTagWriter {
         title: String,
         artist: String,
         album: String,
+        genre: String,
+        year: String,
         coverBytes: ByteArray?
     ) {
         val header = ByteArray(10)
@@ -78,6 +82,8 @@ object AudioTagWriter {
         if (title.isNotBlank()) framesOut.write(buildTextFrame("TIT2", title))
         if (artist.isNotBlank()) framesOut.write(buildTextFrame("TPE1", artist))
         if (album.isNotBlank()) framesOut.write(buildTextFrame("TALB", album))
+        if (genre.isNotBlank()) framesOut.write(buildTextFrame("TCON", genre))
+        if (year.isNotBlank()) framesOut.write(buildTextFrame("TYER", year))
         if (coverBytes != null && coverBytes.isNotEmpty()) {
             framesOut.write(buildApicFrame(coverBytes))
         }
@@ -186,7 +192,8 @@ object AudioTagWriter {
         songId: Long,
         title: String,
         artist: String,
-        album: String
+        album: String,
+        year: String = ""
     ) {
         if (songId <= 0L) return
         try {
@@ -194,6 +201,7 @@ object AudioTagWriter {
                 put(MediaStore.Audio.Media.TITLE, title)
                 put(MediaStore.Audio.Media.ARTIST, artist)
                 put(MediaStore.Audio.Media.ALBUM, album)
+                year.toIntOrNull()?.let { put(MediaStore.Audio.Media.YEAR, it) }
             }
             val uri = Uri.withAppendedPath(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, songId.toString())
             context.contentResolver.update(uri, values, null, null)

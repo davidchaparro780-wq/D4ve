@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
@@ -185,6 +186,7 @@ fun DiscoverScreen(
     var searchSuggestions by remember { mutableStateOf<List<String>>(emptyList()) }
     var searchFieldFocused by remember { mutableStateOf(false) }
     var activePlaylistTitle by remember { mutableStateOf<String?>(null) }
+    var showMusicRecognizer by remember { mutableStateOf(false) }
     var trendingRequest by remember { mutableIntStateOf(0) }
     val curatedPlaylists = remember { searchService.getCuratedYouTubePlaylists() }
 
@@ -334,6 +336,18 @@ fun DiscoverScreen(
         }
     }
 
+    if (showMusicRecognizer) {
+        com.auraplayer.ui.components.MusicRecognizerDialog(
+            token = dnSettings.auddToken,
+            onDismiss = { showMusicRecognizer = false },
+            onSearchOnline = { query ->
+                showMusicRecognizer = false
+                searchQuery = query
+                executeSearch()
+            }
+        )
+    }
+
     // Load initial trending tracks
     LaunchedEffect(selectedGenre, selectedSource, trendingRequest) {
         activePlaylistTitle = null
@@ -438,6 +452,27 @@ fun DiscoverScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    val micShape = ChamferShape(6.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(micShape)
+                            .background(DeathNoteColors.Panel)
+                            .border(1.dp, DeathNoteColors.PanelBorder, micShape)
+                            .clickable {
+                                AuraHaptic.click(view)
+                                showMusicRecognizer = true
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Mic,
+                            contentDescription = "Reconocer música",
+                            tint = accent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+
                     val redesShape = ChamferShape(6.dp)
                     Box(
                         modifier = Modifier

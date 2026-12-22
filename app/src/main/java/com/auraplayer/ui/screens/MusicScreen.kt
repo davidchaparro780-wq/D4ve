@@ -229,7 +229,7 @@ fun MusicScreen(
     onSongClick: (MediaModel) -> Unit,
     onPlayNext: (MediaModel) -> Unit,
     onAddToQueue: (MediaModel) -> Unit,
-    onSaveTags: (song: MediaModel, title: String, artist: String, album: String, coverUri: android.net.Uri?) -> Unit,
+    onSaveTags: (song: MediaModel, title: String, artist: String, album: String, genre: String, year: String, coverUri: android.net.Uri?) -> Unit,
     onDeleteSong: (MediaModel) -> Unit,
     onFetchCover: (MediaModel) -> Unit,
     onOpenSleepTimer: () -> Unit,
@@ -282,10 +282,12 @@ fun MusicScreen(
     remoteNotebookRules: List<String> = emptyList(),
     onPlayQueue: (List<MediaModel>, Boolean) -> Unit = { _, _ -> },
     onFavoritesChanged: () -> Unit = {},
+    onFavoriteToggled: (MediaModel, Boolean) -> Unit = { _, _ -> },
     currentAccent: String = "MYSTIC_OBSIDIAN",
     onAccentChange: (String) -> Unit = {},
     onContinueContext: (List<MediaModel>, Int, Long) -> Unit = { _, _, _ -> },
     searchFocusRequest: Int = 0,
+    isRestricted: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -391,6 +393,33 @@ fun MusicScreen(
                     throw e
                 } catch (e: Exception) {
                     "No se pudo guardar la lista M3U8"
+                }
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    var exportXspfPlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
+    val exportXspf = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/xspf+xml")
+    ) { destination ->
+        val id = exportXspfPlaylistId
+        exportXspfPlaylistId = null
+        if (destination != null && id != null) {
+            scope.launch {
+                val message = try {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val list = playlistManager.getPlaylists().first { it.id == id }
+                        val portable = com.auraplayer.util.PlaylistPortability.fromMedia(list.name, list.songIds, songs)
+                        val xml = com.auraplayer.util.PlaylistPortability.encodeXspf(portable)
+                        context.contentResolver.openOutputStream(destination)?.use { out ->
+                            out.write(xml.toByteArray(Charsets.UTF_8))
+                        } ?: throw IllegalStateException("No se pudo abrir el destino")
+                        "XSPF guardado · ${portable.tracks.size} canciones"
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    "No se pudo guardar la lista XSPF"
                 }
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }
@@ -1331,6 +1360,18 @@ fun MusicScreen(
                                     )
                                 ) {
                                     item {
+                                        if (searchQuery.isBlank() && selectedFilterIndex == 0 && !isSelectionMode) {
+                                            com.auraplayer.ui.components.DailyMixesSection(
+                                                songs = songs,
+                                                favoritesManager = favoritesManager,
+                                                playlistManager = playlistManager,
+                                                favoritesRevision = dnFavoritesRevision,
+                                                themePrimary = themePrimary,
+                                                onPlayQueue = onPlayQueue
+                                            )
+                                        }
+                                    }
+                                    item {
                                         if (isSelectionMode) {
                                             Row(
                                                 modifier = Modifier
@@ -1789,7 +1830,10 @@ fun MusicScreen(
                                                 IconButton(
                                                     onClick = {
                                                         AuraHaptic.heavy(view)
-                                                        selectedSongs.forEach { favoritesManager.toggleFavorite(it.id) }
+                                                        selectedSongs.forEach { s ->
+                                                            val nowFav = favoritesManager.toggleFavorite(s.id)
+                                                            onFavoriteToggled(s, nowFav)
+                                                        }
                                                         dnFavoritesRevision++
                                                         onFavoritesChanged()
                                                         Toast.makeText(context, "${selectedSongs.size} actualizadas en Favoritos", Toast.LENGTH_SHORT).show()
@@ -1809,12 +1853,16 @@ fun MusicScreen(
                                                 // 5. Clean Titles (1-Touch)
                                                 IconButton(
                                                     onClick = {
+                                                        if (isRestricted) {
+                                                            Toast.makeText(context, "No disponible en modo restringido", Toast.LENGTH_SHORT).show()
+                                                            return@IconButton
+                                                        }
                                                         AuraHaptic.heavy(view)
                                                         var count = 0
                                                         selectedSongs.forEach { s ->
                                                             val cleaned = com.auraplayer.util.MediaTitleCleaner.clean(s.title, s.artist)
                                                             if (cleaned.wasCleaned) {
-                                                                onSaveTags(s, cleaned.title, cleaned.artist ?: s.artist, s.album, null)
+                                                                onSaveTags(s, cleaned.title, cleaned.artist ?: s.artist, s.album, "", "", null)
                                                                 count++
                                                             }
                                                         }
@@ -2111,6 +2159,52 @@ fun MusicScreen(
                                     ) {
                                         Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.action_play), fontWeight = FontWeight.Bold)
                                     }
+                                }
+                            }
+
+                            if (plSongs.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                                    horizontalArrangement = Arrangement.End,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Compartir lista",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = themePrimary,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                AuraHaptic.click(view)
+                                                val portable = com.auraplayer.util.PlaylistPortability.fromMedia(pl.name, pl.songIds, songs)
+                                                val text = com.auraplayer.util.PlaylistPortability.shareText(portable.name, portable.tracks)
+                                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                    type = "text/plain"
+                                                    putExtra(Intent.EXTRA_SUBJECT, pl.name)
+                                                    putExtra(Intent.EXTRA_TEXT, text)
+                                                }
+                                                context.startActivity(Intent.createChooser(shareIntent, "Compartir lista"))
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "Exportar XSPF",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = themePrimary,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                AuraHaptic.click(view)
+                                                exportXspfPlaylistId = pl.id
+                                                val name = pl.name.map { if (it.isLetterOrDigit() || it in " ._-") it else '_' }
+                                                    .joinToString("").trim().take(60).ifBlank { "Playlist" }
+                                                exportXspf.launch("$name.xspf")
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
                                 }
                             }
 
@@ -3021,11 +3115,16 @@ fun MusicScreen(
 
     // ID3 Tag Editor Dialog (Pulsar / Musicolet Style)
     if (selectedSongForTagEdit != null) {
+        val tagOverride = remember(selectedSongForTagEdit!!.id) {
+            playlistManager.getTagOverride(selectedSongForTagEdit!!.id)
+        }
         TagEditorDialog(
             song = selectedSongForTagEdit!!,
+            initialGenre = tagOverride?.genre.orEmpty(),
+            initialYear = tagOverride?.year.orEmpty(),
             onDismiss = { selectedSongForTagEdit = null },
-            onSave = { newTitle, newArtist, newAlbum, newCoverUri ->
-                onSaveTags(selectedSongForTagEdit!!, newTitle, newArtist, newAlbum, newCoverUri)
+            onSave = { newTitle, newArtist, newAlbum, newGenre, newYear, newCoverUri ->
+                onSaveTags(selectedSongForTagEdit!!, newTitle, newArtist, newAlbum, newGenre, newYear, newCoverUri)
                 selectedSongForTagEdit = null
             }
         )
@@ -3059,9 +3158,10 @@ fun MusicScreen(
             onAddToQueue = { onAddToQueue(song) },
             onAddToPlaylist = { songToAddToPlaylist = song },
             onToggleFavorite = {
-                favoritesManager.toggleFavorite(song.id)
+                val nowFav = favoritesManager.toggleFavorite(song.id)
                 dnFavoritesRevision++
                 onFavoritesChanged()
+                onFavoriteToggled(song, nowFav)
             },
             isJudged = dnFavoritesRevision.let { favoritesManager.isJudged(song.id) },
             onToggleJudged = {
@@ -3076,7 +3176,7 @@ fun MusicScreen(
                     lMode = com.auraplayer.data.repository.SettingsManager.getInstance(context).lModeEnabled
                 )
             },
-            onEditTags = { selectedSongForTagEdit = song },
+            onEditTags = { if (!isRestricted) selectedSongForTagEdit = song },
             onFetchCover = { onFetchCover(song) },
             onCutAudio = { songToCut = song },
             onShowDetails = { songForDetails = song },
@@ -3090,11 +3190,13 @@ fun MusicScreen(
             },
             onShareQr = { songForQrShare = song },
             onSetAsRingtone = { setAsRingtone(context, song) },
-            onDeleteSong = { songToDelete = song },
+            onDeleteSong = { if (!isRestricted) songToDelete = song },
             onCleanTitle = {
-                val cleaned = com.auraplayer.util.MediaTitleCleaner.clean(song.title, song.artist)
-                onSaveTags(song, cleaned.title, cleaned.artist ?: song.artist, song.album, null)
-                Toast.makeText(context, "Título limpiado: '${cleaned.title}'", Toast.LENGTH_SHORT).show()
+                if (!isRestricted) {
+                    val cleaned = com.auraplayer.util.MediaTitleCleaner.clean(song.title, song.artist)
+                    onSaveTags(song, cleaned.title, cleaned.artist ?: song.artist, song.album, "", "", null)
+                    Toast.makeText(context, "Título limpiado: '${cleaned.title}'", Toast.LENGTH_SHORT).show()
+                }
             }
         )
     }

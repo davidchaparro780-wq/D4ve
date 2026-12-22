@@ -13,6 +13,7 @@ internal fun MiniPlayerScaffoldHost(
     onPlayPauseClick: () -> Unit,
     onNextClick: () -> Unit,
     onPreviousClick: () -> Unit,
+    onQueueClick: () -> Unit = {},
     onClick: () -> Unit
 ) {
     val pos = positionState.value
@@ -26,6 +27,7 @@ internal fun MiniPlayerScaffoldHost(
         onPlayPauseClick = onPlayPauseClick,
         onNextClick = onNextClick,
         onPreviousClick = onPreviousClick,
+        onQueueClick = onQueueClick,
         onClick = onClick
     )
 }
