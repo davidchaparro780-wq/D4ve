@@ -2,7 +2,7 @@
     "versionCode": 294,
     "versionName": "7.6.5",
     "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.5/app-release.apk",
-    "changelog": "v7.6.5:\n- Hub accesible con recientes, ultima categoria, busqueda sin tildes y filtros limpios\n- Contraste global aclarado y auditoria de movimiento\n- Catalogo y componentes del Hub separados y workflows sin ejecuciones duplicadas",
+    "changelog": "v7.6.5:\n- Hub accessibility, global contrast and workflow cleanup",
     "fileSizeMb": 9.1,
-    "sha256": "ab177ef447e92d576e7ace7a3afe1ed8dac97224c5cc23264ea0fc01a1e8da13"
+    "sha256": "01fac2bf2eeee5ae6ca7c82179995005cbd218c1016c2df341be06efb836b011"
 }
