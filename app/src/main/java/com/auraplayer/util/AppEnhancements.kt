@@ -312,10 +312,10 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
-        "Lluvia de glifos Shinigami" to "Letras y kanji caen lentamente por los bordes del reproductor, cuaderno de letras y reglas; en modo L se transforman en piezas de ajedrez y hexágonos teal.",
-        "Sombra de Ryuk" to "Una silueta alada con ojos que parpadean deriva en segundo plano durante la reproducción, con reduced motion y pausa respetados.",
-        "Cambio de pista cinematográfico" to "Al cambiar de canción una hoja de cuaderno gira con borde hueso, tajo de tinta y glifos glitcheados, sin bloquear los toques.",
-        "Flash modo L / Luz" to "Alternar entre modo L y modo Luz dispara una franja de tinta con split cromático, hexágonos o muescas rojas y etiqueta del modo activo.",
+        "Lluvia de glifos Shinigami" to "Glifos grandes y brillantes caen por seis columnas en los bordes con cabeza luminosa; en modo L son piezas de ajedrez, hexágonos teal y L.",
+        "Sombra de Ryuk" to "Silueta alada con aura de humo y ojos rojos/teal luminosos que parpadean y derivan en segundo plano; respeta pausa y reduced motion.",
+        "Cambio de pista cinematográfico" to "Al cambiar de canción una hoja de cuaderno gira 700 ms con borde hueso, doble tajo de tinta, glifos glitcheados y rótulo NUEVA PISTA.",
+        "Flash modo L / Luz" to "Alternar modo L/Luz dispara 640 ms de franja de tinta, split cromático, hexágonos o muescas rojas, tinte de pantalla y rótulo del modo.",
         "Identidad online estable" to "Cada pista online recibe un id negativo determinista por fuente y trackId: cola, historial, letras, carátula y offsets dejan de compartir el antiguo -1.",
         "Letras con estado único" to "El reproductor y la Página del Cuaderno comparten un único ViewModel de letras: abrir el cuaderno no repite la descarga y cambiar de pista cancela cargas, búsqueda manual y traducción.",
         "Búsqueda manual recordada" to "La letra encontrada manualmente se guarda para esa pista y la traducción activada se comparte entre ambas vistas.",

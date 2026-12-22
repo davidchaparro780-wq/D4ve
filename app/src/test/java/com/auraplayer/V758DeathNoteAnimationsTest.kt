@@ -69,9 +69,11 @@ class V758DeathNoteAnimationsTest {
             val right = x > w * 0.8f
             assertTrue("La columna $col debe vivir en un borde", left || right)
         }
+        assertEquals(6, DeathNoteCinematicsLogic.RAIN_COLUMNS)
+        assertEquals(11, DeathNoteCinematicsLogic.GLYPH_ROWS)
         // Índices fuera de rango se acotan sin salir de pantalla.
         assertEquals(DeathNoteCinematicsLogic.glyphColumnX(0, w), DeathNoteCinematicsLogic.glyphColumnX(-5, w), 0.001f)
-        assertEquals(DeathNoteCinematicsLogic.glyphColumnX(3, w), DeathNoteCinematicsLogic.glyphColumnX(99, w), 0.001f)
+        assertEquals(DeathNoteCinematicsLogic.glyphColumnX(5, w), DeathNoteCinematicsLogic.glyphColumnX(99, w), 0.001f)
 
         val light = DeathNoteCinematicsLogic.glyphPool(lMode = false)
         val l = DeathNoteCinematicsLogic.glyphPool(lMode = true)
@@ -86,11 +88,13 @@ class V758DeathNoteAnimationsTest {
         for (i in 1..200) {
             val p = i / 201f
             val a = DeathNoteCinematicsLogic.glyphAlpha(i, p)
-            assertTrue(a >= 0f && a <= DeathNoteCinematicsLogic.MAX_GLYPH_ALPHA + 0.0001f)
+            assertTrue(a >= 0f && a <= DeathNoteCinematicsLogic.MAX_LEAD_GLYPH_ALPHA + 0.0001f)
             if (a > maxAlpha) maxAlpha = a
         }
-        assertTrue(maxAlpha > 0.06f)
-        assertTrue(maxAlpha <= 0.1401f)
+        assertTrue("La cabeza de los glifos debe ser claramente visible", maxAlpha > 0.5f)
+        assertTrue(maxAlpha <= 0.8001f)
+        // La cola del glifo también tiene presencia visible (no desaparece).
+        assertTrue(DeathNoteCinematicsLogic.glyphAlpha(3, 0.5f) >= 0.20f)
         assertTrue(DeathNoteCinematicsLogic.glyphFallY(0f, 1000f) < 0f)
         assertTrue(DeathNoteCinematicsLogic.glyphFallY(1f, 1000f) > 1000f)
         assertEquals(0f, DeathNoteCinematicsLogic.glyphCellPhase(0f, 0, 0), 0.0001f)
@@ -103,7 +107,8 @@ class V758DeathNoteAnimationsTest {
         assertEquals(0f, DeathNoteCinematicsLogic.shadowPresenceAlpha(0f), 0.0001f)
         assertEquals(0f, DeathNoteCinematicsLogic.shadowPresenceAlpha(1f), 0.0001f)
         assertEquals(1f, DeathNoteCinematicsLogic.shadowPresenceAlpha(0.5f), 0.0001f)
-        assertTrue(DeathNoteCinematicsLogic.shadowPresenceAlpha(0.1f) in 0.01f..0.99f)
+        assertEquals(1f, DeathNoteCinematicsLogic.shadowPresenceAlpha(0.1f), 0.0001f)
+        assertTrue(DeathNoteCinematicsLogic.shadowPresenceAlpha(0.05f) in 0.01f..0.99f)
         assertEquals(0f, DeathNoteCinematicsLogic.shadowPresenceAlpha(Float.NaN), 0.0001f)
 
         val closed = DeathNoteCinematicsLogic.shadowEyeOpenness(0.46f)
@@ -146,8 +151,10 @@ class V758DeathNoteAnimationsTest {
             "shouldPlayModeSwitch(",
             "rememberReducedMotion()",
             "rememberIsAppInForeground()",
+            "// NUEVA PISTA",
             "// MODO L",
-            "// MODO LUZ"
+            "// MODO LUZ",
+            "MAX_LEAD_GLYPH_ALPHA = 0.80f"
         ).forEach { token ->
             assertTrue("Falta '$token' en DeathNoteCinematics", cinematics.contains(token))
         }
@@ -164,12 +171,12 @@ class V758DeathNoteAnimationsTest {
     }
 
     @Test
-    fun `version 7_5_8 y novedades de animaciones Death Note configuradas`() {
+    fun `version actual y novedades de animaciones Death Note configuradas`() {
         val base = System.getProperty("user.dir") ?: "."
         val direct = File(base, "app/build.gradle.kts")
         val gradle = (if (direct.exists()) direct else File(base, "build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 284"))
-        assertTrue(gradle.contains("versionName = \"7.5.8\""))
+        assertTrue(gradle.contains("versionCode = 285"))
+        assertTrue(gradle.contains("versionName = \"7.5.9\""))
 
         val enhancements = mainSource("com/auraplayer/util/AppEnhancements.kt")
         assertTrue(enhancements.contains("\"Lluvia de glifos Shinigami\" to"))

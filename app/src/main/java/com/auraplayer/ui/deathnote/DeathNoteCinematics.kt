@@ -4,6 +4,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -16,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -39,15 +42,18 @@ import kotlin.math.sin
  * al alternar modo L/Luz, lluvia de glifos en bordes y presencia de Ryuk.
  */
 object DeathNoteCinematicsLogic {
-    const val TRACK_TURN_DURATION_MS = 560L
-    const val MODE_SWITCH_DURATION_MS = 480L
-    const val GLYPH_RAIN_PERIOD_MS = 16_000L
-    const val SHADOW_PRESENCE_PERIOD_MS = 22_000L
-    const val RAIN_COLUMNS = 4
-    const val GLYPH_ROWS = 9
-    const val MAX_GLYPH_ALPHA = 0.14f
+    const val TRACK_TURN_DURATION_MS = 700L
+    const val MODE_SWITCH_DURATION_MS = 640L
+    const val GLYPH_RAIN_PERIOD_MS = 10_000L
+    const val SHADOW_PRESENCE_PERIOD_MS = 18_000L
+    const val RAIN_COLUMNS = 6
+    const val GLYPH_ROWS = 11
 
-    private val RAIN_FRACTIONS = floatArrayOf(0.04f, 0.105f, 0.895f, 0.96f)
+    /** Alpha base de la cola de cada glifo; el glifo cabeza llega hasta MAX_LEAD_GLYPH_ALPHA. */
+    const val MAX_GLYPH_ALPHA = 0.40f
+    const val MAX_LEAD_GLYPH_ALPHA = 0.80f
+
+    private val RAIN_FRACTIONS = floatArrayOf(0.035f, 0.088f, 0.145f, 0.855f, 0.912f, 0.965f)
     private val GLYPHS_LIGHT = listOf("K", "I", "R", "A", "X", "7", "0", "†", "死", "N")
     private val GLYPHS_L = listOf("L", "♞", "♜", "♛", "♝", "♟", "♚", "⬡", "0", "1")
 
@@ -107,8 +113,8 @@ object DeathNoteCinematicsLogic {
     }
 
     fun glyphCellPhase(basePhase: Float, column: Int, row: Int): Float {
-        val speed = 0.80f + (column.coerceIn(0, RAIN_COLUMNS - 1) % 2) * 0.35f
-        val raw = normalize01(basePhase) * speed + row * 0.137f + column * 0.23f
+        val speed = 0.85f + (column.coerceIn(0, RAIN_COLUMNS - 1) % 3) * 0.35f
+        val raw = normalize01(basePhase) * speed + row * 0.115f + column * 0.19f
         return raw - kotlin.math.floor(raw)
     }
 
@@ -121,12 +127,15 @@ object DeathNoteCinematicsLogic {
         val p = normalize01(phase)
         if (p <= 0f || p >= 1f) return 0f
         val envelope = when {
-            p < 0.12f -> p / 0.12f
-            p > 0.88f -> (1f - p) / 0.12f
+            p < 0.08f -> p / 0.08f
+            p > 0.92f -> (1f - p) / 0.08f
             else -> 1f
         }
         val flicker = 0.55f + 0.45f * abs(sin((p * 9f + seed * 0.73f) * PI.toFloat()))
-        return (MAX_GLYPH_ALPHA * envelope * flicker).coerceIn(0f, MAX_GLYPH_ALPHA)
+        // La cabeza de cada glifo (tercio superior) brilla como entrada de créditos.
+        val lead = if (p < 0.22f) 1f + 1.1f * (1f - p / 0.22f) else 1f
+        return (MAX_GLYPH_ALPHA * envelope * flicker * lead)
+            .coerceIn(0f, MAX_LEAD_GLYPH_ALPHA)
     }
 
     // --- Presencia de Ryuk ---
@@ -135,8 +144,8 @@ object DeathNoteCinematicsLogic {
         val p = normalize01(phase)
         if (p <= 0f || p >= 1f) return 0f
         return when {
-            p < 0.18f -> p / 0.18f
-            p > 0.78f -> (1f - p) / 0.22f
+            p < 0.10f -> p / 0.10f
+            p > 0.82f -> (1f - p) / 0.18f
             else -> 1f
         }.coerceIn(0f, 1f)
     }
@@ -194,69 +203,100 @@ fun DeathNoteTrackChangeOverlay(
     if (envelope <= 0.01f) return
     val accent = deathNoteAccentColor(lMode)
 
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        if (w <= 0f || h <= 0f) return@Canvas
-        val sweepX = DeathNoteCinematicsLogic.trackTurnSweepX(p, w)
-        val foldWidth = w * 0.24f
-        val skew = h * 0.14f
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            if (w <= 0f || h <= 0f) return@Canvas
+            val sweepX = DeathNoteCinematicsLogic.trackTurnSweepX(p, w)
+            val foldWidth = w * 0.30f
+            val skew = h * 0.18f
 
-        val page = Path().apply {
-            moveTo(sweepX + foldWidth, 0f)
-            lineTo(sweepX, 0f)
-            lineTo(sweepX - skew, h)
-            lineTo(sweepX + foldWidth - skew, h)
-            close()
-        }
-        drawPath(
-            path = page,
-            brush = Brush.horizontalGradient(
-                colors = listOf(
-                    Color.Transparent,
-                    Color.Black.copy(alpha = 0.55f * envelope),
-                    DeathNoteColors.Panel.copy(alpha = 0.85f * envelope),
-                    Color.Black.copy(alpha = 0.30f * envelope)
-                ),
-                startX = sweepX - skew,
-                endX = sweepX + foldWidth
+            // Oscurecimiento rápido para que el giro de página se lea entero.
+            drawRect(Color.Black.copy(alpha = 0.28f * envelope))
+            val page = Path().apply {
+                moveTo(sweepX + foldWidth, 0f)
+                lineTo(sweepX, 0f)
+                lineTo(sweepX - skew, h)
+                lineTo(sweepX + foldWidth - skew, h)
+                close()
+            }
+            drawPath(
+                path = page,
+                brush = Brush.horizontalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color.Black.copy(alpha = 0.75f * envelope),
+                        DeathNoteColors.Panel.copy(alpha = 0.92f * envelope),
+                        Color.Black.copy(alpha = 0.45f * envelope)
+                    ),
+                    startX = sweepX - skew,
+                    endX = sweepX + foldWidth
+                )
             )
-        )
-        drawLine(
-            color = DeathNoteColors.Bone.copy(alpha = 0.42f * envelope),
-            start = Offset(sweepX, 0f),
-            end = Offset(sweepX - skew, h),
-            strokeWidth = 1.2.dp.toPx()
-        )
-        // Tajo de tinta diagonal (rojo sangre en modo Luz, teal en modo L)
-        val slashY = h * (0.16f + 0.68f * p)
-        drawLine(
-            color = accent.copy(alpha = 0.55f * envelope),
-            start = Offset(0f, slashY),
-            end = Offset(w, slashY - h * 0.10f),
-            strokeWidth = 2.2.dp.toPx(),
-            cap = StrokeCap.Square
-        )
-        drawLine(
-            color = DeathNoteColors.HoloWhite.copy(alpha = 0.22f * envelope),
-            start = Offset(0f, slashY - 2.dp.toPx()),
-            end = Offset(w, slashY - h * 0.10f - 2.dp.toPx()),
-            strokeWidth = 1.dp.toPx()
-        )
-        // Glifos glitcheados junto al borde de la página
-        val glyphCount = 7
-        for (i in 0 until glyphCount) {
-            val gy = h * ((i + 0.5f) / glyphCount)
-            val gx = sweepX - skew * (gy / h) - 8.dp.toPx()
-            val seed = trackKey.hashCode() + i * 29
-            val glitchW = ((seed and 0x7) + 3) * 1.5.dp.toPx() * (0.5f + envelope)
-            drawRect(
-                color = (if (i % 3 == 0) accent else DeathNoteColors.Bone)
-                    .copy(alpha = 0.30f * envelope),
-                topLeft = Offset(gx - glitchW, gy),
-                size = Size(glitchW, 1.4.dp.toPx())
+            // Borde de página hueso bien marcado
+            drawLine(
+                color = DeathNoteColors.Bone.copy(alpha = 0.78f * envelope),
+                start = Offset(sweepX, 0f),
+                end = Offset(sweepX - skew, h),
+                strokeWidth = 2.dp.toPx()
             )
+            drawLine(
+                color = accent.copy(alpha = 0.50f * envelope),
+                start = Offset(sweepX + 4.dp.toPx(), 0f),
+                end = Offset(sweepX - skew + 4.dp.toPx(), h),
+                strokeWidth = 1.dp.toPx()
+            )
+            // Tajo de tinta diagonal doble (rojo sangre / teal)
+            val slashY = h * (0.16f + 0.68f * p)
+            drawLine(
+                color = accent.copy(alpha = 0.92f * envelope),
+                start = Offset(0f, slashY),
+                end = Offset(w, slashY - h * 0.10f),
+                strokeWidth = 3.6.dp.toPx(),
+                cap = StrokeCap.Square
+            )
+            drawLine(
+                color = DeathNoteColors.HoloWhite.copy(alpha = 0.55f * envelope),
+                start = Offset(0f, slashY - 4.dp.toPx()),
+                end = Offset(w, slashY - h * 0.10f - 4.dp.toPx()),
+                strokeWidth = 1.4.dp.toPx()
+            )
+            drawLine(
+                color = accent.copy(alpha = 0.45f * envelope),
+                start = Offset(0f, slashY + 9.dp.toPx()),
+                end = Offset(w, slashY - h * 0.10f + 9.dp.toPx()),
+                strokeWidth = 1.4.dp.toPx()
+            )
+            // Glifos glitcheados junto al borde de la página
+            val glyphCount = 9
+            for (i in 0 until glyphCount) {
+                val gy = h * ((i + 0.5f) / glyphCount)
+                val gx = sweepX - skew * (gy / h) - 10.dp.toPx()
+                val seed = trackKey.hashCode() + i * 29
+                val glitchW = ((seed and 0x7) + 4) * 2.dp.toPx() * (0.5f + envelope)
+                drawRect(
+                    color = (if (i % 3 == 0) accent else DeathNoteColors.Bone)
+                        .copy(alpha = 0.58f * envelope),
+                    topLeft = Offset(gx - glitchW, gy),
+                    size = Size(glitchW, 2.2.dp.toPx())
+                )
+            }
         }
+        Text(
+            text = "// NUEVA PISTA",
+            fontFamily = DeathNoteHudFamily,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 2.6.sp,
+            color = accent.copy(alpha = 0.96f * envelope),
+            modifier = Modifier
+                .graphicsLayer { alpha = envelope }
+                .clip(ChamferShape(6.dp))
+                .background(DeathNoteColors.Void.copy(alpha = 0.78f))
+                .border(1.dp, accent.copy(alpha = 0.70f), ChamferShape(6.dp))
+                .padding(horizontal = 14.dp, vertical = 6.dp)
+        )
     }
 }
 
@@ -307,37 +347,62 @@ fun DeathNoteModeSwitchOverlay(
             val h = size.height
             if (w <= 0f || h <= 0f) return@Canvas
             val cy = h * 0.5f
-            val slit = DeathNoteCinematicsLogic.modeSwitchSlitHeight(p, h * 0.34f)
+            // Tinte de pantalla completa para que la inversión se sienta.
+            drawRect(accent.copy(alpha = 0.10f * envelope))
+            // Líneas de glitch verticales
+            for (i in 0 until 8) {
+                val gx = w * ((i * 37 + 11) % 100) / 100f
+                drawLine(
+                    color = accent.copy(alpha = 0.30f * envelope),
+                    start = Offset(gx, 0f),
+                    end = Offset(gx, h),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+            val slit = DeathNoteCinematicsLogic.modeSwitchSlitHeight(p, h * 0.52f)
             if (slit > 0.5f) {
                 drawRect(
-                    color = Color.Black.copy(alpha = 0.55f * envelope),
+                    color = Color.Black.copy(alpha = 0.74f * envelope),
                     topLeft = Offset(0f, cy - slit / 2f),
                     size = Size(w, slit)
                 )
+                // Borde luminoso de la franja
                 drawLine(
-                    color = accent.copy(alpha = 0.85f * envelope),
+                    color = accent.copy(alpha = 0.70f * envelope),
+                    start = Offset(0f, cy - slit / 2f),
+                    end = Offset(w, cy - slit / 2f),
+                    strokeWidth = 1.4.dp.toPx()
+                )
+                drawLine(
+                    color = accent.copy(alpha = 0.70f * envelope),
+                    start = Offset(0f, cy + slit / 2f),
+                    end = Offset(w, cy + slit / 2f),
+                    strokeWidth = 1.4.dp.toPx()
+                )
+                drawLine(
+                    color = accent.copy(alpha = 0.95f * envelope),
                     start = Offset(0f, cy),
                     end = Offset(w, cy),
-                    strokeWidth = 2.4.dp.toPx(),
+                    strokeWidth = 4.dp.toPx(),
                     cap = StrokeCap.Square
                 )
                 drawLine(
-                    color = opposite.copy(alpha = 0.45f * envelope),
-                    start = Offset(0f, cy - 3.dp.toPx()),
-                    end = Offset(w, cy - 3.dp.toPx()),
-                    strokeWidth = 1.dp.toPx()
+                    color = opposite.copy(alpha = 0.60f * envelope),
+                    start = Offset(0f, cy - 6.dp.toPx()),
+                    end = Offset(w, cy - 6.dp.toPx()),
+                    strokeWidth = 2.dp.toPx()
                 )
                 drawLine(
-                    color = DeathNoteColors.HoloWhite.copy(alpha = 0.30f * envelope),
-                    start = Offset(0f, cy + 3.dp.toPx()),
-                    end = Offset(w, cy + 3.dp.toPx()),
-                    strokeWidth = 1.dp.toPx()
+                    color = DeathNoteColors.HoloWhite.copy(alpha = 0.45f * envelope),
+                    start = Offset(0f, cy + 7.dp.toPx()),
+                    end = Offset(w, cy + 7.dp.toPx()),
+                    strokeWidth = 1.4.dp.toPx()
                 )
                 val markCount = 6
                 for (i in 0 until markCount) {
                     val x = w * ((i + 0.5f) / markCount)
                     if (lMode) {
-                        val r = 5.dp.toPx()
+                        val r = 8.dp.toPx()
                         val hex = Path().apply {
                             for (k in 0..5) {
                                 val a = Math.toRadians(60.0 * k - 90.0)
@@ -349,15 +414,15 @@ fun DeathNoteModeSwitchOverlay(
                         }
                         drawPath(
                             path = hex,
-                            color = accent.copy(alpha = 0.55f * envelope),
-                            style = Stroke(width = 1.dp.toPx())
+                            color = accent.copy(alpha = 0.75f * envelope),
+                            style = Stroke(width = 1.6.dp.toPx())
                         )
                     } else {
                         drawLine(
-                            color = accent.copy(alpha = 0.50f * envelope),
-                            start = Offset(x - 7.dp.toPx(), cy + slit * 0.30f),
-                            end = Offset(x + 7.dp.toPx(), cy + slit * 0.30f),
-                            strokeWidth = 1.6.dp.toPx()
+                            color = accent.copy(alpha = 0.75f * envelope),
+                            start = Offset(x - 10.dp.toPx(), cy + slit * 0.30f),
+                            end = Offset(x + 10.dp.toPx(), cy + slit * 0.30f),
+                            strokeWidth = 2.4.dp.toPx()
                         )
                     }
                 }
@@ -366,13 +431,16 @@ fun DeathNoteModeSwitchOverlay(
         Text(
             text = if (lMode) "// MODO L" else "// MODO LUZ",
             fontFamily = DeathNoteHudFamily,
-            fontSize = 10.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 2.2.sp,
-            color = accent.copy(alpha = 0.92f * envelope),
+            letterSpacing = 3.sp,
+            color = accent.copy(alpha = 0.98f * envelope),
             modifier = Modifier
-                .padding(top = 120.dp)
                 .graphicsLayer { alpha = envelope }
+                .clip(ChamferShape(6.dp))
+                .background(DeathNoteColors.Void.copy(alpha = 0.78f))
+                .border(1.dp, accent.copy(alpha = 0.75f), ChamferShape(6.dp))
+                .padding(horizontal = 16.dp, vertical = 7.dp)
         )
     }
 }

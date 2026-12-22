@@ -105,7 +105,7 @@ class V752ImprovementsTest {
         val base = System.getProperty("user.dir") ?: "."
         val direct = File(base, "app/build.gradle.kts")
         val gradle = (if (direct.exists()) direct else File(base, "build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 284"))
-        assertTrue(gradle.contains("versionName = \"7.5.8\""))
+        assertTrue(gradle.contains("versionCode = 285"))
+        assertTrue(gradle.contains("versionName = \"7.5.9\""))
     }
 }

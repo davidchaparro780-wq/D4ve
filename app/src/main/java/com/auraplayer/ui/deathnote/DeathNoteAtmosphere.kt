@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -133,7 +134,7 @@ fun DeathNoteAtmosphereLayer(
         presencePhase = pr
     }
     val density = LocalDensity.current
-    val glyphSizePx = remember(density) { with(density) { 9.5.sp.toPx() } }
+    val glyphSizePx = remember(density) { with(density) { 13.5.sp.toPx() } }
     val glyphPaint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Typeface.create("serif", Typeface.BOLD)
@@ -205,20 +206,20 @@ fun DeathNoteAtmosphereLayer(
         if (live && sweepPhase > 0f) {
             val sx = -h + sweepPhase * (w + h * 2f)
             drawLine(
-                color = DeathNoteColors.ColdTeal.copy(alpha = 0.035f),
+                color = DeathNoteColors.ColdTeal.copy(alpha = 0.10f),
                 start = Offset(sx, 0f),
                 end = Offset(sx - h * 0.55f, h),
-                strokeWidth = 26.dp.toPx()
+                strokeWidth = 40.dp.toPx()
             )
             drawLine(
-                color = DeathNoteColors.HoloWhite.copy(alpha = 0.05f),
+                color = DeathNoteColors.HoloWhite.copy(alpha = 0.18f),
                 start = Offset(sx, 0f),
                 end = Offset(sx - h * 0.55f, h),
-                strokeWidth = 1.dp.toPx()
+                strokeWidth = 1.5.dp.toPx()
             )
         }
         // Reloj de arena / reloj de Light: rotación lenta (gated)
-        val hourglassColor = DeathNoteColors.Bone.copy(alpha = 0.06f)
+        val hourglassColor = DeathNoteColors.Bone.copy(alpha = 0.15f)
         val hgX = w * 0.88f
         val hgY = h * 0.18f
         val hgW = 15.dp.toPx()
@@ -270,23 +271,29 @@ fun DeathNoteAtmosphereLayer(
         val rainBasePhase = if (live) rainPhase else 0.32f
         val rainPool = DeathNoteCinematicsLogic.glyphPool(lMode)
         val rainAccent = deathNoteAccentColor(lMode)
-        glyphPaint.textSize = glyphSizePx
         for (col in 0 until DeathNoteCinematicsLogic.RAIN_COLUMNS) {
             val colX = DeathNoteCinematicsLogic.glyphColumnX(col, w)
             for (row in 0 until DeathNoteCinematicsLogic.GLYPH_ROWS) {
                 val seed = col * 31 + row * 17 + 5
                 val cellPhase = DeathNoteCinematicsLogic.glyphCellPhase(rainBasePhase, col, row)
-                val alpha = DeathNoteCinematicsLogic.glyphAlpha(seed, cellPhase) *
-                    (if (live) 1f else 0.55f)
-                if (alpha <= 0.006f) continue
+                val alpha = (DeathNoteCinematicsLogic.glyphAlpha(seed, cellPhase) *
+                    (if (live) 1f else 0.55f)).coerceIn(0f, 0.92f)
+                if (alpha <= 0.025f) continue
                 val y = DeathNoteCinematicsLogic.glyphFallY(cellPhase, h)
+                if (y < -24f || y > h + 24f) continue
                 val glyph = rainPool[(seed + row) % rainPool.size]
-                val glyphColor = if ((seed and 0x3) == 0) rainAccent else DeathNoteColors.Bone
+                val isLead = cellPhase < 0.22f
+                val glyphColor = when {
+                    isLead -> DeathNoteColors.HoloWhite
+                    (seed and 0x3) == 0 -> rainAccent
+                    else -> DeathNoteColors.Bone
+                }
+                glyphPaint.textSize = if (isLead) glyphSizePx * 1.35f else glyphSizePx
                 glyphPaint.color = glyphColor.copy(alpha = alpha).toArgb()
                 drawContext.canvas.nativeCanvas.drawText(glyph, colX, y, glyphPaint)
             }
         }
-        // Presencia de Ryuk: sombra alada que deriva lentamente y parpadea.
+        // Presencia de Ryuk: sombra alada con aura y ojos luminosos que parpadean.
         val presenceValue = DeathNoteCinematicsLogic.shadowPresenceAlpha(
             if (live) presencePhase else 0f
         )
@@ -299,9 +306,9 @@ fun DeathNoteAtmosphereLayer(
                 if (live) presencePhase else 0f
             )
             drawRyukShadow(
-                cx = w * 0.84f + drift,
-                cy = h * 0.38f,
-                unit = minOf(w, h) * 0.085f,
+                cx = w * 0.80f + drift,
+                cy = h * 0.30f,
+                unit = minOf(w, h) * 0.115f,
                 presence = presenceValue,
                 eyeOpen = eyeOpen,
                 accent = rainAccent
@@ -318,9 +325,25 @@ private fun DrawScope.drawRyukShadow(
     eyeOpen: Float,
     accent: Color
 ) {
-    val body = Color.Black.copy(alpha = 0.55f * presence)
-    val rim = DeathNoteColors.Bone.copy(alpha = 0.07f * presence)
-    val stroke = Stroke(width = 1.dp.toPx())
+    // Aura de humo roja/teal detrás de la silueta
+    val auraRadius = unit * 2.2f
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                accent.copy(alpha = 0.24f * presence),
+                accent.copy(alpha = 0.08f * presence),
+                Color.Transparent
+            ),
+            center = Offset(cx, cy),
+            radius = auraRadius
+        ),
+        radius = auraRadius,
+        center = Offset(cx, cy)
+    )
+    val body = Color.Black.copy(alpha = 0.82f * presence)
+    val rim = DeathNoteColors.Bone.copy(alpha = 0.32f * presence)
+    val rimFeather = DeathNoteColors.Bone.copy(alpha = 0.16f * presence)
+    val stroke = Stroke(width = 1.6.dp.toPx())
     val leftWing = Path().apply {
         moveTo(cx - unit * 0.16f, cy - unit * 0.02f)
         quadraticTo(cx - unit * 1.15f, cy - unit * 0.80f, cx - unit * 1.70f, cy - unit * 0.18f)
@@ -341,6 +364,22 @@ private fun DrawScope.drawRyukShadow(
     drawPath(rightWing, body)
     drawPath(leftWing, rim, style = stroke)
     drawPath(rightWing, rim, style = stroke)
+    // Líneas de plumas para que el ala se lea sobre el fondo oscuro
+    for (i in 0 until 2) {
+        val off = (0.18f + i * 0.20f) * unit
+        drawLine(
+            color = rimFeather,
+            start = Offset(cx - unit * 0.28f, cy + unit * 0.06f),
+            end = Offset(cx - unit * 1.25f, cy - unit * 0.20f + off * 0.4f),
+            strokeWidth = 1.dp.toPx()
+        )
+        drawLine(
+            color = rimFeather,
+            start = Offset(cx + unit * 0.28f, cy + unit * 0.06f),
+            end = Offset(cx + unit * 1.25f, cy - unit * 0.20f + off * 0.4f),
+            strokeWidth = 1.dp.toPx()
+        )
+    }
     drawOval(
         color = body,
         topLeft = Offset(cx - unit * 0.20f, cy - unit * 0.42f),
@@ -348,48 +387,57 @@ private fun DrawScope.drawRyukShadow(
     )
     val earL = Path().apply {
         moveTo(cx - unit * 0.18f, cy - unit * 0.28f)
-        lineTo(cx - unit * 0.32f, cy - unit * 0.72f)
+        lineTo(cx - unit * 0.32f, cy - unit * 0.74f)
         lineTo(cx - unit * 0.05f, cy - unit * 0.38f)
         close()
     }
     val earR = Path().apply {
         moveTo(cx + unit * 0.18f, cy - unit * 0.28f)
-        lineTo(cx + unit * 0.32f, cy - unit * 0.72f)
+        lineTo(cx + unit * 0.32f, cy - unit * 0.74f)
         lineTo(cx + unit * 0.05f, cy - unit * 0.38f)
         close()
     }
     drawPath(earL, body)
     drawPath(earR, body)
+    drawPath(earL, rim, style = stroke)
+    drawPath(earR, rim, style = stroke)
+    // Ojos brillantes que parpadean
     val eyeAlpha = (presence * eyeOpen).coerceIn(0f, 1f)
     if (eyeAlpha > 0.02f) {
-        val eyeY = cy - unit * 0.16f
+        val eyeY = cy - unit * 0.14f
         for (side in listOf(-1f, 1f)) {
-            val ex = cx + side * unit * 0.10f
+            val ex = cx + side * unit * 0.12f
+            drawCircle(
+                color = accent.copy(alpha = 0.30f * eyeAlpha),
+                radius = unit * 0.14f,
+                center = Offset(ex, eyeY)
+            )
             drawOval(
-                color = accent.copy(alpha = 0.20f * eyeAlpha),
-                topLeft = Offset(ex - unit * 0.11f, eyeY - unit * 0.07f),
-                size = Size(unit * 0.22f, unit * 0.14f)
+                color = accent.copy(alpha = 0.95f * eyeAlpha),
+                topLeft = Offset(ex - unit * 0.105f, eyeY - unit * 0.058f),
+                size = Size(unit * 0.21f, unit * 0.116f)
+            )
+            drawOval(
+                color = Color.Black.copy(alpha = 0.88f * eyeAlpha),
+                topLeft = Offset(ex - unit * 0.026f, eyeY - unit * 0.052f),
+                size = Size(unit * 0.052f, unit * 0.104f)
             )
             drawCircle(
-                color = accent.copy(alpha = 0.88f * eyeAlpha),
-                radius = unit * 0.036f,
-                center = Offset(ex, eyeY)
-            )
-            drawCircle(
-                color = Color.Black.copy(alpha = 0.85f * eyeAlpha),
-                radius = unit * 0.014f,
-                center = Offset(ex, eyeY)
+                color = Color.White.copy(alpha = 0.80f * eyeAlpha),
+                radius = unit * 0.020f,
+                center = Offset(ex - unit * 0.032f, eyeY - unit * 0.022f)
             )
         }
     }
 }
+
 private fun DrawScope.drawHexCorner(
     originX: Float,
     originY: Float,
     radius: Float,
     phase: Float
 ) {
-    val color = DeathNoteColors.ColdTeal.copy(alpha = 0.05f)
+    val color = DeathNoteColors.ColdTeal.copy(alpha = 0.10f)
     val drift = (phase - 0.5f) * radius * 0.9f
     val dx = radius * 1.732f
     val dy = radius * 1.5f
