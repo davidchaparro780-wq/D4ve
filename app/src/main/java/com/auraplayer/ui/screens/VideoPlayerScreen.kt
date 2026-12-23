@@ -496,7 +496,7 @@ fun VideoPlayerScreen(
                         Text(
                             text = "${videoSpeed}x",
                             color = Color.White,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }

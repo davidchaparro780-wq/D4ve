@@ -422,7 +422,7 @@ fun AuthDialog(
                                 Text(
                                     text = "AUTH//IDENTITY",
                                     fontFamily = DeathNoteHudFamily,
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 1.8.sp,
                                     color = accent
@@ -430,7 +430,7 @@ fun AuthDialog(
                                 Text(
                                     text = "SYS://FIREBASE",
                                     fontFamily = DeathNoteHudFamily,
-                                    fontSize = 9.sp,
+                                    fontSize = 12.sp,
                                     letterSpacing = 1.4.sp,
                                     color = DeathNoteColors.Muted
                                 )
@@ -439,7 +439,7 @@ fun AuthDialog(
                                 Text(
                                     text = if (kiraAccent) "KIRA // ACCESO" else "HUMANO // ACCESO",
                                     fontFamily = DeathNoteHudFamily,
-                                    fontSize = 9.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 1.2.sp,
                                     color = accentSecondary
@@ -447,7 +447,7 @@ fun AuthDialog(
                                 Text(
                                     text = "BUILD 254 // REGLA 40s",
                                     fontFamily = DeathNoteHudFamily,
-                                    fontSize = 8.sp,
+                                    fontSize = 12.sp,
                                     letterSpacing = 1.sp,
                                     color = DeathNoteColors.Muted
                                 )
@@ -529,7 +529,7 @@ fun AuthDialog(
                                     Text(
                                         text = "ERR//",
                                         fontFamily = DeathNoteHudFamily,
-                                        fontSize = 10.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = DeathNoteColors.BloodRed
                                     )
@@ -561,7 +561,7 @@ fun AuthDialog(
                                     Text(
                                         text = "SYS://VERIFY-EMAIL",
                                         fontFamily = DeathNoteHudFamily,
-                                        fontSize = 10.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 1.4.sp,
                                         color = accentSecondary
@@ -582,7 +582,7 @@ fun AuthDialog(
                                             Text(
                                                 text = "ABRIR MI CORREO",
                                                 fontFamily = DeathNoteHudFamily,
-                                                fontSize = 9.5.sp,
+                                                fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 letterSpacing = 0.8.sp,
                                                 color = DeathNoteColors.Bone
@@ -602,7 +602,7 @@ fun AuthDialog(
                                                     else -> "REENVIAR CORREO"
                                                 },
                                                 fontFamily = DeathNoteHudFamily,
-                                                fontSize = 9.5.sp,
+                                                fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 letterSpacing = 0.8.sp,
                                                 color = DeathNoteColors.Bone
@@ -620,7 +620,7 @@ fun AuthDialog(
                                             Text(
                                                 text = "YA VERIFIQUÉ MI CORREO",
                                                 fontFamily = DeathNoteHudFamily,
-                                                fontSize = 9.5.sp,
+                                                fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 letterSpacing = 0.8.sp,
                                                 color = DeathNoteColors.Bone
@@ -642,7 +642,7 @@ fun AuthDialog(
                                             Text(
                                                 text = "CONTINUAR POR AHORA",
                                                 fontFamily = DeathNoteHudFamily,
-                                                fontSize = 9.5.sp,
+                                                fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 letterSpacing = 0.8.sp,
                                                 color = DeathNoteColors.Muted
@@ -686,7 +686,7 @@ fun AuthDialog(
                                     Text(
                                         text = if (passwordVisible) "OCULTAR" else "MOSTRAR",
                                         fontFamily = DeathNoteHudFamily,
-                                        fontSize = 9.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 0.8.sp,
                                         color = accentSecondary,
@@ -749,7 +749,7 @@ fun AuthDialog(
                                     Text(
                                         text = "VERIFICANDO IDENTIDAD...",
                                         fontFamily = DeathNoteHudFamily,
-                                        fontSize = 11.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 1.2.sp,
                                         color = DeathNoteColors.HoloWhite
@@ -793,7 +793,7 @@ fun AuthDialog(
                                 Text(
                                     text = "// La verificación de correo protege tu sincronización. Los invitados guardan todo solo en este dispositivo.",
                                     fontFamily = DeathNoteBodyFamily,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 12.sp,
                                     color = DeathNoteColors.Muted,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.fillMaxWidth()
@@ -810,7 +810,7 @@ fun AuthDialog(
                             Text(
                                 text = if (creatorOnly) "Cancelar" else "Omitir por ahora",
                                 fontFamily = DeathNoteHudFamily,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
                                 letterSpacing = 0.8.sp,
                                 color = DeathNoteColors.Muted,
@@ -854,7 +854,7 @@ private fun AuthTab(
         Text(
             text = label,
             fontFamily = DeathNoteHudFamily,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.6.sp,
             color = if (active) DeathNoteColors.HoloWhite else DeathNoteColors.Muted
@@ -880,7 +880,7 @@ private fun AuthHudField(
         Text(
             text = label,
             fontFamily = DeathNoteHudFamily,
-            fontSize = 9.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.2.sp,
             color = accent.copy(alpha = 0.9f),
@@ -919,7 +919,7 @@ private fun AuthHudField(
                                     .replaceFirstChar { it.uppercase() },
                                 fontFamily = DeathNoteBodyFamily,
                                 fontSize = 13.sp,
-                                color = DeathNoteColors.Muted.copy(alpha = 0.7f)
+                                color = DeathNoteColors.Muted.copy(alpha = 0.88f)
                             )
                         }
                         innerTextField()

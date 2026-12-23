@@ -123,7 +123,7 @@ fun StoryCardDialog(
                         ) {
                             Text(
                                 text = theme.title.take(8),
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                 color = if (isSelected) Color.White else Color(0xFFC5D2E0)
                             )

@@ -369,7 +369,7 @@ fun DaveMagicHubSheet(
                         Text(
                             text = stringResource(R.string.hub_header_subtitle),
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 9.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             letterSpacing = 0.9.sp,
                             color = DeathNoteColors.Highlight,
@@ -558,7 +558,7 @@ fun DaveMagicHubSheet(
                         Text(
                             text = chipLabel,
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 10.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             letterSpacing = 0.8.sp,
                             color = if (isSelected) DeathNoteColors.Highlight else DeathNoteColors.Bone.copy(alpha = 0.82f)
@@ -584,7 +584,7 @@ fun DaveMagicHubSheet(
                         Text(
                             text = stringResource(R.string.hub_pinned_hint),
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 9.sp,
+                            fontSize = 12.sp,
                             letterSpacing = 0.5.sp,
                             color = DeathNoteColors.Bone.copy(alpha = 0.68f),
                             maxLines = 1
@@ -645,7 +645,7 @@ fun DaveMagicHubSheet(
                         Text(
                             text = clearRecentsLabel,
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 9.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp,
                             color = DeathNoteColors.Highlight
@@ -687,7 +687,7 @@ fun DaveMagicHubSheet(
                     Text(
                         text = stringResource(R.string.hub_empty_results, searchQuery),
                         fontFamily = DeathNoteHudFamily,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         letterSpacing = 0.6.sp,
                         color = DeathNoteColors.Highlight,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -714,7 +714,7 @@ fun DaveMagicHubSheet(
                         Text(
                             text = clearLabel,
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 10.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp,
                             color = DeathNoteColors.Highlight

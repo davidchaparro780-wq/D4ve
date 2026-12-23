@@ -1093,7 +1093,7 @@ fun VaultScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Permiso de Archivos Opcional", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                Text("Toca aquí si deseas que DaVE borre automáticamente los videos de la galería al guardarlos.", color = Color(0xFFC5D2E0), fontSize = 11.sp)
+                                Text("Toca aquí si deseas que DaVE borre automáticamente los videos de la galería al guardarlos.", color = Color(0xFFC5D2E0), fontSize = 12.sp)
                             }
                             IconButton(
                                 onClick = {
@@ -1250,7 +1250,7 @@ fun VaultScreen(
                                     ) {
                                         Text(
                                             text = item.name,
-                                            fontSize = 11.sp,
+                                            fontSize = 12.sp,
                                             color = Color.White,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -1529,7 +1529,7 @@ fun VaultScreen(
                             )
                             Text(
                                 text = "Elige los archivos que desaparecerán de tu galería",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 color = Color(0xFFC5D2E0)
                             )
                         }
@@ -1731,7 +1731,7 @@ fun VaultScreen(
                                                     Text(
                                                         text = item.formattedDuration,
                                                         color = Color.White,
-                                                        fontSize = 10.sp,
+                                                        fontSize = 12.sp,
                                                         fontWeight = FontWeight.Bold
                                                     )
                                                 }
@@ -1772,7 +1772,7 @@ fun VaultScreen(
                                             Text(
                                                 text = item.title,
                                                 color = Color.White,
-                                                fontSize = 11.sp,
+                                                fontSize = 12.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -1785,14 +1785,14 @@ fun VaultScreen(
                                                     Text(
                                                         text = sizeFormatted,
                                                         color = Color(0xFFC5D2E0),
-                                                        fontSize = 10.sp
+                                                        fontSize = 12.sp
                                                     )
                                                 }
                                                 if (item.folderName.isNotBlank()) {
                                                     Text(
                                                         text = item.folderName,
                                                         color = Color(0xFFA9BEE3),
-                                                        fontSize = 10.sp,
+                                                        fontSize = 12.sp,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
                                                     )

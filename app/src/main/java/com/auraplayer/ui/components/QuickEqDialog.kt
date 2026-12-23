@@ -161,7 +161,7 @@ fun QuickEqDialog(
                                     4 -> "CONCIERTO"
                                     else -> "ORIGINAL"
                                 },
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = when (activeDjEffect) {
                                     1 -> DeathNoteColors.ColdTeal
@@ -265,13 +265,13 @@ fun QuickEqDialog(
                                         Text(
                                             text = label,
                                             color = if (isSelected) DeathNoteColors.HoloWhite else DeathNoteColors.Bone,
-                                            fontSize = 10.5.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                         )
                                         Text(
                                             text = sub,
                                             color = if (isSelected) DeathNoteColors.HoloWhite.copy(alpha = 0.85f) else DeathNoteColors.Bone,
-                                            fontSize = 8.5.sp
+                                            fontSize = 12.sp
                                         )
                                     }
                                 }
@@ -336,7 +336,7 @@ fun QuickEqDialog(
                                     Text(
                                         text = label,
                                         color = if (isSelected) DeathNoteColors.HoloWhite else DeathNoteColors.Bone,
-                                        fontSize = 11.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                     )
                                 }
@@ -425,7 +425,7 @@ fun QuickEqDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text("Normalizador de Volumen", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = DeathNoteColors.HoloWhite)
-                            Text("Nivela a -14 LUFS para evitar saltos de volumen", fontSize = 10.5.sp, color = DeathNoteColors.Bone)
+                            Text("Nivela a -14 LUFS para evitar saltos de volumen", fontSize = 12.sp, color = DeathNoteColors.Bone)
                         }
                         Switch(
                             checked = isLoudnessNormalized,
@@ -459,7 +459,7 @@ fun QuickEqDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text("Recorte de Silencios", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = DeathNoteColors.HoloWhite)
-                            Text("Salta intros y outros inaudibles", fontSize = 10.5.sp, color = DeathNoteColors.Bone)
+                            Text("Salta intros y outros inaudibles", fontSize = 12.sp, color = DeathNoteColors.Bone)
                         }
                         Switch(
                             checked = isSilenceTrimmed,

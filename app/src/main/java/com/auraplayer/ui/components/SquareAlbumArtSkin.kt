@@ -284,7 +284,7 @@ fun SquareAlbumArtSkin(
                 Text(
                     text = song.artist.ifBlank { "Archivo Local" }.uppercase(),
                     fontFamily = CursedCondensedFamily,
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
                     letterSpacing = 1.2.sp,
                     color = CursedNotebookColors.Ash,
                     maxLines = 1,

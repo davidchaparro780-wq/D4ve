@@ -144,7 +144,7 @@ fun MusicRecognizerDialog(
                         Text(
                             text = "Grabando 8 segundos de audio",
                             color = Color(0xFFC5D2E0),
-                            fontSize = 11.sp
+                            fontSize = 12.sp
                         )
                     }
                     result != null -> {
@@ -180,7 +180,7 @@ fun MusicRecognizerDialog(
                             Text(
                                 text = listOf(song.album, song.releaseDate).filter { it.isNotBlank() }.joinToString(" · "),
                                 color = Color(0xFFC5D2E0),
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 textAlign = TextAlign.Center
                             )
                         }

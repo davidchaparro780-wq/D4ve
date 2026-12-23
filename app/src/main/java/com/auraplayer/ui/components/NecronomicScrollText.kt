@@ -85,7 +85,7 @@ fun NecronomicScrollText(
     ) {
         Text(
             text = messages[messageIndex],
-            fontSize = 9.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
             color = accentColor.copy(alpha = 0.9f),
             maxLines = 1,

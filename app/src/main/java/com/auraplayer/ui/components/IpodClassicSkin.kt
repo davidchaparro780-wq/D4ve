@@ -139,14 +139,14 @@ fun IpodClassicSkin(
                             ) {
                                 Text(
                                     text = if (isPlaying) "▶ En reproducción" else "⏸ En pausa",
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     fontFamily = FontFamily.SansSerif,
                                     color = Color(0xFF1E293B)
                                 )
                                 Text(
                                     text = "DaVE Pod",
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Black,
                                     color = Color(0xFF0284C7)
                                 )
@@ -199,7 +199,7 @@ fun IpodClassicSkin(
                                     )
                                     Text(
                                         text = song?.album ?: "Álbum",
-                                        fontSize = 11.sp,
+                                        fontSize = 12.sp,
                                         color = Color(0xFF64748B),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -226,13 +226,13 @@ fun IpodClassicSkin(
                                 ) {
                                     Text(
                                         text = formatTime(currentPositionMs),
-                                        fontSize = 10.sp,
+                                        fontSize = 12.sp,
                                         fontFamily = FontFamily.Monospace,
                                         color = Color(0xFF475569)
                                     )
                                     Text(
                                         text = "-${formatTime((durationMs - currentPositionMs).coerceAtLeast(0L))}",
-                                        fontSize = 10.sp,
+                                        fontSize = 12.sp,
                                         fontFamily = FontFamily.Monospace,
                                         color = Color(0xFF475569)
                                     )

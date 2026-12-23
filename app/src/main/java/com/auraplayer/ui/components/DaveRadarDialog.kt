@@ -232,7 +232,7 @@ fun DaveRadarDialog(
                         Text(
                             text = "Reconocimiento Acústico & Tarareo",
                             color = Color(0xFF38BDF8),
-                            fontSize = 11.sp
+                            fontSize = 12.sp
                         )
                     }
                 }
@@ -524,7 +524,7 @@ fun DaveRadarDialog(
                             Text(
                                 text = "Mantén el celular cerca del sonido (~7s)...",
                                 color = Color(0xFFC5D2E0),
-                                fontSize = 11.sp
+                                fontSize = 12.sp
                             )
                         } else {
                             Text(
@@ -536,7 +536,7 @@ fun DaveRadarDialog(
                             Text(
                                 text = "Acerca el celular a la radio o parlante",
                                 color = Color(0xFFC5D2E0),
-                                fontSize = 11.sp
+                                fontSize = 12.sp
                             )
                         }
                     }
@@ -637,7 +637,7 @@ fun DaveRadarDialog(
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(text = song.title, fontWeight = FontWeight.Bold, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(text = song.artist, color = Color(0xFFC5D2E0), fontSize = 11.sp, maxLines = 1)
+                                        Text(text = song.artist, color = Color(0xFFC5D2E0), fontSize = 12.sp, maxLines = 1)
                                     }
                                     Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color(0xFF00F0FF), modifier = Modifier.size(20.dp))
                                 }

@@ -71,7 +71,7 @@ fun BinauralNoiseDialog(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp
                                 )
-                                Text(mode.desc, color = Color(0xFFC5D2E0), fontSize = 11.sp)
+                                Text(mode.desc, color = Color(0xFFC5D2E0), fontSize = 12.sp)
                             }
                             RadioButton(
                                 selected = isSelected,

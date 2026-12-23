@@ -147,7 +147,7 @@ fun DeathNoteDeathTimer(
                     Text(
                         text = "SELLADO",
                         fontFamily = DeathNoteHudFamily,
-                        fontSize = 9.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = DeathNoteColors.BloodRed
                     )
@@ -155,7 +155,7 @@ fun DeathNoteDeathTimer(
                     Text(
                         text = "SELLADO",
                         fontFamily = DeathNoteHudFamily,
-                        fontSize = 9.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.4.sp,
                         color = DeathNoteColors.BloodRed
@@ -166,14 +166,14 @@ fun DeathNoteDeathTimer(
                     Text(
                         text = "†",
                         fontFamily = DeathNoteHudFamily,
-                        fontSize = 9.sp,
+                        fontSize = 12.sp,
                         color = accent
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = timerState.label.orEmpty(),
                         fontFamily = DeathNoteHudFamily,
-                        fontSize = 9.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         letterSpacing = 1.1.sp,
                         color = accent
@@ -184,7 +184,7 @@ fun DeathNoteDeathTimer(
                 Text(
                     text = pulseText,
                     fontFamily = DeathNoteHudFamily,
-                    fontSize = 9.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.8.sp,
                     color = accent,
@@ -194,7 +194,7 @@ fun DeathNoteDeathTimer(
                 Text(
                     text = if (timerState.sealed) "SYS://SEALED" else "SYS://40s-RULE",
                     fontFamily = DeathNoteHudFamily,
-                    fontSize = 8.5.sp,
+                    fontSize = 12.sp,
                     letterSpacing = 0.8.sp,
                     color = DeathNoteColors.Muted
                 )
@@ -264,7 +264,7 @@ fun DeathNoteCreatorBadge(
             Text(
                 text = "CREADOR OFICIAL",
                 fontFamily = DeathNoteHudFamily,
-                fontSize = 8.5.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.1.sp,
                 color = accent
@@ -272,7 +272,7 @@ fun DeathNoteCreatorBadge(
             Text(
                 text = "SYS://OWNER · D4VE",
                 fontFamily = DeathNoteHudFamily,
-                fontSize = 6.5.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.9.sp,
                 color = DeathNoteColors.Bone.copy(alpha = 0.72f)
@@ -486,7 +486,7 @@ fun CreatorWelcomeOverlay(
             Text(
                 text = "SYS://ACCESS // CREATOR",
                 fontFamily = DeathNoteHudFamily,
-                fontSize = 10.sp,
+                fontSize = 12.sp,
                 letterSpacing = 1.6.sp,
                 color = DeathNoteColors.BloodRed
             )
@@ -511,7 +511,7 @@ fun CreatorWelcomeOverlay(
             Text(
                 text = "// D4VE · ACCESO DE CREADOR",
                 fontFamily = DeathNoteHudFamily,
-                fontSize = 8.5.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.8.sp,
                 color = DeathNoteColors.BloodRed.copy(alpha = 0.85f)

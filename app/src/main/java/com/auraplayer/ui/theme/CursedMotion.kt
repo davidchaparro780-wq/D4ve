@@ -226,7 +226,7 @@ fun Modifier.notebookButtonScale(interactionSource: InteractionSource): Modifier
 fun InkTimeLabel(
     text: String,
     color: Color = CursedNotebookColors.Bone,
-    fontSize: TextUnit = 11.5.sp,
+    fontSize: TextUnit = 12.sp,
     fontWeight: FontWeight = FontWeight.Medium,
     fontFamily: FontFamily = CursedCondensedFamily,
     letterSpacing: TextUnit = 0.8.sp,

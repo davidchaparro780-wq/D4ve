@@ -190,7 +190,7 @@ fun SongOptionsBottomSheet(
                     ) {
                         Text(
                             text = extension,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Black,
                             color = Color(0xFF38BDF8)
                         )
@@ -510,7 +510,7 @@ private fun QuickActionButton(
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = label,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             color = Color.White,
             maxLines = 1,
@@ -523,7 +523,7 @@ private fun QuickActionButton(
 private fun SectionLabel(title: String) {
     Text(
         text = title,
-        fontSize = 11.sp,
+        fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 1.sp,
         color = Color(0xFF38BDF8).copy(alpha = 0.85f),
@@ -576,7 +576,7 @@ private fun GroupedOptionItem(
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 color = Color(0xFFC5D2E0),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

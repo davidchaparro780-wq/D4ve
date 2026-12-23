@@ -170,7 +170,7 @@ fun SteampunkPhonographDialog(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = "AURA GRAMOPHONE No. 1890",
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Serif,
                             color = Color(0xFFF9E89D),
@@ -296,7 +296,7 @@ fun SteampunkPhonographDialog(
 
                         Text(
                             text = "SPRING MOTOR",
-                            fontSize = 8.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Serif,
                             color = Color(0xFFD4AF37).copy(alpha = 0.8f),
@@ -367,7 +367,7 @@ fun SteampunkPhonographDialog(
                     ) {
                         Text(
                             text = currentMedia?.title ?: "AURA 78 RPM",
-                            fontSize = 9.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Serif,
                             color = Color(0xFFF9E89D),
@@ -377,7 +377,7 @@ fun SteampunkPhonographDialog(
                         )
                         Text(
                             text = "78 RPM • SHELLAC",
-                            fontSize = 7.5.sp,
+                            fontSize = 12.sp,
                             fontFamily = FontFamily.Serif,
                             color = Color(0xFFE5C158),
                             textAlign = TextAlign.Center
@@ -424,14 +424,14 @@ fun SteampunkPhonographDialog(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "MANIVELA DE CUERDA",
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Serif,
                             color = Color(0xFFE5C158)
                         )
                         Text(
                             text = "Gira el pomo para dar cuerda a la fonola",
-                            fontSize = 9.sp,
+                            fontSize = 12.sp,
                             color = Color(0xFFA89578)
                         )
                     }

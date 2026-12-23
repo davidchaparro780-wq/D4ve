@@ -141,7 +141,7 @@ fun AudiophileDacHudDialog(
                         )
                         Text(
                             text = "Motor DSP Bit-Perfect 32-bit",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = Color(0xFF00F0FF)
                         )
                     }
@@ -185,9 +185,9 @@ fun AudiophileDacHudDialog(
                         ) {
                             Text(
                                 text = title,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) Color.White else Color.White.copy(alpha = 0.6f)
+                                color = if (isSelected) Color.White else Color.White.copy(alpha = 0.85f)
                             )
                         }
                     }
@@ -230,7 +230,7 @@ fun AudiophileDacHudDialog(
                                         )
                                         Text(
                                             text = "Transferencia sin remuestreo destructivo",
-                                            fontSize = 10.sp,
+                                            fontSize = 12.sp,
                                             color = Color(0xFFA7F3D0)
                                         )
                                     }
@@ -248,7 +248,7 @@ fun AudiophileDacHudDialog(
                         // Pestaña 1: Perfiles AutoEQ para Auriculares
                         Text(
                             text = "Selecciona tu modelo de audífonos para calibrar automáticamente la respuesta acústica a la curva Harman Target:",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = Color.White.copy(alpha = 0.75f)
                         )
 
@@ -292,7 +292,7 @@ fun AudiophileDacHudDialog(
                                             Icon(
                                                 imageVector = Icons.Default.Headphones,
                                                 contentDescription = null,
-                                                tint = if (isSelected) Color(0xFF93C5FD) else Color.White.copy(alpha = 0.5f),
+                                                tint = if (isSelected) Color(0xFF93C5FD) else Color.White.copy(alpha = 0.72f),
                                                 modifier = Modifier.size(18.dp)
                                             )
                                             Spacer(modifier = Modifier.width(8.dp))
@@ -305,8 +305,8 @@ fun AudiophileDacHudDialog(
                                                 )
                                                 Text(
                                                     text = profile.description,
-                                                    fontSize = 10.sp,
-                                                    color = Color.White.copy(alpha = 0.6f)
+                                                    fontSize = 12.sp,
+                                                    color = Color.White.copy(alpha = 0.85f)
                                                 )
                                             }
                                         }
@@ -350,7 +350,7 @@ fun AudiophileDacHudDialog(
                                             Spacer(modifier = Modifier.width(8.dp))
                                             Column {
                                                 Text("Crossfeed Binaural Chu-Moy", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White)
-                                                Text("Elimina fatiga acústica simulando altavoces", fontSize = 10.sp, color = Color.White.copy(alpha = 0.6f))
+                                                Text("Elimina fatiga acústica simulando altavoces", fontSize = 12.sp, color = Color.White.copy(alpha = 0.85f))
                                             }
                                         }
                                         Switch(
@@ -386,7 +386,7 @@ fun AudiophileDacHudDialog(
                                                         }
                                                         .padding(horizontal = 8.dp, vertical = 4.dp)
                                                 ) {
-                                                    Text(label, fontSize = 10.sp, color = Color.White)
+                                                    Text(label, fontSize = 12.sp, color = Color.White)
                                                 }
                                             }
                                         }
@@ -417,7 +417,7 @@ fun AudiophileDacHudDialog(
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Column {
                                             Text("Audio Espacial 3D (Head Tracking)", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White)
-                                            Text("Giroscopio ancla el sonido en la habitación", fontSize = 10.sp, color = Color.White.copy(alpha = 0.6f))
+                                            Text("Giroscopio ancla el sonido en la habitación", fontSize = 12.sp, color = Color.White.copy(alpha = 0.85f))
                                         }
                                     }
                                     Switch(
@@ -461,10 +461,10 @@ private fun DetailItem(label: String, value: String) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = label, fontSize = 11.sp, color = Color.White.copy(alpha = 0.6f))
+        Text(text = label, fontSize = 12.sp, color = Color.White.copy(alpha = 0.85f))
         Text(
             text = value,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             color = Color.White
         )

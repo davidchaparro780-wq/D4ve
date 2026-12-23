@@ -225,7 +225,7 @@ fun RyukBrokenAppleChip(
         Text(
             text = "$labelPrefix ${RyukPresenceLogic.formatCooldown(remaining)}",
             fontFamily = DeathNoteHudFamily,
-            fontSize = 8.5.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.8.sp,
             color = DeathNoteColors.Bone
@@ -292,7 +292,7 @@ fun RyukFeatherOverlayHost(modifier: Modifier = Modifier) {
         Text(
             text = RyukPresenceLogic.ALL_SOURCES_FAILED_TEXT,
             fontFamily = DeathNoteHudFamily,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.2.sp,
             color = DeathNoteColors.Bone,

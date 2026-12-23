@@ -128,7 +128,7 @@ fun DeathNoteHudRow(
         Text(
             text = ticks,
             fontFamily = DeathNoteHudFamily,
-            fontSize = 8.sp,
+            fontSize = 12.sp,
             letterSpacing = 0.6.sp,
             color = accent.copy(alpha = 0.72f)
         )
@@ -140,8 +140,8 @@ private fun HudSeparator(accent: Color) {
     Text(
         text = " · ",
         fontFamily = DeathNoteHudFamily,
-        fontSize = 9.sp,
-        color = DeathNoteColors.Muted.copy(alpha = 0.8f)
+        fontSize = 12.sp,
+        color = DeathNoteColors.Muted
     )
 }
 
@@ -150,7 +150,7 @@ fun DeathNoteTypewriterText(
     text: String,
     color: Color,
     fontFamily: androidx.compose.ui.text.font.FontFamily = DeathNoteHudFamily,
-    fontSize: androidx.compose.ui.unit.TextUnit = 9.5.sp,
+    fontSize: androidx.compose.ui.unit.TextUnit = 12.sp,
     fontWeight: FontWeight = FontWeight.Medium,
     modifier: Modifier = Modifier
 ) {
@@ -208,7 +208,7 @@ fun ShinigamiEyesToggle(
             text = "Shinigami Eyes",
             fontFamily = DeathNoteBodyFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             letterSpacing = 0.6.sp,
             color = if (enabled) DeathNoteColors.Bone else DeathNoteColors.Muted
         )
@@ -217,7 +217,7 @@ fun ShinigamiEyesToggle(
             text = if (enabled) "ON" else "OFF",
             fontFamily = DeathNoteHudFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 9.5.sp,
+            fontSize = 12.sp,
             letterSpacing = 1.sp,
             color = if (enabled) accent else DeathNoteColors.Muted
         )
@@ -354,7 +354,7 @@ fun DeathNoteMetadataPanel(
             Text(
                 text = "// SHINIGAMI EYES · DATOS REALES",
                 fontFamily = DeathNoteHudFamily,
-                fontSize = 8.5.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp,
                 color = accent
@@ -362,7 +362,7 @@ fun DeathNoteMetadataPanel(
             Text(
                 text = "RAW",
                 fontFamily = DeathNoteHudFamily,
-                fontSize = 8.sp,
+                fontSize = 12.sp,
                 letterSpacing = 1.sp,
                 color = DeathNoteColors.Muted
             )
@@ -375,7 +375,7 @@ fun DeathNoteMetadataPanel(
                 Text(
                     text = label,
                     fontFamily = DeathNoteHudFamily,
-                    fontSize = 9.sp,
+                    fontSize = 12.sp,
                     letterSpacing = 0.5.sp,
                     color = DeathNoteColors.Muted,
                     modifier = Modifier.width(112.dp)
@@ -383,7 +383,7 @@ fun DeathNoteMetadataPanel(
                 Text(
                     text = value,
                     fontFamily = DeathNoteHudFamily,
-                    fontSize = 9.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     color = DeathNoteColors.HoloWhite,
                     maxLines = 1
@@ -454,7 +454,7 @@ fun DeathNoteSeal(
         Text(
             text = label,
             fontFamily = DeathNoteHudFamily,
-            fontSize = if (compact) 7.5.sp else 9.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = if (compact) 1.sp else 1.6.sp,
             color = DeathNoteColors.BloodRed

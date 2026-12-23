@@ -115,7 +115,7 @@ fun ViralAudioStudioDialog(
                         Text(
                             text = "Slowed, Sped Up, 8D Audio & Lo-Fi",
                             color = Color(0xFFE879F9),
-                            fontSize = 11.sp
+                            fontSize = 12.sp
                         )
                     }
                 }
@@ -157,7 +157,7 @@ fun ViralAudioStudioDialog(
                             Icon(Icons.Default.Nightlight, contentDescription = null, tint = Color(0xFFA78BFA), modifier = Modifier.size(20.dp))
                             Spacer(Modifier.height(4.dp))
                             Text("Slowed", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Text("Reverb", color = Color(0xFFA78BFA), fontSize = 10.sp)
+                            Text("Reverb", color = Color(0xFFA78BFA), fontSize = 12.sp)
                         }
                     }
 
@@ -185,7 +185,7 @@ fun ViralAudioStudioDialog(
                             Icon(Icons.Default.Speed, contentDescription = null, tint = Color(0xFFFB923C), modifier = Modifier.size(20.dp))
                             Spacer(Modifier.height(4.dp))
                             Text("Sped Up", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Text("Nightcore", color = Color(0xFFFB923C), fontSize = 10.sp)
+                            Text("Nightcore", color = Color(0xFFFB923C), fontSize = 12.sp)
                         }
                     }
 
@@ -213,7 +213,7 @@ fun ViralAudioStudioDialog(
                             Icon(Icons.Default.GraphicEq, contentDescription = null, tint = Color(0xFF34D399), modifier = Modifier.size(20.dp))
                             Spacer(Modifier.height(4.dp))
                             Text("8D Audio", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Text("360°", color = Color(0xFF34D399), fontSize = 10.sp)
+                            Text("360°", color = Color(0xFF34D399), fontSize = 12.sp)
                         }
                     }
                 }

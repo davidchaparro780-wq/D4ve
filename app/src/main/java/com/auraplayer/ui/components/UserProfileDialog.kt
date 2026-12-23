@@ -157,7 +157,7 @@ fun UserProfileDialog(
                         ) {
                             Icon(Icons.Default.WorkspacePremium, contentDescription = null, tint = Color(0xFFFFD700), modifier = Modifier.size(13.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Creador Oficial", color = Color(0xFFFFD700), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("Creador Oficial", color = Color(0xFFFFD700), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -186,7 +186,7 @@ fun UserProfileDialog(
                         Text(
                             text = user.memberTier,
                             color = Color(0xFFFFD700),
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -278,7 +278,7 @@ fun UserProfileDialog(
                             if (!user.isEmailVerified) {
                                 Text(
                                     text = "Verifica tu correo desde el enlace enviado. Si no lo ves en Recibidos, búscalo en Spam o No deseado y márcalo como «No es spam».",
-                                    fontSize = 10.sp,
+                                    fontSize = 12.sp,
                                     color = Color(0xFFC5D2E0)
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -307,7 +307,7 @@ fun UserProfileDialog(
                                             } else {
                                                 "Reenviar correo"
                                             },
-                                            fontSize = 10.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
@@ -326,7 +326,7 @@ fun UserProfileDialog(
                                         shape = RoundedCornerShape(10.dp),
                                         contentPadding = PaddingValues(horizontal = 10.dp)
                                     ) {
-                                        Text("Abrir correo", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text("Abrir correo", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                                 Button(
@@ -349,11 +349,11 @@ fun UserProfileDialog(
                                     shape = RoundedCornerShape(10.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
                                 ) {
-                                    Text("Ya verifiqué", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text("Ya verifiqué", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                             authActionMessage?.let { msg ->
-                                Text(msg, fontSize = 10.sp, color = Color(0xFF38BDF8), fontWeight = FontWeight.SemiBold)
+                                Text(msg, fontSize = 12.sp, color = Color(0xFF38BDF8), fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -382,7 +382,7 @@ fun UserProfileDialog(
                             } else {
                                 "Tus favoritos, listas, historial y ajustes se sincronizan con tu cuenta en Firestore y se fusionan por campo sin perder cambios."
                             },
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = Color(0xFFC5D2E0)
                         )
                         Text(
@@ -391,7 +391,7 @@ fun UserProfileDialog(
                             } else {
                                 "Última sincronización: $lastSyncFormatted"
                             },
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color(0xFF38BDF8),
                             modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
@@ -444,13 +444,13 @@ fun UserProfileDialog(
                                 Text(
                                     if (syncLoading) "Sincronizando…" else "Sincronizar ahora",
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp
+                                    fontSize = 12.sp
                                 )
                             }
                             syncMessage?.let { msg ->
                                 Text(
                                     text = msg,
-                                    fontSize = 10.sp,
+                                    fontSize = 12.sp,
                                     color = Color(0xFF38BDF8),
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(top = 6.dp)
@@ -463,7 +463,7 @@ fun UserProfileDialog(
                 // Member info text
                 Text(
                     text = "Miembro activo desde: ${user.memberSince}",
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     color = Color(0xFFA9BEE3),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
@@ -473,7 +473,7 @@ fun UserProfileDialog(
                 if (user.isCreator) {
                     Text(
                         text = "La cuenta del Creador Oficial está protegida y no puede eliminarse desde la app.",
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         color = Color(0xFFA9BEE3),
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
@@ -505,7 +505,7 @@ fun UserProfileDialog(
                             }
                             Text(
                                 text = "Borra tu perfil, tus datos sincronizados en la nube y tu cuenta de Firebase. Esta acción es permanente.",
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 color = Color(0xFFC5D2E0)
                             )
                             OutlinedButton(
@@ -526,7 +526,7 @@ fun UserProfileDialog(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = if (user.isGuest) "Eliminar cuenta de invitado" else "Eliminar mi cuenta",
-                                    fontSize = 10.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -594,7 +594,7 @@ fun UserProfileDialog(
                         Text(
                             text = "Como invitado, también se borrarán tus favoritos, listas y ajustes guardados en este dispositivo.",
                             color = Color(0xFFC5D2E0),
-                            fontSize = 11.sp
+                            fontSize = 12.sp
                         )
                     } else {
                         OutlinedTextField(
@@ -603,11 +603,11 @@ fun UserProfileDialog(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             enabled = !deleteLoading,
-                            label = { Text("Contraseña actual", fontSize = 11.sp) },
+                            label = { Text("Contraseña actual", fontSize = 12.sp) },
                             supportingText = {
                                 Text(
                                     "Confirma tu contraseña para eliminar la cuenta.",
-                                    fontSize = 9.sp
+                                    fontSize = 12.sp
                                 )
                             },
                             visualTransformation = PasswordVisualTransformation(),
@@ -629,7 +629,7 @@ fun UserProfileDialog(
                         Text(
                             text = message,
                             color = Color(0xFFFCA5A5),
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -718,7 +718,7 @@ private fun StatCard(
             Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.height(4.dp))
             Text(value, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-            Text(title, fontSize = 9.sp, color = Color(0xFFC5D2E0), fontWeight = FontWeight.Bold)
+            Text(title, fontSize = 12.sp, color = Color(0xFFC5D2E0), fontWeight = FontWeight.Bold)
         }
     }
 }

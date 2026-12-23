@@ -408,7 +408,7 @@ fun PlayerMoreOptionsSheet(
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = if (isShakeEnabled) "Activado • Agita el teléfono para cambiar" else "Desactivado • Toca para activar sensor",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = Color(0xFFC5D2E0),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -512,7 +512,7 @@ private fun PlayerToolItem(
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 color = Color(0xFFC5D2E0),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

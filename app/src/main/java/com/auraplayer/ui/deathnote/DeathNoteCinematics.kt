@@ -311,7 +311,7 @@ fun DeathNoteTrackChangeOverlay(
                 Text(
                     text = "SYS://CREATOR",
                     fontFamily = DeathNoteHudFamily,
-                    fontSize = 9.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 2.sp,
                     color = accent.copy(alpha = 0.90f * envelope),
@@ -481,7 +481,7 @@ fun DeathNoteModeSwitchOverlay(
                 Text(
                     text = "SYS://CREATOR",
                     fontFamily = DeathNoteHudFamily,
-                    fontSize = 9.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.8.sp,
                     color = opposite.copy(alpha = 0.92f * envelope),

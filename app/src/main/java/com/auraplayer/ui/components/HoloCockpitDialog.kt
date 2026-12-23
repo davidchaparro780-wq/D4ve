@@ -223,7 +223,7 @@ fun HoloCockpitDialog(
                     )
                     Text(
                         text = "WARP STATUS: ${if (isPlaying) "MAX VELOCITY" else "SUB-LIGHT STANDBY"}",
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace,
                         color = if (isPlaying) Color(0xFF34D399) else Color(0xFFC5D2E0)
                     )
@@ -292,13 +292,13 @@ fun HoloCockpitDialog(
                         ) {
                             Text(
                                 text = "COORDINATES // TARGET TRACK",
-                                fontSize = 8.5.sp,
+                                fontSize = 12.sp,
                                 fontFamily = FontFamily.Monospace,
                                 color = Color(0xFF38BDF8)
                             )
                             Text(
                                 text = "PLASMA: ${(plasmaEnergy * 100).toInt()}%",
-                                fontSize = 8.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 fontFamily = FontFamily.Monospace,
                                 color = Color(0xFFFF007F)
@@ -316,7 +316,7 @@ fun HoloCockpitDialog(
                         )
                         Text(
                             text = "${currentMedia?.artist ?: "UNKNOWN"} • SECTOR 7",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontFamily = FontFamily.Monospace,
                             color = Color(0xFF00F0FF),
                             maxLines = 1,

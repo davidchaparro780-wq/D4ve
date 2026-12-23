@@ -255,7 +255,7 @@ fun TagEditorDialog(
                             ) {
                                 Text(
                                     text = "Galería",
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -268,7 +268,7 @@ fun TagEditorDialog(
                             ) {
                                 Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.White)
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Buscar HD", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text("Buscar HD", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
                             }
                             if (selectedWebCoverUrl != null || customCoverUri != null || (song.artworkUri != null && !removeCoverRequested)) {
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -282,7 +282,7 @@ fun TagEditorDialog(
                                 ) {
                                     Text(
                                         text = "Quitar",
-                                        fontSize = 11.sp,
+                                        fontSize = 12.sp,
                                         color = Color(0xFFF87171)
                                     )
                                 }
@@ -302,7 +302,7 @@ fun TagEditorDialog(
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = Color(0xFF6366F1))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Buscando portadas oficiales en HD...", fontSize = 11.sp, color = Color(0xFFC5D2E0))
+                        Text("Buscando portadas oficiales en HD...", fontSize = 12.sp, color = Color(0xFFC5D2E0))
                     }
                 }
 
@@ -314,7 +314,7 @@ fun TagEditorDialog(
                     Column(modifier = Modifier.padding(bottom = 10.dp)) {
                         Text(
                             text = "SELECCIONA UNA CARÁTULA HD (TOCA PARA APLICAR):",
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFA5B4FC)
                         )
@@ -368,7 +368,7 @@ fun TagEditorDialog(
                 if (searchError != null) {
                     Text(
                         text = searchError ?: "",
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = Color(0xFFF87171),
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
@@ -506,7 +506,7 @@ fun TagEditorDialog(
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Auto-completar metadatos", fontSize = 11.sp, color = Color(0xFF38BDF8))
+                        Text("Auto-completar metadatos", fontSize = 12.sp, color = Color(0xFF38BDF8))
                     }
                 }
             }

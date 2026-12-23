@@ -182,7 +182,7 @@ fun KaraokeDjDialog(
                         text = if (isRecordingVoice) "DETENER" else "GRABAR",
                         color = Color.White,
                         fontWeight = FontWeight.Black,
-                        fontSize = 11.sp
+                        fontSize = 12.sp
                     )
                 }
 
@@ -271,7 +271,7 @@ fun KaraokeDjDialog(
                                 text = profile.description,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFFA9BEE3),
-                                fontSize = 10.sp
+                                fontSize = 12.sp
                             )
                         }
                     }

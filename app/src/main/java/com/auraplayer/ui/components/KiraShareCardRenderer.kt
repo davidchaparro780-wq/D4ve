@@ -94,7 +94,7 @@ object KiraShareCardRenderer {
         val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val bone = Color.parseColor("#E6DFD3")
-        val muted = Color.parseColor("#6E6A66")
+        val muted = Color.parseColor("#A8A29A")
         val red = Color.parseColor("#B31217")
         val teal = Color.parseColor("#2A9D8F")
         val void = Color.parseColor("#050505")

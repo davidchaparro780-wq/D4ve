@@ -66,7 +66,7 @@ fun BatchMetadataDialog(
                         items(messySongs.take(20)) { s ->
                             val cleanTitle = cleanSongTitle(s.title)
                             Column(Modifier.fillMaxWidth().background(Color(0xFF1E293B), RoundedCornerShape(10.dp)).padding(10.dp)) {
-                                Text("${s.title}", color = Color(0xFFEF4444), fontSize = 11.sp, maxLines = 1)
+                                Text("${s.title}", color = Color(0xFFEF4444), fontSize = 12.sp, maxLines = 1)
                                 Text("$cleanTitle", color = Color(0xFF10B981), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
                             }
                         }

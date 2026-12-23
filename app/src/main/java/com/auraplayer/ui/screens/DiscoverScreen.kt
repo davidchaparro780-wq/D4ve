@@ -442,7 +442,7 @@ fun DiscoverScreen(
                         Text(
                             text = stringResource(R.string.discover_subtitle).uppercase(),
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 8.5.sp,
+                            fontSize = 12.sp,
                             letterSpacing = 0.5.sp,
                             color = DeathNoteColors.Muted,
                             maxLines = 1,
@@ -473,7 +473,7 @@ fun DiscoverScreen(
                         Text(
                             text = "RADIO",
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 9.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.7.sp,
                             color = accent
@@ -517,7 +517,7 @@ fun DiscoverScreen(
                         Text(
                             text = stringResource(R.string.discover_social).uppercase(),
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 9.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.7.sp,
                             color = DeathNoteColors.Bone
@@ -549,7 +549,7 @@ fun DiscoverScreen(
                         Text(
                             text = if (is320) "320K" else "160K",
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 9.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.6.sp,
                             color = qAccent
@@ -585,7 +585,7 @@ fun DiscoverScreen(
                             text = "YOUTUBE EN PAUSA // FUENTES ABIERTAS",
                             fontFamily = DeathNoteHudFamily,
                             color = DeathNoteColors.Bone,
-                            fontSize = 9.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.6.sp,
                             maxLines = 1,
@@ -595,7 +595,7 @@ fun DiscoverScreen(
                             text = "Audius, Archive, Jamendo, ccMixter y Deezer · vuelve en $timeText",
                             fontFamily = DeathNoteBodyFamily,
                             color = DeathNoteColors.Muted,
-                            fontSize = 9.5.sp,
+                            fontSize = 12.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -709,7 +709,7 @@ fun DiscoverScreen(
                                             Text(
                                                 text = if (activeDownloadCount > 9) "9+" else "$activeDownloadCount",
                                                 color = DeathNoteColors.Bone,
-                                                fontSize = 8.sp,
+                                                fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 maxLines = 1
                                             )
@@ -763,7 +763,7 @@ fun DiscoverScreen(
                             Text(
                                 text = suggestion,
                                 fontFamily = DeathNoteBodyFamily,
-                                fontSize = 10.5.sp,
+                                fontSize = 12.sp,
                                 color = DeathNoteColors.Bone.copy(alpha = 0.85f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -809,7 +809,7 @@ fun DiscoverScreen(
                         Text(
                             text = sourceLabel,
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             letterSpacing = 0.4.sp,
                             color = if (isSelected) DeathNoteColors.Bone else DeathNoteColors.Muted
@@ -840,7 +840,7 @@ fun DiscoverScreen(
                             text = "MÚSICA LOCAL // ${localFiltered.size} PISTAS",
                             fontFamily = DeathNoteHudFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 10.5.sp,
+                            fontSize = 12.sp,
                             letterSpacing = 0.9.sp,
                             color = accent
                         )
@@ -882,7 +882,7 @@ fun DiscoverScreen(
                                 Text(
                                     text = "${song.artist} · ${song.album}",
                                     color = DeathNoteColors.Muted,
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -891,7 +891,7 @@ fun DiscoverScreen(
                                 text = song.audioFormatBadge.ifBlank { "LOCAL" }.uppercase(),
                                 fontFamily = DeathNoteHudFamily,
                                 color = accent,
-                                fontSize = 9.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -907,7 +907,7 @@ fun DiscoverScreen(
                         Text(
                             text = "BUSCANDO EN CATÁLOGO GLOBAL...",
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 9.5.sp,
+                            fontSize = 12.sp,
                             letterSpacing = 0.7.sp,
                             color = DeathNoteColors.Muted
                         )
@@ -974,7 +974,7 @@ fun DiscoverScreen(
                                 text = "REINTENTAR",
                                 fontFamily = DeathNoteHudFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 letterSpacing = 1.sp,
                                 color = accent
                             )
@@ -1033,7 +1033,7 @@ fun DiscoverScreen(
                                 text = "REINTENTAR",
                                 fontFamily = DeathNoteHudFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 letterSpacing = 1.sp,
                                 color = accent
                             )
@@ -1071,7 +1071,7 @@ fun DiscoverScreen(
                                         Text(
                                             text = q,
                                             fontFamily = DeathNoteBodyFamily,
-                                            fontSize = 10.5.sp,
+                                            fontSize = 12.sp,
                                             color = DeathNoteColors.Bone.copy(alpha = 0.82f),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -1093,7 +1093,7 @@ fun DiscoverScreen(
                                     ) {
                                         Text(
                                             text = "×",
-                                            fontSize = 10.sp,
+                                            fontSize = 12.sp,
                                             color = DeathNoteColors.Muted
                                         )
                                     }
@@ -1136,7 +1136,7 @@ fun DiscoverScreen(
                                         Text(
                                             text = label,
                                             fontFamily = DeathNoteHudFamily,
-                                            fontSize = 10.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                             letterSpacing = 0.4.sp,
                                             color = if (isSelected) DeathNoteColors.Bone else DeathNoteColors.Muted
@@ -1156,7 +1156,7 @@ fun DiscoverScreen(
                                     text = DiscoverHudLogic.CATEGORIES_TITLE,
                                     fontFamily = DeathNoteHudFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 10.sp,
+                                    fontSize = 12.sp,
                                     letterSpacing = 1.1.sp,
                                     color = accent
                                 )
@@ -1245,7 +1245,7 @@ fun DiscoverScreen(
                                         text = DiscoverHudLogic.PLAYLISTS_TITLE,
                                         fontFamily = DeathNoteHudFamily,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 10.sp,
+                                        fontSize = 12.sp,
                                         letterSpacing = 1.1.sp,
                                         color = accent
                                     )
@@ -1326,7 +1326,7 @@ fun DiscoverScreen(
                                     Text(
                                         text = if (soulseekUnread > 0) "COLA ($soulseekUnread)" else "COLA",
                                         fontFamily = DeathNoteHudFamily,
-                                        fontSize = 9.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 0.5.sp,
                                         color = DeathNoteColors.ColdTeal
@@ -1347,7 +1347,7 @@ fun DiscoverScreen(
                                     Text(
                                         text = "CFG",
                                         fontFamily = DeathNoteHudFamily,
-                                        fontSize = 9.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 0.5.sp,
                                         color = DeathNoteColors.Bone
@@ -1382,7 +1382,7 @@ fun DiscoverScreen(
                                         ),
                                         fontFamily = DeathNoteHudFamily,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 10.5.sp,
+                                        fontSize = 12.sp,
                                         letterSpacing = 0.8.sp,
                                         color = DeathNoteColors.Bone,
                                         maxLines = 1,
@@ -1401,7 +1401,7 @@ fun DiscoverScreen(
                                         Text(
                                             text = "${trackList.size}",
                                             fontFamily = DeathNoteHudFamily,
-                                            fontSize = 9.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = accent
                                         )
@@ -1438,7 +1438,7 @@ fun DiscoverScreen(
                                         Text(
                                             text = DiscoverHudLogic.downloadButtonLabel(),
                                             fontFamily = DeathNoteHudFamily,
-                                            fontSize = 9.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 0.4.sp,
                                             color = DeathNoteColors.Bone,
@@ -1464,7 +1464,7 @@ fun DiscoverScreen(
                                         Text(
                                             text = "$batchCompleted/$batchTotal",
                                             fontFamily = DeathNoteHudFamily,
-                                            fontSize = 9.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = accent
                                         )
@@ -1488,7 +1488,7 @@ fun DiscoverScreen(
                                 Text(
                                     text = "DESCARGANDO // ${batchCurrentTitle.ifBlank {"audio..." }}",
                                     fontFamily = DeathNoteBodyFamily,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 12.sp,
                                     color = DeathNoteColors.Muted,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -1525,7 +1525,7 @@ fun DiscoverScreen(
                                         Text(
                                             text = DiscoverHudLogic.SUMMARY_TITLE,
                                             fontFamily = DeathNoteHudFamily,
-                                            fontSize = 10.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 1.1.sp,
                                             color = accent
@@ -1537,7 +1537,7 @@ fun DiscoverScreen(
                                                 hasChessHistory = dnChessHistory.isNotEmpty()
                                             ),
                                             fontFamily = DeathNoteHudFamily,
-                                            fontSize = 8.5.sp,
+                                            fontSize = 12.sp,
                                             letterSpacing = 0.5.sp,
                                             color = DeathNoteColors.Muted,
                                             maxLines = 1,
@@ -1547,7 +1547,7 @@ fun DiscoverScreen(
                                     Text(
                                         text = DiscoverHudLogic.summaryToggleLabel(notebookSummaryExpanded),
                                         fontFamily = DeathNoteHudFamily,
-                                        fontSize = 9.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 0.7.sp,
                                         color = accent
@@ -1690,7 +1690,7 @@ fun DiscoverScreen(
                         text = "DESCARGAR (${downloadableTracks.size})",
                         fontFamily = DeathNoteHudFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         letterSpacing = 0.8.sp,
                         color = accent
                     )
@@ -1812,7 +1812,7 @@ fun DiscoverScreen(
                                 Text(
                                     text = subtitle,
                                     color = DeathNoteColors.Muted,
-                                    fontSize = 11.sp
+                                    fontSize = 12.sp
                                 )
                             }
                         }
@@ -1897,7 +1897,7 @@ fun BentoCard(
             Text(
                 text = title,
                 fontFamily = DeathNoteHudFamily,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.6.sp,
                 color = DeathNoteColors.Bone,
@@ -1908,7 +1908,7 @@ fun BentoCard(
             Text(
                 text = subtitle,
                 fontFamily = DeathNoteBodyFamily,
-                fontSize = 9.5.sp,
+                fontSize = 12.sp,
                 color = DeathNoteColors.Muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1998,7 +1998,7 @@ private fun HudTrackBadge(
         Text(
             text = text,
             fontFamily = DeathNoteHudFamily,
-            fontSize = 7.5.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
             letterSpacing = 0.3.sp,
             color = color,
@@ -2117,8 +2117,8 @@ fun OnlineTrackCard(
                     "${track.license} · ${track.artist} · ${track.durationFormatted}"
                 } else "${track.artist} · ${track.durationFormatted}",
                 fontFamily = DeathNoteBodyFamily,
-                color = DeathNoteColors.Bone.copy(alpha = 0.62f),
-                fontSize = 11.sp,
+                color = DeathNoteColors.Bone.copy(alpha = 0.86f),
+                fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -2143,7 +2143,7 @@ fun OnlineTrackCard(
                             "${track.format} · 30S"
                         else -> track.format.uppercase()
                     },
-                    color = if (track.isPreview) DeathNoteColors.Muted else DeathNoteColors.Bone.copy(alpha = 0.70f),
+                    color = if (track.isPreview) DeathNoteColors.Muted else DeathNoteColors.Bone.copy(alpha = 0.86f),
                     background = if (track.isPreview) DeathNoteColors.Void.copy(alpha = 0.60f) else DeathNoteColors.PanelElevated,
                     border = if (track.isPreview) DeathNoteColors.PanelBorderSoft else DeathNoteColors.PanelBorder
                 )
@@ -2185,7 +2185,7 @@ fun OnlineTrackCard(
                                         Text(
                                             text = key,
                                             fontFamily = DeathNoteHudFamily,
-                                            fontSize = 7.sp,
+                                            fontSize = 12.sp,
                                             letterSpacing = 0.2.sp,
                                             color = DeathNoteColors.Muted,
                                             maxLines = 1,
@@ -2194,7 +2194,7 @@ fun OnlineTrackCard(
                                         Text(
                                             text = value,
                                             fontFamily = DeathNoteHudFamily,
-                                            fontSize = 8.sp,
+                                            fontSize = 12.sp,
                                             color = if (key == "RAW_TRACK_ID") {
                                                 accent
                                             } else DeathNoteColors.Bone.copy(alpha = 0.86f),
@@ -2264,7 +2264,7 @@ fun OnlineTrackCard(
                         Text(
                             text = "${status.progress}%",
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 7.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = DeathNoteColors.Bone
                         )
@@ -2339,7 +2339,7 @@ fun OnlineTrackCard(
                         Text(
                             text = "PAUSA",
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 7.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = DeathNoteColors.Muted
                         )

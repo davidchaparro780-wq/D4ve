@@ -980,7 +980,7 @@ fun MusicScreen(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "Modo incógnito activo · no se guarda historial ni reanudación",
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     color = themePrimary
                 )
@@ -1309,7 +1309,7 @@ fun MusicScreen(
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
                                 text = label,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1342,7 +1342,7 @@ fun MusicScreen(
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = "Mis Audífonos",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
@@ -1540,7 +1540,7 @@ fun MusicScreen(
                                                 Text(
                                                     text = sortLabel,
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    fontSize = 11.sp,
+                                                    fontSize = 12.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = themeSecondary
                                                 )
@@ -1570,7 +1570,7 @@ fun MusicScreen(
                                                         Spacer(modifier = Modifier.width(4.dp))
                                                         Text(
                                                             text = "Refrescar",
-                                                            fontSize = 10.sp,
+                                                            fontSize = 12.sp,
                                                             fontWeight = FontWeight.SemiBold,
                                                             color = themePrimary
                                                         )
@@ -1603,7 +1603,7 @@ fun MusicScreen(
                                                         Spacer(modifier = Modifier.width(4.dp))
                                                         Text(
                                                             text = "Mezclar Todo",
-                                                            fontSize = 10.sp,
+                                                            fontSize = 12.sp,
                                                             fontWeight = FontWeight.Bold,
                                                             color = Color.White
                                                         )
@@ -1650,7 +1650,7 @@ fun MusicScreen(
                                                         }
                                                         Text(
                                                             text = "${quickShelfSongs.size} pistas",
-                                                            fontSize = 11.sp,
+                                                            fontSize = 12.sp,
                                                             color = dynamicAccent
                                                         )
                                                     }
@@ -1734,7 +1734,7 @@ fun MusicScreen(
                                                                 Spacer(modifier = Modifier.height(5.dp))
                                                                 Text(
                                                                     text = shelfSong.title,
-                                                                    fontSize = 11.sp,
+                                                                    fontSize = 12.sp,
                                                                     fontWeight = FontWeight.SemiBold,
                                                                     color = if (isPlayingThis) dynamicAccent else Color.White,
                                                                     maxLines = 1,
@@ -1742,8 +1742,8 @@ fun MusicScreen(
                                                                 )
                                                                 Text(
                                                                     text = shelfSong.artist,
-                                                                    fontSize = 10.sp,
-                                                                    color = Color.White.copy(alpha = 0.6f),
+                                                                    fontSize = 12.sp,
+                                                                    color = Color.White.copy(alpha = 0.85f),
                                                                     maxLines = 1,
                                                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                                                 )
@@ -1845,7 +1845,7 @@ fun MusicScreen(
                                                 Text(
                                                     text = if (selectedSongIds.size == 1) "canción" else "canciones",
                                                     color = Color.White.copy(alpha = 0.85f),
-                                                    fontSize = 11.sp,
+                                                    fontSize = 12.sp,
                                                     fontWeight = FontWeight.Bold
                                                 )
                                             }
@@ -2839,7 +2839,7 @@ fun SongListItem(
                 Text(
                     text = (rowIndex + 1).toString().padStart(2, '0'),
                     fontFamily = DeathNoteHudFamily,
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = 0.5.sp,
                     color = if (isSelected) dnRowAccent else DeathNoteColors.Muted.copy(alpha = 0.85f),
@@ -2969,7 +2969,7 @@ fun SongListItem(
                             Text(
                                 text = badge,
                                 fontFamily = com.auraplayer.ui.theme.CursedCondensedFamily,
-                                fontSize = 8.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (song.isLossless || badge == "320k") com.auraplayer.ui.theme.CursedNotebookColors.Bone else com.auraplayer.ui.theme.CursedNotebookColors.Ash
                             )
@@ -3005,7 +3005,7 @@ fun SongListItem(
                     Text(
                         text = lines.joinToString(" │") {"${it.first}=${it.second}" },
                         fontFamily = DeathNoteHudFamily,
-                        fontSize = 8.sp,
+                        fontSize = 12.sp,
                         letterSpacing = 0.3.sp,
                         color = if (lMode) DeathNoteColors.ColdTeal.copy(alpha = 0.9f) else DeathNoteColors.BloodRed.copy(alpha = 0.85f),
                         maxLines = 1,
@@ -3109,7 +3109,7 @@ internal fun ContinuePlaybackCard(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "Continuar escuchando",
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold
             )
@@ -3156,7 +3156,7 @@ internal fun ArtistStatChip(
         )
         Text(
             text = label,
-            fontSize = 9.5.sp,
+            fontSize = 12.sp,
             color = Color(0xFFCBD5E1),
             maxLines = 1
         )

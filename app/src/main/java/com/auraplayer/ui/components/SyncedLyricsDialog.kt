@@ -233,7 +233,7 @@ fun SyncedLyricsDialog(
                                 Text(
                                     text = "PÁGINA DEL CUADERNO // ${sourceLabel(document.source)}",
                                     fontFamily = DeathNoteHudFamily,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 1.3.sp,
                                     color = accent
@@ -309,7 +309,7 @@ fun SyncedLyricsDialog(
                                 Text(
                                     text = "-0.5",
                                     fontFamily = DeathNoteHudFamily,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = accent,
                                     modifier = Modifier
@@ -324,14 +324,14 @@ fun SyncedLyricsDialog(
                                 Text(
                                     text = com.auraplayer.util.LyricsOffsetLogic.formatOffset(offsetMs),
                                     fontFamily = DeathNoteHudFamily,
-                                    fontSize = 9.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = DeathNoteColors.Bone
                                 )
                                 Text(
                                     text = "+0.5",
                                     fontFamily = DeathNoteHudFamily,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = accent,
                                     modifier = Modifier
@@ -348,7 +348,7 @@ fun SyncedLyricsDialog(
                                 Text(
                                     text = if (isTranslationEnabled) "TR·ON" else "TR",
                                     fontFamily = DeathNoteHudFamily,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 0.8.sp,
                                     color = if (isTranslationEnabled) accent else DeathNoteColors.Muted,
@@ -361,7 +361,7 @@ fun SyncedLyricsDialog(
                                 Text(
                                     text = if (isKaraokeActive) "VOZ·OFF" else "VOZ",
                                     fontFamily = DeathNoteHudFamily,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 0.8.sp,
                                     color = if (isKaraokeActive) accent else DeathNoteColors.Muted,
@@ -407,7 +407,7 @@ fun SyncedLyricsDialog(
                                     Text(
                                         text = "// ABRIENDO EL CUADERNO…",
                                         fontFamily = DeathNoteHudFamily,
-                                        fontSize = 11.sp,
+                                        fontSize = 12.sp,
                                         letterSpacing = 1.4.sp,
                                         color = DeathNoteColors.Muted
                                     )
@@ -458,7 +458,7 @@ fun SyncedLyricsDialog(
                                         Text(
                                             text = "REINTENTAR",
                                             fontFamily = DeathNoteHudFamily,
-                                            fontSize = 11.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 1.1.sp,
                                             color = accent
@@ -468,7 +468,7 @@ fun SyncedLyricsDialog(
                                     Text(
                                         text = "BÚSQUEDA MANUAL",
                                         fontFamily = DeathNoteHudFamily,
-                                        fontSize = 10.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 1.3.sp,
                                         color = DeathNoteColors.Muted,
@@ -504,7 +504,7 @@ fun SyncedLyricsDialog(
                                         Text(
                                             text = "// BUSCANDO…",
                                             fontFamily = DeathNoteHudFamily,
-                                            fontSize = 10.sp,
+                                            fontSize = 12.sp,
                                             color = DeathNoteColors.Muted
                                         )
                                     } else {
@@ -517,7 +517,7 @@ fun SyncedLyricsDialog(
                                             Text(
                                                 text = "BUSCAR LETRA",
                                                 fontFamily = DeathNoteHudFamily,
-                                                fontSize = 11.sp,
+                                                fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 letterSpacing = 1.1.sp,
                                                 color = if (manualArtist.isNotBlank() && manualTitle.isNotBlank()) accent else DeathNoteColors.Muted
@@ -529,7 +529,7 @@ fun SyncedLyricsDialog(
                                         Text(
                                             text = "// SIN RESULTADOS PARA ESA BÚSQUEDA",
                                             fontFamily = DeathNoteHudFamily,
-                                            fontSize = 10.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (lMode) DeathNoteColors.ColdTeal else DeathNoteColors.BloodRed,
                                             textAlign = TextAlign.Center
@@ -556,7 +556,7 @@ fun SyncedLyricsDialog(
                                             isActive && lMode -> DeathNoteColors.ColdTeal
                                             isActive -> DeathNoteColors.Bone
                                             isPassed -> DeathNoteColors.Muted
-                                            else -> DeathNoteColors.Bone.copy(alpha = 0.30f)
+                                            else -> DeathNoteColors.Bone.copy(alpha = 0.72f)
                                         }
                                         val shape = ChamferShape(6.dp, cutTopStart = false, cutBottomEnd = true)
                                         Row(
@@ -615,7 +615,7 @@ fun SyncedLyricsDialog(
                                                         Text(
                                                             text = "Traduciendo…",
                                                             fontFamily = DeathNoteBodyFamily,
-                                                            fontSize = 11.sp,
+                                                            fontSize = 12.sp,
                                                             color = DeathNoteColors.Muted,
                                                             modifier = Modifier.padding(top = 2.dp)
                                                         )
@@ -627,7 +627,7 @@ fun SyncedLyricsDialog(
                                                 Text(
                                                     text = formatLineTime(line.timeMs),
                                                     fontFamily = DeathNoteHudFamily,
-                                                    fontSize = 9.sp,
+                                                    fontSize = 12.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     letterSpacing = 0.8.sp,
                                                     color = accent.copy(alpha = 0.85f)
@@ -676,7 +676,7 @@ fun SyncedLyricsDialog(
                             Text(
                                 text = if (autoScrollPaused) "// SCROLL LIBRE" else "// TOCA UN VERSO PARA SALTAR",
                                 fontFamily = DeathNoteHudFamily,
-                                fontSize = 9.sp,
+                                fontSize = 12.sp,
                                 letterSpacing = 1.0.sp,
                                 color = DeathNoteColors.Muted,
                                 modifier = Modifier.weight(1f)
@@ -696,7 +696,7 @@ fun SyncedLyricsDialog(
                                     Text(
                                         text = "Sincronizar",
                                         fontFamily = DeathNoteHudFamily,
-                                        fontSize = 10.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 0.9.sp,
                                         color = accent
@@ -705,7 +705,7 @@ fun SyncedLyricsDialog(
                                     Text(
                                         text = "Volver a la letra",
                                         fontFamily = DeathNoteBodyFamily,
-                                        fontSize = 10.sp,
+                                        fontSize = 12.sp,
                                         color = DeathNoteColors.Bone.copy(alpha = 0.8f)
                                     )
                                 }
@@ -731,7 +731,7 @@ private fun SmallHudChip(text: String, accent: Color, lMode: Boolean) {
         Text(
             text = text,
             fontFamily = DeathNoteHudFamily,
-            fontSize = 8.5.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.8.sp,
             color = accent
@@ -756,7 +756,7 @@ private fun DnTextField(
             Text(
                 text = label,
                 fontFamily = DeathNoteHudFamily,
-                fontSize = 10.sp,
+                fontSize = 12.sp,
                 letterSpacing = 0.8.sp
             )
         },

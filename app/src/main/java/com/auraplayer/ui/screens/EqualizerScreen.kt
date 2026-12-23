@@ -246,7 +246,7 @@ fun EqualizerScreen(
                 Text(
                     text = "SYS://DEATH-NOTE-EQ // 10 BANDAS",
                     fontFamily = DeathNoteHudFamily,
-                    fontSize = 9.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.4.sp,
                     color = DeathNoteColors.ColdTeal
@@ -274,7 +274,7 @@ fun EqualizerScreen(
                 Text(
                     text = "RESET",
                     fontFamily = DeathNoteHudFamily,
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp,
                     color = DeathNoteColors.Bone
@@ -309,7 +309,7 @@ fun EqualizerScreen(
                         else -> "STANDBY // SIN SESIÓN"
                     },
                     fontFamily = DeathNoteHudFamily,
-                    fontSize = 9.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.1.sp,
                     color = if (visualizerActive) DeathNoteColors.ColdTeal else DeathNoteColors.Muted
@@ -317,7 +317,7 @@ fun EqualizerScreen(
                 Text(
                     text = "SESIÓN ${if (audioSessionId > 0)"#$audioSessionId" else "—"} // ${if (isEqEnabled)"EQ ON" else "EQ OFF"}",
                     fontFamily = DeathNoteHudFamily,
-                    fontSize = 8.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp,
                     color = if (isEqEnabled) DeathNoteColors.Bone else DeathNoteColors.Muted
@@ -334,7 +334,7 @@ fun EqualizerScreen(
                 Text(
                     text = "// $fallbackMessage",
                     fontFamily = DeathNoteBodyFamily,
-                    fontSize = 10.5.sp,
+                    fontSize = 12.sp,
                     color = DeathNoteColors.Muted
                 )
             }
@@ -348,7 +348,7 @@ fun EqualizerScreen(
                     Text(
                         text = "// FFT real requiere permiso de micrófono (no graba audio).",
                         fontFamily = DeathNoteBodyFamily,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         color = DeathNoteColors.Muted,
                         modifier = Modifier.weight(1f)
                     )
@@ -363,7 +363,7 @@ fun EqualizerScreen(
                         Text(
                             text = "ACTIVAR FFT",
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 9.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp,
                             color = DeathNoteColors.Bone
@@ -631,7 +631,7 @@ fun EqualizerScreen(
                             Text(
                                 text = "SALIDA DE AUDIO // AUTO-EQ",
                                 fontFamily = DeathNoteHudFamily,
-                                fontSize = 9.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.3.sp,
                                 color = FuturisticHudColors.Cyan
@@ -651,7 +651,7 @@ fun EqualizerScreen(
                                     activeDevice?.channelText?.let { append(" · $it") }
                                 },
                                 color = FuturisticHudColors.TextMuted,
-                                fontSize = 10.5.sp,
+                                fontSize = 12.sp,
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
@@ -668,7 +668,7 @@ fun EqualizerScreen(
                                 Text(
                                     text = "$batt%",
                                     fontFamily = DeathNoteHudFamily,
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = FuturisticHudColors.Lime
                                 )
@@ -685,7 +685,7 @@ fun EqualizerScreen(
                             Text(
                                 text = "PRESET RECOMENDADO",
                                 fontFamily = DeathNoteHudFamily,
-                                fontSize = 8.5.sp,
+                                fontSize = 12.sp,
                                 letterSpacing = 1.1.sp,
                                 color = FuturisticHudColors.TextMuted
                             )
@@ -700,7 +700,7 @@ fun EqualizerScreen(
                                 Text(
                                     text = activeDevice?.recommendedPresetName ?: "Sin coincidencia",
                                     color = if (recommendedIdx != null) FuturisticHudColors.Cyan else FuturisticHudColors.TextMuted,
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -734,7 +734,7 @@ fun EqualizerScreen(
                                 Text(
                                     text = "APLICAR",
                                     fontFamily = DeathNoteHudFamily,
-                                    fontSize = 10.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 1.sp,
                                     color = FuturisticHudColors.Cyan
@@ -788,7 +788,7 @@ fun EqualizerScreen(
                                 Text(
                                     text = "VINCULAR PRESET ACTUAL",
                                     fontFamily = DeathNoteHudFamily,
-                                    fontSize = 9.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 0.8.sp,
                                     color = FuturisticHudColors.TextPrimary,
@@ -800,7 +800,7 @@ fun EqualizerScreen(
                             Text(
                                 text = "AUTO",
                                 fontFamily = DeathNoteHudFamily,
-                                fontSize = 8.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.8.sp,
                                 color = FuturisticHudColors.TextMuted
@@ -841,7 +841,7 @@ fun EqualizerScreen(
                 if (selectedPreset == -1 || bandLevels.any { it != 0f }) {
                     Text(
                         text = "Restablecer Flat",
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.secondary,
                         modifier = Modifier
@@ -1030,23 +1030,23 @@ fun EqualizerScreen(
                     // dB Legends
                     Text(
                         text = "+12 dB",
-                        fontSize = 9.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White.copy(alpha = 0.35f),
+                        color = Color.White.copy(alpha = 0.78f),
                         modifier = Modifier.align(Alignment.TopStart)
                     )
                     Text(
                         text = "0 dB",
-                        fontSize = 9.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White.copy(alpha = 0.25f),
+                        color = Color.White.copy(alpha = 0.72f),
                         modifier = Modifier.align(Alignment.CenterStart)
                     )
                     Text(
                         text = "-12 dB",
-                        fontSize = 9.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White.copy(alpha = 0.35f),
+                        color = Color.White.copy(alpha = 0.78f),
                         modifier = Modifier.align(Alignment.BottomStart)
                     )
                 }
@@ -1219,7 +1219,7 @@ fun EqualizerScreen(
                                 Text(
                                     text = label,
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontSize = 10.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                     color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
                                 )

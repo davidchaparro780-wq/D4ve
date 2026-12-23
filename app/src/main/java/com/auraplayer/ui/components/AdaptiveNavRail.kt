@@ -81,7 +81,7 @@ fun AdaptiveNavRail(
                             text = dest.label,
                             fontFamily = CursedCondensedFamily,
                             fontWeight = if (selectedTab == dest.tab) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 9.sp,
+                            fontSize = 12.sp,
                             letterSpacing = 0.6.sp
                         )
                     },

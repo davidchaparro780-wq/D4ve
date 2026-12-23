@@ -262,7 +262,7 @@ fun VinylTurntableSkin(
                 Text(
                     text = "◈",
                     color = accentColor,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
             }

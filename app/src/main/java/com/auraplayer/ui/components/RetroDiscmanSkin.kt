@@ -284,7 +284,7 @@ fun RetroDiscmanSkin(
                 Text(
                     text = "ESP 45s",
                     color = Color(0xFF00F0FF),
-                    fontSize = 9.sp,
+                    fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold
                 )
@@ -293,7 +293,7 @@ fun RetroDiscmanSkin(
                 Text(
                     text = if (isPlaying) "TRK 01 ▶" else "TRK 01",
                     color = Color(0xFF5EEAD4),
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.ExtraBold
                 )
@@ -310,7 +310,7 @@ fun RetroDiscmanSkin(
         Text(
             text = "COMPACT DISC • DIGITAL AUDIO",
             color = Color(0xFF94A3B8),
-            fontSize = 8.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
             letterSpacing = 1.sp,
@@ -332,7 +332,7 @@ private fun DiscmanTimeLabel(
     Text(
         text = String.format(Locale.US, "%02d:%02d", minutes, seconds),
         color = Color(0xFF2DD4BF),
-        fontSize = 11.sp,
+        fontSize = 12.sp,
         fontFamily = FontFamily.Monospace,
         fontWeight = FontWeight.Black
     )

@@ -213,7 +213,7 @@ fun WhatsAppStatusDialog(
                     Text(
                         text = debugReport,
                         color = DeathNoteColors.Bone,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -259,7 +259,7 @@ fun WhatsAppStatusDialog(
                             Text(
                                 if (selectedFilter == 0) "Estados recientes de las últimas 24h" else "Guardar fotos y videos de tus contactos",
                                 color = DeathNoteColors.ColdTeal,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -341,7 +341,7 @@ fun WhatsAppStatusDialog(
                                         "Se requiere permiso de lectura de almacenamiento para mostrar los estados de WhatsApp."
                                     },
                                     color = DeathNoteColors.Bone,
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     lineHeight = 15.sp
                                 )
                             }
@@ -391,7 +391,7 @@ fun WhatsAppStatusDialog(
                                 Text(
                                     if (showSafAlternative) "Ocultar opción manual" else "¿Problemas con el permiso? Vincular con SAF",
                                     color = DeathNoteColors.Bone,
-                                    fontSize = 10.sp
+                                    fontSize = 12.sp
                                 )
                             }
 
@@ -412,7 +412,7 @@ fun WhatsAppStatusDialog(
                                         colors = ButtonDefaults.buttonColors(containerColor = DeathNoteColors.PanelBorder),
                                         contentPadding = PaddingValues(horizontal = 4.dp)
                                     ) {
-                                        Text("Vincular WhatsApp", fontSize = 10.sp, color = DeathNoteColors.HoloWhite)
+                                        Text("Vincular WhatsApp", fontSize = 12.sp, color = DeathNoteColors.HoloWhite)
                                     }
                                     Button(
                                         onClick = {
@@ -428,7 +428,7 @@ fun WhatsAppStatusDialog(
                                         colors = ButtonDefaults.buttonColors(containerColor = DeathNoteColors.PanelBorder),
                                         contentPadding = PaddingValues(horizontal = 4.dp)
                                     ) {
-                                        Text("Vincular Business", fontSize = 10.sp, color = DeathNoteColors.HoloWhite)
+                                        Text("Vincular Business", fontSize = 12.sp, color = DeathNoteColors.HoloWhite)
                                     }
                                 }
                             }
@@ -492,7 +492,7 @@ fun WhatsAppStatusDialog(
                         Text(
                             text = "${filteredList.size} estados disponibles",
                             color = DeathNoteColors.Bone,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
                         )
 
@@ -543,7 +543,7 @@ fun WhatsAppStatusDialog(
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = "$batchProgress/$batchTotal",
-                                        fontSize = 11.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                 } else {
@@ -555,7 +555,7 @@ fun WhatsAppStatusDialog(
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = "Guardar todos (${unsavedInFilter.size})",
-                                        fontSize = 11.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -578,7 +578,7 @@ fun WhatsAppStatusDialog(
                                 Text(
                                     text = "Todos guardados",
                                     color = DeathNoteColors.ColdTeal,
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -686,7 +686,7 @@ fun WhatsAppStatusDialog(
                                         Text(
                                             if (hasStoragePermission) "Acceso a Archivos: Activo" else "Acceso a Archivos: Inactivo",
                                             color = if (hasStoragePermission) DeathNoteColors.ColdTeal else DeathNoteColors.Bone,
-                                            fontSize = 11.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.Medium
                                         )
                                     }
@@ -1059,7 +1059,7 @@ private fun WhatsAppStatusCard(
                     Text(
                         text = "Video",
                         color = DeathNoteColors.Bone,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -1099,7 +1099,7 @@ private fun WhatsAppStatusCard(
                 Text(
                     text = if (item.isVideo) "VIDEO" else "FOTO",
                     color = DeathNoteColors.HoloWhite,
-                    fontSize = 9.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -1120,7 +1120,7 @@ private fun WhatsAppStatusCard(
             Text(
                 text = item.getRelativeTimeSpan(),
                 color = DeathNoteColors.HoloWhite,
-                fontSize = 9.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -1164,7 +1164,7 @@ private fun WhatsAppStatusCard(
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = if (isSaved) "Guardado" else "Guardar",
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = DeathNoteColors.HoloWhite
                 )

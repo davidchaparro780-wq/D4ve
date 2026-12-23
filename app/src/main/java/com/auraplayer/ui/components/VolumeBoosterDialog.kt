@@ -104,7 +104,7 @@ fun VolumeBoosterDialog(
                         Text(
                             text = "Amplificación DSP Nativa",
                             color = Color(0xFFC5D2E0),
-                            fontSize = 11.sp
+                            fontSize = 12.sp
                         )
                     }
                 }
@@ -148,7 +148,7 @@ fun VolumeBoosterDialog(
                         Text(
                             text = if (boostPercent == 100) "Normal" else "+${boostPercent - 100}% extra",
                             color = Color(0xFFC5D2E0),
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -179,9 +179,9 @@ fun VolumeBoosterDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("100% Normal", fontSize = 10.sp, color = Color(0xFFA9BEE3))
-                    Text("150%", fontSize = 10.sp, color = Color(0xFFA9BEE3))
-                    Text("200% MAX", fontSize = 10.sp, color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
+                    Text("100% Normal", fontSize = 12.sp, color = Color(0xFFA9BEE3))
+                    Text("150%", fontSize = 12.sp, color = Color(0xFFA9BEE3))
+                    Text("200% MAX", fontSize = 12.sp, color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -189,7 +189,7 @@ fun VolumeBoosterDialog(
                 // Selector de Perfiles Rápidos
                 Text(
                     text = "PERFILES RÁPIDOS",
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFA9BEE3),
                     modifier = Modifier.fillMaxWidth()
@@ -223,7 +223,7 @@ fun VolumeBoosterDialog(
                         ) {
                             Text(
                                 text = "${prof.boostPercent}%",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isSelected) Color.Black else Color.White
                             )
@@ -260,7 +260,7 @@ fun VolumeBoosterDialog(
                     ) {
                         Text(
                             text = "Cine 3D",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (isCinema) Color.White else Color(0xFFCBD5E1)
                         )
@@ -288,7 +288,7 @@ fun VolumeBoosterDialog(
                     ) {
                         Text(
                             text = "Modo Calle",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (isStreet) Color.White else Color(0xFFCBD5E1)
                         )
@@ -315,7 +315,7 @@ fun VolumeBoosterDialog(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "Con limitador dinámico para proteger altavoces y oídos.",
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         color = Color(0xFFC5D2E0)
                     )
                 }

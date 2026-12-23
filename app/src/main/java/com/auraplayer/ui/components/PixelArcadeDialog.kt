@@ -188,7 +188,7 @@ fun PixelArcadeDialog(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "BATTERY • 16-BIT RETRO",
-                            fontSize = 9.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace,
                             color = Color(0xFFE0E7FF)
@@ -328,7 +328,7 @@ fun PixelArcadeDialog(
                         ) {
                             Text(
                                 text = (currentMedia?.title ?: "STAGE 1: AURA PLAYER").uppercase(),
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontFamily = FontFamily.Monospace,
                                 color = pixelColor,
@@ -337,7 +337,7 @@ fun PixelArcadeDialog(
                             )
                             Text(
                                 text = "BASS: ${(bassEnergy * 100).toInt()}% • ${if (isPlaying) "PLAYING" else "PAUSED"}",
-                                fontSize = 9.sp,
+                                fontSize = 12.sp,
                                 fontFamily = FontFamily.Monospace,
                                 color = highlightColor
                             )
@@ -379,7 +379,7 @@ fun PixelArcadeDialog(
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("◀", color = Color(0xFFC5D2E0), fontSize = 11.sp)
+                                Text("◀", color = Color(0xFFC5D2E0), fontSize = 12.sp)
                             }
 
                             // Derecha = Next
@@ -392,7 +392,7 @@ fun PixelArcadeDialog(
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("▶", color = Color(0xFFC5D2E0), fontSize = 11.sp)
+                                Text("▶", color = Color(0xFFC5D2E0), fontSize = 12.sp)
                             }
                         }
 
@@ -408,10 +408,10 @@ fun PixelArcadeDialog(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                                Text("▲", color = Color(0xFFC5D2E0), fontSize = 11.sp)
+                                Text("▲", color = Color(0xFFC5D2E0), fontSize = 12.sp)
                             }
                             Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                                Text("▼", color = Color(0xFFC5D2E0), fontSize = 11.sp)
+                                Text("▼", color = Color(0xFFC5D2E0), fontSize = 12.sp)
                             }
                         }
 
@@ -535,7 +535,7 @@ private fun PillOptionButton(
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = label,
-            fontSize = 8.5.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
             color = Color(0xFFC7D2FE)

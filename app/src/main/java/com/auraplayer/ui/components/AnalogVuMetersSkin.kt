@@ -146,7 +146,7 @@ fun AnalogVuMetersSkin(
                     Spacer(modifier = Modifier.size(6.dp))
                     Text(
                         text = "DaVE HI-FI LABORATORY",
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color(0xFFF59E0B),
                         fontFamily = FontFamily.Monospace,
@@ -166,7 +166,7 @@ fun AnalogVuMetersSkin(
                     Spacer(modifier = Modifier.size(4.dp))
                     Text(
                         text = "PEAK",
-                        fontSize = 8.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (isPeaking) Color(0xFFEF4444) else Color(0xFF6B7280),
                         fontFamily = FontFamily.Monospace
@@ -210,7 +210,7 @@ fun AnalogVuMetersSkin(
                 // aquí solo la especificación técnica para no duplicar textos superpuestos.
                 Text(
                     text = "DUAL MONO VU DECIBEL MONITOR",
-                    fontSize = 9.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color(0xFF94A3B8),
                     fontFamily = FontFamily.Monospace,
@@ -379,7 +379,7 @@ private fun SingleVuMeterDial(
         ) {
             Text(
                 text = label,
-                fontSize = 7.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = Color(0xFFFDE68A),
                 fontFamily = FontFamily.Monospace,

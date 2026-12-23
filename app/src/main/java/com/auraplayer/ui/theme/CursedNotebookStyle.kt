@@ -32,7 +32,7 @@ object CursedNotebookColors {
     val Panel = Color(0xFF0E0E10)         // Paneles y superficies
     val Hover = Color(0xFF131316)         // Estado activo / hover de filas
     val Bone = Color(0xFFE6DFD3)          // Texto primario y líneas de hueso
-    val Ash = Color(0xFF6E6A66)           // Texto secundario / muted
+    val Ash = Color(0xFFA8A29A)           // Texto secundario legible (>= 7:1 sobre paneles oscuros)
     val Crimson = Color(0xFFB31217)       // Acento rojo sangre (acciones/activo/tensión)
     val ColdTeal = Color(0xFF2A9D8F)      // Acento frío HUD / modo L
     val HoloWhite = Color(0xFFF5F5F0)     // Blanco holográfico (uso escaso)
@@ -108,43 +108,43 @@ val CursedTypography = Typography(
     bodyLarge = TextStyle(
         fontFamily = CursedCondensedFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
         letterSpacing = 0.25.sp
     ),
     bodyMedium = TextStyle(
         fontFamily = CursedCondensedFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 18.sp,
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
         letterSpacing = 0.2.sp
     ),
     bodySmall = TextStyle(
         fontFamily = CursedCondensedFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
         letterSpacing = 0.3.sp
     ),
     labelLarge = TextStyle(
         fontFamily = CursedCondensedFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 13.sp,
-        lineHeight = 16.sp,
+        fontSize = 14.sp,
+        lineHeight = 18.sp,
         letterSpacing = 0.8.sp
     ),
     labelMedium = TextStyle(
         fontFamily = CursedCondensedFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 11.5.sp,
-        lineHeight = 14.sp,
+        fontSize = 12.5.sp,
+        lineHeight = 16.sp,
         letterSpacing = 0.7.sp
     ),
     labelSmall = TextStyle(
         fontFamily = CursedCondensedFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 10.5.sp,
-        lineHeight = 13.sp,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
         letterSpacing = 0.6.sp
     )
 )

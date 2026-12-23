@@ -87,7 +87,7 @@ fun GlobalBannerHud(
                     text = "DAVE // AVISO GLOBAL",
                     fontFamily = DeathNoteHudFamily,
                     color = accent,
-                    fontSize = 9.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.1.sp
                 )
@@ -126,7 +126,7 @@ fun CreatorMaintenanceBypassHud(modifier: Modifier = Modifier) {
             text = "MANTENIMIENTO ACTIVO // BYPASS CREADOR VERIFICADO",
             fontFamily = DeathNoteHudFamily,
             color = HudTeal,
-            fontSize = 9.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.9.sp,
             modifier = Modifier
@@ -164,8 +164,8 @@ fun GlobalVersionGateDialog(
                 Text(
                     text = "DAVE // CONTROL DE VERSIÓN",
                     fontFamily = DeathNoteHudFamily,
-                    color = HudBone.copy(alpha = 0.55f),
-                    fontSize = 9.sp,
+                    color = HudBone.copy(alpha = 0.84f),
+                    fontSize = 12.sp,
                     letterSpacing = 0.8.sp
                 )
             }
@@ -183,8 +183,8 @@ fun GlobalVersionGateDialog(
                     Text(
                         text = "Versión instalada: $currentVersionCode · Mínima requerida: ${config.minVersionCode}",
                         fontFamily = DeathNoteHudFamily,
-                        color = HudBone.copy(alpha = 0.65f),
-                        fontSize = 9.sp
+                        color = HudBone.copy(alpha = 0.86f),
+                        fontSize = 12.sp
                     )
                 }
             }
@@ -195,12 +195,12 @@ fun GlobalVersionGateDialog(
                 colors = ButtonDefaults.buttonColors(containerColor = HudBlood, contentColor = Color.White),
                 shape = RoundedCornerShape(3.dp)
             ) {
-                Text("ACTUALIZAR AHORA", fontFamily = DeathNoteHudFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text("ACTUALIZAR AHORA", fontFamily = DeathNoteHudFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
         },
         dismissButton = {
             TextButton(onClick = onOpenReleases) {
-                Text("Abrir GitHub", color = HudBone.copy(alpha = 0.8f), fontSize = 11.sp)
+                Text("Abrir GitHub", color = HudBone.copy(alpha = 0.8f), fontSize = 12.sp)
             }
         }
     )
@@ -242,7 +242,7 @@ fun GlobalMaintenanceDialog(
                 colors = ButtonDefaults.buttonColors(containerColor = HudBlood, contentColor = Color.White),
                 shape = RoundedCornerShape(3.dp)
             ) {
-                Text("REINTENTAR", fontFamily = DeathNoteHudFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text("REINTENTAR", fontFamily = DeathNoteHudFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
         }
     )

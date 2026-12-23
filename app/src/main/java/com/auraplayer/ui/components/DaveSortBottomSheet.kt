@@ -193,7 +193,7 @@ fun DaveSortBottomSheet(
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = option.description,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 color = Color(0xFFC5D2E0),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis

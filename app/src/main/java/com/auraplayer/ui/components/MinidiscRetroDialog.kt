@@ -148,7 +148,7 @@ fun MinidiscRetroDialog(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = "SONY NetMD • Hi-MD 1GB",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
                             fontFamily = FontFamily.Monospace,
                             color = Color(0xFF93C5FD),
@@ -231,7 +231,7 @@ fun MinidiscRetroDialog(
                         ) {
                             Text(
                                 text = "Hi-MD\n1GB",
-                                fontSize = 8.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 fontFamily = FontFamily.Monospace,
                                 color = Color(0xFF1E293B)
@@ -283,13 +283,13 @@ fun MinidiscRetroDialog(
                         ) {
                             Text(
                                 text = "ATRAC3plus / 256kbps",
-                                fontSize = 8.5.sp,
+                                fontSize = 12.sp,
                                 fontFamily = FontFamily.Monospace,
                                 color = Color(0xFF6EE7B7)
                             )
                             Text(
                                 text = if (isPlaying) "▶ PLAY" else "PAUSE",
-                                fontSize = 8.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 fontFamily = FontFamily.Monospace,
                                 color = Color(0xFF34D399)
@@ -307,7 +307,7 @@ fun MinidiscRetroDialog(
                         )
                         Text(
                             text = "${currentMedia?.artist ?: "UNKNOWN"} • MD-LP4",
-                            fontSize = 9.sp,
+                            fontSize = 12.sp,
                             fontFamily = FontFamily.Monospace,
                             color = Color(0xFF059669),
                             maxLines = 1,
@@ -338,7 +338,7 @@ fun MinidiscRetroDialog(
                     ) {
                         Text(
                             text = "⏏ EJECT",
-                            fontSize = 9.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace,
                             color = Color(0xFFE2E8F0)

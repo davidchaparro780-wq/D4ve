@@ -141,7 +141,7 @@ fun AlphabetFastScroller(
                 val isCurrent = selectedLetter == char
                 Text(
                     text = char.toString(),
-                    fontSize = 9.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = if (isCurrent) FontWeight.ExtraBold else FontWeight.Bold,
                     color = if (isCurrent) Color(0xFF38BDF8) else Color(0xFFC5D2E0).copy(alpha = 0.75f)
                 )

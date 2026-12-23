@@ -130,7 +130,7 @@ fun OledSaverDialog(
                         .background(Color(0xFF0F172A).copy(alpha = 0.6f))
                         .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
-                    Text("StandBy OLED (0% Consumo)", color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("StandBy OLED (0% Consumo)", color = Color(0xFF38BDF8), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
 
                 IconButton(onClick = onDismiss) {
@@ -235,7 +235,7 @@ fun OledSaverDialog(
             Text(
                 text = "Desliza para cambiar de canción • Toca X para salir",
                 color = Color(0xFF475569),
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 32.dp)

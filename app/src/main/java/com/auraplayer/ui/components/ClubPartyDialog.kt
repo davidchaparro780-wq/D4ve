@@ -228,7 +228,7 @@ fun ClubPartyDialog(
                                 Text(
                                     text = "Destellos sincronizados con los drops",
                                     color = Color(0xFFC5D2E0),
-                                    fontSize = 11.sp
+                                    fontSize = 12.sp
                                 )
                             }
 

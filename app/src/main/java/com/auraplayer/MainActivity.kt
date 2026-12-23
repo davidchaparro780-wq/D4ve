@@ -3540,7 +3540,7 @@ fun AuraApp(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         text = "REANUDAR",
-                                        fontSize = 10.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = MaterialTheme.colorScheme.primary,
                                         letterSpacing = 1.sp
@@ -3550,7 +3550,7 @@ fun AuraApp(
                                         val sec = (savedResumePosMs / 1000) % 60
                                         Text(
                                             text = " • " + String.format(java.util.Locale.ROOT, "%02d:%02d", min, sec),
-                                            fontSize = 9.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -3566,7 +3566,7 @@ fun AuraApp(
                                 )
                                 Text(
                                     text = savedResumeCleaned.artist,
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -3604,7 +3604,7 @@ fun AuraApp(
                                     }
                                 },
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .size(48.dp)
                                     .bounceClick()
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.primary)
@@ -3621,14 +3621,14 @@ fun AuraApp(
                             IconButton(
                                 onClick = { showSmartResumeBanner = false },
                                 modifier = Modifier
-                                    .size(32.dp)
+                                    .size(48.dp)
                                     .bounceClick()
                             ) {
                                 Icon(
                                     Icons.Default.Close,
                                     contentDescription = "Ocultar",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                    modifier = Modifier.size(16.dp)
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -3705,8 +3705,8 @@ fun AuraApp(
                                 )
                                 Text(
                                     text = detectedUrl,
-                                    fontSize = 11.sp,
-                                    color = Color(0xFF94A3B8),
+                                    fontSize = 12.sp,
+                                    color = Color(0xFFC5D2E0),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -3729,14 +3729,14 @@ fun AuraApp(
                                     containerColor = if (isTk) Color(0xFF00F0FF) else Color(0xFFE1306C)
                                 ),
                                 shape = RoundedCornerShape(10.dp),
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                modifier = Modifier.height(34.dp)
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.height(44.dp)
                             ) {
                                 Text(
                                     text = "Descargar",
                                     color = if (isTk) Color.Black else Color.White,
                                     fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 11.sp
+                                    fontSize = 12.sp
                                 )
                             }
 
@@ -3748,13 +3748,13 @@ fun AuraApp(
                                     dismissedClipboardUrl = detectedUrl
                                     detectedClipboardUrl = null
                                 },
-                                modifier = Modifier.size(28.dp).bounceClick()
+                                modifier = Modifier.size(44.dp).bounceClick()
                             ) {
                                 Icon(
                                     Icons.Default.Close,
                                     contentDescription = "Descartar",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                    modifier = Modifier.size(16.dp)
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -3812,7 +3812,7 @@ fun AuraApp(
                     NavigationBar(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(64.dp)
+                            .height(72.dp)
                             .notebookHardShadow(offsetX = 6.dp, offsetY = 6.dp, cornerRadius = 2.dp)
                             .clip(com.auraplayer.ui.theme.CursedCutShape)
                             .border(
@@ -3835,7 +3835,7 @@ fun AuraApp(
                                 }
                             },
                             icon = { Icon(Icons.Default.MusicNote, contentDescription = null, modifier = Modifier.size(21.dp).graphicsLayer { scaleX = tab0Scale; scaleY = tab0Scale }) },
-                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_biblioteca).uppercase(), fontFamily = com.auraplayer.ui.theme.CursedCondensedFamily, fontWeight = if (selectedNavTab == 0) FontWeight.Bold else FontWeight.Medium, fontSize = 10.5.sp, letterSpacing = 0.9.sp) },
+                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_biblioteca).uppercase(), fontFamily = com.auraplayer.ui.theme.CursedCondensedFamily, fontWeight = if (selectedNavTab == 0) FontWeight.Bold else FontWeight.Medium, fontSize = 12.sp, letterSpacing = 0.6.sp) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = navSelected,
                                 selectedTextColor = com.auraplayer.ui.theme.CursedNotebookColors.Bone,
@@ -3853,7 +3853,7 @@ fun AuraApp(
                                 }
                             },
                             icon = { Icon(Icons.Default.Explore, contentDescription = null, modifier = Modifier.size(21.dp).graphicsLayer { scaleX = tab1Scale; scaleY = tab1Scale }) },
-                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_explorar).uppercase(), fontFamily = com.auraplayer.ui.theme.CursedCondensedFamily, fontWeight = if (selectedNavTab == 1) FontWeight.Bold else FontWeight.Medium, fontSize = 10.5.sp, letterSpacing = 0.9.sp) },
+                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_explorar).uppercase(), fontFamily = com.auraplayer.ui.theme.CursedCondensedFamily, fontWeight = if (selectedNavTab == 1) FontWeight.Bold else FontWeight.Medium, fontSize = 12.sp, letterSpacing = 0.6.sp) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = navSelected,
                                 selectedTextColor = com.auraplayer.ui.theme.CursedNotebookColors.Bone,
@@ -3871,7 +3871,7 @@ fun AuraApp(
                                 }
                             },
                             icon = { Icon(Icons.Default.VideoLibrary, contentDescription = null, modifier = Modifier.size(21.dp).graphicsLayer { scaleX = tab2Scale; scaleY = tab2Scale }) },
-                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_videos).uppercase(), fontFamily = com.auraplayer.ui.theme.CursedCondensedFamily, fontWeight = if (selectedNavTab == 2) FontWeight.Bold else FontWeight.Medium, fontSize = 10.5.sp, letterSpacing = 0.9.sp) },
+                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_videos).uppercase(), fontFamily = com.auraplayer.ui.theme.CursedCondensedFamily, fontWeight = if (selectedNavTab == 2) FontWeight.Bold else FontWeight.Medium, fontSize = 12.sp, letterSpacing = 0.6.sp) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = navSelected,
                                 selectedTextColor = com.auraplayer.ui.theme.CursedNotebookColors.Bone,
@@ -3889,7 +3889,7 @@ fun AuraApp(
                                 }
                             },
                             icon = { Icon(Icons.Default.Equalizer, contentDescription = null, modifier = Modifier.size(21.dp).graphicsLayer { scaleX = tab3Scale; scaleY = tab3Scale }) },
-                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_equalizer).uppercase(), fontFamily = com.auraplayer.ui.theme.CursedCondensedFamily, fontWeight = if (selectedNavTab == 3) FontWeight.Bold else FontWeight.Medium, fontSize = 10.5.sp, letterSpacing = 0.9.sp) },
+                            label = { Text(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.nav_equalizer).uppercase(), fontFamily = com.auraplayer.ui.theme.CursedCondensedFamily, fontWeight = if (selectedNavTab == 3) FontWeight.Bold else FontWeight.Medium, fontSize = 12.sp, letterSpacing = 0.6.sp) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = navSelected,
                                 selectedTextColor = com.auraplayer.ui.theme.CursedNotebookColors.Bone,

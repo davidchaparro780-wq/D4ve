@@ -275,7 +275,7 @@ fun MysteriousThemeDialog(
                             text = "Paletas Misteriosas y Neón",
                             fontFamily = DeathNoteBodyFamily,
                             color = DeathNoteColors.Highlight,
-                            fontSize = 11.5.sp
+                            fontSize = 12.sp
                         )
                     }
                 }
@@ -446,7 +446,7 @@ private fun ThemeCardItem(
                 Text(
                     text = theme.subtitle,
                     fontFamily = DeathNoteBodyFamily,
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
                     color = DeathNoteColors.Bone.copy(alpha = 0.86f),
                     lineHeight = 14.5.sp
                 )

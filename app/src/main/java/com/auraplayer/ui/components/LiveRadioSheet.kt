@@ -140,7 +140,7 @@ fun LiveRadioSheet(
                         Text(
                             text = "EMISORAS 24/7 // RADIO BROWSER",
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 9.5.sp,
+                            fontSize = 12.sp,
                             letterSpacing = 0.6.sp,
                             color = DeathNoteColors.Muted
                         )
@@ -223,7 +223,7 @@ fun LiveRadioSheet(
                             Text(
                                 text = "SINTONIZANDO EMISORAS…",
                                 fontFamily = DeathNoteHudFamily,
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 letterSpacing = 0.8.sp,
                                 color = DeathNoteColors.Muted
                             )
@@ -252,7 +252,7 @@ fun LiveRadioSheet(
                                 Text(
                                     text = "REINTENTAR",
                                     fontFamily = DeathNoteHudFamily,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = accent
                                 )
@@ -269,7 +269,7 @@ fun LiveRadioSheet(
                             Text(
                                 text = "// SIN EMISORAS — PRUEBA OTRO NOMBRE",
                                 fontFamily = DeathNoteHudFamily,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 letterSpacing = 0.7.sp,
                                 color = DeathNoteColors.Muted
                             )
@@ -330,7 +330,7 @@ fun LiveRadioSheet(
                                         Text(
                                             text = station.album.takeIf { it.isNotBlank() } ?: station.artist,
                                             fontFamily = DeathNoteBodyFamily,
-                                            fontSize = 11.sp,
+                                            fontSize = 12.sp,
                                             color = DeathNoteColors.Muted,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -339,7 +339,7 @@ fun LiveRadioSheet(
                                     Text(
                                         text = if (station.bitrateKbps > 0) "${station.bitrateKbps}K" else "LIVE",
                                         fontFamily = DeathNoteHudFamily,
-                                        fontSize = 9.5.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = accent
                                     )

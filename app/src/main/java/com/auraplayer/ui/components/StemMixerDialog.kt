@@ -362,7 +362,7 @@ private fun PresetChip(
             Text(
                 text = subtitle,
                 color = Color(0xFFC5D2E0),
-                fontSize = 10.sp
+                fontSize = 12.sp
             )
         }
     }

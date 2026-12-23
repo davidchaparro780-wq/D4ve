@@ -453,7 +453,7 @@ internal fun FavoritesTabContent(
                                     Text(
                                         text = "ESCRITOS // JUZGADOS",
                                         fontFamily = DeathNoteHudFamily,
-                                        fontSize = 10.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 1.2.sp,
                                         color = dnAccent
@@ -461,7 +461,7 @@ internal fun FavoritesTabContent(
                                     Text(
                                         text = "${favoriteSongs.size + judgedExtraSongs.size}",
                                         fontFamily = DeathNoteHudFamily,
-                                        fontSize = 9.5.sp,
+                                        fontSize = 12.sp,
                                         letterSpacing = 0.8.sp,
                                         color = DeathNoteColors.Muted
                                     )
@@ -490,7 +490,7 @@ internal fun FavoritesTabContent(
                                     Text(
                                         text = "JUZGADOS SIN FAVORITO",
                                         fontFamily = DeathNoteHudFamily,
-                                        fontSize = 9.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 1.1.sp,
                                         color = DeathNoteColors.Muted,
@@ -867,7 +867,7 @@ internal fun ArtistsTabContent(
                                             ) {
                                                 Text(
                                                     text = "ARTISTA",
-                                                    fontSize = 10.sp,
+                                                    fontSize = 12.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     letterSpacing = 1.2.sp,
                                                     color = MaterialTheme.colorScheme.secondary
@@ -1032,14 +1032,14 @@ internal fun ArtistsTabContent(
                                     ) {
                                         Text(
                                             text = "TOP CANCIONES",
-                                            fontSize = 11.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 1.1.sp,
                                             color = MaterialTheme.colorScheme.secondary
                                         )
                                         Text(
                                             text = "Más escuchadas",
-                                            fontSize = 11.sp,
+                                            fontSize = 12.sp,
                                             color = Color(0xFFC5D2E0)
                                         )
                                     }
@@ -1069,7 +1069,7 @@ internal fun ArtistsTabContent(
                                     item(key = "artist_albums_header") {
                                         Text(
                                             text = "ÁLBUMES",
-                                            fontSize = 11.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 1.1.sp,
                                             color = MaterialTheme.colorScheme.secondary,
@@ -1128,7 +1128,7 @@ internal fun ArtistsTabContent(
                                                     )
                                                     Text(
                                                         text = "$count canciones",
-                                                        fontSize = 10.5.sp,
+                                                        fontSize = 12.sp,
                                                         color = Color(0xFFC5D2E0),
                                                         maxLines = 1
                                                     )
@@ -1143,7 +1143,7 @@ internal fun ArtistsTabContent(
                                     item(key = "artist_similar_header") {
                                         Text(
                                             text = "TAMBIÉN EN TU BIBLIOTECA",
-                                            fontSize = 11.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 1.1.sp,
                                             color = MaterialTheme.colorScheme.secondary,
@@ -1195,7 +1195,7 @@ internal fun ArtistsTabContent(
                                                         )
                                                         Text(
                                                             text = "${otherSongs.size} canciones",
-                                                            fontSize = 10.5.sp,
+                                                            fontSize = 12.sp,
                                                             color = Color(0xFFC5D2E0)
                                                         )
                                                     }
@@ -1209,7 +1209,7 @@ internal fun ArtistsTabContent(
                                 item(key = "artist_all_header") {
                                     Text(
                                         text = "TODAS LAS CANCIONES",
-                                        fontSize = 11.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 1.1.sp,
                                         color = MaterialTheme.colorScheme.secondary,

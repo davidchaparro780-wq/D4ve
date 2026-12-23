@@ -216,7 +216,7 @@ fun CarDriveModeDialog(
                             )
                             Text(
                                 text = "Pantalla siempre encendida",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 color = Color(0xFFC5D2E0)
                             )
                         }
@@ -252,7 +252,7 @@ fun CarDriveModeDialog(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = if (isVoiceAnnouncerEnabled) "VOZ ON" else "VOZ OFF",
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isVoiceAnnouncerEnabled) Color(0xFF10B981) else Color(0xFFC5D2E0)
                                 )
@@ -425,7 +425,7 @@ fun CarDriveModeDialog(
 
                     Text(
                         text = "Desliza en la pantalla para cambiar pista • Doble toque para Pausa",
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = Color(0xFFA9BEE3),
                         textAlign = TextAlign.Center
                     )

@@ -127,8 +127,8 @@ fun PictureInPictureMiniPlayer(
                 )
                 Text(
                     text = song?.artist ?: "Música en segundo plano",
-                    color = Color.White.copy(alpha = 0.65f),
-                    fontSize = 11.sp,
+                    color = Color.White.copy(alpha = 0.86f),
+                    fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

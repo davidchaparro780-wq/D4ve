@@ -197,7 +197,7 @@ fun AiPlaylistDialog(
                             label = {
                                 Text(
                                     text = label,
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     color = if (prompt.contains(label.substringAfter(" "))) Color(0xFFA855F7) else Color.White
                                 )
                             },

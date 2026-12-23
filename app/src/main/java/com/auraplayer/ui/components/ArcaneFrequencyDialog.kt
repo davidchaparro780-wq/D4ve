@@ -155,7 +155,7 @@ fun ArcaneFrequencyDialog(
                         )
                         Text(
                             text = "Afinacion Cuantica y Frecuencias Solfeggio",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = Color(0xFFB388FF)
                         )
                     }
@@ -198,12 +198,12 @@ fun ArcaneFrequencyDialog(
                             )
                             Text(
                                 text = "Runa ${lunarPhase.runeSymbol}",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 color = Color(0xFF00E5FF)
                             )
                             Text(
                                 text = "${lunarPhase.mysticAuraDescription}. Sugerencia: ${lunarPhase.recommendedFrequencyHz} Hz",
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 color = Color(0xFFC5D2E0)
                             )
                         }
@@ -284,7 +284,7 @@ fun ArcaneFrequencyDialog(
                                     )
                                     Text(
                                         text = freq.subtitle,
-                                        fontSize = 10.sp,
+                                        fontSize = 12.sp,
                                         color = Color(0xFFA9BEE3)
                                     )
                                 }

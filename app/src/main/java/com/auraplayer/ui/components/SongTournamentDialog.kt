@@ -125,7 +125,7 @@ fun SongTournamentDialog(
                                             fontSize = 12.sp)
                                     }
                                     Spacer(Modifier.weight(1f))
-                                    if (!available) Text("Necesitas $size canciones", color = Color(0xFF374151), fontSize = 11.sp)
+                                    if (!available) Text("Necesitas $size canciones", color = Color(0xFF374151), fontSize = 12.sp)
                                     else Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color(0xFF6C63FF))
                                 }
                             }

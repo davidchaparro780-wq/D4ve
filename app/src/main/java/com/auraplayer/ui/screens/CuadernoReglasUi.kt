@@ -138,7 +138,7 @@ fun CuadernoReglasSection(
             Text(
                 text = "CUADERNO DE REGLAS",
                 fontFamily = DeathNoteHudFamily,
-                fontSize = 10.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.4.sp,
                 color = accent
@@ -146,7 +146,7 @@ fun CuadernoReglasSection(
             Text(
                 text = "5 REGLAS // JUICIO AUTOMÁTICO",
                 fontFamily = DeathNoteHudFamily,
-                fontSize = 9.sp,
+                fontSize = 12.sp,
                 letterSpacing = 0.8.sp,
                 color = DeathNoteColors.Muted
             )
@@ -166,7 +166,7 @@ fun CuadernoReglasSection(
                 Text(
                     text = "REGLA REMOTA //",
                     fontFamily = DeathNoteHudFamily,
-                    fontSize = 9.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.9.sp,
                     color = accent
@@ -174,7 +174,7 @@ fun CuadernoReglasSection(
                 Text(
                     text = activeRemoteRule,
                     fontFamily = DeathNoteBodyFamily,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     color = DeathNoteColors.Bone,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -262,7 +262,7 @@ private fun CuadernoReglaCard(
         Text(
             text = rule.label,
             fontFamily = DeathNoteHudFamily,
-            fontSize = 9.5.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.8.sp,
             color = accent,
@@ -283,7 +283,7 @@ private fun CuadernoReglaCard(
         Text(
             text = rule.descripcion(),
             fontFamily = DeathNoteBodyFamily,
-            fontSize = 11.5.sp,
+            fontSize = 12.sp,
             lineHeight = 15.sp,
             color = DeathNoteColors.Muted,
             maxLines = 2,
@@ -305,7 +305,7 @@ private fun CuadernoReglaCard(
             Text(
                 text = if (count == 1) "PISTA" else "PISTAS",
                 fontFamily = DeathNoteHudFamily,
-                fontSize = 9.sp,
+                fontSize = 12.sp,
                 letterSpacing = 0.8.sp,
                 color = DeathNoteColors.Muted
             )
@@ -379,7 +379,7 @@ fun CuadernoReglaDetailDialog(
                             Text(
                                 text = rule.label,
                                 fontFamily = DeathNoteHudFamily,
-                                fontSize = 9.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.2.sp,
                                 color = accent
@@ -437,7 +437,7 @@ fun CuadernoReglaDetailDialog(
                             Text(
                                 text = "PLAY ALL",
                                 fontFamily = DeathNoteHudFamily,
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.9.sp,
                                 color = if (songs.isNotEmpty()) accent else DeathNoteColors.Muted,
@@ -463,7 +463,7 @@ fun CuadernoReglaDetailDialog(
                             Text(
                                 text = "SHUFFLE",
                                 fontFamily = DeathNoteHudFamily,
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.9.sp,
                                 color = if (songs.isNotEmpty()) accent else DeathNoteColors.Muted,

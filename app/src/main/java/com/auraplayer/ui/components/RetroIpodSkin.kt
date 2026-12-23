@@ -74,13 +74,13 @@ private fun RetroIpodTimeRow(
     ) {
         Text(
             text = timeFormatted,
-            fontSize = 9.sp,
+            fontSize = 12.sp,
             color = Color(0xFF94A3B8),
             fontFamily = FontFamily.Monospace
         )
         Text(
             text = remainingFormatted,
-            fontSize = 9.sp,
+            fontSize = 12.sp,
             color = Color(0xFF94A3B8),
             fontFamily = FontFamily.Monospace
         )
@@ -157,7 +157,7 @@ fun RetroIpodSkin(
                     ) {
                         Text(
                             text = if (isPlaying) "▶ DaVE Pod" else "DaVE Pod",
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF38BDF8),
                             fontFamily = FontFamily.Monospace
@@ -165,7 +165,7 @@ fun RetroIpodSkin(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = "100%",
-                                fontSize = 9.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFF94A3B8),
                                 fontFamily = FontFamily.Monospace
@@ -239,7 +239,7 @@ fun RetroIpodSkin(
                             )
                             Text(
                                 text = song?.artist ?: "DaVE Player",
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color(0xFF94A3B8),
                                 maxLines = 1,
@@ -247,7 +247,7 @@ fun RetroIpodSkin(
                             )
                             Text(
                                 text = song?.album ?: "Audio Hi-Fi",
-                                fontSize = 9.sp,
+                                fontSize = 12.sp,
                                 color = Color(0xFF64748B),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -368,7 +368,7 @@ fun RetroIpodSkin(
                     ) {
                         Text(
                             text = "MENU",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF64748B)
                         )
@@ -468,7 +468,7 @@ fun RetroIpodSkin(
                     ) {
                         Text(
                             text = "SELECT",
-                            fontSize = 9.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color(0xFF94A3B8)
                         )

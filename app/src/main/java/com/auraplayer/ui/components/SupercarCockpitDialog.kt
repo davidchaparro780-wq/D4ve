@@ -184,7 +184,7 @@ fun SupercarCockpitDialog(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "AURA GT CORSE • TELEMETRY",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
                             fontFamily = FontFamily.Monospace,
                             color = Color(0xFFE4E4E7),
@@ -326,14 +326,14 @@ fun SupercarCockpitDialog(
                         )
                         Text(
                             text = "$speedKmh KM/H",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace,
                             color = Color(0xFF38BDF8)
                         )
                         Text(
                             text = "$currentRpm RPM",
-                            fontSize = 8.5.sp,
+                            fontSize = 12.sp,
                             fontFamily = FontFamily.Monospace,
                             color = if (isRedline) Color(0xFFEF4444) else Color(0xFFC5D2E0)
                         )
@@ -367,14 +367,14 @@ fun SupercarCockpitDialog(
                     ) {
                         Text(
                             text = currentMedia?.artist ?: "AURA RACING",
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             color = Color(0xFFEF4444),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "LAP: $lapTimeStr",
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             fontFamily = FontFamily.Monospace,
                             color = Color(0xFF38BDF8)
                         )
@@ -415,14 +415,14 @@ fun SupercarCockpitDialog(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 text = "ENGINE",
-                                fontSize = 8.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
                                 letterSpacing = 1.sp
                             )
                             Text(
                                 text = if (isPlaying) "STOP" else "START",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White
                             )
@@ -460,7 +460,7 @@ private fun PaddleShifterButton(
     ) {
         Text(
             text = label,
-            fontSize = 9.5.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
             color = Color(0xFFE4E4E7)

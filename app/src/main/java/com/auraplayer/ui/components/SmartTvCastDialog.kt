@@ -141,7 +141,7 @@ fun SmartTvCastDialog(
                                 Spacer(Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(tv.friendlyName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
-                                    Text("DLNA / Smart TV Wi-Fi", color = Color(0xFFC5D2E0), fontSize = 10.sp)
+                                    Text("DLNA / Smart TV Wi-Fi", color = Color(0xFFC5D2E0), fontSize = 12.sp)
                                 }
                                 if (isCastingToId == tv.id) {
                                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFF38BDF8))
@@ -163,7 +163,7 @@ fun SmartTvCastDialog(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Abrir Cast / Pantalla Inalámbrica del Sistema", fontSize = 11.5.sp, color = Color(0xFF38BDF8))
+                    Text("Abrir Cast / Pantalla Inalámbrica del Sistema", fontSize = 12.sp, color = Color(0xFF38BDF8))
                 }
             }
         },

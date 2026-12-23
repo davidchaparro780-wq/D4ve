@@ -91,8 +91,8 @@ fun SoulseekConfigDialog(
                         )
                         Text(
                             text = "Busca FLAC y MP3 HQ en la red Soulseek",
-                            color = Color.White.copy(alpha = 0.65f),
-                            fontSize = 11.sp
+                            color = Color.White.copy(alpha = 0.86f),
+                            fontSize = 12.sp
                         )
                     }
                     Switch(checked = enabled, onCheckedChange = { enabled = it })
@@ -124,7 +124,7 @@ fun SoulseekConfigDialog(
                     Text(
                         text = "Usa tu cuenta de Soulseek. Cierra otras sesiones de la misma cuenta. El protocolo transmite la contraseña sin cifrar.",
                         color = Color(0xFF38BDF8),
-                        fontSize = 11.sp
+                        fontSize = 12.sp
                     )
                     OutlinedTextField(
                         value = username,
@@ -145,7 +145,7 @@ fun SoulseekConfigDialog(
                     Text(
                         text = "Conecta a tu instancia slskd (PC, NAS, Docker o Termux) vía REST API.",
                         color = Color(0xFF38BDF8),
-                        fontSize = 11.sp
+                        fontSize = 12.sp
                     )
                     OutlinedTextField(
                         value = slskdUrl,

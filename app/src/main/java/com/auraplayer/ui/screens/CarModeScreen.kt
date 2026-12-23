@@ -205,7 +205,7 @@ fun CarModeScreen(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "• $batteryText",
-                                fontSize = 11.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color(0xFF38BDF8)
                             )
@@ -369,7 +369,7 @@ fun CarModeScreen(
 
                         Text(
                             text = "Toca la tarjeta para pausar / reanudar",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = Color(0xFFA9BEE3),
                             fontWeight = FontWeight.Medium
                         )
@@ -385,7 +385,7 @@ fun CarModeScreen(
                     Text(
                         text = "Desliza para cambiar • Controles táctiles gigantes",
                         color = Color(0xFFA9BEE3),
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(bottom = 16.dp)
                     )

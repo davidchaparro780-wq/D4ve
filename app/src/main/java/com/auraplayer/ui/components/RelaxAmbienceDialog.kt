@@ -69,7 +69,7 @@ fun RelaxAmbienceDialog(
                     )
                     Text(
                         text = "Sonidos relajantes de fondo con tu música",
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = Color(0xFFC5D2E0)
                     )
                 }
@@ -102,11 +102,11 @@ fun RelaxAmbienceDialog(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Nivel del Ambiente", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                Text("Nivel del Ambiente", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
                             }
                             Text(
                                 text = "${(volume * 100).toInt()}%",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFF38BDF8)
                             )
@@ -167,7 +167,7 @@ fun RelaxAmbienceDialog(
                                 )
                                 Text(
                                     text = sound.description,
-                                    fontSize = 10.sp,
+                                    fontSize = 12.sp,
                                     color = Color(0xFFC5D2E0)
                                 )
                             }

@@ -154,7 +154,7 @@ fun AccountLockedScreen(
                 text = "Solo el Creador Oficial puede desbloquear este dispositivo. " +
                     "Si crees que es un error, contacta con él.",
                 color = Color(0xFFA9BEE3),
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 textAlign = TextAlign.Center
             )
         }

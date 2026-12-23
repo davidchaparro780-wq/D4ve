@@ -75,7 +75,7 @@ fun JukeboxScreen(
                             fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
                             color = Color(0xFFFFD700))
                         Text("◆ SELECT YOUR SONG ◆", fontFamily = FontFamily.Monospace,
-                            fontSize = 10.sp, color = Color(0xFFFF6600).copy(neonPulse))
+                            fontSize = 12.sp, color = Color(0xFFFF6600).copy(neonPulse))
                     }
                     Spacer(Modifier.weight(1f))
                     Spacer(Modifier.width(48.dp))
@@ -122,7 +122,7 @@ fun JukeboxScreen(
 
                         Column(Modifier.weight(1f)) {
                             Text("▶ NOW PLAYING", fontFamily = FontFamily.Monospace,
-                                fontSize = 9.sp, color = Color(0xFFFF6600).copy(neonPulse))
+                                fontSize = 12.sp, color = Color(0xFFFF6600).copy(neonPulse))
                             Text(song.title, color = Color(0xFFFFD700),
                                 fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, maxLines = 1)
                             Text(song.artist, color = Color(0xFFFF9900), fontSize = 12.sp, maxLines = 1)
@@ -183,7 +183,7 @@ fun JukeboxScreen(
                                 fontSize = 14.sp, maxLines = 1, fontFamily = FontFamily.Monospace)
                             Text(song.artist,
                                 color = if (isSelected) Color(0xFFFF9900) else Color(0xFF664400),
-                                fontSize = 11.sp, maxLines = 1)
+                                fontSize = 12.sp, maxLines = 1)
                         }
                         // Insert coin button style
                         Text("►",
@@ -205,7 +205,7 @@ fun JukeboxScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text("◆ INSERT COIN TO CONTINUE ◆", fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp, color = Color(0xFFFFD700).copy(neonPulse))
+                    fontSize = 12.sp, color = Color(0xFFFFD700).copy(neonPulse))
             }
         }
     }

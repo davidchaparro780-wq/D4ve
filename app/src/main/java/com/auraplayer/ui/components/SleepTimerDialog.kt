@@ -146,7 +146,7 @@ fun SleepTimerDialog(
                         Text(
                             text = "HUD // HORA DE LA MUERTE",
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 9.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.4.sp,
                             color = tickColor.copy(alpha = 0.9f * pulseAlpha)
@@ -199,7 +199,7 @@ fun SleepTimerDialog(
                         Text(
                             text = hudSubtitle(state),
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.2.sp,
                             color = tickColor.copy(alpha = if (active) 0.9f * pulseAlpha else 0.6f),
@@ -227,7 +227,7 @@ fun SleepTimerDialog(
                             Text(
                                 text = "FADE 4 S + PAUSA LIMPIA AL TERMINAR",
                                 fontFamily = DeathNoteHudFamily,
-                                fontSize = 8.5.sp,
+                                fontSize = 12.sp,
                                 letterSpacing = 1.0.sp,
                                 color = DeathNoteColors.Muted,
                                 textAlign = TextAlign.Center
@@ -237,7 +237,7 @@ fun SleepTimerDialog(
                             Text(
                                 text = "FADE 10 S AL FINAL · EL RELOJ SIGUE EN PAUSA",
                                 fontFamily = DeathNoteHudFamily,
-                                fontSize = 8.5.sp,
+                                fontSize = 12.sp,
                                 letterSpacing = 1.0.sp,
                                 color = DeathNoteColors.Muted,
                                 textAlign = TextAlign.Center
@@ -262,7 +262,7 @@ fun SleepTimerDialog(
                             Text(
                                 text = "+10 MIN",
                                 fontFamily = DeathNoteHudFamily,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.8.sp,
                                 color = DeathNoteColors.Bone,
@@ -278,7 +278,7 @@ fun SleepTimerDialog(
                             Text(
                                 text = "+15 MIN",
                                 fontFamily = DeathNoteHudFamily,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.8.sp,
                                 color = DeathNoteColors.Bone,
@@ -300,7 +300,7 @@ fun SleepTimerDialog(
                         Text(
                             text = "CANCELAR // RESTAURAR VOLUMEN",
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.0.sp,
                             color = accent,
@@ -315,7 +315,7 @@ fun SleepTimerDialog(
                 Text(
                     text = "MODOS DEL RELOJ",
                     fontFamily = DeathNoteHudFamily,
-                    fontSize = 9.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.3.sp,
                     color = DeathNoteColors.Muted
@@ -389,7 +389,7 @@ fun SleepTimerDialog(
                         Text(
                             text = "SENSOR DE CAMA",
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.9.sp,
                             color = DeathNoteColors.Bone
@@ -397,7 +397,7 @@ fun SleepTimerDialog(
                         Text(
                             text = "Fade-out al detectar inmovilidad",
                             fontFamily = DeathNoteBodyFamily,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = DeathNoteColors.Muted
                         )
                     }
@@ -421,9 +421,9 @@ fun SleepTimerDialog(
                 Text(
                     text = "// REDUCED MOTION: SIN PULSO NI GLOW",
                     fontFamily = DeathNoteHudFamily,
-                    fontSize = 8.sp,
+                    fontSize = 12.sp,
                     letterSpacing = 0.8.sp,
-                    color = DeathNoteColors.Muted.copy(alpha = 0.7f),
+                    color = DeathNoteColors.Muted.copy(alpha = 0.88f),
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center
                 )
@@ -449,7 +449,7 @@ private fun PresetButton(
         Text(
             text = label,
             fontFamily = DeathNoteHudFamily,
-            fontSize = 10.5.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.9.sp,
             color = if (selected) accent else DeathNoteColors.Bone.copy(alpha = 0.85f),

@@ -312,6 +312,9 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Tipografía más legible en toda la app" to "Ningún texto de la interfaz baja de 12 sp: se agrandan etiquetas, chips, letras de canciones, descargas, reproductor, ajustes y diálogos para leerlos sin esfuerzo.",
+        "Grises secundarios con contraste alto" to "Los textos secundarios Ash y Muted superan 7:1 de contraste sobre los paneles oscuros y se aclaran las ayudas de bajo contraste en diálogos y avisos.",
+        "Detalles de navegación y avisos" to "La barra inferior gana altura y respiración, los botones de continuar y descartar avisos amplían su zona táctil y las cabeceras recortan con elegancia en pantallas estrechas.",
         "Servidor WiFi más resistente" to "El servidor WiFi limita cabeceras y conexiones simultáneas, rechaza métodos no permitidos y genera el código de emparejamiento con SecureRandom.",
         "Archivos con nombres seguros" to "El extractor de audio, TikTok, los estados de WhatsApp y los cortes de audio limitan la longitud y limpian caracteres peligrosos en los nombres de archivo.",
         "Cola de Soulseek estable" to "Dos resultados con la misma URL comparten un único trabajo en la cola, evitando esperas infinitas al descargar la misma pista.",

@@ -52,7 +52,7 @@ object DeathNoteColors {
     val Panel = Color(0xFF0E0E10)
     val PanelElevated = Color(0xFF131316)
     val Bone = Color(0xFFE6DFD3)
-    val Muted = Color(0xFF6E6A66)
+    val Muted = Color(0xFFA8A29A)
     val BloodRed = Color(0xFFB31217)
     val ColdTeal = Color(0xFF2A9D8F)
     val HoloWhite = Color(0xFFF5F5F0)

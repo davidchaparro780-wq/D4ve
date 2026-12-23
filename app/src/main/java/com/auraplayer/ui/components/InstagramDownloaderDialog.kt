@@ -169,7 +169,7 @@ fun InstagramDownloaderDialog(
                         Text(
                             text = if (autoDownload) "Compartido desde Instagram • Calidad HD" else "Descargador HD Libre de Cuenta",
                             color = Color(0xFFE1306C),
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -297,7 +297,7 @@ fun InstagramDownloaderDialog(
                                             .background(Color(0xFFE1306C).copy(alpha = 0.2f))
                                             .padding(horizontal = 6.dp, vertical = 2.dp)
                                     ) {
-                                        Text("INSTAGRAM REEL", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFF43F5E))
+                                        Text("INSTAGRAM REEL", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFF43F5E))
                                     }
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(

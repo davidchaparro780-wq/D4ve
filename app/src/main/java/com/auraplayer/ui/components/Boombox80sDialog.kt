@@ -207,7 +207,7 @@ fun Boombox80sDialog(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "AURA-SONIC 1985 • STEREO BOOMBOX",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color(0xFFCBD5E1),
                             letterSpacing = 1.2.sp
@@ -281,7 +281,7 @@ fun Boombox80sDialog(
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = "${currentMedia?.artist ?: "UNKNOWN"} • DOLBY B-NR TYPE II",
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 fontFamily = FontFamily.Monospace,
                                 color = Color(0xFF059669),
                                 maxLines = 1,
@@ -495,7 +495,7 @@ private fun AnalogVuMeter(
         // Etiqueta del vúmetro
         Text(
             text = label,
-            fontSize = 8.5.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
             color = Color(0xFFD97706),
@@ -607,7 +607,7 @@ private fun BoomboxPianoButton(
 
         Text(
             text = label,
-            fontSize = 9.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
             color = Color(0xFFC5D2E0),

@@ -130,7 +130,7 @@ internal fun DeathNotePlayerControlCluster(
                 text = "L MODE",
                 fontFamily = com.auraplayer.ui.deathnote.DeathNoteHudFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 10.sp,
+                fontSize = 12.sp,
                 letterSpacing = 0.9.sp,
                 color = if (lMode) com.auraplayer.ui.deathnote.DeathNoteColors.ColdTeal else com.auraplayer.ui.deathnote.DeathNoteColors.Bone
             )
@@ -139,7 +139,7 @@ internal fun DeathNotePlayerControlCluster(
                 text = if (lMode) "ON" else "OFF",
                 fontFamily = com.auraplayer.ui.deathnote.DeathNoteHudFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 9.5.sp,
+                fontSize = 12.sp,
                 color = if (lMode) com.auraplayer.ui.deathnote.DeathNoteColors.ColdTeal else com.auraplayer.ui.deathnote.DeathNoteColors.Muted
             )
         }

@@ -132,7 +132,7 @@ fun LibraryDiagnosticDialog(
                                 Column(Modifier.weight(1f)) {
                                     Text(song.title, color = Color.White, fontSize = 12.sp,
                                         fontWeight = FontWeight.Medium, maxLines = 1)
-                                    Text(song.artist, color = Color(0xFFA9BEE3), fontSize = 10.sp)
+                                    Text(song.artist, color = Color(0xFFA9BEE3), fontSize = 12.sp)
                                 }
                             }
                         }
@@ -188,7 +188,7 @@ private fun DiagCard(count: String, label: String, color: Color, modifier: Modif
         shape = RoundedCornerShape(12.dp)) {
         Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(count, color = color, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
-            Text(label, color = Color(0xFFC5D2E0), fontSize = 10.sp)
+            Text(label, color = Color(0xFFC5D2E0), fontSize = 12.sp)
         }
     }
 }

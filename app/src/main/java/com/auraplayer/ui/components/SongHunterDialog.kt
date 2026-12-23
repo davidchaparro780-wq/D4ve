@@ -277,7 +277,7 @@ fun SongHunterDialog(
                             Text(
                                 text = track.album,
                                 color = Color(0xFFC5D2E0),
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 textAlign = TextAlign.Center
                             )
                         }

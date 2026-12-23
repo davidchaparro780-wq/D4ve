@@ -208,7 +208,7 @@ fun CoverFlowAlbumsCarousel(
                         ) {
                             Text(
                                 text = "${album.songs.size} pistas",
-                                fontSize = 9.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
@@ -374,7 +374,7 @@ fun CoverFlowAlbumsCarousel(
                         )
                         Text(
                             text = "${album.songs.size} pistas",
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             color = Color(0xFFC5D2E0)
                         )
                     }

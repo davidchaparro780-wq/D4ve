@@ -295,7 +295,7 @@ fun LofiCafeDialog(
                         )
                         Text(
                             text = currentDateStr,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             color = Color(0xFFD97706)
                         )
@@ -417,7 +417,7 @@ fun LofiCafeDialog(
                         ) {
                             Text(
                                 text = label,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                                 color = if (isCurrent) Color(0xFFFDE68A) else Color(0xFFD1D5DB)
                             )

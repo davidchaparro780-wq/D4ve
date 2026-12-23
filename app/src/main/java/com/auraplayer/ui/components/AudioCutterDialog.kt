@@ -314,7 +314,7 @@ fun AudioCutterDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("INICIO", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            Text("INICIO", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                             Text(formatSec(startSec), fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color.White)
                         }
 
@@ -333,7 +333,7 @@ fun AudioCutterDialog(
                         }
 
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("FIN (${formatSec(endSec - startSec)})", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEC4899))
+                            Text("FIN (${formatSec(endSec - startSec)})", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEC4899))
                             Text(formatSec(endSec), fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color.White)
                         }
                     }
@@ -373,7 +373,7 @@ fun AudioCutterDialog(
                             startSec = 0f
                             endSec = 30f.coerceAtMost(totalSec)
                         },
-                        label = { Text("0-30s", fontSize = 11.sp) },
+                        label = { Text("0-30s", fontSize = 12.sp) },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary)
                     )
                     FilterChip(
@@ -384,7 +384,7 @@ fun AudioCutterDialog(
                                 startSec = (endSec - 30f).coerceAtLeast(0f)
                             }
                         },
-                        label = { Text("Estado WA (30s)", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Estado WA (30s)", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFF25D366),
                             selectedLabelColor = Color.Black
@@ -396,7 +396,7 @@ fun AudioCutterDialog(
                             startSec = 30f.coerceAtMost(totalSec - 5f)
                             endSec = 60f.coerceAtMost(totalSec)
                         },
-                        label = { Text("30-60s", fontSize = 11.sp) },
+                        label = { Text("30-60s", fontSize = 12.sp) },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary)
                     )
                     FilterChip(
@@ -405,7 +405,7 @@ fun AudioCutterDialog(
                             startSec = 45f.coerceAtMost(totalSec - 5f)
                             endSec = 75f.coerceAtMost(totalSec)
                         },
-                        label = { Text("Coro", fontSize = 11.sp) },
+                        label = { Text("Coro", fontSize = 12.sp) },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary)
                     )
                     FilterChip(
@@ -414,7 +414,7 @@ fun AudioCutterDialog(
                             startSec = 0f
                             endSec = totalSec
                         },
-                        label = { Text("Todo", fontSize = 11.sp) },
+                        label = { Text("Todo", fontSize = 12.sp) },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary)
                     )
                 }

@@ -1422,7 +1422,7 @@ fun PlayerScreen(
                             ) {
                                 Text(
                                     text = if (isComfortView) "Cómoda" else "Pro",
-                                    fontSize = 10.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isComfortView) Color(0xFF10B981) else MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -1452,7 +1452,7 @@ fun PlayerScreen(
                             ) {
                                 Text(
                                     text = currentSkinLabel,
-                                    fontSize = 10.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -1480,7 +1480,7 @@ fun PlayerScreen(
                                 ) {
                                     Text(
                                         text = if (isMysteriousTheme) "Arcano: ON" else "Enigma",
-                                        fontSize = 10.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isMysteriousTheme) Color(0xFFE9D5FF) else MaterialTheme.colorScheme.primary
                                     )
@@ -1651,7 +1651,7 @@ fun PlayerScreen(
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = "Canción",
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = if (!isVideoMode) FontWeight.ExtraBold else FontWeight.Medium,
                                     color = if (!isVideoMode) Color.White else Color.Gray
                                 )
@@ -1687,7 +1687,7 @@ fun PlayerScreen(
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = "Video",
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = if (isVideoMode) FontWeight.ExtraBold else FontWeight.Medium,
                                     color = if (isVideoMode) Color.White else Color.Gray
                                 )
@@ -1777,7 +1777,7 @@ fun PlayerScreen(
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = mode.label,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = if (isActiveMode) FontWeight.ExtraBold else FontWeight.Medium,
                                     color = if (isActiveMode) Color.Black else Color(0xFFE2E8F0),
                                     maxLines = 1
@@ -2264,7 +2264,7 @@ fun PlayerScreen(
                                                     Spacer(modifier = Modifier.width(5.dp))
                                                     Text(
                                                         text = "Buscando...",
-                                                        fontSize = 10.sp,
+                                                        fontSize = 12.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         color = Color.White
                                                     )
@@ -2276,7 +2276,7 @@ fun PlayerScreen(
                                                     }
                                                     Text(
                                                         text = label,
-                                                        fontSize = 10.sp,
+                                                        fontSize = 12.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         color = if (localUi.isVideoCoverEnabled && resolvedVideoCover != null) activeAccent else Color.White.copy(alpha = 0.85f)
                                                     )
@@ -2855,11 +2855,11 @@ fun PlayerScreen(
                                                     text = if (isPlayerTranslationEnabled) "ES" else "TR",
                                                     color = if (isPlayerTranslationEnabled) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant,
                                                     fontWeight = FontWeight.Black,
-                                                    fontSize = 11.sp
+                                                    fontSize = 12.sp
                                                 )
                                             }
                                             IconButton(
-                                                onClick = { localUi.lyricsFontSizeMultiplier = (localUi.lyricsFontSizeMultiplier - 0.15f).coerceAtLeast(0.7f) },
+                                                onClick = { localUi.lyricsFontSizeMultiplier = (localUi.lyricsFontSizeMultiplier - 0.15f).coerceAtLeast(1.0f) },
                                                 modifier = Modifier.size(28.dp)
                                             ) {
                                                 Icon(Icons.Default.TextDecrease, contentDescription = "Menor tamaño", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
@@ -2932,14 +2932,14 @@ fun PlayerScreen(
                                         ) {
                                             Text(
                                                 text = "Ajuste de letra",
-                                                fontSize = 10.sp,
+                                                fontSize = 12.sp,
                                                 color = Color(0xFFC5D2E0),
                                                 fontWeight = FontWeight.Medium
                                             )
                                             Spacer(modifier = Modifier.width(8.dp))
                                             Text(
                                                 text = "-0.5 s",
-                                                fontSize = 11.sp,
+                                                fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = Color(0xFF38BDF8),
                                                 modifier = Modifier
@@ -2954,14 +2954,14 @@ fun PlayerScreen(
                                             )
                                             Text(
                                                 text = com.auraplayer.util.LyricsOffsetLogic.formatOffset(lyricsOffsetMs),
-                                                fontSize = 11.sp,
+                                                fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = Color.White,
                                                 modifier = Modifier.padding(horizontal = 4.dp)
                                             )
                                             Text(
                                                 text = "+0.5 s",
-                                                fontSize = 11.sp,
+                                                fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = Color(0xFF38BDF8),
                                                 modifier = Modifier
@@ -3138,7 +3138,7 @@ fun PlayerScreen(
                                                             } else if (isPlayerTranslating) {
                                                                 Text(
                                                                     text = "Traduciendo...",
-                                                                    fontSize = 11.sp,
+                                                                    fontSize = 12.sp,
                                                                     color = Color(0xFFA9BEE3),
                                                                     textAlign = TextAlign.Center,
                                                                     modifier = Modifier.padding(top = 2.dp)
@@ -3389,7 +3389,7 @@ fun PlayerScreen(
                                 Text(
                                     text = audioBadge,
                                     color = badgeColor,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     softWrap = false,
@@ -3421,16 +3421,16 @@ fun PlayerScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text("◆", fontSize = 10.sp)
+                                Text("◆", fontSize = 12.sp)
                                 Text(
                                     text = activeHeadphoneProfile,
                                     color = activeAccent,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     softWrap = false
                                 )
-                                Text("▾", color = activeAccent, fontSize = 9.sp)
+                                Text("▾", color = activeAccent, fontSize = 12.sp)
                             }
                         }
 
@@ -3459,11 +3459,11 @@ fun PlayerScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text("◆", fontSize = 10.sp)
+                                Text("◆", fontSize = 12.sp)
                                 Text(
                                     text = "${camelotKey.code} • ${camelotKey.musicalKey.take(6)}",
                                     color = Color(0xFFC4B5FD),
-                                    fontSize = 10.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     softWrap = false,
@@ -3496,11 +3496,11 @@ fun PlayerScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Text("◆", fontSize = 10.sp)
+                                    Text("◆", fontSize = 12.sp)
                                     Text(
                                         text = "${localUi.currentArcaneHz} Hz • Armonía Sagrada",
                                         color = Color(0xFFE9D5FF),
-                                        fontSize = 10.5.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         softWrap = false,
@@ -3590,7 +3590,7 @@ fun PlayerScreen(
                                 Text(
                                     text = "A-B ${PlayerFormatTime(dispA)} → ${PlayerFormatTime(dispB)}",
                                     fontFamily = CursedCondensedFamily,
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = CursedNotebookColors.Crimson
                                 )
@@ -3598,7 +3598,7 @@ fun PlayerScreen(
                                 Text(
                                     text = "A ${PlayerFormatTime(dispA)} → [B?]",
                                     fontFamily = CursedCondensedFamily,
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = CursedNotebookColors.Crimson
                                 )
@@ -3671,7 +3671,7 @@ fun PlayerScreen(
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
-                                fontSize = 11.sp
+                                fontSize = 12.sp
                             )
                         }
                     }
@@ -3727,7 +3727,7 @@ fun PlayerScreen(
                                 isAbLoopSet || isASetOnly -> Color.White
                                 else -> MaterialTheme.colorScheme.onSurfaceVariant
                             },
-                            fontSize = 11.sp
+                            fontSize = 12.sp
                         )
                     }
 
@@ -3752,7 +3752,7 @@ fun PlayerScreen(
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = if (localUi.isNightDrcActive) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 11.sp
+                            fontSize = 12.sp
                         )
                     }
 
@@ -3778,7 +3778,7 @@ fun PlayerScreen(
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = if (localUi.isKaraokeActive) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 11.sp
+                            fontSize = 12.sp
                         )
                     }
 
@@ -3808,7 +3808,7 @@ fun PlayerScreen(
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = if (localUi.currentViralMode != ViralAudioMode.NORMAL) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 11.sp
+                            fontSize = 12.sp
                         )
                     }
 
@@ -3831,7 +3831,7 @@ fun PlayerScreen(
                             fontFamily = DeathNoteHudFamily,
                             fontWeight = FontWeight.Bold,
                             color = if (isLModeActive) DeathNoteColors.ColdTeal else DeathNoteColors.BloodRed,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             letterSpacing = 0.8.sp
                         )
                     }
@@ -3850,7 +3850,7 @@ fun PlayerScreen(
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFE2E8F0),
-                            fontSize = 11.sp
+                            fontSize = 12.sp
                         )
                     }
 
@@ -3879,7 +3879,7 @@ fun PlayerScreen(
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = if (localUi.currentCanvasLoop != CanvasLoopTheme.OFF) Color(0xFFE879F9) else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 11.sp
+                            fontSize = 12.sp
                         )
                     }
 
@@ -3968,7 +3968,7 @@ fun PlayerScreen(
                         label = {
                             Text(
                                 text = if (localUi.currentArcaneHz != 440) "${localUi.currentArcaneHz} Hz Solfeggio" else "Frecuencias 432Hz",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         },
@@ -4027,7 +4027,7 @@ fun PlayerScreen(
                         label = {
                             Text(
                                 text = "Radio Mix",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         },
@@ -4046,7 +4046,7 @@ fun PlayerScreen(
                         label = {
                             Text(
                                 text = "Oráculo Arcano",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         },
@@ -4067,7 +4067,7 @@ fun PlayerScreen(
                         label = {
                             Text(
                                 text = if (localUi.isSilenceTrimmerActive) "Sin Silencios: ON" else "Omitir Silencios",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         },
@@ -4090,7 +4090,7 @@ fun PlayerScreen(
                         label = {
                             Text(
                                 text = if (localUi.isLoudnessNormalizerActive) "Normalizado (-14dB)" else "Normalizador",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         },
@@ -4133,7 +4133,7 @@ fun PlayerScreen(
                         label = {
                             Text(
                                 text = if (localUi.isBubbleActive) "Burbuja: ON" else "Burbuja Flotante",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         },
@@ -4154,7 +4154,7 @@ fun PlayerScreen(
                         label = {
                             Text(
                                 text = if (zapManager.isZapActive) "ZAP Activo (${zapManager.previewDurationSeconds}s)" else "Modo ZAP (15s)",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         },
@@ -4175,7 +4175,7 @@ fun PlayerScreen(
                         label = {
                             Text(
                                 text = "Fiesta Wi-Fi",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         },
@@ -4210,7 +4210,7 @@ fun PlayerScreen(
                                     isAbActive -> "[${com.auraplayer.audio.ABRepeatManager.instance.formatTime(abPointA)} - ${com.auraplayer.audio.ABRepeatManager.instance.formatTime(abPointB)}]"
                                     else -> "A-B Pausado"
                                 },
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         },
@@ -4225,7 +4225,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = false,
                         onClick = { localUi.showCarDriveModeDialog = true },
-                        label = { Text("Modo Auto", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Modo Auto", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFF38BDF8)
                         )
@@ -4242,7 +4242,7 @@ fun PlayerScreen(
                         label = {
                             Text(
                                 text = if (localUi.isKaraokeActive) "Voz: MUTE" else "Quitar Voz",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         },
@@ -4257,7 +4257,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = false,
                         onClick = { localUi.showSongHunterDialog = true },
-                        label = { Text("Cazador Musical", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Cazador Musical", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFF00F0FF)
                         )
@@ -4276,7 +4276,7 @@ fun PlayerScreen(
                         label = {
                             Text(
                                 text = if (localUi.isSmartDj) "Smart DJ: ON" else "Smart DJ",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         },
@@ -4291,7 +4291,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = false,
                         onClick = { localUi.showMoodAuraDialog = true },
-                        label = { Text("Mood Aura", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Mood Aura", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFFA855F7)
                         )
@@ -4301,7 +4301,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = stemManager.isEnabled,
                         onClick = { localUi.showStemMixerDialog = true },
-                        label = { Text("AI Stem Mixer", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("AI Stem Mixer", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFF38BDF8).copy(alpha = 0.25f),
                             selectedLabelColor = Color(0xFF38BDF8),
@@ -4319,7 +4319,7 @@ fun PlayerScreen(
                         label = {
                             Text(
                                 text = if (isFlashlightActive) "Linterna Beat: ON" else "Linterna Beat",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         },
@@ -4342,7 +4342,7 @@ fun PlayerScreen(
                         label = {
                             Text(
                                 text = if (isGyro3dEnabled) "Giroscopio 3D: ON" else "Giroscopio 3D",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         },
@@ -4360,7 +4360,7 @@ fun PlayerScreen(
                             AuraHaptic.click(view)
                             localUi.showClubPartyDialog = true
                         },
-                        label = { Text("Modo Club RGB", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Modo Club RGB", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFFFBBF24)
                         )
@@ -4370,7 +4370,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = false,
                         onClick = { localUi.showStealthCalculator = true },
-                        label = { Text("Calculadora Secreta", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Calculadora Secreta", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFFC5D2E0)
                         )
@@ -4386,7 +4386,7 @@ fun PlayerScreen(
                             val msg = if (newState) "Sonido Espacial 8D: ACTIVADO" else "Sonido Espacial 8D: DESACTIVADO"
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         },
-                        label = { Text("8D Espacial", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("8D Espacial", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFF00F0FF).copy(alpha = 0.25f),
                             selectedLabelColor = Color(0xFF00F0FF)
@@ -4397,7 +4397,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = isWaveEnabled,
                         onClick = onToggleWave,
-                        label = { Text("Wave Control", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Wave Control", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFF10B981).copy(alpha = 0.25f),
                             selectedLabelColor = Color(0xFF10B981)
@@ -4412,7 +4412,7 @@ fun PlayerScreen(
                             val msg = if (localUi.isEdgeLightingEnabled) "Borde Neón: ACTIVADO" else "Borde Neón: DESACTIVADO"
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         },
-                        label = { Text("Borde Neón", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Borde Neón", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFFFF0055).copy(alpha = 0.25f),
                             selectedLabelColor = Color(0xFFFF0055)
@@ -4423,7 +4423,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = false,
                         onClick = { StoryShareHelper.shareMusicStory(context, currentMedia) },
-                        label = { Text("Estado / Historia", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Estado / Historia", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFFEC4899)
                         )
@@ -4440,7 +4440,7 @@ fun PlayerScreen(
                                 lMode = lMode
                             )
                         },
-                        label = { Text("Tarjeta Kira", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Tarjeta Kira", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = DeathNoteColors.BloodRed
                         )
@@ -4450,7 +4450,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = false,
                         onClick = { localUi.showSoundboardDialog = true },
-                        label = { Text("DJ Soundboard", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("DJ Soundboard", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFFFFD700)
                         )
@@ -4460,7 +4460,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = false,
                         onClick = onOpenWrapped,
-                        label = { Text("Wrapped", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Wrapped", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFF38BDF8)
                         )
@@ -4473,7 +4473,7 @@ fun PlayerScreen(
                             val next = onCycleVibe()
                             Toast.makeText(context, "${next.icon} Modo: ${next.label}", Toast.LENGTH_SHORT).show()
                         },
-                        label = { Text("${vibeMode.icon} ${vibeMode.label}", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("${vibeMode.icon} ${vibeMode.label}", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFFA855F7).copy(alpha = 0.25f),
                             selectedLabelColor = Color(0xFFA855F7)
@@ -4484,7 +4484,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = isHapticBass,
                         onClick = onToggleHapticBass,
-                        label = { Text("Bajos Hápticos", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Bajos Hápticos", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFFF59E0B).copy(alpha = 0.25f),
                             selectedLabelColor = Color(0xFFF59E0B)
@@ -4495,7 +4495,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = false,
                         onClick = { localUi.showStickerDialog = true },
-                        label = { Text("Crear Sticker", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Crear Sticker", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFF25D366)
                         )
@@ -4508,7 +4508,7 @@ fun PlayerScreen(
                             localUi.isKaraokeActive = com.auraplayer.audio.KaraokeVocalManager.instance
                                 .setKaraokeEnabled(!localUi.isKaraokeActive, context)
                         },
-                        label = { Text(if (localUi.isKaraokeActive) "Karaoke: ACTIVO" else "Modo Karaoke", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text(if (localUi.isKaraokeActive) "Karaoke: ACTIVO" else "Modo Karaoke", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFFE040FB).copy(alpha = 0.25f),
                             selectedLabelColor = Color(0xFFE040FB),
@@ -4520,7 +4520,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = false,
                         onClick = { localUi.showPitchSpeedDialog = true },
-                        label = { Text("Tono & Temp", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Tono & Temp", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFF38BDF8)
                         )
@@ -4541,7 +4541,7 @@ fun PlayerScreen(
                                 Toast.makeText(context, "Modo Slowed Activado (0.85x)", Toast.LENGTH_SHORT).show()
                             }
                         },
-                        label = { Text(if (isSlowedActive) "Slowed: ON" else "Slowed", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text(if (isSlowedActive) "Slowed: ON" else "Slowed", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFF8B5CF6).copy(alpha = 0.35f),
                             selectedLabelColor = Color(0xFFA78BFA),
@@ -4564,7 +4564,7 @@ fun PlayerScreen(
                                 Toast.makeText(context, "Modo Nightcore Activado (1.25x)", Toast.LENGTH_SHORT).show()
                             }
                         },
-                        label = { Text(if (isNightcoreActive) "Nightcore: ON" else "Nightcore", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text(if (isNightcoreActive) "Nightcore: ON" else "Nightcore", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFFEC4899).copy(alpha = 0.35f),
                             selectedLabelColor = Color(0xFFF472B6),
@@ -4576,7 +4576,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = false,
                         onClick = { localUi.showStoryCardDialog = true },
-                        label = { Text("Historia 9:16", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Historia 9:16", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFFEC4899)
                         )
@@ -4586,7 +4586,7 @@ fun PlayerScreen(
                     FilterChip(
                         selected = false,
                         onClick = { localUi.showFullscreenVisualizer = true },
-                        label = { Text("Visualizador 3D", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("Visualizador 3D", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFF00F0FF)
                         )
@@ -4599,7 +4599,7 @@ fun PlayerScreen(
                             AuraHaptic.click(view)
                             localUi.showQuickEqDialog = true
                         },
-                        label = { Text("EQ Rápido", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("EQ Rápido", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFF38BDF8)
                         )
@@ -4618,7 +4618,7 @@ fun PlayerScreen(
                                 if (ambienceMgr.currentSound != com.auraplayer.audio.AmbienceSound.NONE)
                                     "${ambienceMgr.currentSound.emoji} ${ambienceMgr.currentSound.title}"
                                 else "Relax & Ambiente",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         },
@@ -4845,7 +4845,7 @@ fun PlayerScreen(
                     )
                     Text(
                         text = "Ver Cola de Reproducción",
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -4984,7 +4984,7 @@ fun PlayerScreen(
                         Text(
                             text = "Toca para desbloquear",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.6f),
+                            color = Color.White.copy(alpha = 0.85f),
                             textAlign = TextAlign.Center
                         )
                     }
@@ -5767,7 +5767,7 @@ private fun PlayerFxDialog(
                                 }
                                 .padding(horizontal = 8.dp, vertical = 6.dp)
                         ) {
-                            Text(lbl, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(lbl, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -5948,7 +5948,7 @@ private fun PlayerQueueSheet(
                     Text(
                         text = "DAVE // MATRIZ DE COLA",
                         fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                        fontSize = 9.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.5.sp,
                         color = FuturisticHudColors.Cyan
@@ -6114,7 +6114,7 @@ private fun PlayerQueueSheet(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "$label ($count)",
-                            fontSize = 10.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = if (isSelectedTab) FontWeight.Bold else FontWeight.Medium,
                             color = if (isSelectedTab) FuturisticHudColors.TextPrimary else FuturisticHudColors.TextMuted,
                             maxLines = 1
@@ -6265,9 +6265,9 @@ private fun PlayerQueueSheet(
                             Text(
                                 text = (index + 1).toString().padStart(2, '0'),
                                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                fontSize = 9.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isPlayingThis) FuturisticHudColors.Cyan else FuturisticHudColors.TextMuted.copy(alpha = 0.75f),
+                                color = if (isPlayingThis) FuturisticHudColors.Cyan else FuturisticHudColors.TextMuted.copy(alpha = 0.9f),
                                 modifier = Modifier.width(22.dp)
                             )
                             // Cover or Note Icon
@@ -6330,8 +6330,8 @@ private fun PlayerQueueSheet(
                                 )
                                 Text(
                                     text = "${song.artist} • ${song.formattedDuration}",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
-                                    color = if (isPlayingThis) FuturisticHudColors.TextMuted else FuturisticHudColors.TextMuted.copy(alpha = 0.75f),
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                    color = if (isPlayingThis) FuturisticHudColors.TextMuted else FuturisticHudColors.TextMuted.copy(alpha = 0.9f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -6347,7 +6347,7 @@ private fun PlayerQueueSheet(
                                 ) {
                                     Text(
                                         text = "Sonando",
-                                        fontSize = 9.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = FuturisticHudColors.Cyan
                                     )
@@ -6507,7 +6507,7 @@ private fun PlayerQueueSheet(
                     Text(
                         text = "GUARDAR COLA // PLAYLIST",
                         fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                        fontSize = 9.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.4.sp,
                         color = FuturisticHudColors.Cyan
@@ -6535,7 +6535,7 @@ private fun PlayerQueueSheet(
                             skippedOnline > 0 -> "${localIds.size} canciones locales se guardarán (${skippedOnline} online omitidas)."
                             else -> "${localIds.size} canciones se guardarán en la lista."
                         },
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = FuturisticHudColors.TextMuted
                     )
                 }
@@ -6661,7 +6661,7 @@ private fun QueueCompactSongRow(
             Text(
                 text = "${song.artist} • ${song.formattedDuration}",
                 color = FuturisticHudColors.TextMuted,
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -6676,7 +6676,7 @@ private fun QueueCompactSongRow(
             ) {
                 Text(
                     text = "Sonando",
-                    fontSize = 9.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = accent
                 )

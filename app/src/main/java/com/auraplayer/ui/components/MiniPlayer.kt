@@ -202,7 +202,7 @@ fun MiniPlayer(
                         Text(
                             androidx.compose.ui.res.stringResource(com.auraplayer.R.string.action_next).uppercase(),
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp,
                             color = accent
@@ -232,7 +232,7 @@ fun MiniPlayer(
                         Text(
                             androidx.compose.ui.res.stringResource(com.auraplayer.R.string.action_previous).uppercase(),
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp,
                             color = secondaryAccent
@@ -463,13 +463,14 @@ fun MiniPlayer(
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = if (isPlaying) "DAVE // EN VIVO" else "DAVE // EN PAUSA",
+                                        text = if (isPlaying) "EN VIVO" else "EN PAUSA",
                                         fontFamily = FontFamily.Monospace,
-                                        fontSize = 7.5.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.1.sp,
-                                        color = accent.copy(alpha = 0.9f),
-                                        maxLines = 1
+                                        letterSpacing = 0.6.sp,
+                                        color = accent.copy(alpha = 0.95f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     if (isPlaying) {
                                         LiveEqualizerMini(
@@ -496,7 +497,7 @@ fun MiniPlayer(
                                     Text(
                                         text = cleanedTags.artist.ifBlank { "Artista desconocido" },
                                         fontFamily = FontFamily.SansSerif,
-                                        fontSize = 11.sp,
+                                        fontSize = 12.sp,
                                         letterSpacing = 0.2.sp,
                                         color = FuturisticHudColors.TextMuted,
                                         maxLines = 1,
@@ -508,7 +509,7 @@ fun MiniPlayer(
                                         Text(
                                             text = "[${currentMedia.folderName.uppercase()}]",
                                             fontFamily = FontFamily.Monospace,
-                                            fontSize = 8.sp,
+                                            fontSize = 12.sp,
                                             letterSpacing = 0.6.sp,
                                             color = accent.copy(alpha = 0.8f),
                                             maxLines = 1,
@@ -722,7 +723,7 @@ fun MiniPlayer(
                             Text(
                                 text = "ACCIONES RÁPIDAS",
                                 fontFamily = FontFamily.Monospace,
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.6.sp,
                                 color = accent
@@ -739,7 +740,7 @@ fun MiniPlayer(
                             Text(
                                 text = "Doble toque: reproducir / pausar",
                                 color = FuturisticHudColors.Highlight,
-                                fontSize = 11.sp
+                                fontSize = 12.sp
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -824,7 +825,7 @@ private fun MiniQuickActionTile(
         Text(
             text = label,
             fontFamily = FontFamily.Monospace,
-            fontSize = 9.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.7.sp,
             color = FuturisticHudColors.TextPrimary,

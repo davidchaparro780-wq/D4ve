@@ -432,8 +432,8 @@ fun CreatorAuraOverlay(
             Text(
                 text = "SYS://CREATOR",
                 fontFamily = DeathNoteHudFamily,
-                fontSize = 9.5.sp,
-                lineHeight = 11.sp,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp,
                 color = accent,
@@ -443,7 +443,7 @@ fun CreatorAuraOverlay(
             Text(
                 text = if (lMode) "L" else "KIRA",
                 fontFamily = DeathNoteHudFamily,
-                fontSize = 9.sp,
+                fontSize = 12.sp,
                 lineHeight = 11.sp,
                 color = DeathNoteColors.Bone.copy(alpha = 0.75f),
                 maxLines = 1

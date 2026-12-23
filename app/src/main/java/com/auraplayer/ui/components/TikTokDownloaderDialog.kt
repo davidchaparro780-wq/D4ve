@@ -236,7 +236,7 @@ fun TikTokDownloaderDialog(
                         Text(
                             text = if (autoDownload) "Compartido desde TikTok • Sin marca de agua" else "Descargador HD Libre de Agua",
                             color = tiktokCyan,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -408,7 +408,7 @@ fun TikTokDownloaderDialog(
                                     ) {
                                         Text(
                                             text = "SIN MARCA DE AGUA",
-                                            fontSize = 9.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = Color(0xFF38BDF8)
                                         )
@@ -424,7 +424,7 @@ fun TikTokDownloaderDialog(
                                     )
                                     Text(
                                         text = "@${details.username} (${details.author})",
-                                        fontSize = 11.sp,
+                                        fontSize = 12.sp,
                                         color = Color(0xFFC5D2E0),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -475,7 +475,7 @@ fun TikTokDownloaderDialog(
                                     ) {
                                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFFC5D2E0))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Volver a TikTok (Descarga en fondo)", fontSize = 11.sp, color = Color(0xFFC5D2E0))
+                                        Text("Volver a TikTok (Descarga en fondo)", fontSize = 12.sp, color = Color(0xFFC5D2E0))
                                     }
                                 }
                             } else if (completedUri != null) {
@@ -503,7 +503,7 @@ fun TikTokDownloaderDialog(
                                     Text(
                                         text = "Formato optimizado 100% compatible para subir a WhatsApp y Estados",
                                         color = Color(0xFFC5D2E0),
-                                        fontSize = 10.sp,
+                                        fontSize = 12.sp,
                                         textAlign = TextAlign.Center
                                     )
                                     Spacer(modifier = Modifier.height(12.dp))
@@ -620,7 +620,7 @@ fun TikTokDownloaderDialog(
                                             }
                                             Text(
                                                 text = "H.264 AVC • 100% Compatible con WhatsApp y Redes",
-                                                fontSize = 10.sp,
+                                                fontSize = 12.sp,
                                                 color = Color.Black.copy(alpha = 0.85f),
                                                 fontWeight = FontWeight.SemiBold
                                             )

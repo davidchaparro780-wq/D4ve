@@ -99,7 +99,7 @@ fun DeathNoteChessCard(
                 Text(
                     text = "PARTIDA//KIRA VS L",
                     fontFamily = DeathNoteHudFamily,
-                    fontSize = 9.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.3.sp,
                     color = DeathNoteColors.ColdTeal
@@ -107,7 +107,7 @@ fun DeathNoteChessCard(
                 Text(
                     text = state.statusText,
                     fontFamily = DeathNoteHudFamily,
-                    fontSize = 9.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (state.isCheckmate) DeathNoteColors.BloodRed else DeathNoteColors.Bone,
                     maxLines = 1,
@@ -118,7 +118,7 @@ fun DeathNoteChessCard(
             Text(
                 text = if (expanded) "OCULTAR" else "TABLERO",
                 fontFamily = DeathNoteHudFamily,
-                fontSize = 8.5.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.8.sp,
                 color = DeathNoteColors.Muted
@@ -151,7 +151,7 @@ fun DeathNoteChessCard(
                     Text(
                         text = line,
                         fontFamily = DeathNoteHudFamily,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         letterSpacing = 0.6.sp,
                         color = DeathNoteColors.Bone.copy(alpha = 0.9f)
@@ -203,7 +203,7 @@ fun DeathNoteChessCard(
                 Text(
                     text = "ÚLTIMA PISTA: ${track.title} — ${track.artist}",
                     fontFamily = DeathNoteHudFamily,
-                    fontSize = 8.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.7.sp,
                     color = DeathNoteColors.Muted,
@@ -216,7 +216,7 @@ fun DeathNoteChessCard(
                 Text(
                     text = "// ${track.title} — ${track.artist}",
                     fontFamily = DeathNoteHudFamily,
-                    fontSize = 8.5.sp,
+                    fontSize = 12.sp,
                     color = DeathNoteColors.Muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

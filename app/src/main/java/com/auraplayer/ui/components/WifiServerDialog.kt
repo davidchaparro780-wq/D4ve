@@ -62,7 +62,7 @@ fun WifiServerDialog(
                     Text(
                         "● EN LÍNEA",
                         color = Color(0xFF10B981),
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -150,7 +150,7 @@ fun WifiServerDialog(
                             FilterChip(
                                 selected = selectedIp == ip,
                                 onClick = { selectedIp = ip },
-                                label = { Text(ip, fontSize = 11.sp) },
+                                label = { Text(ip, fontSize = 12.sp) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = Color(0xFF00F0FF).copy(alpha = 0.2f),
                                     selectedLabelColor = Color(0xFF00F0FF)
@@ -175,7 +175,7 @@ fun WifiServerDialog(
                     ) {
                         Column {
                             Text("Código de invocación", color = Color(0xFFB388FF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Text("Escríbelo en la web para controlar y descargar", color = Color(0xFFC5D2E0), fontSize = 11.sp)
+                            Text("Escríbelo en la web para controlar y descargar", color = Color(0xFFC5D2E0), fontSize = 12.sp)
                         }
                         Text(
                             text = wifiServer.pairingCode,

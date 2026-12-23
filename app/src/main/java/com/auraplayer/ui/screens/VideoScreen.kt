@@ -311,7 +311,7 @@ fun VideoScreen(
                     Text(
                         text = "Bóveda",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = Color.White
                     )
                 }
@@ -507,7 +507,7 @@ fun VideoScreen(
                     FilterChip(
                         selected = selectedFolder == null,
                         onClick = { selectedFolder = null },
-                        label = { Text("Todas (${videos.size})", fontSize = 11.sp) },
+                        label = { Text("Todas (${videos.size})", fontSize = 12.sp) },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Default.Folder,
@@ -529,7 +529,7 @@ fun VideoScreen(
                             onClick = {
                                 selectedFolder = if (selectedFolder.equals(folder, ignoreCase = true)) null else folder
                             },
-                            label = { Text("$folder ($count)", fontSize = 11.sp) },
+                            label = { Text("$folder ($count)", fontSize = 12.sp) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Default.FolderOpen,
@@ -782,7 +782,7 @@ fun VideoScreen(
                                     ) {
                                     Text(
                                         text = video.formattedDuration,
-                                        fontSize = 10.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -810,7 +810,7 @@ fun VideoScreen(
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = video.folderName,
-                                        fontSize = 11.sp,
+                                        fontSize = 12.sp,
                                         color = Color(0xFFC5D2E0),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis

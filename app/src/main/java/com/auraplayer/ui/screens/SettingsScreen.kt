@@ -234,7 +234,7 @@ fun SettingsScreen(
                         onDismiss()
                     },
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .background(Color(0xFF131A2A))
                 ) {
@@ -270,7 +270,7 @@ fun SettingsScreen(
                     Text(
                         text = "v$appVersion",
                         color = MaterialTheme.colorScheme.primary,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -357,7 +357,7 @@ fun SettingsScreen(
                                 Text(
                                     text = "Controla el sello Shinigami, el ojo ampliado y el marco HUD del reproductor. Suave mantiene las capas estáticas; Completo activa el movimiento.",
                                     color = Color(0xFFC5D2E0),
-                                    fontSize = 11.5.sp
+                                    fontSize = 12.sp
                                 )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -398,7 +398,7 @@ fun SettingsScreen(
                                             Text(
                                                 text = level.displayName.uppercase(),
                                                 color = if (selected) MaterialTheme.colorScheme.primary else Color.White,
-                                                fontSize = 11.sp,
+                                                fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 textAlign = TextAlign.Center
                                             )
@@ -406,8 +406,8 @@ fun SettingsScreen(
                                             Text(
                                                 text = level.summary,
                                                 color = Color(0xFFC5D2E0),
-                                                fontSize = 9.5.sp,
-                                                lineHeight = 12.sp,
+                                                fontSize = 12.sp,
+                                                lineHeight = 16.sp,
                                                 textAlign = TextAlign.Center,
                                                 maxLines = 3
                                             )
@@ -1385,7 +1385,7 @@ fun SettingsScreen(
                     Text(
                         text = "MOTOR DE TRANSICIÓN // CROSSFADE",
                         fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                        fontSize = 9.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.4.sp,
                         color = FuturisticHudColors.Cyan
@@ -1768,7 +1768,7 @@ private fun SettingsToggleRow(
             Text(
                 text = subtitle,
                 color = Color(0xFFC5D2E0),
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 lineHeight = 14.sp
             )
         }
@@ -1832,7 +1832,7 @@ private fun SettingsActionRow(
             Text(
                 text = subtitle,
                 color = Color(0xFFC5D2E0),
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 lineHeight = 14.sp
             )
         }

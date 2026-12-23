@@ -120,19 +120,19 @@ fun CassetteTapeSkin(
                 Text(
                     text = "DaVE C-90",
                     fontWeight = FontWeight.Black,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     color = Color(0xFF991B1B)
                 )
                 Text(
                     text = "SIDE A • HI-FI STEREO",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     color = Color(0xFF1E293B)
                 )
                 Text(
                     text = "NR [B]",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     color = Color(0xFF0369A1)
                 )
             }
@@ -191,7 +191,7 @@ fun CassetteTapeSkin(
             // Pie de etiqueta con artista
             Text(
                 text = song?.artist ?: "DaVE Player Retro",
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 fontFamily = FontFamily.Monospace,
                 color = Color(0xFF475569),

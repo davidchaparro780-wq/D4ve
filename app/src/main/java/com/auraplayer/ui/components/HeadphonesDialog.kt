@@ -169,7 +169,7 @@ fun HeadphonesDialog(
                             Text(
                                 text = device?.typeName ?: "Audio",
                                 color = Color(0xFF38BDF8),
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
@@ -223,16 +223,16 @@ fun HeadphonesDialog(
                             horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("MUESTREO", fontSize = 9.sp, color = Color(0xFFA9BEE3), fontWeight = FontWeight.Bold)
-                                Text(device?.sampleRatesText ?: "48 kHz", fontSize = 11.sp, color = Color(0xFFE2E8F0), fontWeight = FontWeight.SemiBold)
+                                Text("MUESTREO", fontSize = 12.sp, color = Color(0xFFA9BEE3), fontWeight = FontWeight.Bold)
+                                Text(device?.sampleRatesText ?: "48 kHz", fontSize = 12.sp, color = Color(0xFFE2E8F0), fontWeight = FontWeight.SemiBold)
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("CANALES", fontSize = 9.sp, color = Color(0xFFA9BEE3), fontWeight = FontWeight.Bold)
-                                Text(device?.channelText ?: "Estéreo 2.0", fontSize = 11.sp, color = Color(0xFFE2E8F0), fontWeight = FontWeight.SemiBold)
+                                Text("CANALES", fontSize = 12.sp, color = Color(0xFFA9BEE3), fontWeight = FontWeight.Bold)
+                                Text(device?.channelText ?: "Estéreo 2.0", fontSize = 12.sp, color = Color(0xFFE2E8F0), fontWeight = FontWeight.SemiBold)
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("LATENCIA", fontSize = 9.sp, color = Color(0xFFA9BEE3), fontWeight = FontWeight.Bold)
-                                Text("Ultra Baja", fontSize = 11.sp, color = Color(0xFF10B981), fontWeight = FontWeight.SemiBold)
+                                Text("LATENCIA", fontSize = 12.sp, color = Color(0xFFA9BEE3), fontWeight = FontWeight.Bold)
+                                Text("Ultra Baja", fontSize = 12.sp, color = Color(0xFF10B981), fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -300,7 +300,7 @@ fun HeadphonesDialog(
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = "Detectamos tu modelo de audífonos: ${device.recommendedPresetName}",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 color = Color(0xFFCBD5E1)
                             )
                             Spacer(modifier = Modifier.height(10.dp))
@@ -335,7 +335,7 @@ fun HeadphonesDialog(
                         }
                         Text(
                             text = "Toca para probar que ambos lados funcionen con balance perfecto:",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = Color(0xFFC5D2E0),
                             modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
                         )

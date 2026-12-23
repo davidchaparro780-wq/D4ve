@@ -125,22 +125,26 @@ fun DownloadsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "OFFLINE//LIBRARY",
                         fontFamily = DeathNoteTitleFamily,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.8.sp,
-                        color = DeathNoteColors.Bone
+                        color = DeathNoteColors.Bone,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "SYS://LOCAL-STORAGE // ${offlineRecords.size} PISTAS LOCALES",
                         fontFamily = DeathNoteHudFamily,
-                        fontSize = 9.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.1.sp,
-                        color = DeathNoteColors.ColdTeal
+                        letterSpacing = 0.7.sp,
+                        color = DeathNoteColors.ColdTeal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -152,7 +156,7 @@ fun DownloadsScreen(
                             Text(
                                 text = "BORRAR TODO",
                                 fontFamily = DeathNoteHudFamily,
-                                fontSize = 8.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.8.sp,
                                 color = DeathNoteColors.BloodRed
@@ -186,14 +190,16 @@ fun DownloadsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "ALMACENAMIENTO OFFLINE",
                         fontFamily = DeathNoteHudFamily,
-                        fontSize = 8.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.1.sp,
-                        color = DeathNoteColors.Muted
+                        letterSpacing = 0.7.sp,
+                        color = DeathNoteColors.Muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = formatBytes(storageBytes),
@@ -203,20 +209,27 @@ fun DownloadsScreen(
                         color = DeathNoteColors.Bone
                     )
                 }
-                Column(horizontalAlignment = Alignment.End) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.End
+                ) {
                     Text(
                         text = if (queue.isNotEmpty()) "COLA // ${queue.size} ACTIVA(S)" else "COLA // VACÍA",
                         fontFamily = DeathNoteHudFamily,
-                        fontSize = 8.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp,
-                        color = if (queue.isNotEmpty()) DeathNoteColors.ColdTeal else DeathNoteColors.Muted
+                        letterSpacing = 0.7.sp,
+                        color = if (queue.isNotEmpty()) DeathNoteColors.ColdTeal else DeathNoteColors.Muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "AUDIO LOCAL + METADATOS",
                         fontFamily = DeathNoteBodyFamily,
-                        fontSize = 10.5.sp,
-                        color = DeathNoteColors.Muted
+                        fontSize = 12.sp,
+                        color = DeathNoteColors.Muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -237,7 +250,7 @@ fun DownloadsScreen(
                     Text(
                         text = "LIMPIEZA AUTOMÁTICA DE BIBLIOTECA",
                         fontFamily = DeathNoteHudFamily,
-                        fontSize = 8.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
                         color = DeathNoteColors.ColdTeal
@@ -246,7 +259,7 @@ fun DownloadsScreen(
                     Text(
                         text = cleanupNotice?.summaryText().orEmpty(),
                         fontFamily = DeathNoteBodyFamily,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = DeathNoteColors.Bone
                     )
                     Spacer(modifier = Modifier.height(4.dp))
@@ -272,7 +285,7 @@ fun DownloadsScreen(
                         Text(
                             text = "REINTENTAR TODAS (${errorEntries.size})",
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 8.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = DeathNoteColors.Bone
                         )
@@ -284,7 +297,7 @@ fun DownloadsScreen(
                         Text(
                             text = "LIMPIAR ERRORES",
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 8.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = DeathNoteColors.BloodRed
                         )
@@ -429,7 +442,7 @@ fun DownloadsScreen(
                         Text(
                             text = "BORRAR TODO",
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = DeathNoteColors.Bone
                         )
@@ -442,7 +455,7 @@ fun DownloadsScreen(
                         Text(
                             text = "CANCELAR",
                             fontFamily = DeathNoteHudFamily,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = DeathNoteColors.Muted
                         )
@@ -473,7 +486,7 @@ private fun OfflineTab(
         Text(
             text = label,
             fontFamily = DeathNoteHudFamily,
-            fontSize = 9.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.7.sp,
             color = if (selected) DeathNoteColors.HoloWhite else DeathNoteColors.Muted
@@ -493,7 +506,7 @@ private fun LocalBadge(isVideo: Boolean) {
         Text(
             text = if (isVideo) "LOCAL MP4" else "LOCAL",
             fontFamily = DeathNoteHudFamily,
-            fontSize = 8.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.8.sp,
             color = DeathNoteColors.ColdTeal
@@ -512,7 +525,7 @@ private fun QualityBadge(text: String, color: Color) {
         Text(
             text = text,
             fontFamily = DeathNoteHudFamily,
-            fontSize = 8.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             color = color
         )
@@ -592,7 +605,7 @@ private fun DownloadRow(
                 text = track.artist,
                 fontFamily = DeathNoteBodyFamily,
                 color = DeathNoteColors.Muted,
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -638,7 +651,7 @@ private fun DownloadRow(
                     Text(
                         text = if (speedText.isNotBlank()) "DESCARGANDO ${status.progress}% · $speedText" else "DESCARGANDO ${status.progress}%",
                         fontFamily = DeathNoteHudFamily,
-                        fontSize = 8.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = DeathNoteColors.ColdTeal,
                         maxLines = 2,
@@ -656,7 +669,7 @@ private fun DownloadRow(
                     Text(
                         text = status.message.ifBlank { "Descarga en pausa" },
                         fontFamily = DeathNoteHudFamily,
-                        fontSize = 8.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = DeathNoteColors.Bone,
                         textAlign = TextAlign.End,
@@ -673,7 +686,7 @@ private fun DownloadRow(
                 Text(
                     text = "APLICANDO ETIQUETAS…",
                     fontFamily = DeathNoteHudFamily,
-                    fontSize = 8.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = DeathNoteColors.Muted,
                     textAlign = TextAlign.End,
@@ -685,7 +698,7 @@ private fun DownloadRow(
                     Text(
                         text = if (isVideo) "VIDEO LISTO" else if (isLocal)"DISPONIBLE OFFLINE" else "LISTO",
                         fontFamily = DeathNoteHudFamily,
-                        fontSize = 8.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = DeathNoteColors.ColdTeal
                     )
@@ -697,7 +710,7 @@ private fun DownloadRow(
                     Text(
                         text = status.message.ifBlank { "Error de descarga" },
                         fontFamily = DeathNoteBodyFamily,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         color = DeathNoteColors.BloodRed,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
@@ -723,7 +736,7 @@ private fun SmallAction(
     Text(
         text = label,
         fontFamily = DeathNoteHudFamily,
-        fontSize = 8.sp,
+        fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 0.6.sp,
         color = color,

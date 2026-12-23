@@ -117,7 +117,7 @@ fun DailyMixesSection(
             }
             Text(
                 text = "Se renuevan cada día",
-                fontSize = 10.sp,
+                fontSize = 12.sp,
                 color = Color(0xFFC5D2E0)
             )
         }
@@ -183,7 +183,7 @@ fun DailyMixesSection(
                             Text(
                                 text = mix.subtitle,
                                 color = Color(0xFFCBD5E1),
-                                fontSize = 10.5.sp,
+                                fontSize = 12.sp,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -199,7 +199,7 @@ fun DailyMixesSection(
                                     if (playCount > 0) append(" · $playCount veces")
                                 },
                                 color = Color(0xFFE2E8F0),
-                                fontSize = 9.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium
                             )
                             Box(

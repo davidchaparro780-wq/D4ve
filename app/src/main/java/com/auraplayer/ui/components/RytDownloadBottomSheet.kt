@@ -229,7 +229,7 @@ fun RytDownloadBottomSheet(
                             Text(
                                 text = durFormatted,
                                 color = Color(0xFF38BDF8),
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -243,7 +243,7 @@ fun RytDownloadBottomSheet(
                             Text(
                                 text = track.source,
                                 color = Color(0xFFA855F7),
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -257,7 +257,7 @@ fun RytDownloadBottomSheet(
             Text(
                 text = "CALIDAD REAL DE DESCARGA",
                 color = Color(0xFFC5D2E0),
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.5.sp
             )
@@ -336,7 +336,7 @@ fun RytDownloadBottomSheet(
                                     Text(
                                         text = speedText,
                                         color = Color(0xFFC5D2E0),
-                                        fontSize = 10.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
@@ -420,7 +420,7 @@ fun RytDownloadBottomSheet(
                             ) {
                                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Escuchar", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("Escuchar", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -636,7 +636,7 @@ private fun FormatSelectionTile(
                     Text(
                         text = badgeText,
                         color = badgeColor,
-                        fontSize = 9.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -645,7 +645,7 @@ private fun FormatSelectionTile(
             Text(
                 text = subtitle,
                 color = Color(0xFFC5D2E0),
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

@@ -110,7 +110,7 @@ fun DaveSplashIntro(
     val creatorFlashAlpha = remember { Animatable(0f) }
     val creatorBurstProgress = remember { Animatable(0f) }
     val density = LocalDensity.current
-    val glyphTextSizePx = remember(density) { with(density) { 11.sp.toPx() } }
+    val glyphTextSizePx = remember(density) { with(density) { 12.sp.toPx() } }
     val glyphPaint = remember(glyphTextSizePx) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = glyphTextSizePx
@@ -447,7 +447,7 @@ fun DaveSplashIntro(
                 Text(
                     text = "SYS://ACCESS // PROTOCOLO CREADOR",
                     fontFamily = DeathNoteTitleFamily,
-                    fontSize = 7.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.6.sp,
                     color = CursedNotebookColors.Crimson.copy(alpha = creatorFlashAlpha.value)

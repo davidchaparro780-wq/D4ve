@@ -195,7 +195,7 @@ fun FacebookDownloaderDialog(
                                 )
                                 Text(
                                     text = "Reels, Videos & Audio MP3 en HD",
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     color = Color(0xFFC5D2E0)
                                 )
                             }
@@ -245,7 +245,7 @@ fun FacebookDownloaderDialog(
                                         }
                                     }
                                 ) {
-                                    Text("Pegar", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                    Text("Pegar", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 }
                             }
                         },
@@ -289,7 +289,7 @@ fun FacebookDownloaderDialog(
                         ) {
                             Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = Color(0xFFFCA5A5), modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(resolveError ?: "", color = Color(0xFFFCA5A5), fontSize = 11.sp, lineHeight = 15.sp)
+                            Text(resolveError ?: "", color = Color(0xFFFCA5A5), fontSize = 12.sp, lineHeight = 15.sp)
                         }
                     }
 
@@ -346,7 +346,7 @@ fun FacebookDownloaderDialog(
                                         Text(
                                             text = details.author,
                                             color = Color(0xFFC5D2E0),
-                                            fontSize = 11.sp,
+                                            fontSize = 12.sp,
                                             maxLines = 1
                                         )
                                         if (details.videoHdUrl != null) {
@@ -357,7 +357,7 @@ fun FacebookDownloaderDialog(
                                                     .background(Color(0xFF1877F2).copy(alpha = 0.25f))
                                                     .padding(horizontal = 4.dp, vertical = 2.dp)
                                             ) {
-                                                Text("HD", color = Color(0xFF38BDF8), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                                                Text("HD", color = Color(0xFF38BDF8), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
                                             }
                                         }
                                     }
@@ -374,8 +374,8 @@ fun FacebookDownloaderDialog(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text("Guardando en el dispositivo...", color = Color(0xFF38BDF8), fontSize = 11.sp)
-                                    Text("$downloadProgress%", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                    Text("Guardando en el dispositivo...", color = Color(0xFF38BDF8), fontSize = 12.sp)
+                                    Text("$downloadProgress%", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 }
                                 Spacer(modifier = Modifier.height(6.dp))
                                 LinearProgressIndicator(
@@ -402,7 +402,7 @@ fun FacebookDownloaderDialog(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text("¡Descarga completada con éxito!", color = Color(0xFF86EFAC), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                    Text("Listo para reproducir o compartir", color = Color(0xFFCBD5E1), fontSize = 10.sp)
+                                    Text("Listo para reproducir o compartir", color = Color(0xFFCBD5E1), fontSize = 12.sp)
                                 }
                                 if (onPlayDownloadedVideo != null) {
                                     IconButton(onClick = { onPlayDownloadedVideo(completedUri!!) }) {
@@ -450,7 +450,7 @@ fun FacebookDownloaderDialog(
                                 ) {
                                     Icon(Icons.Default.MusicNote, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Audio MP3", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                    Text("Audio MP3", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 }
                             }
                         }

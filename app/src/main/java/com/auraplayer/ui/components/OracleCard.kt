@@ -133,9 +133,9 @@ fun OracleCard(
                             Text(predictedSong.artist, color = Color(0xFFCE93D8), fontSize = 13.sp)
                             Spacer(Modifier.height(10.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Confianza del Oráculo: ", color = Color(0xFFC5D2E0), fontSize = 11.sp)
+                                Text("Confianza del Oráculo: ", color = Color(0xFFC5D2E0), fontSize = 12.sp)
                                 Text("$confidencePercent%", color = Color(0xFFFFD700),
-                                    fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                    fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                             Spacer(Modifier.height(6.dp))
                             LinearProgressIndicator(

@@ -240,7 +240,7 @@ fun StandByScreen(
                         ) {
                             Text(
                                 text = batteryText,
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 color = if (batteryText.startsWith("CARGANDO")) DeathNoteColors.Highlight else DeathNoteColors.Bone
@@ -407,13 +407,13 @@ fun StandByScreen(
                             ) {
                                 Text(
                                     text = formatDurationMs(currentPositionMs),
-                                    fontSize = 10.sp,
+                                    fontSize = 12.sp,
                                     fontFamily = FontFamily.Monospace,
                                     color = Color(0xFFA9BEE3)
                                 )
                                 Text(
                                     text = formatDurationMs(durationMs),
-                                    fontSize = 10.sp,
+                                    fontSize = 12.sp,
                                     fontFamily = FontFamily.Monospace,
                                     color = Color(0xFFA9BEE3)
                                 )
@@ -507,7 +507,7 @@ fun StandByScreen(
                 Text(
                     text = "Desliza para cambiar • Doble toque para pausar • Toca X para salir",
                     color = Color(0xFF475569),
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     textAlign = TextAlign.Center
                 )
             }

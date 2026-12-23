@@ -261,7 +261,7 @@ fun DynamicWaveformSeekbar(
                     Text(
                         text = formatDurationMs(scrubMs),
                         color = CursedNotebookColors.Bone,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = CursedCondensedFamily,
                         letterSpacing = 0.8.sp

@@ -261,8 +261,8 @@ fun AquaZenDialog(
                     )
                     Text(
                         text = "Toca la pantalla para generar ondas de agua",
-                        fontSize = 10.sp,
-                        color = Color.White.copy(alpha = 0.65f)
+                        fontSize = 12.sp,
+                        color = Color.White.copy(alpha = 0.86f)
                     )
                 }
 
