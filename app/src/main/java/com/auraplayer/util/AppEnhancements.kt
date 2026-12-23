@@ -312,6 +312,12 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Seguridad de cuentas" to "El bloqueo de cuenta se guarda en un registro inmutable, el acceso falla cerrado sin confirmación del servidor y App Lock usa PBKDF2 salado con migración del PIN existente.",
+        "Descargas offline confiables" to "El índice de descargas se recupera desde respaldo ante corrupción, se escribe de forma atómica y protege contra borrados durante la carga inicial.",
+        "Sincronización segura" to "La nube lee desde el servidor y fusiona sin sobrescribir cambios más recientes; el servidor WiFi exige autenticación, limita intentos y ya no expone el código de emparejamiento.",
+        "Audio y alarmas estables" to "Los efectos temporales ya no pisan el ecualizador guardado, el bucle A-B y el karaoke comparten una sola fuente de verdad y las alarmas se reprograman tras reiniciar o cambiar la hora.",
+        "Widget y actualizaciones protegidos" to "Las acciones del widget usan un receptor interno no exportado y las actualizaciones se validan por HTTPS y se guardan en preferencias privadas.",
+        "Bóveda y copias más seguras" to "La bóveda usa almacenamiento interno privado con migración verificada y los respaldos limitan tamaño, descompresión y entradas ZIP.",
         "Arranque release estable" to "El reproductor se divide en secciones y estado local para mantener cada método por debajo de 255 registros, con la optimización de R8 desactivada como salvaguarda contra el VerifyError de Android 13.",
         "Hub con DataStore y respaldo" to "Fijados, recientes y última categoría del Hub viven en DataStore con migración automática desde SharedPreferences y se incluyen en la copia de seguridad.",
         "Hub más rápido y completo" to "El catálogo se memoriza, la búsqueda admite varios términos y sinónimos, los chips muestran conteos, los fijados se reordenan con pulsación larga y los recientes se pueden borrar.",
