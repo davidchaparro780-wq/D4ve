@@ -2,7 +2,7 @@
     "versionCode": 296,
     "versionName": "7.6.7",
     "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.7/app-release.apk",
-    "changelog": "v7.6.7:\n- Corregido cierre inmediato del APK release por fusion R8 de PlayerScreenKt\n- Regla keep y test de regresion para proteger el arranque release\n- Incluye Hub con DataStore y respaldo, busqueda con sinonimos, conteos y fijados reordenables\n- Accesibilidad MiniPlayer, dialogos unificados al HUD y limpieza de emojis\n- Pruebas UI con capturas, Macrobenchmark, CI con cache y presupuesto de tamano",
+    "changelog": "v7.6.7:\n- arranque release 7.6.7 protegiendo PlayerScreenKt de la fusion R8",
     "fileSizeMb": 9.2,
-    "sha256": "d510535e213d728d6dbbf5e3a72ff227051bc4371285f69e7abd8e130af3d331"
+    "sha256": "e912c8277683b3f45eaa8274a262bed3937b38f31f49f03e39e25ce636f92ee4"
 }
