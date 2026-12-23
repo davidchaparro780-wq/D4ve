@@ -323,6 +323,11 @@ class V766ReleaseQualityTest {
         assertTrue(buildRelease.contains("reused=true"))
         assertTrue(buildRelease.contains("if: steps.reuse.outputs.reused != 'true'"))
         assertTrue(rootFile("gradle.properties").readText().contains("org.gradle.caching=true"))
+        val proguard = rootFile("app/proguard-rules.pro").readText()
+        assertTrue(
+            "Debe protegerse PlayerScreenKt de la fusión/optimización de R8",
+            proguard.contains("-keep class com.auraplayer.ui.screens.PlayerScreenKt { *; }")
+        )
         val budget = rootFile("scripts/check-size-budget.sh").readText()
         listOf("MAX_APK_BYTES", "MAX_AAB_BYTES", "Presupuesto de tamaño OK").forEach { token ->
             assertTrue("Falta en script de presupuesto: $token", budget.contains(token))

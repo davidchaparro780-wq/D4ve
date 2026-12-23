@@ -3,6 +3,10 @@
 # in C:\Users\...\AppData\Local\Android\sdk/tools/proguard/proguard-android.txt
 
 # ---- Código de la app ----
+# R8 8.7 puede fusionar PlayerScreenKt dentro de otra clase y producir un VerifyError
+# de verificador de registros en el método PlayerScreen (cierre inmediato en release).
+# Mantener la fachada del reproductor sin optimizar, fusionar ni ofuscar.
+-keep class com.auraplayer.ui.screens.PlayerScreenKt { *; }
 # Solo se preservan modelos de datos y diagnósticos (serialización/reflexión indirecta);
 # el resto de clases de la app se ofusca y recorta para reducir el APK y la superficie.
 -keep class com.auraplayer.data.model.** { *; }

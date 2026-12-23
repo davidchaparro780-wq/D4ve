@@ -312,6 +312,7 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Arranque release estable" to "Se protege la pantalla principal del reproductor frente a una fusión agresiva de R8 que provocaba cierre inmediato en la compilación release.",
         "Hub con DataStore y respaldo" to "Fijados, recientes y última categoría del Hub viven en DataStore con migración automática desde SharedPreferences y se incluyen en la copia de seguridad.",
         "Hub más rápido y completo" to "El catálogo se memoriza, la búsqueda admite varios términos y sinónimos, los chips muestran conteos, los fijados se reordenan con pulsación larga y los recientes se pueden borrar.",
         "Pruebas visuales y rendimiento" to "Tests Compose con Robolectric generan capturas del Hub y un módulo Macrobenchmark mide arranque y desplazamiento en dispositivo.",
