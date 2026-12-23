@@ -202,7 +202,7 @@ class V756LyricsFixTest {
             "MediaIdentity.trackKey(currentMedia)",
             "Reintentar búsqueda",
             "Buscar letra",
-            "showSyncedLyricsDialog = true",
+            "localUi.showSyncedLyricsDialog = true",
             "lyricsViewModel.reload()",
             "LaunchedEffect(activeIndex, lyrics.lines)",
             "listState.animateScrollBy(delta)",

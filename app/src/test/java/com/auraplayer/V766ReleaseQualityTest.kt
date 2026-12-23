@@ -328,10 +328,26 @@ class V766ReleaseQualityTest {
             "Debe protegerse PlayerScreenKt de la fusión/optimización de R8",
             proguard.contains("-keep class com.auraplayer.ui.screens.PlayerScreenKt { *; }")
         )
+        assertTrue(
+            "Debe desactivarse la optimización de R8 por el VerifyError de registros",
+            proguard.contains("-dontoptimize")
+        )
         val budget = rootFile("scripts/check-size-budget.sh").readText()
         listOf("MAX_APK_BYTES", "MAX_AAB_BYTES", "Presupuesto de tamaño OK").forEach { token ->
             assertTrue("Falta en script de presupuesto: $token", budget.contains(token))
         }
+    }
+
+    @Test
+    fun `reproductor dividido y estado local para evitar VerifyError de registros`() {
+        val player = mainSource("com/auraplayer/ui/screens/PlayerScreen.kt")
+        listOf(
+            "private class PlayerScreenLocalState",
+            "private fun PlayerSection(",
+            "private fun ColumnScope.PlayerColumnSection(",
+            "private fun PlayerFxDialog(",
+            "private fun PlayerQueueSheet("
+        ).forEach { token -> assertTrue("Falta en PlayerScreen: $token", player.contains(token)) }
     }
 
     @Test

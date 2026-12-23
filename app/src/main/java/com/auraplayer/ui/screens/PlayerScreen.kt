@@ -9,6 +9,7 @@ import com.auraplayer.util.findActivity
 import android.media.AudioManager
 import android.os.Build
 import android.provider.Settings
+import android.view.View
 import android.view.WindowManager
 import android.widget.Toast
 import com.auraplayer.MainActivity
@@ -63,6 +64,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -264,6 +266,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -463,8 +466,6 @@ fun PlayerScreen(
         DynamicArtworkTheme.update(palette)
     }
 
-    var isEdgeLightingEnabled by remember { mutableStateOf(false) }
-    var isSpatial8D by remember { mutableStateOf(EqualizerManager.instance.isSpatial8DEnabled) }
     val skinPrefs = remember { context.getSharedPreferences("aura_skin_prefs", Context.MODE_PRIVATE) }
     var centerVisualizerMode by rememberSaveable {
         mutableIntStateOf(skinPrefs.getInt("center_visualizer_mode", 0))
@@ -537,29 +538,6 @@ fun PlayerScreen(
             currentMedia?.path?.endsWith(".mp4", ignoreCase = true) == true ||
             currentMedia?.path?.endsWith(".mkv", ignoreCase = true) == true
     }
-    var showSoundboardDialog by remember { mutableStateOf(false) }
-    var showSyncedLyricsDialog by remember { mutableStateOf(false) }
-    var showIpodClassicDialog by remember { mutableStateOf(false) }
-    var showAudioQualityDialog by remember { mutableStateOf(false) }
-    var showQuickDspDialog by remember { mutableStateOf(false) }
-    var showStemMixerDialog by remember { mutableStateOf(false) }
-    var showStealthCalculator by remember { mutableStateOf(false) }
-    var showLofiCafeDialog by remember { mutableStateOf(false) }
-    var showGalaxyDialog by remember { mutableStateOf(false) }
-    var showBoomboxDialog by remember { mutableStateOf(false) }
-    var showPixelArcadeDialog by remember { mutableStateOf(false) }
-    var showSteampunkDialog by remember { mutableStateOf(false) }
-    var showAquaZenDialog by remember { mutableStateOf(false) }
-    var showSupercarDialog by remember { mutableStateOf(false) }
-    var showMinidiscDialog by remember { mutableStateOf(false) }
-    var showHoloCockpitDialog by remember { mutableStateOf(false) }
-    var showSanctuaryDialog by remember { mutableStateOf(false) }
-    var showClubPartyDialog by remember { mutableStateOf(false) }
-    var showCarDriveModeDialog by remember { mutableStateOf(false) }
-    var showSongHunterDialog by remember { mutableStateOf(false) }
-    var showMoodAuraDialog by remember { mutableStateOf(false) }
-    var showVolumeBoosterDialog by remember { mutableStateOf(false) }
-    var showMysteriousThemeDialog by remember { mutableStateOf(false) }
     val boostPercent by com.auraplayer.audio.VolumeBoosterManager.instance.boostPercent.collectAsState()
     val hapticIntensity by com.auraplayer.audio.BassHapticManager.instance.intensity.collectAsState()
     val abPointA by com.auraplayer.audio.ABRepeatManager.instance.pointA.collectAsState()
@@ -590,31 +568,17 @@ fun PlayerScreen(
         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
     }
     val smartDjManager = remember { com.auraplayer.audio.SmartDjTransitionManager.getInstance(context) }
-    var isSmartDj by remember { mutableStateOf(smartDjManager.isSmartDjEnabled) }
-    var isKaraokeVocalRemoved by remember { mutableStateOf(EqualizerManager.instance.isKaraokeMode) }
     val stemManager = remember { com.auraplayer.audio.StemMixerManager.getInstance(context) }
     val viralEffectsManager = remember { ViralAudioEffectsManager.getInstance(context) }
-    var currentViralMode by remember { mutableStateOf(viralEffectsManager.currentMode) }
-    var currentCanvasLoop by remember { mutableStateOf(CanvasLoopTheme.OFF) }
 
     val tubeAmpManager = remember { com.auraplayer.audio.TubeAmpManager.getInstance(context) }
-    var isTubeAmpActive by remember { mutableStateOf(tubeAmpManager.isTubeAmpEnabled) }
-    var isNightDrcActive by remember { mutableStateOf(tubeAmpManager.isNightDrcEnabled) }
 
     val playerPlaylistManager = remember { PlaylistManager(context) }
     var currentThemeAccentState by remember { mutableStateOf(playerPlaylistManager.getThemeAccent()) }
     val isMysteriousTheme = com.auraplayer.ui.theme.isMysteriousAccent(currentThemeAccentState)
     val isLModeActive = com.auraplayer.data.repository.SettingsManager.getInstance(context).lModeEnabled
     val lunarPhase = remember { LunarPhaseManager.getCurrentPhase() }
-    var currentArcaneHz by remember { mutableIntStateOf(432) }
-    var showArcaneFrequencyDialog by remember { mutableStateOf(false) }
-    var showOracleCard by remember { mutableStateOf(false) }
 
-    var showFxDialog by remember { mutableStateOf(false) }
-    var showCutterDialog by remember { mutableStateOf(false) }
-    var showDeleteConfirmDialog by remember { mutableStateOf(false) }
-    var showQueueSheet by remember { mutableStateOf(showQueueInitially) }
-    var showMoreToolsSheet by remember { mutableStateOf(false) }
 
     // v7.5.0: retardo de letras sincronizadas (±0.5 s) persistido por canción
     val lyricsOffsetStore = remember { com.auraplayer.util.LyricsOffsetStore(context) }
@@ -676,9 +640,6 @@ fun PlayerScreen(
     DisposableEffect(Unit) {
         onDispose { com.auraplayer.util.LyricsLockScreenNotifier.cancel(context) }
     }
-    var showAudioSpecSheet by remember { mutableStateOf(false) }
-    var visualizerMode by remember { mutableIntStateOf(0) } // 0: Spectrum bars, 1: Neon wave, 2: Radial pulse, 3: Starfield
-    var lyricsFontSizeMultiplier by remember { mutableFloatStateOf(1.0f) }
     // Traducción compartida con la Página del Cuaderno a través del ViewModel único.
     val isPlayerTranslationEnabled = lyricsUiState.translationEnabled
     val playerLyricsTranslations = lyricsUiState.translations
@@ -757,29 +718,13 @@ fun PlayerScreen(
         }
     }
 
-    var showStickerDialog by remember { mutableStateOf(false) }
-    var showPitchSpeedDialog by remember { mutableStateOf(false) }
-    var showStoryCardDialog by remember { mutableStateOf(false) }
-    var storyCardInitialQuote by remember { mutableStateOf("") }
-    var showFullscreenVisualizer by remember { mutableStateOf(false) }
     val view = LocalView.current
-    var showQuickEqDialog by remember { mutableStateOf(false) }
-    var showRelaxAmbienceDialog by remember { mutableStateOf(false) }
-    var isKaraokeActive by remember { mutableStateOf(com.auraplayer.audio.KaraokeVocalManager.instance.isKaraokeEnabled) }
     val looper = remember { com.auraplayer.audio.AbLooperManager.instance }
     val silenceTrimmerMgr = remember { SilenceTrimmerManager.getInstance(context) }
-    var isSilenceTrimmerActive by remember { mutableStateOf(silenceTrimmerMgr.isEnabled) }
     val loudnessNormMgr = remember { LoudnessNormalizerManager.getInstance(context) }
-    var isLoudnessNormalizerActive by remember { mutableStateOf(loudnessNormMgr.isEnabled) }
     val zapManager = remember { ZapPreviewManager.getInstance(context) }
-    var showZapDialog by remember { mutableStateOf(false) }
     val partyLinkManager = remember { PartyLinkManager.getInstance(context) }
-    var showPartyLinkDialog by remember { mutableStateOf(false) }
-    var showSmartTvCastDialog by remember { mutableStateOf(false) }
-    var isZenMode by remember { mutableStateOf(false) }
-    var isSavingVideoOffline by remember { mutableStateOf(false) }
     val playerActionScope = rememberCoroutineScope()
-    var isBubbleActive by remember { mutableStateOf(FloatingBubbleService.isRunning) }
 
     var qualityInfo by remember(currentMedia.id, currentMedia.path) { mutableStateOf<com.auraplayer.data.repository.AudioQualityInfo?>(null) }
     LaunchedEffect(currentMedia.id, currentMedia.path) {
@@ -787,9 +732,24 @@ fun PlayerScreen(
     }
 
     val videoCoverManager = remember { com.auraplayer.data.repository.VideoCoverManager.getInstance(context) }
-    var isVideoCoverEnabled by remember { mutableStateOf(videoCoverManager.isVideoCoverEnabled) }
     var resolvedVideoCover by remember(currentMedia.id) { mutableStateOf<com.auraplayer.data.repository.ResolvedVideoCover?>(null) }
     var isResolvingVideo by remember(currentMedia.id) { mutableStateOf(false) }
+
+    val localUi = remember {
+        PlayerScreenLocalState(
+            initialSpatial8D = EqualizerManager.instance.isSpatial8DEnabled,
+            initialSmartDj = smartDjManager.isSmartDjEnabled,
+            initialKaraokeVocalRemoved = EqualizerManager.instance.isKaraokeMode,
+            initialViralMode = viralEffectsManager.currentMode,
+            initialNightDrc = tubeAmpManager.isNightDrcEnabled,
+            initialQueueSheet = showQueueInitially,
+            initialKaraokeActive = com.auraplayer.audio.KaraokeVocalManager.instance.isKaraokeEnabled,
+            initialSilenceTrimmer = silenceTrimmerMgr.isEnabled,
+            initialLoudnessNormalizer = loudnessNormMgr.isEnabled,
+            initialBubbleActive = FloatingBubbleService.isRunning,
+            initialVideoCoverEnabled = videoCoverManager.isVideoCoverEnabled
+        )
+    }
 
     val videoPickerLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = androidx.activity.result.contract.ActivityResultContracts.GetContent()
@@ -802,15 +762,15 @@ fun PlayerScreen(
                 )
             } catch (_: Exception) {}
             videoCoverManager.setCustomVideoCover(currentMedia.id, uri)
-            isVideoCoverEnabled = true
+            localUi.isVideoCoverEnabled = true
             videoCoverManager.isVideoCoverEnabled = true
             resolvedVideoCover = com.auraplayer.data.repository.ResolvedVideoCover(uri, "Video Elegido")
             Toast.makeText(context, "Video asignado a la carátula", Toast.LENGTH_SHORT).show()
         }
     }
 
-    LaunchedEffect(currentMedia.id, isVideoCoverEnabled, centerVisualizerMode, isVideoMode) {
-        if (isVideoCoverEnabled && centerVisualizerMode == 0 && !isVideoMode) {
+    LaunchedEffect(currentMedia.id, localUi.isVideoCoverEnabled, centerVisualizerMode, isVideoMode) {
+        if (localUi.isVideoCoverEnabled && centerVisualizerMode == 0 && !isVideoMode) {
             isResolvingVideo = true
             Diagnostics.trail.record(TraceEvent.COVER)
             try {
@@ -829,7 +789,6 @@ fun PlayerScreen(
         }
     }
 
-    var dynamicArtworkColor by remember { mutableStateOf<Color?>(null) }
     LaunchedEffect(currentMedia.artworkUri, currentMedia.id) {
         val uri = currentMedia.artworkUri
         if (uri != null) {
@@ -846,7 +805,7 @@ fun PlayerScreen(
                     if (bmp != null) {
                         val color = DynamicPaletteManager.extractAccentColor(bmp)
                         withContext(Dispatchers.Main) {
-                            dynamicArtworkColor = color
+                            localUi.dynamicArtworkColor = color
                         }
                     }
                 } catch (e: Throwable) {
@@ -854,41 +813,41 @@ fun PlayerScreen(
                 }
             }
         } else {
-            dynamicArtworkColor = null
+            localUi.dynamicArtworkColor = null
         }
     }
 
     BackHandler {
-        if (showPartyLinkDialog) {
-            showPartyLinkDialog = false
-        } else if (showZapDialog) {
-            showZapDialog = false
-        } else if (showRelaxAmbienceDialog) {
-            showRelaxAmbienceDialog = false
-        } else if (showQuickEqDialog) {
-            showQuickEqDialog = false
-        } else if (showFullscreenVisualizer) {
-            showFullscreenVisualizer = false
-        } else if (showStoryCardDialog) {
-            showStoryCardDialog = false
-        } else if (showPitchSpeedDialog) {
-            showPitchSpeedDialog = false
-        } else if (showStickerDialog) {
-            showStickerDialog = false
-        } else if (showCutterDialog) {
-            showCutterDialog = false
-        } else if (showQueueSheet) {
-            showQueueSheet = false
-        } else if (showMoreToolsSheet) {
-            showMoreToolsSheet = false
-        } else if (showAudioSpecSheet) {
-            showAudioSpecSheet = false
+        if (localUi.showPartyLinkDialog) {
+            localUi.showPartyLinkDialog = false
+        } else if (localUi.showZapDialog) {
+            localUi.showZapDialog = false
+        } else if (localUi.showRelaxAmbienceDialog) {
+            localUi.showRelaxAmbienceDialog = false
+        } else if (localUi.showQuickEqDialog) {
+            localUi.showQuickEqDialog = false
+        } else if (localUi.showFullscreenVisualizer) {
+            localUi.showFullscreenVisualizer = false
+        } else if (localUi.showStoryCardDialog) {
+            localUi.showStoryCardDialog = false
+        } else if (localUi.showPitchSpeedDialog) {
+            localUi.showPitchSpeedDialog = false
+        } else if (localUi.showStickerDialog) {
+            localUi.showStickerDialog = false
+        } else if (localUi.showCutterDialog) {
+            localUi.showCutterDialog = false
+        } else if (localUi.showQueueSheet) {
+            localUi.showQueueSheet = false
+        } else if (localUi.showMoreToolsSheet) {
+            localUi.showMoreToolsSheet = false
+        } else if (localUi.showAudioSpecSheet) {
+            localUi.showAudioSpecSheet = false
         } else if (showLyricsView) {
             showLyricsView = false
-        } else if (showFxDialog) {
-            showFxDialog = false
-        } else if (showDeleteConfirmDialog) {
-            showDeleteConfirmDialog = false
+        } else if (localUi.showFxDialog) {
+            localUi.showFxDialog = false
+        } else if (localUi.showDeleteConfirmDialog) {
+            localUi.showDeleteConfirmDialog = false
         } else {
             onDismiss()
         }
@@ -897,15 +856,15 @@ fun PlayerScreen(
     val activeAccent = when {
         lMode -> DeathNoteColors.ColdTeal
         isMysteriousTheme -> DeathNoteColors.BloodRed
-        else -> dynamicArtworkColor ?: MaterialTheme.colorScheme.primary
+        else -> localUi.dynamicArtworkColor ?: MaterialTheme.colorScheme.primary
     }
 
     val themePrimary = MaterialTheme.colorScheme.primary
     val themeSecondary = MaterialTheme.colorScheme.secondary
 
     // Dynamic Atmospheric Gradient Background (100% Opaque, zero bleed-through)
-    val dynamicBg = remember(currentMedia.id, dynamicArtworkColor, themePrimary, themeSecondary) {
-        val baseColor = dynamicArtworkColor
+    val dynamicBg = remember(currentMedia.id, localUi.dynamicArtworkColor, themePrimary, themeSecondary) {
+        val baseColor = localUi.dynamicArtworkColor
         if (baseColor != null) {
             val topColor = Color(
                 red = (baseColor.red * 0.45f + 0.05f).coerceIn(0f, 1f),
@@ -951,25 +910,18 @@ fun PlayerScreen(
     }
 
     // 3D Parallax Tilt state on Center Artwork
-    var tiltX by remember { mutableFloatStateOf(0f) }
-    var tiltY by remember { mutableFloatStateOf(0f) }
     val animatedTiltX by animateFloatAsState(
-        targetValue = tiltX,
+        targetValue = localUi.tiltX,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
-        label = "tiltX"
+        label = "localUi.tiltX"
     )
     val animatedTiltY by animateFloatAsState(
-        targetValue = tiltY,
+        targetValue = localUi.tiltY,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
-        label = "tiltY"
+        label = "localUi.tiltY"
     )
 
     // On-Screen HUD for Gestures (Volume & Brightness)
-    var hudText by remember { mutableStateOf("") }
-    var hudIcon by remember { mutableStateOf(Icons.AutoMirrored.Filled.VolumeUp) }
-    var hudPercent by remember { mutableFloatStateOf(0f) }
-    var isHudVisible by remember { mutableStateOf(false) }
-    var isPocketLocked by remember { mutableStateOf(false) }
 
     val coroutineScope = rememberCoroutineScope()
     val shuffleRotation = remember { Animatable(0f) }
@@ -986,13 +938,12 @@ fun PlayerScreen(
         label = "artPlayingScale"
     )
 
-    var supernovaTrigger by remember { mutableStateOf(0L) }
 
     // Hardware-accelerated continuous vinyl rotation (RenderThread / GPU execution with zero Compose recomposition)
     val vinylRotation = remember { Animatable(0f) }
 
     LaunchedEffect(currentMedia.id, reducedMotion, inForeground) {
-        supernovaTrigger = System.currentTimeMillis()
+        localUi.supernovaTrigger = System.currentTimeMillis()
         if (reducedMotion) {
             vinylRotation.snapTo(0f)
             return@LaunchedEffect
@@ -1055,10 +1006,10 @@ fun PlayerScreen(
         }
     }
 
-    LaunchedEffect(isHudVisible) {
-        if (isHudVisible) {
+    LaunchedEffect(localUi.isHudVisible) {
+        if (localUi.isHudVisible) {
             delay(1200)
-            isHudVisible = false
+            localUi.isHudVisible = false
         }
     }
 
@@ -1068,10 +1019,10 @@ fun PlayerScreen(
     Surface(
         modifier = modifier
             .fillMaxSize()
-            .pointerInput(isPocketLocked) {
+            .pointerInput(localUi.isPocketLocked) {
                 detectVerticalDragGestures(
                     onVerticalDrag = { change, dragAmount ->
-                        if (isPocketLocked) return@detectVerticalDragGestures
+                        if (localUi.isPocketLocked) return@detectVerticalDragGestures
                         val isLeftSide = change.position.x < size.width / 2f
                         if (isLeftSide) {
                             // Brightness Gesture (Left side)
@@ -1088,11 +1039,11 @@ fun PlayerScreen(
                                 params.screenBrightness = newBrightness
                                 window.attributes = params
 
-                                hudIcon = Icons.Default.Brightness6
-                                hudPercent = newBrightness
-                                hudText = "Brillo: ${(newBrightness * 100).toInt()}%"
+                                localUi.hudIcon = Icons.Default.Brightness6
+                                localUi.hudPercent = newBrightness
+                                localUi.hudText = "Brillo: ${(newBrightness * 100).toInt()}%"
                                 AuraHaptic.tick(view)
-                                isHudVisible = true
+                                localUi.isHudVisible = true
                             }
                         } else {
                             // Volume Gesture (Right side)
@@ -1103,11 +1054,11 @@ fun PlayerScreen(
                                 val newVol = (currentVol + delta).coerceIn(0, maxVol)
                                 audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newVol, 0)
                                 val pct = (newVol.toFloat() / maxVol.toFloat())
-                                hudIcon = Icons.AutoMirrored.Filled.VolumeUp
-                                hudPercent = pct
-                                hudText = "Volumen: ${(pct * 100).toInt()}%"
+                                localUi.hudIcon = Icons.AutoMirrored.Filled.VolumeUp
+                                localUi.hudPercent = pct
+                                localUi.hudText = "Volumen: ${(pct * 100).toInt()}%"
                                 AuraHaptic.tick(view)
-                                isHudVisible = true
+                                localUi.isHudVisible = true
                             }
                         }
                     }
@@ -1116,8 +1067,8 @@ fun PlayerScreen(
             // v7.5.0: gestos rápidos del reproductor
             // - Doble toque izquierda/derecha: ±10 s
             // - Pulsación larga: velocidad 2x temporal (se restaura al soltar)
-            .pointerInput(isPocketLocked) {
-                if (isPocketLocked) return@pointerInput
+            .pointerInput(localUi.isPocketLocked) {
+                if (localUi.isPocketLocked) return@pointerInput
                 var boosted = false
                 var preBoostSpeed = 1.0f
                 var preBoostPitch = 1.0f
@@ -1125,10 +1076,10 @@ fun PlayerScreen(
                     onDoubleTap = { offset ->
                         val seekBack = offset.x < size.width / 2f
                         onSeekRelative(if (seekBack) -10000L else 10000L)
-                        hudIcon = if (seekBack) Icons.Default.FastRewind else Icons.Default.FastForward
-                        hudPercent = 0.5f
-                        hudText = if (seekBack) "Retroceder 10 s" else "Avanzar 10 s"
-                        isHudVisible = true
+                        localUi.hudIcon = if (seekBack) Icons.Default.FastRewind else Icons.Default.FastForward
+                        localUi.hudPercent = 0.5f
+                        localUi.hudText = if (seekBack) "Retroceder 10 s" else "Avanzar 10 s"
+                        localUi.isHudVisible = true
                         AuraHaptic.click(view)
                     },
                     onLongPress = {
@@ -1140,10 +1091,10 @@ fun PlayerScreen(
                         }
                         boosted = true
                         onAudioFxChange(2.0f, preBoostPitch)
-                        hudIcon = Icons.Default.FastForward
-                        hudPercent = 0.8f
-                        hudText = "Velocidad 2x (mantén pulsado)"
-                        isHudVisible = true
+                        localUi.hudIcon = Icons.Default.FastForward
+                        localUi.hudPercent = 0.8f
+                        localUi.hudText = "Velocidad 2x (mantén pulsado)"
+                        localUi.isHudVisible = true
                         AuraHaptic.heavy(view)
                     },
                     onPress = {
@@ -1153,16 +1104,16 @@ fun PlayerScreen(
                             if (boosted) {
                                 boosted = false
                                 onAudioFxChange(preBoostSpeed, preBoostPitch)
-                                hudText = "Velocidad ${"%.1f".format(preBoostSpeed)}x"
-                                isHudVisible = true
+                                localUi.hudText = "Velocidad ${"%.1f".format(preBoostSpeed)}x"
+                                localUi.isHudVisible = true
                             }
                         }
                     }
                 )
             }
             // - Deslizar horizontal: siguiente / anterior canción
-            .pointerInput(isPocketLocked) {
-                if (isPocketLocked) return@pointerInput
+            .pointerInput(localUi.isPocketLocked) {
+                if (localUi.isPocketLocked) return@pointerInput
                 var totalDrag = 0f
                 detectHorizontalDragGestures(
                     onDragStart = { totalDrag = 0f },
@@ -1174,10 +1125,10 @@ fun PlayerScreen(
                         if (kotlin.math.abs(totalDrag) > 140f) {
                             val nextTrack = totalDrag < 0f
                             if (nextTrack) onNextClick() else onPreviousClick()
-                            hudIcon = if (nextTrack) Icons.Default.SkipNext else Icons.Default.SkipPrevious
-                            hudPercent = 0.5f
-                            hudText = if (nextTrack) "Siguiente canción" else "Canción anterior"
-                            isHudVisible = true
+                            localUi.hudIcon = if (nextTrack) Icons.Default.SkipNext else Icons.Default.SkipPrevious
+                            localUi.hudPercent = 0.5f
+                            localUi.hudText = if (nextTrack) "Siguiente canción" else "Canción anterior"
+                            localUi.isHudVisible = true
                             AuraHaptic.heavy(view)
                         }
                         totalDrag = 0f
@@ -1326,8 +1277,8 @@ fun PlayerScreen(
             }
 
             if (!isComfortView) {
-                CanvasLoopsOverlay(theme = currentCanvasLoop, isPlaying = isPlaying)
-                if (isEdgeLightingEnabled) {
+                CanvasLoopsOverlay(theme = localUi.currentCanvasLoop, isPlaying = isPlaying)
+                if (localUi.isEdgeLightingEnabled) {
                     EdgeLighting(isPlaying = isPlaying)
                 }
             }
@@ -1354,6 +1305,7 @@ fun PlayerScreen(
                         .background(Color.White.copy(alpha = 0.28f))
                 )
 
+                PlayerColumnSection {
                 // Header bar (swipe down to dismiss)
                 Row(
                     modifier = Modifier
@@ -1403,7 +1355,7 @@ fun PlayerScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                             modifier = Modifier
-                                .clickable { showAudioSpecSheet = true }
+                                .clickable { localUi.showAudioSpecSheet = true }
                                 .bounceClick()
                         ) {
                             Text(
@@ -1533,7 +1485,7 @@ fun PlayerScreen(
                             Surface(
                                 onClick = {
                                     AuraHaptic.click(view)
-                                    showMysteriousThemeDialog = true
+                                    localUi.showMysteriousThemeDialog = true
                                 },
                                 shape = RoundedCornerShape(12.dp),
                                 color = if (isMysteriousTheme) Color(0xFF7C3AED).copy(alpha = 0.28f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
@@ -1568,24 +1520,24 @@ fun PlayerScreen(
                         IconButton(
                             onClick = {
                                 AuraHaptic.click(view)
-                                isZenMode = !isZenMode
+                                localUi.isZenMode = !localUi.isZenMode
                                 Toast.makeText(
                                     context,
-                                    if (isZenMode) "Modo Zen activado" else "Controles completos",
+                                    if (localUi.isZenMode) "Modo Zen activado" else "Controles completos",
                                     Toast.LENGTH_SHORT
                                 ).show()
                             },
                             modifier = Modifier.size(34.dp).bounceClick()
                         ) {
                             Icon(
-                                imageVector = if (isZenMode) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                imageVector = if (localUi.isZenMode) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                                 contentDescription = "Modo Zen",
-                                tint = if (isZenMode) activeAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = if (localUi.isZenMode) activeAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(19.dp)
                             )
                         }
 
-                        AnimatedVisibility(visible = !isZenMode) {
+                        AnimatedVisibility(visible = !localUi.isZenMode) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -1623,7 +1575,7 @@ fun PlayerScreen(
                                 }
 
                                 // 3. Cola de Reproducción
-                                IconButton(onClick = { showQueueSheet = true }, modifier = Modifier.size(34.dp).bounceClick()) {
+                                IconButton(onClick = { localUi.showQueueSheet = true }, modifier = Modifier.size(34.dp).bounceClick()) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.QueueMusic,
                                         contentDescription = "Cola de Reproducción",
@@ -1636,7 +1588,7 @@ fun PlayerScreen(
                                 IconButton(
                                     onClick = {
                                         AuraHaptic.click(view)
-                                        showSmartTvCastDialog = true
+                                        localUi.showSmartTvCastDialog = true
                                     },
                                     modifier = Modifier.size(34.dp).bounceClick()
                                 ) {
@@ -1653,7 +1605,7 @@ fun PlayerScreen(
                         // 4. Más Herramientas (Audífonos, Temporizador, Confort Ocular, Aura, etc.)
                         IconButton(onClick = {
                             AuraHaptic.click(view)
-                            showMoreToolsSheet = true
+                            localUi.showMoreToolsSheet = true
                         }, modifier = Modifier.size(34.dp).bounceClick()) {
                             Icon(
                                 imageVector = Icons.Default.MoreVert,
@@ -1664,6 +1616,8 @@ fun PlayerScreen(
                         }
                     }
                 }
+                }
+                PlayerColumnSection {
                 // YouTube Music Style Switcher: [ Canción | Video ] (solo si la pista contiene video o está en modo video)
                 val hasVideoContent = remember(currentMedia.id, currentMedia.path, isVideoMode) {
                     isVideoMode || currentMedia.isVideo ||
@@ -1779,8 +1733,8 @@ fun PlayerScreen(
                             .clip(RoundedCornerShape(18.dp))
                             .background(Color(0xFF0D1222).copy(alpha = 0.9f))
                             .border(1.dp, activeAccent.copy(alpha = 0.28f), RoundedCornerShape(18.dp))
-                            .pointerInput(isPocketLocked, playerCenterMode) {
-                                if (isPocketLocked) return@pointerInput
+                            .pointerInput(localUi.isPocketLocked, playerCenterMode) {
+                                if (localUi.isPocketLocked) return@pointerInput
                                 detectHorizontalDragGestures(
                                     onDragStart = { modeSwipeAccum = 0f },
                                     onHorizontalDrag = { change, dragAmount ->
@@ -1854,6 +1808,7 @@ fun PlayerScreen(
                         }
                     }
                 }
+                }
 
                 // Center Display: Hero Album Art / Vinyl / CD / Retro Skin (Physics Deck Swipe)
                 BoxWithConstraints(
@@ -1868,11 +1823,11 @@ fun PlayerScreen(
                             scaleX = (1f - factor) * artPlayingScale
                             scaleY = (1f - factor) * artPlayingScale
                         }
-                        .pointerInput(isPocketLocked) {
-                            if (isPocketLocked) return@pointerInput
+                        .pointerInput(localUi.isPocketLocked) {
+                            if (localUi.isPocketLocked) return@pointerInput
                             detectHorizontalDragGestures(
                                 onDragEnd = {
-                                    if (isPocketLocked) return@detectHorizontalDragGestures
+                                    if (localUi.isPocketLocked) return@detectHorizontalDragGestures
                                     val currentX = swipeOffsetX.value
                                     if (currentX < -80f) {
                                         AuraHaptic.heavy(view)
@@ -1897,7 +1852,7 @@ fun PlayerScreen(
                                     }
                                 },
                                 onHorizontalDrag = { change, dragAmount ->
-                                    if (isPocketLocked) return@detectHorizontalDragGestures
+                                    if (localUi.isPocketLocked) return@detectHorizontalDragGestures
                                     change.consume()
                                     coroutineScope.launch {
                                         swipeOffsetX.snapTo(swipeOffsetX.value + dragAmount)
@@ -2141,16 +2096,16 @@ fun PlayerScreen(
                                                     onDragStart = {},
                                                     onDrag = { change, dragAmount ->
                                                         change.consume()
-                                                        tiltX = (tiltX - dragAmount.y * 0.08f).coerceIn(-14f, 14f)
-                                                        tiltY = (tiltY + dragAmount.x * 0.08f).coerceIn(-14f, 14f)
+                                                        localUi.tiltX = (localUi.tiltX - dragAmount.y * 0.08f).coerceIn(-14f, 14f)
+                                                        localUi.tiltY = (localUi.tiltY + dragAmount.x * 0.08f).coerceIn(-14f, 14f)
                                                     },
                                                     onDragEnd = {
-                                                        tiltX = 0f
-                                                        tiltY = 0f
+                                                        localUi.tiltX = 0f
+                                                        localUi.tiltY = 0f
                                                     },
                                                     onDragCancel = {
-                                                        tiltX = 0f
-                                                        tiltY = 0f
+                                                        localUi.tiltX = 0f
+                                                        localUi.tiltY = 0f
                                                     }
                                                 )
                                             }
@@ -2180,7 +2135,7 @@ fun PlayerScreen(
                                         )
 
                                         SupernovaShockwave(
-                                            trigger = supernovaTrigger,
+                                            trigger = localUi.supernovaTrigger,
                                             accentColor = activeAccent,
                                             secondaryColor = MaterialTheme.colorScheme.secondary
                                         )
@@ -2192,8 +2147,8 @@ fun PlayerScreen(
                                             revealFraction = uiState.effectiveTrackArtRevealFraction,
                                             revealFractionState = revealFractionState,
                                             lMode = lMode,
-                                            videoCoverUri = if (isVideoCoverEnabled) resolvedVideoCover?.uri else null,
-                                            videoCoverUserAgent = if (isVideoCoverEnabled) resolvedVideoCover?.userAgent else null,
+                                            videoCoverUri = if (localUi.isVideoCoverEnabled) resolvedVideoCover?.uri else null,
+                                            videoCoverUserAgent = if (localUi.isVideoCoverEnabled) resolvedVideoCover?.userAgent else null,
                                             currentPositionMs = 0L,
                                             positionState = currentPositionState,
                                             playbackSpeed = playbackSpeed,
@@ -2262,7 +2217,7 @@ fun PlayerScreen(
                                         }
 
                                         // Bottom cinematic vignette scrim when video cover is active for crisp badge contrast
-                                        if (isVideoCoverEnabled && resolvedVideoCover != null) {
+                                        if (localUi.isVideoCoverEnabled && resolvedVideoCover != null) {
                                             Box(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
@@ -2292,15 +2247,15 @@ fun PlayerScreen(
                                                     .background(Color(0xC0090E1A))
                                                     .border(
                                                         width = 1.dp,
-                                                        color = if (isVideoCoverEnabled && resolvedVideoCover != null) activeAccent.copy(alpha = 0.75f)
+                                                        color = if (localUi.isVideoCoverEnabled && resolvedVideoCover != null) activeAccent.copy(alpha = 0.75f)
                                                         else Color.White.copy(alpha = 0.24f),
                                                         shape = RoundedCornerShape(14.dp)
                                                     )
                                                     .combinedClickable(
                                                         onClick = {
                                                             AuraHaptic.click(view)
-                                                            val next = !isVideoCoverEnabled
-                                                            isVideoCoverEnabled = next
+                                                            val next = !localUi.isVideoCoverEnabled
+                                                            localUi.isVideoCoverEnabled = next
                                                             videoCoverManager.isVideoCoverEnabled = next
                                                             val msg = if (next) "Video en Carátula activado" else "Carátula clásica activada"
                                                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
@@ -2337,7 +2292,7 @@ fun PlayerScreen(
                                                     )
                                                 } else {
                                                     val label = when {
-                                                        !isVideoCoverEnabled -> "Foto"
+                                                        !localUi.isVideoCoverEnabled -> "Foto"
                                                         resolvedVideoCover != null -> "${resolvedVideoCover!!.sourceLabel}"
                                                         else -> "Sin video"
                                                     }
@@ -2345,26 +2300,26 @@ fun PlayerScreen(
                                                         text = label,
                                                         fontSize = 10.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = if (isVideoCoverEnabled && resolvedVideoCover != null) activeAccent else Color.White.copy(alpha = 0.85f)
+                                                        color = if (localUi.isVideoCoverEnabled && resolvedVideoCover != null) activeAccent else Color.White.copy(alpha = 0.85f)
                                                     )
                                                 }
                                             }
 
                                             // Save official video cover offline button
-                                            if (isVideoCoverEnabled && resolvedVideoCover?.sourceLabel == "Video Oficial") {
+                                            if (localUi.isVideoCoverEnabled && resolvedVideoCover?.sourceLabel == "Video Oficial") {
                                                 Box(
                                                     modifier = Modifier
                                                         .size(26.dp)
                                                         .clip(CircleShape)
                                                         .background(Color(0xB3090E1A))
                                                         .border(1.dp, activeAccent.copy(alpha = 0.55f), CircleShape)
-                                                        .clickable(enabled = !isSavingVideoOffline) {
+                                                        .clickable(enabled = !localUi.isSavingVideoOffline) {
                                                             AuraHaptic.click(view)
                                                             val currentCover = resolvedVideoCover ?: return@clickable
-                                                            isSavingVideoOffline = true
+                                                            localUi.isSavingVideoOffline = true
                                                             playerActionScope.launch {
                                                                 val saved = videoCoverManager.saveVideoCoverOffline(currentMedia, currentCover)
-                                                                isSavingVideoOffline = false
+                                                                localUi.isSavingVideoOffline = false
                                                                 if (saved != null) {
                                                                     resolvedVideoCover = saved
                                                                     Toast.makeText(context, "Video guardado para modo offline", Toast.LENGTH_SHORT).show()
@@ -2375,7 +2330,7 @@ fun PlayerScreen(
                                                         },
                                                     contentAlignment = Alignment.Center
                                                 ) {
-                                                    if (isSavingVideoOffline) {
+                                                    if (localUi.isSavingVideoOffline) {
                                                         CircularProgressIndicator(
                                                             modifier = Modifier.size(11.dp),
                                                             strokeWidth = 1.5.dp,
@@ -2430,16 +2385,16 @@ fun PlayerScreen(
                                                      onDragStart = {},
                                                      onDrag = { change, dragAmount ->
                                                          change.consume()
-                                                         tiltX = (tiltX - dragAmount.y * 0.08f).coerceIn(-14f, 14f)
-                                                         tiltY = (tiltY + dragAmount.x * 0.08f).coerceIn(-14f, 14f)
+                                                         localUi.tiltX = (localUi.tiltX - dragAmount.y * 0.08f).coerceIn(-14f, 14f)
+                                                         localUi.tiltY = (localUi.tiltY + dragAmount.x * 0.08f).coerceIn(-14f, 14f)
                                                      },
                                                      onDragEnd = {
-                                                         tiltX = 0f
-                                                         tiltY = 0f
+                                                         localUi.tiltX = 0f
+                                                         localUi.tiltY = 0f
                                                      },
                                                      onDragCancel = {
-                                                         tiltX = 0f
-                                                         tiltY = 0f
+                                                         localUi.tiltX = 0f
+                                                         localUi.tiltY = 0f
                                                      }
                                                  )
                                              }
@@ -2468,7 +2423,7 @@ fun PlayerScreen(
                                                 )
                                         )
                                         SupernovaShockwave(
-                                            trigger = supernovaTrigger,
+                                            trigger = localUi.supernovaTrigger,
                                             accentColor = activeAccent,
                                             secondaryColor = MaterialTheme.colorScheme.secondary
                                         )
@@ -2485,7 +2440,7 @@ fun PlayerScreen(
                                         },
                                         onLongPress = {
                                             Toast.makeText(context, "Resonancia Arcana: Ecos del Vacío Estelar", Toast.LENGTH_SHORT).show()
-                                            showMysteriousThemeDialog = true
+                                            localUi.showMysteriousThemeDialog = true
                                         },
                                         onDoubleTap = { offset ->
                                             val w = artWidthPx
@@ -2757,7 +2712,7 @@ fun PlayerScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     SupernovaShockwave(
-                                        trigger = supernovaTrigger,
+                                        trigger = localUi.supernovaTrigger,
                                         accentColor = Color(0xFF00E5FF),
                                         secondaryColor = Color(0xFFA855F7),
                                         modifier = Modifier.fillMaxSize()
@@ -2773,7 +2728,7 @@ fun PlayerScreen(
                                             cycleVisualizerSkin()
                                         },
                                         onLongPress = {
-                                            showArcaneFrequencyDialog = true
+                                            localUi.showArcaneFrequencyDialog = true
                                         },
                                         onDoubleTap = { offset ->
                                             val w = artWidthPx
@@ -2885,7 +2840,7 @@ fun PlayerScreen(
                                                 .border(1.dp, Color(0xFFEC4899).copy(alpha = 0.55f), RoundedCornerShape(10.dp))
                                                 .clickable {
                                                     AuraHaptic.click(view)
-                                                    showSyncedLyricsDialog = true
+                                                    localUi.showSyncedLyricsDialog = true
                                                 }
                                                 .padding(horizontal = 12.dp, vertical = 7.dp)
                                         ) {
@@ -2926,13 +2881,13 @@ fun PlayerScreen(
                                                 )
                                             }
                                             IconButton(
-                                                onClick = { lyricsFontSizeMultiplier = (lyricsFontSizeMultiplier - 0.15f).coerceAtLeast(0.7f) },
+                                                onClick = { localUi.lyricsFontSizeMultiplier = (localUi.lyricsFontSizeMultiplier - 0.15f).coerceAtLeast(0.7f) },
                                                 modifier = Modifier.size(28.dp)
                                             ) {
                                                 Icon(Icons.Default.TextDecrease, contentDescription = "Menor tamaño", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                                             }
                                             IconButton(
-                                                onClick = { lyricsFontSizeMultiplier = (lyricsFontSizeMultiplier + 0.15f).coerceAtMost(1.6f) },
+                                                onClick = { localUi.lyricsFontSizeMultiplier = (localUi.lyricsFontSizeMultiplier + 0.15f).coerceAtMost(1.6f) },
                                                 modifier = Modifier.size(28.dp)
                                             ) {
                                                 Icon(Icons.Default.TextIncrease, contentDescription = "Mayor tamaño", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
@@ -2960,8 +2915,8 @@ fun PlayerScreen(
                                                     } else {
                                                         lyrics.plainLyrics?.lines()?.firstOrNull { it.isNotBlank() } ?: ""
                                                     }
-                                                    storyCardInitialQuote = if (activeLineText.isNotBlank()) "“$activeLineText”" else ""
-                                                    showStoryCardDialog = true
+                                                    localUi.storyCardInitialQuote = if (activeLineText.isNotBlank()) "“$activeLineText”" else ""
+                                                    localUi.showStoryCardDialog = true
                                                 },
                                                 modifier = Modifier.size(28.dp)
                                             ) {
@@ -2975,14 +2930,14 @@ fun PlayerScreen(
                                             IconButton(
                                                 onClick = {
                                                     AuraHaptic.click(view)
-                                                    isZenMode = !isZenMode
+                                                    localUi.isZenMode = !localUi.isZenMode
                                                 },
                                                 modifier = Modifier.size(28.dp)
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Default.Fullscreen,
                                                     contentDescription = "Letras inmersivas",
-                                                    tint = if (isZenMode) activeAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    tint = if (localUi.isZenMode) activeAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                                                     modifier = Modifier.size(16.dp)
                                                 )
                                             }
@@ -3136,8 +3091,8 @@ fun PlayerScreen(
                                                             },
                                                             onLongClick = {
                                                                 AuraHaptic.heavyClick(view)
-                                                                storyCardInitialQuote = "“${line.text}”"
-                                                                showStoryCardDialog = true
+                                                                localUi.storyCardInitialQuote = "“${line.text}”"
+                                                                localUi.showStoryCardDialog = true
                                                             }
                                                         )
                                                         .padding(horizontal = 16.dp, vertical = if (isActive) 14.dp else 7.dp),
@@ -3159,10 +3114,10 @@ fun PlayerScreen(
 
                                                         Text(
                                                             text = line.text,
-                                                            fontSize = if (isActive) (24 * lyricsFontSizeMultiplier).sp else (15 * lyricsFontSizeMultiplier).sp,
+                                                            fontSize = if (isActive) (24 * localUi.lyricsFontSizeMultiplier).sp else (15 * localUi.lyricsFontSizeMultiplier).sp,
                                                             fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Medium,
                                                             textAlign = TextAlign.Center,
-                                                            lineHeight = if (isActive) (32 * lyricsFontSizeMultiplier).sp else (22 * lyricsFontSizeMultiplier).sp,
+                                                            lineHeight = if (isActive) (32 * localUi.lyricsFontSizeMultiplier).sp else (22 * localUi.lyricsFontSizeMultiplier).sp,
                                                             style = androidx.compose.ui.text.TextStyle(
                                                                 brush = if (isActive) {
                                                                     Brush.horizontalGradient(
@@ -3195,11 +3150,11 @@ fun PlayerScreen(
                                                             if (!trans.isNullOrBlank()) {
                                                                 Text(
                                                                     text = trans,
-                                                                    fontSize = if (isActive) (15 * lyricsFontSizeMultiplier).sp else (12 * lyricsFontSizeMultiplier).sp,
+                                                                    fontSize = if (isActive) (15 * localUi.lyricsFontSizeMultiplier).sp else (12 * localUi.lyricsFontSizeMultiplier).sp,
                                                                     fontWeight = FontWeight.Medium,
                                                                     color = if (isActive) Color(0xFF10B981) else Color(0xFFA9BEE3),
                                                                     textAlign = TextAlign.Center,
-                                                                    lineHeight = (18 * lyricsFontSizeMultiplier).sp,
+                                                                    lineHeight = (18 * localUi.lyricsFontSizeMultiplier).sp,
                                                                     modifier = Modifier.padding(top = 2.dp)
                                                                 )
                                                             } else if (isPlayerTranslating) {
@@ -3222,7 +3177,7 @@ fun PlayerScreen(
                                                 Text(
                                                     text = lyrics.plainLyrics ?: "",
                                                     style = MaterialTheme.typography.bodyMedium,
-                                                    fontSize = (15 * lyricsFontSizeMultiplier).sp,
+                                                    fontSize = (15 * localUi.lyricsFontSizeMultiplier).sp,
                                                     color = MaterialTheme.colorScheme.onBackground,
                                                     textAlign = TextAlign.Center,
                                                     modifier = Modifier
@@ -3232,8 +3187,8 @@ fun PlayerScreen(
                                                             onLongClick = {
                                                                 AuraHaptic.heavyClick(view)
                                                                 val firstLine = lyrics.plainLyrics?.lines()?.firstOrNull { it.isNotBlank() } ?: ""
-                                                                storyCardInitialQuote = if (firstLine.isNotBlank()) "“$firstLine”" else ""
-                                                                showStoryCardDialog = true
+                                                                localUi.storyCardInitialQuote = if (firstLine.isNotBlank()) "“$firstLine”" else ""
+                                                                localUi.showStoryCardDialog = true
                                                             }
                                                         )
                                                         .padding(8.dp)
@@ -3300,6 +3255,7 @@ fun PlayerScreen(
                     }
                 }
 
+                PlayerColumnSection {
                 // #9 Quick "page turn" on track change: rotateY 0 -> -8deg -> 0 with alpha dip 0.7 (260ms)
                 val playerReducedMotion = rememberReducedMotion()
                 val pageTurnRotY = remember { Animatable(0f) }
@@ -3434,7 +3390,7 @@ fun PlayerScreen(
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable {
                                     AuraHaptic.click(view)
-                                    showAudioQualityDialog = true
+                                    localUi.showAudioQualityDialog = true
                                 }
                                 .bounceClick(),
                             color = badgeColor.copy(alpha = 0.15f),
@@ -3470,7 +3426,7 @@ fun PlayerScreen(
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable {
                                     AuraHaptic.click(view)
-                                    showQuickDspDialog = true
+                                    localUi.showQuickDspDialog = true
                                 }
                                 .bounceClick(),
                             color = activeAccent.copy(alpha = 0.15f),
@@ -3539,13 +3495,13 @@ fun PlayerScreen(
                         }
 
                         // Resonancia Arcana / Frecuencia Solfeggio Pill
-                        if (isMysteriousTheme || centerVisualizerMode == 7 || currentArcaneHz != 440) {
+                        if (isMysteriousTheme || centerVisualizerMode == 7 || localUi.currentArcaneHz != 440) {
                             Surface(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(12.dp))
                                     .clickable {
                                         AuraHaptic.click(view)
-                                        showArcaneFrequencyDialog = true
+                                        localUi.showArcaneFrequencyDialog = true
                                     }
                                     .bounceClick(),
                                 color = Color(0xFF7C3AED).copy(alpha = 0.20f),
@@ -3564,7 +3520,7 @@ fun PlayerScreen(
                                 ) {
                                     Text("◆", fontSize = 10.sp)
                                     Text(
-                                        text = "$currentArcaneHz Hz • Armonía Sagrada",
+                                        text = "$localUi.currentArcaneHz Hz • Armonía Sagrada",
                                         color = Color(0xFFE9D5FF),
                                         fontSize = 10.5.sp,
                                         fontWeight = FontWeight.Bold,
@@ -3587,7 +3543,7 @@ fun PlayerScreen(
                             .fillMaxWidth()
                             .clickable {
                                 AuraHaptic.click(view)
-                                showArcaneFrequencyDialog = true
+                                localUi.showArcaneFrequencyDialog = true
                             },
                         isPlaying = isPlaying
                     )
@@ -3603,7 +3559,9 @@ fun PlayerScreen(
                         .notebookReveal(delayMillis = 190)
                         .padding(horizontal = 12.dp, vertical = 2.dp)
                 )
+                }
 
+                PlayerColumnSection {
                 // Seek Bar & Timeline (#1 reveal + #4 ink wipe + #8 vertical slide time labels)
                 Column(
                     modifier = Modifier
@@ -3683,9 +3641,10 @@ fun PlayerScreen(
                         )
                     }
                 }
+                }
 
                 AnimatedVisibility(
-                    visible = !isComfortView && !isZenMode,
+                    visible = !isComfortView && !localUi.isZenMode,
                     enter = expandVertically(animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)) + fadeIn(tween(250)),
                     exit = shrinkVertically(animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)) + fadeOut(tween(200))
                 ) {
@@ -3718,7 +3677,7 @@ fun PlayerScreen(
                                     if (isMysteriousTheme) listOf(Color(0xFF190E30), Color(0xFF0A0414)) else listOf(Color(0xFF222B42), Color(0xFF131826))
                                 )
                             )
-                            .clickable { showFxDialog = true }
+                            .clickable { localUi.showFxDialog = true }
                             .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3800,54 +3759,53 @@ fun PlayerScreen(
                     // Night DRC Compressor Pill
                     Box(
                         modifier = Modifier
-                            .shadow(if (isNightDrcActive) 4.dp else 2.5.dp, RoundedCornerShape(12.dp), spotColor = Color.Black.copy(alpha = 0.4f))
+                            .shadow(if (localUi.isNightDrcActive) 4.dp else 2.5.dp, RoundedCornerShape(12.dp), spotColor = Color.Black.copy(alpha = 0.4f))
                             .clip(RoundedCornerShape(12.dp))
                             .background(
-                                if (isNightDrcActive) Brush.verticalGradient(listOf(Color(0xFF818CF8), Color(0xFF4338CA)))
+                                if (localUi.isNightDrcActive) Brush.verticalGradient(listOf(Color(0xFF818CF8), Color(0xFF4338CA)))
                                 else Brush.verticalGradient(if (isMysteriousTheme) listOf(Color(0xFF190E30), Color(0xFF0A0414)) else listOf(Color(0xFF222B42), Color(0xFF131826)))
                             )
                             .clickable {
-                                isNightDrcActive = !isNightDrcActive
-                                tubeAmpManager.isNightDrcEnabled = isNightDrcActive
-                                EqualizerManager.instance.setReplayGainEnabled(isNightDrcActive)
+                                localUi.isNightDrcActive = !localUi.isNightDrcActive
+                                tubeAmpManager.isNightDrcEnabled = localUi.isNightDrcActive
+                                EqualizerManager.instance.setReplayGainEnabled(localUi.isNightDrcActive)
                             }
                             .padding(horizontal = 9.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = if (isNightDrcActive) "DRC NOCHE" else "DRC",
+                            text = if (localUi.isNightDrcActive) "DRC NOCHE" else "DRC",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (isNightDrcActive) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (localUi.isNightDrcActive) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp
                         )
                     }
 
                     // Karaoke Vocal Reducer Pill
                     val gaplessManager = remember { com.auraplayer.audio.GaplessManager.getInstance(context) }
-                    var isKaraokeActive by remember { mutableStateOf(gaplessManager.isVocalReducerEnabled) }
 
                     Box(
                         modifier = Modifier
-                            .shadow(if (isKaraokeActive) 4.dp else 2.5.dp, RoundedCornerShape(12.dp), spotColor = Color.Black.copy(alpha = 0.4f))
+                            .shadow(if (localUi.isKaraokeActive) 4.dp else 2.5.dp, RoundedCornerShape(12.dp), spotColor = Color.Black.copy(alpha = 0.4f))
                             .clip(RoundedCornerShape(12.dp))
                             .background(
-                                if (isKaraokeActive) Brush.verticalGradient(listOf(Color(0xFFE040FB), Color(0xFF8E24AA)))
+                                if (localUi.isKaraokeActive) Brush.verticalGradient(listOf(Color(0xFFE040FB), Color(0xFF8E24AA)))
                                 else Brush.verticalGradient(if (isMysteriousTheme) listOf(Color(0xFF190E30), Color(0xFF0A0414)) else listOf(Color(0xFF222B42), Color(0xFF131826)))
                             )
                             .clickable {
                                 AuraHaptic.click(null)
-                                isKaraokeActive = !isKaraokeActive
-                                gaplessManager.toggleVocalReducer(isKaraokeActive)
-                                com.auraplayer.audio.EqualizerManager.instance.setKaraokeMode(isKaraokeActive)
-                                Toast.makeText(context, if (isKaraokeActive) "Modo Karaoke ACTIVADO (Voz Atenuada)" else "Modo Karaoke DESACTIVADO", Toast.LENGTH_SHORT).show()
+                                localUi.isKaraokeActive = !localUi.isKaraokeActive
+                                gaplessManager.toggleVocalReducer(localUi.isKaraokeActive)
+                                com.auraplayer.audio.EqualizerManager.instance.setKaraokeMode(localUi.isKaraokeActive)
+                                Toast.makeText(context, if (localUi.isKaraokeActive) "Modo Karaoke ACTIVADO (Voz Atenuada)" else "Modo Karaoke DESACTIVADO", Toast.LENGTH_SHORT).show()
                             }
                             .padding(horizontal = 9.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = if (isKaraokeActive) "KARAOKE" else "VOCAL",
+                            text = if (localUi.isKaraokeActive) "KARAOKE" else "VOCAL",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (isKaraokeActive) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (localUi.isKaraokeActive) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp
                         )
                     }
@@ -3855,29 +3813,29 @@ fun PlayerScreen(
                     // Viral Audio Mode Pill (Slowed+Reverb / Nightcore)
                     Box(
                         modifier = Modifier
-                            .shadow(if (currentViralMode != ViralAudioMode.NORMAL) 4.dp else 2.5.dp, RoundedCornerShape(12.dp), spotColor = Color.Black.copy(alpha = 0.4f))
+                            .shadow(if (localUi.currentViralMode != ViralAudioMode.NORMAL) 4.dp else 2.5.dp, RoundedCornerShape(12.dp), spotColor = Color.Black.copy(alpha = 0.4f))
                             .clip(RoundedCornerShape(12.dp))
                             .background(
-                                if (currentViralMode != ViralAudioMode.NORMAL) Brush.verticalGradient(listOf(Color(0xFF00F5FF), Color(0xFF008B8B)))
+                                if (localUi.currentViralMode != ViralAudioMode.NORMAL) Brush.verticalGradient(listOf(Color(0xFF00F5FF), Color(0xFF008B8B)))
                                 else Brush.verticalGradient(if (isMysteriousTheme) listOf(Color(0xFF190E30), Color(0xFF0A0414)) else listOf(Color(0xFF222B42), Color(0xFF131826)))
                             )
                             .clickable {
                                 val nextMode = viralEffectsManager.cycleMode(null)
-                                currentViralMode = nextMode
+                                localUi.currentViralMode = nextMode
                                 onAudioFxChange(nextMode.speed, nextMode.speed)
-                                Toast.makeText(context, "Efecto: ${currentViralMode.displayName} (${currentViralMode.tag})", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Efecto: ${localUi.currentViralMode.displayName} (${localUi.currentViralMode.tag})", Toast.LENGTH_SHORT).show()
                             }
                             .padding(horizontal = 9.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = when (currentViralMode) {
+                            text = when (localUi.currentViralMode) {
                                 ViralAudioMode.NORMAL -> "VIRAL"
                                 ViralAudioMode.SLOWED_REVERB -> "SLOWED"
                                 ViralAudioMode.NIGHTCORE -> "NIGHTCORE"
                             },
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (currentViralMode != ViralAudioMode.NORMAL) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (localUi.currentViralMode != ViralAudioMode.NORMAL) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp
                         )
                     }
@@ -3892,7 +3850,7 @@ fun PlayerScreen(
                                 (if (isLModeActive) DeathNoteColors.ColdTeal else DeathNoteColors.BloodRed).copy(alpha = 0.6f),
                                 com.auraplayer.ui.deathnote.ChamferShape(6.dp, cutTopStart = false, cutBottomEnd = true)
                             )
-                            .clickable { showSyncedLyricsDialog = true }
+                            .clickable { localUi.showSyncedLyricsDialog = true }
                             .padding(horizontal = 9.dp, vertical = 6.dp)
                     ) {
                         Text(
@@ -3912,7 +3870,7 @@ fun PlayerScreen(
                             .shadow(2.5.dp, RoundedCornerShape(12.dp), spotColor = Color.Black.copy(alpha = 0.4f))
                             .clip(RoundedCornerShape(12.dp))
                             .background(Brush.verticalGradient(if (isMysteriousTheme) listOf(Color(0xFF190E30), Color(0xFF0A0414)) else listOf(Color(0xFF222B42), Color(0xFF131826))))
-                            .clickable { showIpodClassicDialog = true }
+                            .clickable { localUi.showIpodClassicDialog = true }
                             .padding(horizontal = 9.dp, vertical = 6.dp)
                     ) {
                         Text(
@@ -3927,35 +3885,35 @@ fun PlayerScreen(
                     // Canvas Loop Ambient Background Pill
                     Box(
                         modifier = Modifier
-                            .shadow(if (currentCanvasLoop != CanvasLoopTheme.OFF) 4.dp else 2.5.dp, RoundedCornerShape(12.dp), spotColor = Color.Black.copy(alpha = 0.4f))
+                            .shadow(if (localUi.currentCanvasLoop != CanvasLoopTheme.OFF) 4.dp else 2.5.dp, RoundedCornerShape(12.dp), spotColor = Color.Black.copy(alpha = 0.4f))
                             .clip(RoundedCornerShape(12.dp))
                             .background(
-                                if (currentCanvasLoop != CanvasLoopTheme.OFF) Brush.verticalGradient(listOf(Color(0xFFE879F9), Color(0xFF9333EA)))
+                                if (localUi.currentCanvasLoop != CanvasLoopTheme.OFF) Brush.verticalGradient(listOf(Color(0xFFE879F9), Color(0xFF9333EA)))
                                 else Brush.verticalGradient(if (isMysteriousTheme) listOf(Color(0xFF190E30), Color(0xFF0A0414)) else listOf(Color(0xFF222B42), Color(0xFF131826)))
                             )
                             .clickable {
-                                currentCanvasLoop = when (currentCanvasLoop) {
+                                localUi.currentCanvasLoop = when (localUi.currentCanvasLoop) {
                                     CanvasLoopTheme.OFF -> CanvasLoopTheme.RAIN
                                     CanvasLoopTheme.RAIN -> CanvasLoopTheme.SYNTHWAVE
                                     CanvasLoopTheme.SYNTHWAVE -> CanvasLoopTheme.STARFIELD
                                     CanvasLoopTheme.STARFIELD -> CanvasLoopTheme.OFF
                                 }
-                                Toast.makeText(context, "Fondo: ${currentCanvasLoop.label}", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Fondo: ${localUi.currentCanvasLoop.label}", Toast.LENGTH_SHORT).show()
                             }
                             .padding(horizontal = 9.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = if (currentCanvasLoop != CanvasLoopTheme.OFF) "${currentCanvasLoop.name}" else "CANVAS",
+                            text = if (localUi.currentCanvasLoop != CanvasLoopTheme.OFF) "${localUi.currentCanvasLoop.name}" else "CANVAS",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (currentCanvasLoop != CanvasLoopTheme.OFF) Color(0xFFE879F9) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (localUi.currentCanvasLoop != CanvasLoopTheme.OFF) Color(0xFFE879F9) else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp
                         )
                     }
 
                     // Ringtone Cutter Tool
                     IconButton(
-                        onClick = { showCutterDialog = true },
+                        onClick = { localUi.showCutterDialog = true },
                         modifier = Modifier.size(36.dp)
                     ) {
                         Icon(
@@ -4030,14 +3988,14 @@ fun PlayerScreen(
                 ) {
                     // Frecuencias Arcanas Solfeggio Chip (432Hz / 528Hz)
                     FilterChip(
-                        selected = currentArcaneHz != 440,
+                        selected = localUi.currentArcaneHz != 440,
                         onClick = {
                             AuraHaptic.click(view)
-                            showArcaneFrequencyDialog = true
+                            localUi.showArcaneFrequencyDialog = true
                         },
                         label = {
                             Text(
-                                text = if (currentArcaneHz != 440) "$currentArcaneHz Hz Solfeggio" else "Frecuencias 432Hz",
+                                text = if (localUi.currentArcaneHz != 440) "$localUi.currentArcaneHz Hz Solfeggio" else "Frecuencias 432Hz",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -4111,7 +4069,7 @@ fun PlayerScreen(
                         selected = false,
                         onClick = {
                             AuraHaptic.click(view)
-                            showOracleCard = true
+                            localUi.showOracleCard = true
                         },
                         label = {
                             Text(
@@ -4127,16 +4085,16 @@ fun PlayerScreen(
 
                     // Omitir Silencios Muertos Pro Chip
                     FilterChip(
-                        selected = isSilenceTrimmerActive,
+                        selected = localUi.isSilenceTrimmerActive,
                         onClick = {
                             AuraHaptic.click(view)
-                            isSilenceTrimmerActive = silenceTrimmerMgr.toggle()
-                            val msg = if (isSilenceTrimmerActive) "Omitir Silencios ACTIVADO (transición continua)" else "Recorte de silencios desactivado"
+                            localUi.isSilenceTrimmerActive = silenceTrimmerMgr.toggle()
+                            val msg = if (localUi.isSilenceTrimmerActive) "Omitir Silencios ACTIVADO (transición continua)" else "Recorte de silencios desactivado"
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         },
                         label = {
                             Text(
-                                text = if (isSilenceTrimmerActive) "Sin Silencios: ON" else "Omitir Silencios",
+                                text = if (localUi.isSilenceTrimmerActive) "Sin Silencios: ON" else "Omitir Silencios",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -4150,16 +4108,16 @@ fun PlayerScreen(
 
                     // Normalizador de Volumen (-14 LUFS) Chip
                     FilterChip(
-                        selected = isLoudnessNormalizerActive,
+                        selected = localUi.isLoudnessNormalizerActive,
                         onClick = {
                             AuraHaptic.click(view)
-                            isLoudnessNormalizerActive = loudnessNormMgr.toggle()
-                            val msg = if (isLoudnessNormalizerActive) "Normalizador ACTIVADO (-14 LUFS uniforme)" else "Normalizador desactivado"
+                            localUi.isLoudnessNormalizerActive = loudnessNormMgr.toggle()
+                            val msg = if (localUi.isLoudnessNormalizerActive) "Normalizador ACTIVADO (-14 LUFS uniforme)" else "Normalizador desactivado"
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         },
                         label = {
                             Text(
-                                text = if (isLoudnessNormalizerActive) "Normalizado (-14dB)" else "Normalizador",
+                                text = if (localUi.isLoudnessNormalizerActive) "Normalizado (-14dB)" else "Normalizador",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -4173,7 +4131,7 @@ fun PlayerScreen(
 
                     // Burbuja Flotante Multitarea Chip
                     FilterChip(
-                        selected = isBubbleActive,
+                        selected = localUi.isBubbleActive,
                         onClick = {
                             AuraHaptic.click(view)
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
@@ -4187,7 +4145,7 @@ fun PlayerScreen(
                                 val bubbleIntent = Intent(context, FloatingBubbleService::class.java)
                                 if (FloatingBubbleService.isRunning) {
                                     context.stopService(bubbleIntent)
-                                    isBubbleActive = false
+                                    localUi.isBubbleActive = false
                                     Toast.makeText(context, "Burbuja flotante cerrada", Toast.LENGTH_SHORT).show()
                                 } else {
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -4195,14 +4153,14 @@ fun PlayerScreen(
                                     } else {
                                         context.startService(bubbleIntent)
                                     }
-                                    isBubbleActive = true
+                                    localUi.isBubbleActive = true
                                     Toast.makeText(context, "Burbuja Flotante ACTIVA en pantalla", Toast.LENGTH_SHORT).show()
                                 }
                             }
                         },
                         label = {
                             Text(
-                                text = if (isBubbleActive) "Burbuja: ON" else "Burbuja Flotante",
+                                text = if (localUi.isBubbleActive) "Burbuja: ON" else "Burbuja Flotante",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -4219,7 +4177,7 @@ fun PlayerScreen(
                         selected = zapManager.isZapActive,
                         onClick = {
                             AuraHaptic.click(view)
-                            showZapDialog = true
+                            localUi.showZapDialog = true
                         },
                         label = {
                             Text(
@@ -4240,7 +4198,7 @@ fun PlayerScreen(
                         selected = false,
                         onClick = {
                             AuraHaptic.click(view)
-                            showPartyLinkDialog = true
+                            localUi.showPartyLinkDialog = true
                         },
                         label = {
                             Text(
@@ -4294,7 +4252,7 @@ fun PlayerScreen(
                     // Modo Conducción / Coche Chip
                     FilterChip(
                         selected = false,
-                        onClick = { showCarDriveModeDialog = true },
+                        onClick = { localUi.showCarDriveModeDialog = true },
                         label = { Text("Modo Auto", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFF38BDF8)
@@ -4303,17 +4261,17 @@ fun PlayerScreen(
 
                     // Quitar Voz (Karaoke Vocal Attenuation) Chip
                     FilterChip(
-                        selected = isKaraokeVocalRemoved,
+                        selected = localUi.isKaraokeVocalRemoved,
                         onClick = {
-                            val newState = !isKaraokeVocalRemoved
-                            isKaraokeVocalRemoved = newState
+                            val newState = !localUi.isKaraokeVocalRemoved
+                            localUi.isKaraokeVocalRemoved = newState
                             EqualizerManager.instance.setKaraokeMode(newState)
                             val msg = if (newState) "Modo Karaoke: Voz principal atenuada" else "Voz restaurada"
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         },
                         label = {
                             Text(
-                                text = if (isKaraokeVocalRemoved) "Voz: MUTE" else "Quitar Voz",
+                                text = if (localUi.isKaraokeVocalRemoved) "Voz: MUTE" else "Quitar Voz",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -4328,7 +4286,7 @@ fun PlayerScreen(
                     // Cazador Musical (Song Hunter) Chip
                     FilterChip(
                         selected = false,
-                        onClick = { showSongHunterDialog = true },
+                        onClick = { localUi.showSongHunterDialog = true },
                         label = { Text("Cazador Musical", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFF00F0FF)
@@ -4337,17 +4295,17 @@ fun PlayerScreen(
 
                     // Smart DJ Transition Chip
                     FilterChip(
-                        selected = isSmartDj,
+                        selected = localUi.isSmartDj,
                         onClick = {
-                            val newState = !isSmartDj
-                            isSmartDj = newState
+                            val newState = !localUi.isSmartDj
+                            localUi.isSmartDj = newState
                             smartDjManager.isSmartDjEnabled = newState
                             val msg = if (newState) "Transición DJ: ACTIVADA" else "Transición DJ: DESACTIVADA"
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         },
                         label = {
                             Text(
-                                text = if (isSmartDj) "Smart DJ: ON" else "Smart DJ",
+                                text = if (localUi.isSmartDj) "Smart DJ: ON" else "Smart DJ",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -4362,7 +4320,7 @@ fun PlayerScreen(
                     // Mood Aura Chip
                     FilterChip(
                         selected = false,
-                        onClick = { showMoodAuraDialog = true },
+                        onClick = { localUi.showMoodAuraDialog = true },
                         label = { Text("Mood Aura", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFFA855F7)
@@ -4372,7 +4330,7 @@ fun PlayerScreen(
                     // AI Stem Mixer Chip
                     FilterChip(
                         selected = stemManager.isEnabled,
-                        onClick = { showStemMixerDialog = true },
+                        onClick = { localUi.showStemMixerDialog = true },
                         label = { Text("AI Stem Mixer", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFF38BDF8).copy(alpha = 0.25f),
@@ -4430,7 +4388,7 @@ fun PlayerScreen(
                         selected = false,
                         onClick = {
                             AuraHaptic.click(view)
-                            showClubPartyDialog = true
+                            localUi.showClubPartyDialog = true
                         },
                         label = { Text("Modo Club RGB", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
@@ -4441,7 +4399,7 @@ fun PlayerScreen(
                     // Stealth Panic Calculator Disguise Chip
                     FilterChip(
                         selected = false,
-                        onClick = { showStealthCalculator = true },
+                        onClick = { localUi.showStealthCalculator = true },
                         label = { Text("Calculadora Secreta", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFFC5D2E0)
@@ -4450,10 +4408,10 @@ fun PlayerScreen(
 
                     // 8D Audio Chip
                     FilterChip(
-                        selected = isSpatial8D,
+                        selected = localUi.isSpatial8D,
                         onClick = {
-                            val newState = !isSpatial8D
-                            isSpatial8D = newState
+                            val newState = !localUi.isSpatial8D
+                            localUi.isSpatial8D = newState
                             EqualizerManager.instance.setSpatial8DEnabled(newState)
                             val msg = if (newState) "Sonido Espacial 8D: ACTIVADO" else "Sonido Espacial 8D: DESACTIVADO"
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
@@ -4478,10 +4436,10 @@ fun PlayerScreen(
 
                     // Neon Edge Lighting Chip
                     FilterChip(
-                        selected = isEdgeLightingEnabled,
+                        selected = localUi.isEdgeLightingEnabled,
                         onClick = {
-                            isEdgeLightingEnabled = !isEdgeLightingEnabled
-                            val msg = if (isEdgeLightingEnabled) "Borde Neón: ACTIVADO" else "Borde Neón: DESACTIVADO"
+                            localUi.isEdgeLightingEnabled = !localUi.isEdgeLightingEnabled
+                            val msg = if (localUi.isEdgeLightingEnabled) "Borde Neón: ACTIVADO" else "Borde Neón: DESACTIVADO"
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         },
                         label = { Text("Borde Neón", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
@@ -4521,7 +4479,7 @@ fun PlayerScreen(
                     // DJ Soundboard Chip
                     FilterChip(
                         selected = false,
-                        onClick = { showSoundboardDialog = true },
+                        onClick = { localUi.showSoundboardDialog = true },
                         label = { Text("DJ Soundboard", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFFFFD700)
@@ -4566,7 +4524,7 @@ fun PlayerScreen(
                     // WhatsApp Sticker Generator Chip
                     FilterChip(
                         selected = false,
-                        onClick = { showStickerDialog = true },
+                        onClick = { localUi.showStickerDialog = true },
                         label = { Text("Crear Sticker", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFF25D366)
@@ -4575,11 +4533,11 @@ fun PlayerScreen(
 
                     // Karaoke Vocal Remover Chip
                     FilterChip(
-                        selected = isKaraokeActive,
+                        selected = localUi.isKaraokeActive,
                         onClick = {
-                            isKaraokeActive = com.auraplayer.audio.KaraokeVocalManager.instance.toggleKaraoke(context)
+                            localUi.isKaraokeActive = com.auraplayer.audio.KaraokeVocalManager.instance.toggleKaraoke(context)
                         },
-                        label = { Text(if (isKaraokeActive) "Karaoke: ACTIVO" else "Modo Karaoke", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text(if (localUi.isKaraokeActive) "Karaoke: ACTIVO" else "Modo Karaoke", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFFE040FB).copy(alpha = 0.25f),
                             selectedLabelColor = Color(0xFFE040FB),
@@ -4590,7 +4548,7 @@ fun PlayerScreen(
                     // Pitch & Speed Shifter Chip
                     FilterChip(
                         selected = false,
-                        onClick = { showPitchSpeedDialog = true },
+                        onClick = { localUi.showPitchSpeedDialog = true },
                         label = { Text("Tono & Temp", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFF38BDF8)
@@ -4646,7 +4604,7 @@ fun PlayerScreen(
                     // 9:16 Story Lyric Card Chip
                     FilterChip(
                         selected = false,
-                        onClick = { showStoryCardDialog = true },
+                        onClick = { localUi.showStoryCardDialog = true },
                         label = { Text("Historia 9:16", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFFEC4899)
@@ -4656,7 +4614,7 @@ fun PlayerScreen(
                     // 3D Fullscreen Visualizer & OLED Saver Chip
                     FilterChip(
                         selected = false,
-                        onClick = { showFullscreenVisualizer = true },
+                        onClick = { localUi.showFullscreenVisualizer = true },
                         label = { Text("Visualizador 3D", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFF00F0FF)
@@ -4701,7 +4659,7 @@ fun PlayerScreen(
                         selected = false,
                         onClick = {
                             AuraHaptic.click(view)
-                            showQuickEqDialog = true
+                            localUi.showQuickEqDialog = true
                         },
                         label = { Text("EQ Rápido", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
@@ -4715,7 +4673,7 @@ fun PlayerScreen(
                         selected = ambienceMgr.currentSound != com.auraplayer.audio.AmbienceSound.NONE,
                         onClick = {
                             AuraHaptic.click(view)
-                            showRelaxAmbienceDialog = true
+                            localUi.showRelaxAmbienceDialog = true
                         },
                         label = {
                             Text(
@@ -4736,6 +4694,7 @@ fun PlayerScreen(
                     }
                 }
 
+                PlayerColumnSection {
                 // Primary Playback Controls (#1 staggered reveal)
                 Row(
                     modifier = Modifier
@@ -4877,7 +4836,9 @@ fun PlayerScreen(
                         )
                     }
                 }
+                }
 
+                PlayerColumnSection {
                 // Ergonomic Quick Controls & View Switcher
                 Row(
                     modifier = Modifier
@@ -4894,7 +4855,7 @@ fun PlayerScreen(
                         modifier = Modifier
                             .clickable {
                                 AuraHaptic.click(view)
-                                showVolumeBoosterDialog = true
+                                localUi.showVolumeBoosterDialog = true
                             }
                             .bounceClick()
                     ) {
@@ -4931,7 +4892,7 @@ fun PlayerScreen(
                         .border(1.dp, DeathNoteColors.PanelBorder, ChamferShape(6.dp))
                         .clickable {
                             AuraHaptic.click(view)
-                            showQueueSheet = true
+                            localUi.showQueueSheet = true
                         }
                         .bounceClick()
                         .padding(horizontal = 12.dp, vertical = 4.dp),
@@ -4957,11 +4918,12 @@ fun PlayerScreen(
                         modifier = Modifier.size(14.dp)
                     )
                 }
+                }
             }
 
             // Floating Cyberpunk HUD (Volume / Brightness)
             AnimatedVisibility(
-                visible = isHudVisible,
+                visible = localUi.isHudVisible,
                 enter = fadeIn() + scaleIn(initialScale = 0.82f),
                 exit = fadeOut() + scaleOut(targetScale = 0.82f),
                 modifier = Modifier.align(Alignment.Center)
@@ -4990,9 +4952,9 @@ fun PlayerScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(imageVector = hudIcon, contentDescription = null, tint = activeAccent, modifier = Modifier.size(28.dp))
+                            Icon(imageVector = localUi.hudIcon, contentDescription = null, tint = activeAccent, modifier = Modifier.size(28.dp))
                             Spacer(modifier = Modifier.width(12.dp))
-                            Text(text = hudText, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(text = localUi.hudText, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
                         }
                         // Cyberpunk Neon Glow Bar
                         Box(
@@ -5005,7 +4967,7 @@ fun PlayerScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxHeight()
-                                    .fillMaxWidth(hudPercent.coerceIn(0f, 1f))
+                                    .fillMaxWidth(localUi.hudPercent.coerceIn(0f, 1f))
                                     .background(
                                         Brush.horizontalGradient(
                                             listOf(activeAccent, Color(0xFF00F0FF))
@@ -5019,7 +4981,7 @@ fun PlayerScreen(
 
             // Pocket Lock Overlay
             AnimatedVisibility(
-                visible = isPocketLocked,
+                visible = localUi.isPocketLocked,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier.fillMaxSize()
@@ -5062,7 +5024,7 @@ fun PlayerScreen(
                                 )
                                 .clickable {
                                     AuraHaptic.heavy(view)
-                                    isPocketLocked = false
+                                    localUi.isPocketLocked = false
                                 },
                             contentAlignment = Alignment.Center
                         ) {
@@ -5133,915 +5095,74 @@ fun PlayerScreen(
     }
 
     // Audiophile Technical Spec Sheet & Bit-Perfect DAC Studio Dialog
-    if (showAudioSpecSheet) {
+    if (localUi.showAudioSpecSheet) {
         com.auraplayer.ui.components.AudiophileDacHudDialog(
             song = currentMedia,
             durationMs = durationMs,
-            onDismiss = { showAudioSpecSheet = false }
+            onDismiss = { localUi.showAudioSpecSheet = false }
         )
     }
 
     // Aura Audio FX Studio Dialog (Slowed, Nightcore, Vaporwave, Custom Pitch & Speed)
-    if (showFxDialog) {
-        var tempSpeed by remember { mutableFloatStateOf(playbackSpeed) }
-        var tempPitch by remember { mutableFloatStateOf(playbackPitch) }
-
-        AlertDialog(
-            onDismissRequest = { showFxDialog = false },
-            containerColor = Color(0xFF101422),
-            shape = RoundedCornerShape(24.dp),
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.GraphicEq,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "DaVE Studio FX",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-            },
-            text = {
-                Column {
-                    Text(
-                        text = "Estilos y Efectos Predefinidos:",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Preset Buttons Grid
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PlayerFxPresetButton("Original","1.0x", tempSpeed == 1.0f && tempPitch == 1.0f, Modifier.weight(1f)) {
-                            tempSpeed = 1.0f
-                            tempPitch = 1.0f
-                            onAudioFxChange(1.0f, 1.0f)
-                        }
-                        PlayerFxPresetButton("Slowed","0.85x", tempSpeed == 0.85f && tempPitch == 0.85f, Modifier.weight(1f)) {
-                            tempSpeed = 0.85f
-                            tempPitch = 0.85f
-                            onAudioFxChange(0.85f, 0.85f)
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PlayerFxPresetButton("Nightcore","1.25x", tempSpeed == 1.25f && tempPitch == 1.25f, Modifier.weight(1f)) {
-                            tempSpeed = 1.25f
-                            tempPitch = 1.25f
-                            onAudioFxChange(1.25f, 1.25f)
-                        }
-                        PlayerFxPresetButton("Vaporwave","0.75x", tempSpeed == 0.75f && tempPitch == 0.75f, Modifier.weight(1f)) {
-                            tempSpeed = 0.75f
-                            tempPitch = 0.75f
-                            onAudioFxChange(0.75f, 0.75f)
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Semitones Vocal Pitch Shift Chips (Karaoke Key Shifter)
-                    Text(text = "Cambio de Tonalidad Vocal (Semitonos):", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        listOf(-3 to "-3♭", -2 to "-2♭", -1 to "-1♭", 0 to "0", 1 to "+1♯", 2 to "+2♯", 3 to "+3♯").forEach { (semi, lbl) ->
-                            val pitchVal = Math.pow(2.0, semi.toDouble() / 12.0).toFloat()
-                            val isSelected = kotlin.math.abs(tempPitch - pitchVal) < 0.03f
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-                                    .clickable {
-                                        tempPitch = pitchVal
-                                        onAudioFxChange(tempSpeed, tempPitch)
-                                    }
-                                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                            ) {
-                                Text(lbl, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Speed Slider
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Velocidad de Reproducción", style = MaterialTheme.typography.bodySmall, color = Color.White)
-                        Text(String.format("%.2fx", tempSpeed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                    }
-                    Slider(
-                        value = tempSpeed,
-                        onValueChange = {
-                            tempSpeed = it
-                            onAudioFxChange(tempSpeed, tempPitch)
-                        },
-                        valueRange = 0.5f..2.0f,
-                        steps = 14,
-                        colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary, activeTrackColor = MaterialTheme.colorScheme.primary)
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Pitch Slider
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Tono Musical (Pitch Shift)", style = MaterialTheme.typography.bodySmall, color = Color.White)
-                        Text(String.format("%.2fx", tempPitch), style = MaterialTheme.typography.bodySmall, color = Color(0xFFEC4899), fontWeight = FontWeight.Bold)
-                    }
-                    Slider(
-                        value = tempPitch,
-                        onValueChange = {
-                            tempPitch = it
-                            onAudioFxChange(tempSpeed, tempPitch)
-                        },
-                        valueRange = 0.5f..2.0f,
-                        steps = 14,
-                        colors = SliderDefaults.colors(thumbColor = Color(0xFFEC4899), activeTrackColor = Color(0xFFEC4899))
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = { showFxDialog = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                ) {
-                    Text("Listo", color = Color.White)
-                }
-            }
+    if (localUi.showFxDialog) {
+        PlayerFxDialog(
+            playbackSpeed = playbackSpeed,
+            playbackPitch = playbackPitch,
+            onAudioFxChange = onAudioFxChange,
+            onDismiss = { localUi.showFxDialog = false }
         )
     }
 
     // Interactive Queue Sheet Modal — HUD futurista (arrastrar para reordenar + guardar como playlist)
-    if (showQueueSheet) {
-        var queueDisplay by remember(queueSongs) { mutableStateOf(queueSongs) }
-        var queueTab by remember { mutableIntStateOf(0) } // 0 Cola, 1 Siguiente, 2 Historial
-        var queueUndo by remember { mutableStateOf<QueueUndoSnapshot?>(null) }
-        var showSaveQueueDialog by remember { mutableStateOf(false) }
-        var queueSaveName by remember { mutableStateOf("") }
-        var draggingIndex by remember { mutableIntStateOf(-1) }
-        var dragOffsetY by remember { mutableFloatStateOf(0f) }
-        val queueListState = rememberLazyListState()
-        val queueRowHeightPx = with(LocalDensity.current) { 78.dp.toPx() }
-        val latestQueueDisplay = rememberUpdatedState(queueDisplay)
-        // Claves estables al reordenar (la clave no depende de la posición) y únicas
-        // aunque la cola repita la misma canción varias veces.
-        val queueRowKeys = remember(queueDisplay) {
-            val counts = mutableMapOf<String, Int>()
-            queueDisplay.map { song ->
-                val base = if (song.id > 0L) "local_${song.id}"
-                else "online_${song.title}_${song.artist}"
-                val seen = counts.getOrDefault(base, 0)
-                counts[base] = seen + 1
-                "q_${base}_$seen"
-            }
-        }
-        // El índice del controller es la fuente fiable también para pistas online,
-        // cuyos MediaModel sintetizados no comparten el id con currentMedia.
-        val queueControllerIndex = MainActivity.activeController?.currentMediaItemIndex ?: -1
-        fun matchesCurrent(song: MediaModel): Boolean =
-            song.id == currentMedia.id ||
-                (song.title == currentMedia.title && song.artist == currentMedia.artist)
-        val queueCurrentIndex = queueControllerIndex
-            .takeIf { idx -> idx in queueDisplay.indices && matchesCurrent(queueDisplay[idx]) }
-            ?: queueDisplay.indexOfFirst(::matchesCurrent)
-        val nextSongs = if (queueCurrentIndex in queueDisplay.indices) {
-            queueDisplay.drop(queueCurrentIndex + 1)
-        } else {
-            emptyList()
-        }
-        val historySongs = remember(queueSongs, librarySongs, currentMedia.id) {
-            val pool = (librarySongs + queueSongs + listOf(currentMedia)).distinctBy { it.id }
-            val byId = pool.associateBy { it.id }
-            playerPlaylistManager.getRecentlyPlayedIds()
-                .mapNotNull { byId[it] }
-                .distinctBy { it.id }
-                .take(60)
-        }
-        LaunchedEffect(currentMedia.id, queueDisplay.size, queueTab, queueCurrentIndex) {
-            if (queueTab == 0) {
-                if (queueCurrentIndex > 0) {
-                    queueListState.scrollToItem((queueCurrentIndex - 1).coerceAtLeast(0))
-                }
-            } else {
-                queueListState.scrollToItem(0)
-            }
-        }
-        LaunchedEffect(queueUndo) {
-            if (queueUndo != null) {
-                delay(7000L)
-                queueUndo = null
-            }
-        }
-        ModalBottomSheet(
-            onDismissRequest = { showQueueSheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = FuturisticHudColors.Void,
-            dragHandle = {
-                Box(
-                    modifier = Modifier
-                        .padding(vertical = 10.dp)
-                        .width(46.dp)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    FuturisticHudColors.Cyan,
-                                    FuturisticHudColors.Violet,
-                                    FuturisticHudColors.Magenta
-                                )
-                            )
-                        )
-                )
-            }
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xFF070D1E),
-                                FuturisticHudColors.Void,
-                                Color(0xFF050912)
-                            )
-                        )
-                    )
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 32.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "DAVE // MATRIZ DE COLA",
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.5.sp,
-                            color = FuturisticHudColors.Cyan
-                        )
-                        Text(
-                            text = "Cola de Reproducción",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = FuturisticHudColors.TextPrimary
-                        )
-                        Text(
-                            text = when (queueTab) {
-                                0 -> "${queueDisplay.size} canciones en cola"
-                                1 -> "${nextSongs.size} a continuación"
-                                else -> "${historySongs.size} reproducidas recientemente"
-                            },
-                            fontSize = 12.sp,
-                            color = FuturisticHudColors.TextMuted
-                        )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (queueTab == 0 && queueDisplay.isNotEmpty()) {
-                            IconButton(
-                                onClick = {
-                                    AuraHaptic.click(view)
-                                    queueSaveName = QueueHudLogic.suggestedPlaylistName(
-                                        playerPlaylistManager.getPlaylists().map { it.name }
-                                    )
-                                    showSaveQueueDialog = true
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.BookmarkAdd,
-                                    contentDescription = "Guardar cola como playlist",
-                                    tint = FuturisticHudColors.Cyan
-                                )
-                            }
-                        }
-                        IconButton(
-                            onClick = {
-                                AuraHaptic.click(view)
-                                onShuffleToggle()
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Shuffle,
-                                contentDescription = "Mezclar cola",
-                                tint = if (isShuffle) FuturisticHudColors.Cyan else FuturisticHudColors.TextMuted,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        if (queueTab == 0 && queueDisplay.size > 1) {
-                            IconButton(
-                                onClick = {
-                                    AuraHaptic.click(view)
-                                    val ctrl = MainActivity.activeController
-                                    if (ctrl != null) {
-                                        runCatching {
-                                            val previousItems = (0 until ctrl.mediaItemCount).map { ctrl.getMediaItemAt(it) }
-                                            queueUndo = QueueUndoSnapshot(
-                                                entries = queueDisplay.toList(),
-                                                mediaItems = previousItems,
-                                                currentIndex = ctrl.currentMediaItemIndex,
-                                                positionMs = ctrl.currentPosition,
-                                                wasPlaying = ctrl.isPlaying
-                                            )
-                                            val currentIdx = ctrl.currentMediaItemIndex
-                                            while (ctrl.mediaItemCount > currentIdx + 1) {
-                                                ctrl.removeMediaItem(ctrl.mediaItemCount - 1)
-                                            }
-                                            repeat(currentIdx.coerceAtLeast(0)) {
-                                                ctrl.removeMediaItem(0)
-                                            }
-                                        }
-                                    }
-                                    queueDisplay = queueDisplay.filter { it.id == currentMedia.id }
-                                        .ifEmpty { listOf(currentMedia) }
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.DeleteSweep,
-                                    contentDescription = "Vaciar cola (dejar solo la canción actual)",
-                                    tint = FuturisticHudColors.Magenta
-                                )
-                            }
-                        }
-                        IconButton(onClick = { showQueueSheet = false }) {
-                            Icon(
-                                imageVector = Icons.Default.KeyboardArrowDown,
-                                contentDescription = "Cerrar",
-                                tint = FuturisticHudColors.Cyan
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Pestañas holográficas: Cola / Siguiente / Historial
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    val tabs = listOf(
-                        Triple("Cola", queueDisplay.size, Icons.AutoMirrored.Filled.QueueMusic),
-                        Triple("Siguiente", nextSongs.size, Icons.Default.PlayArrow),
-                        Triple("Historial", historySongs.size, Icons.Default.History)
-                    )
-                    tabs.forEachIndexed { tabIndex, (label, count, icon) ->
-                        val isSelectedTab = queueTab == tabIndex
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(FuturisticCutShape)
-                                .background(
-                                    if (isSelectedTab) {
-                                        Brush.horizontalGradient(
-                                            listOf(
-                                                FuturisticHudColors.Cyan.copy(alpha = 0.24f),
-                                                FuturisticHudColors.Violet.copy(alpha = 0.2f)
-                                            )
-                                        )
-                                    } else {
-                                        Brush.linearGradient(
-                                            listOf(Color(0xFF0B1428), Color(0xFF070C1A))
-                                        )
-                                    }
-                                )
-                                .border(
-                                    1.dp,
-                                    if (isSelectedTab) {
-                                        Brush.linearGradient(
-                                            listOf(FuturisticHudColors.Cyan, FuturisticHudColors.Violet)
-                                        )
-                                    } else {
-                                        Brush.linearGradient(
-                                            listOf(
-                                                Color.White.copy(alpha = 0.09f),
-                                                Color.White.copy(alpha = 0.03f)
-                                            )
-                                        )
-                                    },
-                                    FuturisticCutShape
-                                )
-                                .clickable {
-                                    AuraHaptic.click(view)
-                                    queueTab = tabIndex
-                                }
-                                .padding(vertical = 8.dp)
-                                .semantics {
-                                    contentDescription = "$label, $count canciones"
-                                    selected = isSelectedTab
-                                },
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = if (isSelectedTab) FuturisticHudColors.Cyan else FuturisticHudColors.TextMuted,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "$label ($count)",
-                                fontSize = 10.5.sp,
-                                fontWeight = if (isSelectedTab) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelectedTab) FuturisticHudColors.TextPrimary else FuturisticHudColors.TextMuted,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-
-                if (queueUndo != null) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp)
-                            .clip(FuturisticCutShape)
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        Color(0xFF10203A),
-                                        Color(0xFF0A1428)
-                                    )
-                                )
-                            )
-                            .border(
-                                1.dp,
-                                Brush.linearGradient(
-                                    listOf(
-                                        FuturisticHudColors.Cyan.copy(alpha = 0.55f),
-                                        FuturisticHudColors.Magenta.copy(alpha = 0.35f)
-                                    )
-                                ),
-                                FuturisticCutShape
-                            )
-                            .padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.DeleteSweep,
-                            contentDescription = null,
-                            tint = FuturisticHudColors.Magenta,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Cola vaciada",
-                            color = FuturisticHudColors.TextPrimary,
-                            fontSize = 12.sp,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(
-                            onClick = {
-                                AuraHaptic.tick(view)
-                                val undo = queueUndo
-                                if (undo != null) {
-                                    val ctrl = MainActivity.activeController
-                                    if (ctrl != null) {
-                                        runCatching {
-                                            ctrl.setMediaItems(undo.mediaItems, undo.currentIndex, undo.positionMs)
-                                            ctrl.prepare()
-                                            if (undo.wasPlaying) ctrl.play() else ctrl.pause()
-                                        }
-                                    }
-                                    queueDisplay = undo.entries
-                                    queueUndo = null
-                                }
-                            }
-                        ) {
-                            Text(
-                                text = "DESHACER",
-                                color = FuturisticHudColors.Cyan,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 12.sp
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                when (queueTab) {
-                    0 -> if (queueDisplay.isEmpty()) {
-                        Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                            Text("La cola de reproducción está vacía", color = FuturisticHudColors.TextMuted)
-                        }
-                    } else {
-                    LazyColumn(
-                        state = queueListState,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 420.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        itemsIndexed(
-                            items = queueDisplay,
-                            key = { idx, _ -> queueRowKeys.getOrElse(idx) { "q_row_$idx" } }
-                        ) { index, song ->
-                            val isPlayingThis = index == queueCurrentIndex || song.id == currentMedia.id
-                            val isDraggingThis = draggingIndex == index
-                            val latestIndex = rememberUpdatedState(index)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .graphicsLayer {
-                                        translationY = if (isDraggingThis) dragOffsetY else 0f
-                                        scaleX = if (isDraggingThis) 1.02f else 1f
-                                        scaleY = if (isDraggingThis) 1.02f else 1f
-                                        alpha = if (isDraggingThis) 0.96f else 1f
-                                    }
-                                    .shadow(
-                                        elevation = if (isPlayingThis || isDraggingThis) 8.dp else 3.dp,
-                                        shape = FuturisticCutShape,
-                                        spotColor = if (isPlayingThis) FuturisticHudColors.Cyan.copy(alpha = 0.45f) else Color.Black
-                                    )
-                                    .clip(FuturisticCutShape)
-                                    .background(
-                                        Brush.linearGradient(
-                                            if (isPlayingThis) {
-                                                listOf(Color(0xFF12305A), Color(0xFF0B1A36), Color(0xFF070E1E))
-                                            } else {
-                                                listOf(Color(0xFF0E1A32), Color(0xFF091224), Color(0xFF060B16))
-                                            }
-                                        )
-                                    )
-                                    .border(
-                                        1.dp,
-                                        Brush.linearGradient(
-                                            if (isPlayingThis) {
-                                                listOf(
-                                                    FuturisticHudColors.Cyan.copy(alpha = 0.85f),
-                                                    FuturisticHudColors.Violet.copy(alpha = 0.65f)
-                                                )
-                                            } else {
-                                                listOf(
-                                                    Color.White.copy(alpha = 0.09f),
-                                                    FuturisticHudColors.Violet.copy(alpha = 0.22f)
-                                                )
-                                            }
-                                        ),
-                                        FuturisticCutShape
-                                    )
-                                    .clickable {
-                                        AuraHaptic.click(view)
-                                        onQueueSongClick(song, index)
-                                        showQueueSheet = false
-                                    }
-                                    .padding(start = 10.dp, end = 6.dp, top = 9.dp, bottom = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = (index + 1).toString().padStart(2, '0'),
-                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isPlayingThis) FuturisticHudColors.Cyan else FuturisticHudColors.TextMuted.copy(alpha = 0.75f),
-                                    modifier = Modifier.width(22.dp)
-                                )
-                                // Cover or Note Icon
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(FuturisticCutShape)
-                                        .border(
-                                            1.dp,
-                                            if (isPlayingThis) FuturisticHudColors.Cyan.copy(alpha = 0.7f)
-                                            else Color.White.copy(alpha = 0.08f),
-                                            FuturisticCutShape
-                                        )
-                                        .background(FuturisticHudColors.Void),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (song.artworkUri != null) {
-                                        AsyncImage(
-                                            model = song.artworkUri,
-                                            contentDescription = song.title,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    } else {
-                                        Icon(
-                                            Icons.Default.MusicNote,
-                                            contentDescription = null,
-                                            tint = FuturisticHudColors.Cyan,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-
-                                    if (isPlayingThis && isPlaying) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .background(Color.Black.copy(alpha = 0.5f)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                Icons.Default.GraphicEq,
-                                                contentDescription = null,
-                                                tint = FuturisticHudColors.Cyan,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.width(10.dp))
-
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = song.title,
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                                        fontWeight = if (isPlayingThis) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isPlayingThis) FuturisticHudColors.Cyan else FuturisticHudColors.TextPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "${song.artist} • ${song.formattedDuration}",
-                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
-                                        color = if (isPlayingThis) FuturisticHudColors.TextMuted else FuturisticHudColors.TextMuted.copy(alpha = 0.75f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                if (isPlayingThis) {
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(FuturisticCutShape)
-                                            .background(FuturisticHudColors.Cyan.copy(alpha = 0.16f))
-                                            .border(1.dp, FuturisticHudColors.Cyan.copy(alpha = 0.45f), FuturisticCutShape)
-                                            .padding(horizontal = 6.dp, vertical = 3.dp)
-                                    ) {
-                                        Text(
-                                            text = "Sonando",
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = FuturisticHudColors.Cyan
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(2.dp))
-                                }
-
-                                // Tirador futurista: arrastra verticalmente para reordenar
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .semantics {
-                                            contentDescription = "Mantén y arrastra para reordenar ${song.title}"
-                                        }
-                                        .pointerInput(song.id, song.title) {
-                                            detectDragGestures(
-                                                onDragStart = {
-                                                    AuraHaptic.tick(view)
-                                                    draggingIndex = latestIndex.value
-                                                    dragOffsetY = 0f
-                                                },
-                                                onDrag = { change, dragAmount ->
-                                                    change.consume()
-                                                    val currentList = latestQueueDisplay.value
-                                                    val from = latestIndex.value.coerceIn(0, (currentList.size - 1).coerceAtLeast(0))
-                                                    val currentOffset = if (draggingIndex == from) dragOffsetY else 0f
-                                                    val newOffset = currentOffset + dragAmount.y
-                                                    dragOffsetY = newOffset
-                                                    val target = QueueHudLogic.targetIndex(
-                                                        fromIndex = from,
-                                                        dragDeltaY = newOffset,
-                                                        rowHeightPx = queueRowHeightPx,
-                                                        itemCount = currentList.size
-                                                    )
-                                                    if (target != from && target in currentList.indices) {
-                                                        AuraHaptic.click(view)
-                                                        MainActivity.activeController?.moveMediaItem(from, target)
-                                                        queueDisplay = QueueHudLogic.moveItem(currentList, from, target)
-                                                        draggingIndex = target
-                                                        dragOffsetY = 0f
-                                                    }
-                                                },
-                                                onDragEnd = {
-                                                    draggingIndex = -1
-                                                    dragOffsetY = 0f
-                                                },
-                                                onDragCancel = {
-                                                    draggingIndex = -1
-                                                    dragOffsetY = 0f
-                                                }
-                                            )
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.DragHandle,
-                                        contentDescription = "Reordenar",
-                                        tint = FuturisticHudColors.Cyan.copy(alpha = 0.8f),
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-
-                                IconButton(
-                                    onClick = {
-                                        AuraHaptic.click(view)
-                                        MainActivity.activeController?.removeMediaItem(index)
-                                        queueDisplay = queueDisplay.filterIndexed { i, _ -> i != index }
-                                    },
-                                    modifier = Modifier.size(34.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = "Quitar de la cola",
-                                        tint = FuturisticHudColors.TextMuted,
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    }
-                    1 -> if (nextSongs.isEmpty()) {
-                        Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                            Text("No hay más canciones en la cola", color = FuturisticHudColors.TextMuted)
-                        }
-                    } else {
-                        LazyColumn(
-                            state = queueListState,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 420.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            itemsIndexed(
-                                items = nextSongs,
-                                key = { idx, song -> "next_${song.id}_$idx" }
-                            ) { offset, song ->
-                                val realIndex = if (queueCurrentIndex >= 0) queueCurrentIndex + 1 + offset else offset
-                                QueueCompactSongRow(
-                                    song = song,
-                                    isCurrent = false,
-                                    isPlaying = isPlaying,
-                                    accent = FuturisticHudColors.Cyan,
-                                    onClick = {
-                                        AuraHaptic.click(view)
-                                        onQueueSongClick(song, realIndex)
-                                        showQueueSheet = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    else -> if (historySongs.isEmpty()) {
-                        Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                            Text("Aún no hay historial reciente", color = FuturisticHudColors.TextMuted)
-                        }
-                    } else {
-                        LazyColumn(
-                            state = queueListState,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 420.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            itemsIndexed(
-                                items = historySongs,
-                                key = { idx, song -> "hist_${song.id}_$idx" }
-                            ) { _, song ->
-                                QueueCompactSongRow(
-                                    song = song,
-                                    isCurrent = song.id == currentMedia.id,
-                                    isPlaying = isPlaying,
-                                    accent = FuturisticHudColors.Cyan,
-                                    onClick = {
-                                        AuraHaptic.click(view)
-                                        onPlayHistorySong(song)
-                                        showQueueSheet = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-        }
-
-        if (showSaveQueueDialog) {
-            val localIds = remember(queueDisplay) { QueueHudLogic.localSongIds(queueDisplay) }
-            val skippedOnline = queueDisplay.size - localIds.size
-            AlertDialog(
-                onDismissRequest = { showSaveQueueDialog = false },
-                containerColor = Color(0xFF060B18),
-                shape = RoundedCornerShape(22.dp),
-                title = {
-                    Column {
-                        Text(
-                            text = "GUARDAR COLA // PLAYLIST",
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.4.sp,
-                            color = FuturisticHudColors.Cyan
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = "Nueva lista",
-                            color = FuturisticHudColors.TextPrimary,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(
-                            value = queueSaveName,
-                            onValueChange = { queueSaveName = it.take(48) },
-                            singleLine = true,
-                            label = { Text("Nombre de la lista") },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text(
-                            text = when {
-                                localIds.isEmpty() -> "La cola solo tiene pistas online. Las listas locales guardan canciones de tu biblioteca."
-                                skippedOnline > 0 -> "${localIds.size} canciones locales se guardarán (${skippedOnline} online omitidas)."
-                                else -> "${localIds.size} canciones se guardarán en la lista."
-                            },
-                            fontSize = 11.sp,
-                            color = FuturisticHudColors.TextMuted
-                        )
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        enabled = queueSaveName.isNotBlank() && localIds.isNotEmpty(),
-                        onClick = {
-                            val created = playerPlaylistManager.createPlaylistWithSongs(queueSaveName, localIds)
-                            Toast.makeText(
-                                context,
-                                "Playlist \"${created.name}\" creada con ${created.songIds.size} canciones",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                            showSaveQueueDialog = false
-                        }
-                    ) {
-                        Text(
-                            text = "GUARDAR",
-                            color = FuturisticHudColors.Cyan,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showSaveQueueDialog = false }) {
-                        Text("Cancelar", color = FuturisticHudColors.TextMuted)
-                    }
-                }
-            )
-        }
+    if (localUi.showQueueSheet) {
+        PlayerQueueSheet(
+            currentMedia = currentMedia,
+            isPlaying = isPlaying,
+            isShuffle = isShuffle,
+            queueSongs = queueSongs,
+            librarySongs = librarySongs,
+            context = context,
+            view = view,
+            playerPlaylistManager = playerPlaylistManager,
+            onQueueSongClick = onQueueSongClick,
+            onPlayHistorySong = onPlayHistorySong,
+            onShuffleToggle = onShuffleToggle,
+            onDismiss = { localUi.showQueueSheet = false }
+        )
     }
 
     // Player Secondary Tools BottomSheet
-    if (showMoreToolsSheet) {
+    if (localUi.showMoreToolsSheet) {
         PlayerMoreOptionsSheet(
             isHeadphonesConnected = isHeadphonesConnected,
             isShakeEnabled = isShakeEnabled,
             onOpenHeadphones = onOpenHeadphones,
             onOpenCarMode = onOpenCarMode,
             onOpenStandBy = onOpenStandBy,
-            onOpenLofiCafe = { showLofiCafeDialog = true },
-            onOpenAuraGalaxy = { showGalaxyDialog = true },
-            onOpenBoombox80s = { showBoomboxDialog = true },
-            onOpenPixelArcade = { showPixelArcadeDialog = true },
-            onOpenSteampunk = { showSteampunkDialog = true },
-            onOpenAquaZen = { showAquaZenDialog = true },
-            onOpenSupercar = { showSupercarDialog = true },
-            onOpenMinidisc = { showMinidiscDialog = true },
-            onOpenHoloCockpit = { showHoloCockpitDialog = true },
-            onOpenSanctuary = { showSanctuaryDialog = true },
-            onOpenMysteriousThemes = { showMysteriousThemeDialog = true },
-            onOpenArcaneFrequency = { showArcaneFrequencyDialog = true },
-            onOpenOracle = { showOracleCard = true },
+            onOpenLofiCafe = { localUi.showLofiCafeDialog = true },
+            onOpenAuraGalaxy = { localUi.showGalaxyDialog = true },
+            onOpenBoombox80s = { localUi.showBoomboxDialog = true },
+            onOpenPixelArcade = { localUi.showPixelArcadeDialog = true },
+            onOpenSteampunk = { localUi.showSteampunkDialog = true },
+            onOpenAquaZen = { localUi.showAquaZenDialog = true },
+            onOpenSupercar = { localUi.showSupercarDialog = true },
+            onOpenMinidisc = { localUi.showMinidiscDialog = true },
+            onOpenHoloCockpit = { localUi.showHoloCockpitDialog = true },
+            onOpenSanctuary = { localUi.showSanctuaryDialog = true },
+            onOpenMysteriousThemes = { localUi.showMysteriousThemeDialog = true },
+            onOpenArcaneFrequency = { localUi.showArcaneFrequencyDialog = true },
+            onOpenOracle = { localUi.showOracleCard = true },
             onToggleShake = onToggleShake,
-            onPocketLock = { isPocketLocked = true },
-            onDeleteSong = { showDeleteConfirmDialog = true },
-            onDismiss = { showMoreToolsSheet = false }
+            onPocketLock = { localUi.isPocketLocked = true },
+            onDeleteSong = { localUi.showDeleteConfirmDialog = true },
+            onDismiss = { localUi.showMoreToolsSheet = false }
         )
     }
 
     // Delete Confirmation Dialog
-    if (showDeleteConfirmDialog) {
+    if (localUi.showDeleteConfirmDialog) {
         AlertDialog(
-            onDismissRequest = { showDeleteConfirmDialog = false },
+            onDismissRequest = { localUi.showDeleteConfirmDialog = false },
             title = {
                 Text(
                     text = "¿Eliminar canción?",
@@ -6058,7 +5179,7 @@ fun PlayerScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        showDeleteConfirmDialog = false
+                        localUi.showDeleteConfirmDialog = false
                         onDeleteSong(currentMedia)
                         onDismiss()
                     },
@@ -6068,7 +5189,7 @@ fun PlayerScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteConfirmDialog = false }) {
+                TextButton(onClick = { localUi.showDeleteConfirmDialog = false }) {
                     Text("Cancelar")
                 }
             },
@@ -6078,36 +5199,36 @@ fun PlayerScreen(
     }
 
     // Audio Cutter & Ringtone Maker Dialog
-    if (showCutterDialog) {
+    if (localUi.showCutterDialog) {
         AudioCutterDialog(
             song = currentMedia,
-            onDismiss = { showCutterDialog = false }
+            onDismiss = { localUi.showCutterDialog = false }
         )
     }
 
     // Party Soundboard Dialog
-    if (showSoundboardDialog) {
+    if (localUi.showSoundboardDialog) {
         SoundboardDialog(
-            onDismiss = { showSoundboardDialog = false }
+            onDismiss = { localUi.showSoundboardDialog = false }
         )
     }
 
     // Smart TV Wi-Fi Cast Dialog (DLNA/UPnP + System Cast)
-    if (showSmartTvCastDialog) {
+    if (localUi.showSmartTvCastDialog) {
         SmartTvCastDialog(
             currentSong = currentMedia,
             allSongs = if (queueSongs.isNotEmpty()) queueSongs else listOf(currentMedia),
-            onDismiss = { showSmartTvCastDialog = false }
+            onDismiss = { localUi.showSmartTvCastDialog = false }
         )
     }
 
     // Calibrated Acoustic DSP Profile Selector Dialog
-    if (showQuickDspDialog) {
+    if (localUi.showQuickDspDialog) {
         AlertDialog(
-            onDismissRequest = { showQuickDspDialog = false },
+            onDismissRequest = { localUi.showQuickDspDialog = false },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { showQuickDspDialog = false }) {
+                TextButton(onClick = { localUi.showQuickDspDialog = false }) {
                     Text("Cerrar", color = activeAccent, fontWeight = FontWeight.Bold)
                 }
             },
@@ -6154,7 +5275,7 @@ fun PlayerScreen(
                                 .clickable {
                                     AuraHaptic.click(view)
                                     dspManager.applyPreset(presetIdx)
-                                    showQuickDspDialog = false
+                                    localUi.showQuickDspDialog = false
                                     Toast.makeText(context, "Perfil: $title", Toast.LENGTH_SHORT).show()
                                 },
                             color = if (isSelected) activeAccent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.05f),
@@ -6198,67 +5319,67 @@ fun PlayerScreen(
     }
 
     // WhatsApp Sticker Generator Dialog
-    if (showStickerDialog) {
+    if (localUi.showStickerDialog) {
         com.auraplayer.ui.components.StickerGeneratorDialog(
             song = currentMedia,
-            onDismiss = { showStickerDialog = false }
+            onDismiss = { localUi.showStickerDialog = false }
         )
     }
 
     // Pitch & Speed Shifter Dialog
-    if (showPitchSpeedDialog) {
+    if (localUi.showPitchSpeedDialog) {
         com.auraplayer.ui.components.PitchSpeedDialog(
             initialSpeed = playbackSpeed,
             initialPitch = playbackPitch,
             onApply = onAudioFxChange,
-            onDismiss = { showPitchSpeedDialog = false }
+            onDismiss = { localUi.showPitchSpeedDialog = false }
         )
     }
 
     // 9:16 Story Lyric Card Generator
-    if (showStoryCardDialog) {
+    if (localUi.showStoryCardDialog) {
         com.auraplayer.ui.components.StoryCardDialog(
             song = currentMedia,
-            initialQuote = if (storyCardInitialQuote.isNotBlank()) storyCardInitialQuote else "“La música expresa lo que no se puede decir y aquello que no puede callarse.”",
+            initialQuote = if (localUi.storyCardInitialQuote.isNotBlank()) localUi.storyCardInitialQuote else "“La música expresa lo que no se puede decir y aquello que no puede callarse.”",
             onDismiss = {
-                showStoryCardDialog = false
-                storyCardInitialQuote = ""
+                localUi.showStoryCardDialog = false
+                localUi.storyCardInitialQuote = ""
             }
         )
     }
 
     // 3D Fullscreen Visualizer & OLED Pure Black
-    if (showFullscreenVisualizer) {
+    if (localUi.showFullscreenVisualizer) {
         com.auraplayer.ui.components.VisualizerFullscreenDialog(
             song = currentMedia,
             isPlaying = isPlaying,
-            onDismiss = { showFullscreenVisualizer = false }
+            onDismiss = { localUi.showFullscreenVisualizer = false }
         )
     }
 
     // Quick 3-Band Equalizer Dialog
-    if (showQuickEqDialog) {
+    if (localUi.showQuickEqDialog) {
         com.auraplayer.ui.components.QuickEqDialog(
-            onDismiss = { showQuickEqDialog = false }
+            onDismiss = { localUi.showQuickEqDialog = false }
         )
     }
 
     // Relax & Ambience Mixer Dialog
-    if (showRelaxAmbienceDialog) {
+    if (localUi.showRelaxAmbienceDialog) {
         RelaxAmbienceDialog(
-            onDismiss = { showRelaxAmbienceDialog = false }
+            onDismiss = { localUi.showRelaxAmbienceDialog = false }
         )
     }
 
     // Synced Lyrics LRC Dialog (Página del Cuaderno)
-    if (showSyncedLyricsDialog) {
+    if (localUi.showSyncedLyricsDialog) {
         PositionAware(currentPositionState) { pos ->
             SyncedLyricsDialog(
                 song = currentMedia,
                 currentPositionMs = pos,
                 lyricsViewModel = lyricsViewModel,
                 onSeekTo = onSeek,
-                onDismiss = { showSyncedLyricsDialog = false },
+                onDismiss = { localUi.showSyncedLyricsDialog = false },
                 lMode = isLModeActive,
                 isCreator = uiState.isCreator,
                 offsetMs = lyricsOffsetMs,
@@ -6268,7 +5389,7 @@ fun PlayerScreen(
     }
 
     // Retro iPod Classic Skin Dialog
-    if (showIpodClassicDialog) {
+    if (localUi.showIpodClassicDialog) {
         PositionAware(currentPositionState) { pos ->
             IpodClassicSkin(
                 song = currentMedia,
@@ -6279,42 +5400,42 @@ fun PlayerScreen(
                 onNext = onNextClick,
                 onPrevious = onPreviousClick,
                 onSeekRelative = onSeekRelative,
-                onDismiss = { showIpodClassicDialog = false }
+                onDismiss = { localUi.showIpodClassicDialog = false }
             )
         }
     }
 
     // Audio Quality Inspector Dialog
-    if (showAudioQualityDialog) {
+    if (localUi.showAudioQualityDialog) {
         AudioQualityDialog(
             song = currentMedia,
-            onDismiss = { showAudioQualityDialog = false }
+            onDismiss = { localUi.showAudioQualityDialog = false }
         )
     }
 
     // AI Stem Mixer Studio Dialog
-    if (showStemMixerDialog) {
+    if (localUi.showStemMixerDialog) {
         StemMixerDialog(
             isPlaying = isPlaying,
             stemManager = stemManager,
-            onDismiss = { showStemMixerDialog = false }
+            onDismiss = { localUi.showStemMixerDialog = false }
         )
     }
 
     // Modo Lofi Chill Cafe Dialog
-    if (showLofiCafeDialog) {
+    if (localUi.showLofiCafeDialog) {
         LofiCafeDialog(
             currentMedia = currentMedia,
             isPlaying = isPlaying,
             onPlayPauseClick = onPlayPauseClick,
             onNextClick = onNextClick,
             onPreviousClick = onPreviousClick,
-            onDismiss = { showLofiCafeDialog = false }
+            onDismiss = { localUi.showLofiCafeDialog = false }
         )
     }
 
     // Aura DNA: Galaxia Musical Dialog
-    if (showGalaxyDialog) {
+    if (localUi.showGalaxyDialog) {
         AuraGalaxyDialog(
             songs = if (queueSongs.isNotEmpty()) queueSongs else (currentMedia?.let { listOf(it) } ?: emptyList()),
             currentMedia = currentMedia,
@@ -6324,12 +5445,12 @@ fun PlayerScreen(
                     onQueueSongClick(song, idx)
                 }
             },
-            onDismiss = { showGalaxyDialog = false }
+            onDismiss = { localUi.showGalaxyDialog = false }
         )
     }
 
     // Modo Boombox 80s Retro Stereo Dialog
-    if (showBoomboxDialog) {
+    if (localUi.showBoomboxDialog) {
         PositionAware(currentPositionState) { pos ->
             Boombox80sDialog(
                 currentMedia = currentMedia,
@@ -6339,49 +5460,49 @@ fun PlayerScreen(
                 onPlayPauseClick = onPlayPauseClick,
                 onNextClick = onNextClick,
                 onPreviousClick = onPreviousClick,
-                onDismiss = { showBoomboxDialog = false }
+                onDismiss = { localUi.showBoomboxDialog = false }
             )
         }
     }
 
     // Modo Retro Arcade 16-Bit Dialog
-    if (showPixelArcadeDialog) {
+    if (localUi.showPixelArcadeDialog) {
         PixelArcadeDialog(
             currentMedia = currentMedia,
             isPlaying = isPlaying,
             onPlayPauseClick = onPlayPauseClick,
             onNextClick = onNextClick,
             onPreviousClick = onPreviousClick,
-            onDismiss = { showPixelArcadeDialog = false }
+            onDismiss = { localUi.showPixelArcadeDialog = false }
         )
     }
 
     // Fonógrafo Steampunk 1890 Dialog
-    if (showSteampunkDialog) {
+    if (localUi.showSteampunkDialog) {
         SteampunkPhonographDialog(
             currentMedia = currentMedia,
             isPlaying = isPlaying,
             onPlayPauseClick = onPlayPauseClick,
             onNextClick = onNextClick,
             onPreviousClick = onPreviousClick,
-            onDismiss = { showSteampunkDialog = false }
+            onDismiss = { localUi.showSteampunkDialog = false }
         )
     }
 
     // Acuario Zen Bioluminiscente Dialog
-    if (showAquaZenDialog) {
+    if (localUi.showAquaZenDialog) {
         AquaZenDialog(
             currentMedia = currentMedia,
             isPlaying = isPlaying,
             onPlayPauseClick = onPlayPauseClick,
             onNextClick = onNextClick,
             onPreviousClick = onPreviousClick,
-            onDismiss = { showAquaZenDialog = false }
+            onDismiss = { localUi.showAquaZenDialog = false }
         )
     }
 
     // Modo Supercar Cockpit GT Dialog
-    if (showSupercarDialog) {
+    if (localUi.showSupercarDialog) {
         PositionAware(currentPositionState) { pos ->
             SupercarCockpitDialog(
                 currentMedia = currentMedia,
@@ -6391,13 +5512,13 @@ fun PlayerScreen(
                 onPlayPauseClick = onPlayPauseClick,
                 onNextClick = onNextClick,
                 onPreviousClick = onPreviousClick,
-                onDismiss = { showSupercarDialog = false }
+                onDismiss = { localUi.showSupercarDialog = false }
             )
         }
     }
 
     // Modo Minidisc Hi-MD 2000s Dialog
-    if (showMinidiscDialog) {
+    if (localUi.showMinidiscDialog) {
         PositionAware(currentPositionState) { pos ->
             MinidiscRetroDialog(
                 currentMedia = currentMedia,
@@ -6407,52 +5528,52 @@ fun PlayerScreen(
                 onPlayPauseClick = onPlayPauseClick,
                 onNextClick = onNextClick,
                 onPreviousClick = onPreviousClick,
-                onDismiss = { showMinidiscDialog = false }
+                onDismiss = { localUi.showMinidiscDialog = false }
             )
         }
     }
 
     // Aura Holo-Cockpit 2077 Dialog
-    if (showHoloCockpitDialog) {
+    if (localUi.showHoloCockpitDialog) {
         HoloCockpitDialog(
             currentMedia = currentMedia,
             isPlaying = isPlaying,
             onPlayPauseClick = onPlayPauseClick,
             onNextClick = onNextClick,
             onPreviousClick = onPreviousClick,
-            onDismiss = { showHoloCockpitDialog = false }
+            onDismiss = { localUi.showHoloCockpitDialog = false }
         )
     }
 
     // Santuario Nocturno Vela Viva Dialog
-    if (showSanctuaryDialog) {
+    if (localUi.showSanctuaryDialog) {
         AuraSanctuaryDialog(
             currentMedia = currentMedia,
             isPlaying = isPlaying,
             onPlayPauseClick = onPlayPauseClick,
             onNextClick = onNextClick,
             onPreviousClick = onPreviousClick,
-            onDismiss = { showSanctuaryDialog = false }
+            onDismiss = { localUi.showSanctuaryDialog = false }
         )
     }
 
     // Stealth Panic Calculator Disguise Dialog
-    if (showStealthCalculator) {
+    if (localUi.showStealthCalculator) {
         StealthCalculatorDialog(
-            onUnlock = { showStealthCalculator = false }
+            onUnlock = { localUi.showStealthCalculator = false }
         )
     }
 
     // Club Party Strobe Hub Dialog
-    if (showClubPartyDialog) {
+    if (localUi.showClubPartyDialog) {
         ClubPartyDialog(
             isPlaying = isPlaying,
-            onDismiss = { showClubPartyDialog = false }
+            onDismiss = { localUi.showClubPartyDialog = false }
         )
     }
 
     // Modo Conducción / Coche Inteligente Dialog
-    if (showCarDriveModeDialog) {
+    if (localUi.showCarDriveModeDialog) {
         PositionAware(currentPositionState) { pos ->
             CarDriveModeDialog(
                 song = currentMedia,
@@ -6462,64 +5583,64 @@ fun PlayerScreen(
                 onPlayPause = onPlayPauseClick,
                 onNext = onNextClick,
                 onPrevious = onPreviousClick,
-                onDismiss = { showCarDriveModeDialog = false }
+                onDismiss = { localUi.showCarDriveModeDialog = false }
             )
         }
     }
 
     // Cazador Musical (Song Hunter) Dialog
-    if (showSongHunterDialog) {
+    if (localUi.showSongHunterDialog) {
         SongHunterDialog(
             onPlayOrSearch = { query ->
-                showSongHunterDialog = false
+                localUi.showSongHunterDialog = false
                 onDismiss()
                 onSearchOnline(query)
             },
-            onDismiss = { showSongHunterDialog = false }
+            onDismiss = { localUi.showSongHunterDialog = false }
         )
     }
 
     // Mood Aura / Rueda de Emociones Dialog
-    if (showMoodAuraDialog) {
+    if (localUi.showMoodAuraDialog) {
         MoodWheelDialog(
             allSongs = emptyList(),
             onMoodSelected = { mood, _ ->
-                showMoodAuraDialog = false
+                localUi.showMoodAuraDialog = false
                 Toast.makeText(context, "Sintonizando Mood Aura: ${mood.title}", Toast.LENGTH_SHORT).show()
             },
-            onDismiss = { showMoodAuraDialog = false }
+            onDismiss = { localUi.showMoodAuraDialog = false }
         )
     }
 
     // Super Booster de Volumen 200% Dialog
-    if (showVolumeBoosterDialog) {
+    if (localUi.showVolumeBoosterDialog) {
         com.auraplayer.ui.components.VolumeBoosterDialog(
-            onDismiss = { showVolumeBoosterDialog = false }
+            onDismiss = { localUi.showVolumeBoosterDialog = false }
         )
     }
 
     // Modo ZAP Dialog
-    if (showZapDialog) {
+    if (localUi.showZapDialog) {
         ZapDialog(
             zapManager = zapManager,
             isCurrentlyActive = zapManager.isZapActive,
             onStartZap = { seconds ->
                 zapManager.previewDurationSeconds = seconds
                 zapManager.startZap(com.auraplayer.MainActivity.activeController, coroutineScope)
-                showZapDialog = false
+                localUi.showZapDialog = false
                 Toast.makeText(context, "Modo ZAP Activo: Explorando cada ${seconds}s", Toast.LENGTH_SHORT).show()
             },
             onStopZap = {
                 zapManager.stopZap()
-                showZapDialog = false
+                localUi.showZapDialog = false
                 Toast.makeText(context, "Modo ZAP Detenido", Toast.LENGTH_SHORT).show()
             },
-            onDismiss = { showZapDialog = false }
+            onDismiss = { localUi.showZapDialog = false }
         )
     }
 
     // Party Link / Silent Disco Dialog
-    if (showPartyLinkDialog) {
+    if (localUi.showPartyLinkDialog) {
         val currentPosState = remember { androidx.compose.runtime.mutableStateOf(0L) }
         LaunchedEffect(Unit) {
             currentPosState.value = currentPositionState.value
@@ -6533,12 +5654,12 @@ fun PlayerScreen(
             onSyncPlay = { title, pos, playing ->
                 Toast.makeText(context, "Sincronizando con Party Link: $title", Toast.LENGTH_SHORT).show()
             },
-            onDismiss = { showPartyLinkDialog = false }
+            onDismiss = { localUi.showPartyLinkDialog = false }
         )
     }
 
     // Mysterious Themes & Colors In-Player Dialog
-    if (showMysteriousThemeDialog) {
+    if (localUi.showMysteriousThemeDialog) {
         MysteriousThemeDialog(
             currentAccent = currentThemeAccentState,
             onAccentChange = { newAccent ->
@@ -6546,25 +5667,25 @@ fun PlayerScreen(
                 playerPlaylistManager.setThemeAccent(newAccent)
                 onAccentChange(newAccent)
             },
-            onDismiss = { showMysteriousThemeDialog = false }
+            onDismiss = { localUi.showMysteriousThemeDialog = false }
         )
     }
 
     // Consola de Resonancia Arcana & Frecuencias Solfeggio
-    if (showArcaneFrequencyDialog) {
+    if (localUi.showArcaneFrequencyDialog) {
         ArcaneFrequencyDialog(
-            currentHz = currentArcaneHz,
+            currentHz = localUi.currentArcaneHz,
             onApplyFrequency = { hz, pitchRatio ->
-                currentArcaneHz = hz
+                localUi.currentArcaneHz = hz
                 onAudioFxChange(1.0f, pitchRatio)
-                showArcaneFrequencyDialog = false
+                localUi.showArcaneFrequencyDialog = false
             },
-            onDismiss = { showArcaneFrequencyDialog = false }
+            onDismiss = { localUi.showArcaneFrequencyDialog = false }
         )
     }
 
     // El Oráculo de DaVE: Predicción Esotérica de la Canción del Día
-    if (showOracleCard) {
+    if (localUi.showOracleCard) {
         val candidateSongs = remember(queueSongs, currentMedia) {
             if (queueSongs.isNotEmpty()) queueSongs else listOf(currentMedia)
         }
@@ -6582,9 +5703,9 @@ fun PlayerScreen(
                 } else {
                     onPlayPauseClick()
                 }
-                showOracleCard = false
+                localUi.showOracleCard = false
             },
-            onDismiss = { showOracleCard = false }
+            onDismiss = { localUi.showOracleCard = false }
         )
     }
 
@@ -6618,6 +5739,895 @@ fun PlayerScreen(
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlayerFxDialog(
+    playbackSpeed: Float,
+    playbackPitch: Float,
+    onAudioFxChange: (Float, Float) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var tempSpeed by remember { mutableFloatStateOf(playbackSpeed) }
+    var tempPitch by remember { mutableFloatStateOf(playbackPitch) }
+
+    AlertDialog(
+        onDismissRequest = { onDismiss() },
+        containerColor = Color(0xFF101422),
+        shape = RoundedCornerShape(24.dp),
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.GraphicEq,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "DaVE Studio FX",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+            }
+        },
+        text = {
+            Column {
+                Text(
+                    text = "Estilos y Efectos Predefinidos:",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Preset Buttons Grid
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PlayerFxPresetButton("Original","1.0x", tempSpeed == 1.0f && tempPitch == 1.0f, Modifier.weight(1f)) {
+                        tempSpeed = 1.0f
+                        tempPitch = 1.0f
+                        onAudioFxChange(1.0f, 1.0f)
+                    }
+                    PlayerFxPresetButton("Slowed","0.85x", tempSpeed == 0.85f && tempPitch == 0.85f, Modifier.weight(1f)) {
+                        tempSpeed = 0.85f
+                        tempPitch = 0.85f
+                        onAudioFxChange(0.85f, 0.85f)
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PlayerFxPresetButton("Nightcore","1.25x", tempSpeed == 1.25f && tempPitch == 1.25f, Modifier.weight(1f)) {
+                        tempSpeed = 1.25f
+                        tempPitch = 1.25f
+                        onAudioFxChange(1.25f, 1.25f)
+                    }
+                    PlayerFxPresetButton("Vaporwave","0.75x", tempSpeed == 0.75f && tempPitch == 0.75f, Modifier.weight(1f)) {
+                        tempSpeed = 0.75f
+                        tempPitch = 0.75f
+                        onAudioFxChange(0.75f, 0.75f)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Semitones Vocal Pitch Shift Chips (Karaoke Key Shifter)
+                Text(text = "Cambio de Tonalidad Vocal (Semitonos):", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    listOf(-3 to "-3♭", -2 to "-2♭", -1 to "-1♭", 0 to "0", 1 to "+1♯", 2 to "+2♯", 3 to "+3♯").forEach { (semi, lbl) ->
+                        val pitchVal = Math.pow(2.0, semi.toDouble() / 12.0).toFloat()
+                        val isSelected = kotlin.math.abs(tempPitch - pitchVal) < 0.03f
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                                .clickable {
+                                    tempPitch = pitchVal
+                                    onAudioFxChange(tempSpeed, tempPitch)
+                                }
+                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                        ) {
+                            Text(lbl, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Speed Slider
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Velocidad de Reproducción", style = MaterialTheme.typography.bodySmall, color = Color.White)
+                    Text(String.format("%.2fx", tempSpeed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+                Slider(
+                    value = tempSpeed,
+                    onValueChange = {
+                        tempSpeed = it
+                        onAudioFxChange(tempSpeed, tempPitch)
+                    },
+                    valueRange = 0.5f..2.0f,
+                    steps = 14,
+                    colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary, activeTrackColor = MaterialTheme.colorScheme.primary)
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Pitch Slider
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Tono Musical (Pitch Shift)", style = MaterialTheme.typography.bodySmall, color = Color.White)
+                    Text(String.format("%.2fx", tempPitch), style = MaterialTheme.typography.bodySmall, color = Color(0xFFEC4899), fontWeight = FontWeight.Bold)
+                }
+                Slider(
+                    value = tempPitch,
+                    onValueChange = {
+                        tempPitch = it
+                        onAudioFxChange(tempSpeed, tempPitch)
+                    },
+                    valueRange = 0.5f..2.0f,
+                    steps = 14,
+                    colors = SliderDefaults.colors(thumbColor = Color(0xFFEC4899), activeTrackColor = Color(0xFFEC4899))
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onDismiss() },
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+            ) {
+                Text("Listo", color = Color.White)
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+private fun PlayerQueueSheet(
+    currentMedia: MediaModel,
+    isPlaying: Boolean,
+    isShuffle: Boolean,
+    queueSongs: List<MediaModel>,
+    librarySongs: List<MediaModel>,
+    context: Context,
+    view: View,
+    playerPlaylistManager: PlaylistManager,
+    onQueueSongClick: (MediaModel, Int) -> Unit,
+    onPlayHistorySong: (MediaModel) -> Unit,
+    onShuffleToggle: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var queueDisplay by remember(queueSongs) { mutableStateOf(queueSongs) }
+    var queueTab by remember { mutableIntStateOf(0) } // 0 Cola, 1 Siguiente, 2 Historial
+    var queueUndo by remember { mutableStateOf<QueueUndoSnapshot?>(null) }
+    var showSaveQueueDialog by remember { mutableStateOf(false) }
+    var queueSaveName by remember { mutableStateOf("") }
+    var draggingIndex by remember { mutableIntStateOf(-1) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    val queueListState = rememberLazyListState()
+    val queueRowHeightPx = with(LocalDensity.current) { 78.dp.toPx() }
+    val latestQueueDisplay = rememberUpdatedState(queueDisplay)
+    // Claves estables al reordenar (la clave no depende de la posición) y únicas
+    // aunque la cola repita la misma canción varias veces.
+    val queueRowKeys = remember(queueDisplay) {
+        val counts = mutableMapOf<String, Int>()
+        queueDisplay.map { song ->
+            val base = if (song.id > 0L) "local_${song.id}"
+            else "online_${song.title}_${song.artist}"
+            val seen = counts.getOrDefault(base, 0)
+            counts[base] = seen + 1
+            "q_${base}_$seen"
+        }
+    }
+    // El índice del controller es la fuente fiable también para pistas online,
+    // cuyos MediaModel sintetizados no comparten el id con currentMedia.
+    val queueControllerIndex = MainActivity.activeController?.currentMediaItemIndex ?: -1
+    fun matchesCurrent(song: MediaModel): Boolean =
+        song.id == currentMedia.id ||
+            (song.title == currentMedia.title && song.artist == currentMedia.artist)
+    val queueCurrentIndex = queueControllerIndex
+        .takeIf { idx -> idx in queueDisplay.indices && matchesCurrent(queueDisplay[idx]) }
+        ?: queueDisplay.indexOfFirst(::matchesCurrent)
+    val nextSongs = if (queueCurrentIndex in queueDisplay.indices) {
+        queueDisplay.drop(queueCurrentIndex + 1)
+    } else {
+        emptyList()
+    }
+    val historySongs = remember(queueSongs, librarySongs, currentMedia.id) {
+        val pool = (librarySongs + queueSongs + listOf(currentMedia)).distinctBy { it.id }
+        val byId = pool.associateBy { it.id }
+        playerPlaylistManager.getRecentlyPlayedIds()
+            .mapNotNull { byId[it] }
+            .distinctBy { it.id }
+            .take(60)
+    }
+    LaunchedEffect(currentMedia.id, queueDisplay.size, queueTab, queueCurrentIndex) {
+        if (queueTab == 0) {
+            if (queueCurrentIndex > 0) {
+                queueListState.scrollToItem((queueCurrentIndex - 1).coerceAtLeast(0))
+            }
+        } else {
+            queueListState.scrollToItem(0)
+        }
+    }
+    LaunchedEffect(queueUndo) {
+        if (queueUndo != null) {
+            delay(7000L)
+            queueUndo = null
+        }
+    }
+    ModalBottomSheet(
+        onDismissRequest = { onDismiss() },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = FuturisticHudColors.Void,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(vertical = 10.dp)
+                    .width(46.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                FuturisticHudColors.Cyan,
+                                FuturisticHudColors.Violet,
+                                FuturisticHudColors.Magenta
+                            )
+                        )
+                    )
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF070D1E),
+                            FuturisticHudColors.Void,
+                            Color(0xFF050912)
+                        )
+                    )
+                )
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 32.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "DAVE // MATRIZ DE COLA",
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.5.sp,
+                        color = FuturisticHudColors.Cyan
+                    )
+                    Text(
+                        text = "Cola de Reproducción",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = FuturisticHudColors.TextPrimary
+                    )
+                    Text(
+                        text = when (queueTab) {
+                            0 -> "${queueDisplay.size} canciones en cola"
+                            1 -> "${nextSongs.size} a continuación"
+                            else -> "${historySongs.size} reproducidas recientemente"
+                        },
+                        fontSize = 12.sp,
+                        color = FuturisticHudColors.TextMuted
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (queueTab == 0 && queueDisplay.isNotEmpty()) {
+                        IconButton(
+                            onClick = {
+                                AuraHaptic.click(view)
+                                queueSaveName = QueueHudLogic.suggestedPlaylistName(
+                                    playerPlaylistManager.getPlaylists().map { it.name }
+                                )
+                                showSaveQueueDialog = true
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.BookmarkAdd,
+                                contentDescription = "Guardar cola como playlist",
+                                tint = FuturisticHudColors.Cyan
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = {
+                            AuraHaptic.click(view)
+                            onShuffleToggle()
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Shuffle,
+                            contentDescription = "Mezclar cola",
+                            tint = if (isShuffle) FuturisticHudColors.Cyan else FuturisticHudColors.TextMuted,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    if (queueTab == 0 && queueDisplay.size > 1) {
+                        IconButton(
+                            onClick = {
+                                AuraHaptic.click(view)
+                                val ctrl = MainActivity.activeController
+                                if (ctrl != null) {
+                                    runCatching {
+                                        val previousItems = (0 until ctrl.mediaItemCount).map { ctrl.getMediaItemAt(it) }
+                                        queueUndo = QueueUndoSnapshot(
+                                            entries = queueDisplay.toList(),
+                                            mediaItems = previousItems,
+                                            currentIndex = ctrl.currentMediaItemIndex,
+                                            positionMs = ctrl.currentPosition,
+                                            wasPlaying = ctrl.isPlaying
+                                        )
+                                        val currentIdx = ctrl.currentMediaItemIndex
+                                        while (ctrl.mediaItemCount > currentIdx + 1) {
+                                            ctrl.removeMediaItem(ctrl.mediaItemCount - 1)
+                                        }
+                                        repeat(currentIdx.coerceAtLeast(0)) {
+                                            ctrl.removeMediaItem(0)
+                                        }
+                                    }
+                                }
+                                queueDisplay = queueDisplay.filter { it.id == currentMedia.id }
+                                    .ifEmpty { listOf(currentMedia) }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.DeleteSweep,
+                                contentDescription = "Vaciar cola (dejar solo la canción actual)",
+                                tint = FuturisticHudColors.Magenta
+                            )
+                        }
+                    }
+                    IconButton(onClick = { onDismiss() }) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = "Cerrar",
+                            tint = FuturisticHudColors.Cyan
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Pestañas holográficas: Cola / Siguiente / Historial
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val tabs = listOf(
+                    Triple("Cola", queueDisplay.size, Icons.AutoMirrored.Filled.QueueMusic),
+                    Triple("Siguiente", nextSongs.size, Icons.Default.PlayArrow),
+                    Triple("Historial", historySongs.size, Icons.Default.History)
+                )
+                tabs.forEachIndexed { tabIndex, (label, count, icon) ->
+                    val isSelectedTab = queueTab == tabIndex
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(FuturisticCutShape)
+                            .background(
+                                if (isSelectedTab) {
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            FuturisticHudColors.Cyan.copy(alpha = 0.24f),
+                                            FuturisticHudColors.Violet.copy(alpha = 0.2f)
+                                        )
+                                    )
+                                } else {
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFF0B1428), Color(0xFF070C1A))
+                                    )
+                                }
+                            )
+                            .border(
+                                1.dp,
+                                if (isSelectedTab) {
+                                    Brush.linearGradient(
+                                        listOf(FuturisticHudColors.Cyan, FuturisticHudColors.Violet)
+                                    )
+                                } else {
+                                    Brush.linearGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = 0.09f),
+                                            Color.White.copy(alpha = 0.03f)
+                                        )
+                                    )
+                                },
+                                FuturisticCutShape
+                            )
+                            .clickable {
+                                AuraHaptic.click(view)
+                                queueTab = tabIndex
+                            }
+                            .padding(vertical = 8.dp)
+                            .semantics {
+                                contentDescription = "$label, $count canciones"
+                                selected = isSelectedTab
+                            },
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = if (isSelectedTab) FuturisticHudColors.Cyan else FuturisticHudColors.TextMuted,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "$label ($count)",
+                            fontSize = 10.5.sp,
+                            fontWeight = if (isSelectedTab) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelectedTab) FuturisticHudColors.TextPrimary else FuturisticHudColors.TextMuted,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            if (queueUndo != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                        .clip(FuturisticCutShape)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    Color(0xFF10203A),
+                                    Color(0xFF0A1428)
+                                )
+                            )
+                        )
+                        .border(
+                            1.dp,
+                            Brush.linearGradient(
+                                listOf(
+                                    FuturisticHudColors.Cyan.copy(alpha = 0.55f),
+                                    FuturisticHudColors.Magenta.copy(alpha = 0.35f)
+                                )
+                            ),
+                            FuturisticCutShape
+                        )
+                        .padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.DeleteSweep,
+                        contentDescription = null,
+                        tint = FuturisticHudColors.Magenta,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Cola vaciada",
+                        color = FuturisticHudColors.TextPrimary,
+                        fontSize = 12.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = {
+                            AuraHaptic.tick(view)
+                            val undo = queueUndo
+                            if (undo != null) {
+                                val ctrl = MainActivity.activeController
+                                if (ctrl != null) {
+                                    runCatching {
+                                        ctrl.setMediaItems(undo.mediaItems, undo.currentIndex, undo.positionMs)
+                                        ctrl.prepare()
+                                        if (undo.wasPlaying) ctrl.play() else ctrl.pause()
+                                    }
+                                }
+                                queueDisplay = undo.entries
+                                queueUndo = null
+                            }
+                        }
+                    ) {
+                        Text(
+                            text = "DESHACER",
+                            color = FuturisticHudColors.Cyan,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            when (queueTab) {
+                0 -> if (queueDisplay.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                        Text("La cola de reproducción está vacía", color = FuturisticHudColors.TextMuted)
+                    }
+                } else {
+                LazyColumn(
+                    state = queueListState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    itemsIndexed(
+                        items = queueDisplay,
+                        key = { idx, _ -> queueRowKeys.getOrElse(idx) { "q_row_$idx" } }
+                    ) { index, song ->
+                        val isPlayingThis = index == queueCurrentIndex || song.id == currentMedia.id
+                        val isDraggingThis = draggingIndex == index
+                        val latestIndex = rememberUpdatedState(index)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer {
+                                    translationY = if (isDraggingThis) dragOffsetY else 0f
+                                    scaleX = if (isDraggingThis) 1.02f else 1f
+                                    scaleY = if (isDraggingThis) 1.02f else 1f
+                                    alpha = if (isDraggingThis) 0.96f else 1f
+                                }
+                                .shadow(
+                                    elevation = if (isPlayingThis || isDraggingThis) 8.dp else 3.dp,
+                                    shape = FuturisticCutShape,
+                                    spotColor = if (isPlayingThis) FuturisticHudColors.Cyan.copy(alpha = 0.45f) else Color.Black
+                                )
+                                .clip(FuturisticCutShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        if (isPlayingThis) {
+                                            listOf(Color(0xFF12305A), Color(0xFF0B1A36), Color(0xFF070E1E))
+                                        } else {
+                                            listOf(Color(0xFF0E1A32), Color(0xFF091224), Color(0xFF060B16))
+                                        }
+                                    )
+                                )
+                                .border(
+                                    1.dp,
+                                    Brush.linearGradient(
+                                        if (isPlayingThis) {
+                                            listOf(
+                                                FuturisticHudColors.Cyan.copy(alpha = 0.85f),
+                                                FuturisticHudColors.Violet.copy(alpha = 0.65f)
+                                            )
+                                        } else {
+                                            listOf(
+                                                Color.White.copy(alpha = 0.09f),
+                                                FuturisticHudColors.Violet.copy(alpha = 0.22f)
+                                            )
+                                        }
+                                    ),
+                                    FuturisticCutShape
+                                )
+                                .clickable {
+                                    AuraHaptic.click(view)
+                                    onQueueSongClick(song, index)
+                                    onDismiss()
+                                }
+                                .padding(start = 10.dp, end = 6.dp, top = 9.dp, bottom = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = (index + 1).toString().padStart(2, '0'),
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isPlayingThis) FuturisticHudColors.Cyan else FuturisticHudColors.TextMuted.copy(alpha = 0.75f),
+                                modifier = Modifier.width(22.dp)
+                            )
+                            // Cover or Note Icon
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(FuturisticCutShape)
+                                    .border(
+                                        1.dp,
+                                        if (isPlayingThis) FuturisticHudColors.Cyan.copy(alpha = 0.7f)
+                                        else Color.White.copy(alpha = 0.08f),
+                                        FuturisticCutShape
+                                    )
+                                    .background(FuturisticHudColors.Void),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (song.artworkUri != null) {
+                                    AsyncImage(
+                                        model = song.artworkUri,
+                                        contentDescription = song.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Icon(
+                                        Icons.Default.MusicNote,
+                                        contentDescription = null,
+                                        tint = FuturisticHudColors.Cyan,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+
+                                if (isPlayingThis && isPlaying) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(Color.Black.copy(alpha = 0.5f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Default.GraphicEq,
+                                            contentDescription = null,
+                                            tint = FuturisticHudColors.Cyan,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(10.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = song.title,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                                    fontWeight = if (isPlayingThis) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isPlayingThis) FuturisticHudColors.Cyan else FuturisticHudColors.TextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${song.artist} • ${song.formattedDuration}",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                                    color = if (isPlayingThis) FuturisticHudColors.TextMuted else FuturisticHudColors.TextMuted.copy(alpha = 0.75f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            if (isPlayingThis) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(FuturisticCutShape)
+                                        .background(FuturisticHudColors.Cyan.copy(alpha = 0.16f))
+                                        .border(1.dp, FuturisticHudColors.Cyan.copy(alpha = 0.45f), FuturisticCutShape)
+                                        .padding(horizontal = 6.dp, vertical = 3.dp)
+                                ) {
+                                    Text(
+                                        text = "Sonando",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = FuturisticHudColors.Cyan
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(2.dp))
+                            }
+
+                            // Tirador futurista: arrastra verticalmente para reordenar
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .semantics {
+                                        contentDescription = "Mantén y arrastra para reordenar ${song.title}"
+                                    }
+                                    .pointerInput(song.id, song.title) {
+                                        detectDragGestures(
+                                            onDragStart = {
+                                                AuraHaptic.tick(view)
+                                                draggingIndex = latestIndex.value
+                                                dragOffsetY = 0f
+                                            },
+                                            onDrag = { change, dragAmount ->
+                                                change.consume()
+                                                val currentList = latestQueueDisplay.value
+                                                val from = latestIndex.value.coerceIn(0, (currentList.size - 1).coerceAtLeast(0))
+                                                val currentOffset = if (draggingIndex == from) dragOffsetY else 0f
+                                                val newOffset = currentOffset + dragAmount.y
+                                                dragOffsetY = newOffset
+                                                val target = QueueHudLogic.targetIndex(
+                                                    fromIndex = from,
+                                                    dragDeltaY = newOffset,
+                                                    rowHeightPx = queueRowHeightPx,
+                                                    itemCount = currentList.size
+                                                )
+                                                if (target != from && target in currentList.indices) {
+                                                    AuraHaptic.click(view)
+                                                    MainActivity.activeController?.moveMediaItem(from, target)
+                                                    queueDisplay = QueueHudLogic.moveItem(currentList, from, target)
+                                                    draggingIndex = target
+                                                    dragOffsetY = 0f
+                                                }
+                                            },
+                                            onDragEnd = {
+                                                draggingIndex = -1
+                                                dragOffsetY = 0f
+                                            },
+                                            onDragCancel = {
+                                                draggingIndex = -1
+                                                dragOffsetY = 0f
+                                            }
+                                        )
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DragHandle,
+                                    contentDescription = "Reordenar",
+                                    tint = FuturisticHudColors.Cyan.copy(alpha = 0.8f),
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    AuraHaptic.click(view)
+                                    MainActivity.activeController?.removeMediaItem(index)
+                                    queueDisplay = queueDisplay.filterIndexed { i, _ -> i != index }
+                                },
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Quitar de la cola",
+                                    tint = FuturisticHudColors.TextMuted,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+                }
+                1 -> if (nextSongs.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                        Text("No hay más canciones en la cola", color = FuturisticHudColors.TextMuted)
+                    }
+                } else {
+                    LazyColumn(
+                        state = queueListState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 420.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        itemsIndexed(
+                            items = nextSongs,
+                            key = { idx, song -> "next_${song.id}_$idx" }
+                        ) { offset, song ->
+                            val realIndex = if (queueCurrentIndex >= 0) queueCurrentIndex + 1 + offset else offset
+                            QueueCompactSongRow(
+                                song = song,
+                                isCurrent = false,
+                                isPlaying = isPlaying,
+                                accent = FuturisticHudColors.Cyan,
+                                onClick = {
+                                    AuraHaptic.click(view)
+                                    onQueueSongClick(song, realIndex)
+                                    onDismiss()
+                                }
+                            )
+                        }
+                    }
+                }
+                else -> if (historySongs.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                        Text("Aún no hay historial reciente", color = FuturisticHudColors.TextMuted)
+                    }
+                } else {
+                    LazyColumn(
+                        state = queueListState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 420.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        itemsIndexed(
+                            items = historySongs,
+                            key = { idx, song -> "hist_${song.id}_$idx" }
+                        ) { _, song ->
+                            QueueCompactSongRow(
+                                song = song,
+                                isCurrent = song.id == currentMedia.id,
+                                isPlaying = isPlaying,
+                                accent = FuturisticHudColors.Cyan,
+                                onClick = {
+                                    AuraHaptic.click(view)
+                                    onPlayHistorySong(song)
+                                    onDismiss()
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+
+    if (showSaveQueueDialog) {
+        val localIds = remember(queueDisplay) { QueueHudLogic.localSongIds(queueDisplay) }
+        val skippedOnline = queueDisplay.size - localIds.size
+        AlertDialog(
+            onDismissRequest = { showSaveQueueDialog = false },
+            containerColor = Color(0xFF060B18),
+            shape = RoundedCornerShape(22.dp),
+            title = {
+                Column {
+                    Text(
+                        text = "GUARDAR COLA // PLAYLIST",
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.4.sp,
+                        color = FuturisticHudColors.Cyan
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = "Nueva lista",
+                        color = FuturisticHudColors.TextPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = queueSaveName,
+                        onValueChange = { queueSaveName = it.take(48) },
+                        singleLine = true,
+                        label = { Text("Nombre de la lista") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = when {
+                            localIds.isEmpty() -> "La cola solo tiene pistas online. Las listas locales guardan canciones de tu biblioteca."
+                            skippedOnline > 0 -> "${localIds.size} canciones locales se guardarán (${skippedOnline} online omitidas)."
+                            else -> "${localIds.size} canciones se guardarán en la lista."
+                        },
+                        fontSize = 11.sp,
+                        color = FuturisticHudColors.TextMuted
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = queueSaveName.isNotBlank() && localIds.isNotEmpty(),
+                    onClick = {
+                        val created = playerPlaylistManager.createPlaylistWithSongs(queueSaveName, localIds)
+                        Toast.makeText(
+                            context,
+                            "Playlist \"${created.name}\" creada con ${created.songIds.size} canciones",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        showSaveQueueDialog = false
+                    }
+                ) {
+                    Text(
+                        text = "GUARDAR",
+                        color = FuturisticHudColors.Cyan,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSaveQueueDialog = false }) {
+                    Text("Cancelar", color = FuturisticHudColors.TextMuted)
+                }
+            }
+        )
     }
 }
 
@@ -6754,4 +6764,105 @@ private fun PositionAware(
     content: @Composable (Long) -> Unit
 ) {
     content(positionState.value)
+}
+
+
+@Composable
+private fun PlayerSection(content: @Composable () -> Unit) {
+    content()
+}
+
+@Composable
+private fun ColumnScope.PlayerColumnSection(content: @Composable ColumnScope.() -> Unit) {
+    content()
+}
+
+@Stable
+private class PlayerScreenLocalState(
+    initialSpatial8D: Boolean,
+    initialSmartDj: Boolean,
+    initialKaraokeVocalRemoved: Boolean,
+    initialViralMode: com.auraplayer.audio.ViralAudioMode,
+    initialNightDrc: Boolean,
+    initialQueueSheet: Boolean,
+    initialKaraokeActive: Boolean,
+    initialSilenceTrimmer: Boolean,
+    initialLoudnessNormalizer: Boolean,
+    initialBubbleActive: Boolean,
+    initialVideoCoverEnabled: Boolean
+) {
+    var isEdgeLightingEnabled by mutableStateOf(false)
+    var isSpatial8D by mutableStateOf(initialSpatial8D)
+
+    var showSoundboardDialog by mutableStateOf(false)
+    var showSyncedLyricsDialog by mutableStateOf(false)
+    var showIpodClassicDialog by mutableStateOf(false)
+    var showAudioQualityDialog by mutableStateOf(false)
+    var showQuickDspDialog by mutableStateOf(false)
+    var showStemMixerDialog by mutableStateOf(false)
+    var showStealthCalculator by mutableStateOf(false)
+    var showLofiCafeDialog by mutableStateOf(false)
+    var showGalaxyDialog by mutableStateOf(false)
+    var showBoomboxDialog by mutableStateOf(false)
+    var showPixelArcadeDialog by mutableStateOf(false)
+    var showSteampunkDialog by mutableStateOf(false)
+    var showAquaZenDialog by mutableStateOf(false)
+    var showSupercarDialog by mutableStateOf(false)
+    var showMinidiscDialog by mutableStateOf(false)
+    var showHoloCockpitDialog by mutableStateOf(false)
+    var showSanctuaryDialog by mutableStateOf(false)
+    var showClubPartyDialog by mutableStateOf(false)
+    var showCarDriveModeDialog by mutableStateOf(false)
+    var showSongHunterDialog by mutableStateOf(false)
+    var showMoodAuraDialog by mutableStateOf(false)
+    var showVolumeBoosterDialog by mutableStateOf(false)
+    var showMysteriousThemeDialog by mutableStateOf(false)
+
+    var isSmartDj by mutableStateOf(initialSmartDj)
+    var isKaraokeVocalRemoved by mutableStateOf(initialKaraokeVocalRemoved)
+    var currentViralMode by mutableStateOf(initialViralMode)
+    var currentCanvasLoop by mutableStateOf(CanvasLoopTheme.OFF)
+    var isNightDrcActive by mutableStateOf(initialNightDrc)
+
+    var currentArcaneHz by mutableIntStateOf(432)
+    var showArcaneFrequencyDialog by mutableStateOf(false)
+    var showOracleCard by mutableStateOf(false)
+    var showFxDialog by mutableStateOf(false)
+    var showCutterDialog by mutableStateOf(false)
+    var showDeleteConfirmDialog by mutableStateOf(false)
+    var showQueueSheet by mutableStateOf(initialQueueSheet)
+    var showMoreToolsSheet by mutableStateOf(false)
+
+    var showAudioSpecSheet by mutableStateOf(false)
+    var lyricsFontSizeMultiplier by mutableFloatStateOf(1.0f)
+
+    var showStickerDialog by mutableStateOf(false)
+    var showPitchSpeedDialog by mutableStateOf(false)
+    var showStoryCardDialog by mutableStateOf(false)
+    var storyCardInitialQuote by mutableStateOf("")
+    var showFullscreenVisualizer by mutableStateOf(false)
+    var showQuickEqDialog by mutableStateOf(false)
+    var showRelaxAmbienceDialog by mutableStateOf(false)
+    var isKaraokeActive by mutableStateOf(initialKaraokeActive)
+    var isSilenceTrimmerActive by mutableStateOf(initialSilenceTrimmer)
+    var isLoudnessNormalizerActive by mutableStateOf(initialLoudnessNormalizer)
+    var showZapDialog by mutableStateOf(false)
+    var showPartyLinkDialog by mutableStateOf(false)
+    var showSmartTvCastDialog by mutableStateOf(false)
+    var isZenMode by mutableStateOf(false)
+    var isSavingVideoOffline by mutableStateOf(false)
+    var isBubbleActive by mutableStateOf(initialBubbleActive)
+    var isVideoCoverEnabled by mutableStateOf(initialVideoCoverEnabled)
+
+    var dynamicArtworkColor by mutableStateOf<Color?>(null)
+    var tiltX by mutableFloatStateOf(0f)
+    var tiltY by mutableFloatStateOf(0f)
+
+    var hudText by mutableStateOf("")
+    var hudIcon by mutableStateOf(Icons.AutoMirrored.Filled.VolumeUp)
+    var hudPercent by mutableFloatStateOf(0f)
+    var isHudVisible by mutableStateOf(false)
+    var isPocketLocked by mutableStateOf(false)
+
+    var supernovaTrigger by mutableStateOf(0L)
 }

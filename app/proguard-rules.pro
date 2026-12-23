@@ -2,9 +2,14 @@
 # By default, the flags in this file are appended to flags specified
 # in C:\Users\...\AppData\Local\Android\sdk/tools/proguard/proguard-android.txt
 
+# R8 8.7.18 (AGP 8.7.3) generó bytecode inválido en PlayerScreen con más de 255
+# registros: el verificador ART de Android 13 rechazó la clase con VerifyError al
+# abrir el reproductor en release. PlayerScreen se dividió en secciones y estado
+# local para bajar el uso de registros; se mantiene -dontoptimize como salvaguarda
+# y el recorte/ofuscación normales.
+-dontoptimize
+
 # ---- Código de la app ----
-# R8 8.7 puede fusionar PlayerScreenKt dentro de otra clase y producir un VerifyError
-# de verificador de registros en el método PlayerScreen (cierre inmediato en release).
 # Mantener la fachada del reproductor sin optimizar, fusionar ni ofuscar.
 -keep class com.auraplayer.ui.screens.PlayerScreenKt { *; }
 # Solo se preservan modelos de datos y diagnósticos (serialización/reflexión indirecta);
