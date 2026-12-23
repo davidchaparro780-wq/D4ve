@@ -851,5 +851,13 @@ form.addEventListener('submit', function(ev){
         sendResponse(socket, "404 Not Found", "text/html; charset=UTF-8", html.toByteArray(Charsets.UTF_8))
     }
 
-    private fun escHtml(s: String) = s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;")
+    private fun escHtml(s: String) = escapeHtml(s)
 }
+
+/** Escapa texto para insertarlo en HTML o en atributos entre comillas simples o dobles. */
+internal fun escapeHtml(value: String): String = value
+    .replace("&", "&amp;")
+    .replace("<", "&lt;")
+    .replace(">", "&gt;")
+    .replace("\"", "&quot;")
+    .replace("'", "&#39;")

@@ -196,6 +196,27 @@ data class AccountStatusEvent(
     val fromCache: Boolean
 )
 
+/**
+ * Combina el estado de ambos listeners (`users/{uid}` y `account_locks/{uid}`).
+ * Un error persistente en cualquiera de los dos mantiene el gate en UNAVAILABLE
+ * hasta que ese listener vuelva a recibir un snapshot válido.
+ */
+internal fun accountStatusEvent(
+    profileDisabled: Boolean,
+    profileFromCache: Boolean,
+    profileError: Boolean,
+    lockExists: Boolean,
+    lockFromCache: Boolean,
+    lockError: Boolean
+): AccountStatusEvent = if (profileError || lockError) {
+    AccountStatusEvent(AccountGateResult.UNAVAILABLE, fromCache = false)
+} else {
+    AccountStatusEvent(
+        result = if (profileDisabled || lockExists) AccountGateResult.DISABLED else AccountGateResult.ALLOWED,
+        fromCache = profileFromCache || lockFromCache
+    )
+}
+
 /** Evento del listado de usuarios en tiempo real para el Panel del Creador. */
 sealed interface AccountListEvent {
     data class Success(
@@ -479,35 +500,41 @@ class FirestoreAccountDirectoryRemote(
         // o viene de caché, el evento se marca fromCache=true y el gate no libera.
         var profileFromCache = true
         var lockFromCache = true
+        var profileError = false
+        var lockError = false
         fun emitStatus() {
             trySend(
-                AccountStatusEvent(
-                    result = if (profileDisabled || lockExists) {
-                        AccountGateResult.DISABLED
-                    } else {
-                        AccountGateResult.ALLOWED
-                    },
-                    fromCache = profileFromCache || lockFromCache
+                accountStatusEvent(
+                    profileDisabled = profileDisabled,
+                    profileFromCache = profileFromCache,
+                    profileError = profileError,
+                    lockExists = lockExists,
+                    lockFromCache = lockFromCache,
+                    lockError = lockError
                 )
             )
         }
         val profileRegistration = document(uid).addSnapshotListener { snapshot, error ->
             if (error != null) {
+                profileError = true
                 AppLog.w(TAG, "No se pudo observar el estado de la cuenta (${error.javaClass.simpleName}: ${error.message})")
-                trySend(AccountStatusEvent(AccountGateResult.UNAVAILABLE, fromCache = false))
+                emitStatus()
                 return@addSnapshotListener
             }
+            profileError = false
             profileDisabled = snapshot?.data?.get("disabled") == true
             profileFromCache = snapshot?.metadata?.isFromCache ?: true
             emitStatus()
         }
         val lockRegistration = lockDocument(uid).addSnapshotListener { snapshot, error ->
             if (error != null) {
-                // Si el registro de bloqueo no se puede observar, falla cerrado.
+                // Si el registro de bloqueo no se puede observar, falla cerrado hasta que se recupere.
+                lockError = true
                 AppLog.w(TAG, "No se pudo observar el bloqueo de la cuenta (${error.javaClass.simpleName}: ${error.message})")
-                trySend(AccountStatusEvent(AccountGateResult.UNAVAILABLE, fromCache = false))
+                emitStatus()
                 return@addSnapshotListener
             }
+            lockError = false
             lockExists = snapshot?.exists() == true
             lockFromCache = snapshot?.metadata?.isFromCache ?: true
             emitStatus()

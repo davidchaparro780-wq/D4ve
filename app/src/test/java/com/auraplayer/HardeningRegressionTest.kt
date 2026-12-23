@@ -5,15 +5,19 @@ import android.content.ContextWrapper
 import android.content.SharedPreferences
 import com.auraplayer.audio.ABRepeatManager
 import com.auraplayer.audio.AbLooperManager
+import com.auraplayer.data.repository.AccountGateResult
 import com.auraplayer.data.repository.BackupCodec
 import com.auraplayer.data.repository.BackupPlaylist
 import com.auraplayer.data.repository.BackupSnapshot
 import com.auraplayer.data.repository.OfflineDownloadRecord
 import com.auraplayer.data.repository.OfflineIndexCodec
+import com.auraplayer.data.repository.OfflineMediaNaming
 import com.auraplayer.data.repository.UpdateInfo
 import com.auraplayer.data.repository.VaultFiles
 import com.auraplayer.data.repository.VaultPinCrypto
+import com.auraplayer.data.repository.accountStatusEvent
 import com.auraplayer.notification.UpdateNotificationHelper
+import com.auraplayer.service.escapeHtml
 import com.auraplayer.util.AppLockLogic
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -318,6 +322,95 @@ class HardeningRegressionTest {
         assertEquals(769L, stored.versionCode)
         assertEquals("abc", stored.sha256)
         assertNull(UpdateNotificationHelper.consumePendingUpdate(context))
+    }
+
+    @Test
+    fun `html escaping covers single quotes used in server attributes`() {
+        assertEquals("&#39;&quot;&lt;&gt;&amp;", escapeHtml("'\"<>&"))
+        assertEquals("Tema &#39; especial", escapeHtml("Tema ' especial"))
+        val server = mainSource("com/auraplayer/service/LocalMusicServer.kt")
+        assertTrue(server.contains("private fun escHtml(s: String) = escapeHtml(s)"))
+        assertTrue(server.contains(".replace(\"'\", \"&#39;\")"))
+    }
+
+    @Test
+    fun `account gate stays unavailable until failed listener recovers from server`() {
+        val healthy = accountStatusEvent(
+            profileDisabled = false,
+            profileFromCache = false,
+            profileError = false,
+            lockExists = false,
+            lockFromCache = false,
+            lockError = false
+        )
+        assertEquals(AccountGateResult.ALLOWED, healthy.result)
+        assertFalse(healthy.fromCache)
+
+        val profileError = accountStatusEvent(
+            profileDisabled = false,
+            profileFromCache = false,
+            profileError = true,
+            lockExists = false,
+            lockFromCache = false,
+            lockError = false
+        )
+        assertEquals(AccountGateResult.UNAVAILABLE, profileError.result)
+
+        val lockError = accountStatusEvent(
+            profileDisabled = false,
+            profileFromCache = false,
+            profileError = false,
+            lockExists = false,
+            lockFromCache = false,
+            lockError = true
+        )
+        assertEquals(AccountGateResult.UNAVAILABLE, lockError.result)
+
+        val disabledAfterRecovery = accountStatusEvent(
+            profileDisabled = false,
+            profileFromCache = false,
+            profileError = false,
+            lockExists = true,
+            lockFromCache = false,
+            lockError = false
+        )
+        assertEquals(AccountGateResult.DISABLED, disabledAfterRecovery.result)
+
+        val cachedRecovery = accountStatusEvent(
+            profileDisabled = false,
+            profileFromCache = true,
+            profileError = false,
+            lockExists = false,
+            lockFromCache = false,
+            lockError = false
+        )
+        assertEquals(AccountGateResult.ALLOWED, cachedRecovery.result)
+        assertTrue(cachedRecovery.fromCache)
+
+        val directory = mainSource("com/auraplayer/data/repository/AccountDirectory.kt")
+        assertTrue(directory.contains("var profileError = false"))
+        assertTrue(directory.contains("var lockError = false"))
+        assertTrue(directory.contains("profileError = false"))
+        assertTrue(directory.contains("lockError = false"))
+    }
+
+    @Test
+    fun `download file names strip control chars and cap length for videos and audio`() {
+        val longName = "A".repeat(500) + "\n\t\u0000.."
+        val sanitized = OfflineMediaNaming.sanitizePart(longName, "fallback")
+        assertTrue(sanitized.length <= 120)
+        assertFalse(sanitized.any { it.code < 0x20 || it.code == 0x7F })
+        assertFalse(sanitized.endsWith("."))
+
+        val controlName = "Tema\u0000\ncon\tcontrol/:*?\"<>|"
+        val clean = OfflineMediaNaming.sanitizePart(controlName, "fallback")
+        assertFalse(clean.any { it.code < 0x20 || it.code == 0x7F })
+        assertFalse(clean.contains('/'))
+        assertFalse(clean.contains(':'))
+
+        val engine = mainSource("com/auraplayer/data/repository/DownloadEngine.kt")
+        assertTrue(engine.contains("val safeTitle = OfflineMediaNaming.sanitizePart("))
+        assertTrue(engine.contains("private fun sanitize(text: String): String =\n        OfflineMediaNaming.sanitizePart(text, \"\")"))
     }
 
     @Test

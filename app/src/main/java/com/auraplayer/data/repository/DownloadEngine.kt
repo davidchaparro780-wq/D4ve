@@ -2370,7 +2370,10 @@ class DownloadEngine(
                 }
             }
 
-            val safeTitle = sanitize(track.title).ifBlank { "DaVE_Video_${System.currentTimeMillis()}" }
+            val safeTitle = OfflineMediaNaming.sanitizePart(
+                track.title,
+                "DaVE_Video_${System.currentTimeMillis()}"
+            )
             val fileName = "$safeTitle.mp4"
 
             // 1. Primary for YouTube: Adaptive video/mp4 (avc1) + audio/mp4 (m4a) muxed losslessly via MediaMuxer.
@@ -2903,9 +2906,8 @@ class DownloadEngine(
         persistRegistry()
     }
 
-    private fun sanitize(text: String): String {
-        return text.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim()
-    }
+    private fun sanitize(text: String): String =
+        OfflineMediaNaming.sanitizePart(text, "")
 
     private fun ensureNotificationChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
