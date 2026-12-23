@@ -56,7 +56,8 @@ import com.auraplayer.util.findActivity
 fun AppLockOverlay(
     pinHash: String,
     biometricAvailable: Boolean,
-    onUnlocked: () -> Unit
+    onUnlocked: () -> Unit,
+    verifyPin: ((String) -> Boolean)? = null
 ) {
     val context = LocalContext.current
     var pin by remember { mutableStateOf("") }
@@ -90,7 +91,8 @@ fun AppLockOverlay(
     }
 
     fun submitPin() {
-        if (AppLockLogic.verifyPin(pin, pinHash)) {
+        val valid = verifyPin?.invoke(pin) ?: AppLockLogic.verifyPin(pin, pinHash)
+        if (valid) {
             error = null
             pin = ""
             onUnlocked()

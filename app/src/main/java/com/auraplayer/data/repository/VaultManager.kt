@@ -17,7 +17,6 @@ import com.auraplayer.util.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.security.MessageDigest
 
 data class VaultItem(
     val id: String,
@@ -32,7 +31,7 @@ class VaultManager(private val context: Context) {
 
     companion object {
         private const val TAG = "VaultManager"
-        // Listing also creates replicas. Serialize it with writes and rollback across screens.
+        // Serialize listing, migration, writes and rollback across screens.
         @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
         private val vaultIo = Dispatchers.IO.limitedParallelism(1)
     }
@@ -41,6 +40,8 @@ class VaultManager(private val context: Context) {
     private val legacyPrefs = context.getSharedPreferences("aura_vault_prefs", Context.MODE_PRIVATE)
     private val pinKey = "vault_pin_hash"
     private val hiddenPathsKey = "hidden_media_paths"
+    private val biometricEnabledKey = "vault_biometric_enabled"
+    private val decoyPinKey = "vault_decoy_pin"
 
     // Primary internal vault directory
     private val vaultDir: File by lazy {
@@ -64,61 +65,49 @@ class VaultManager(private val context: Context) {
         }
     }
 
-    // Persistent external vault directory (Survives app updates, data clears & reinstalls)
-    private val persistentVaultDir: File by lazy {
-        val docsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
-        File(docsDir, ".dave_vault").apply {
-            try {
-                if (!exists()) mkdirs()
-                ensureNoMedia(this)
-            } catch (e: Exception) {
-                AppLog.w(TAG, "No se pudo preparar el vault persistente externo", e)
-            }
-        }
-    }
+    private data class LegacyVaultDir(val dir: File, val isVideo: Boolean)
 
-    private val persistentVideoVaultDir: File by lazy {
-        File(persistentVaultDir, "videos").apply {
-            try {
-                if (!exists()) mkdirs()
-                ensureNoMedia(this)
+    // Legacy external/persistent mirrors: read-only locations migrated into internal storage.
+    private val legacyVaultDirs: List<LegacyVaultDir> by lazy {
+        val result = mutableListOf<LegacyVaultDir>()
+        val seen = hashSetOf<String>()
+        fun add(base: File?, relative: String, isVideo: Boolean) {
+            if (base == null) return
+            val dir = File(base, relative)
+            val key = try {
+                dir.canonicalPath
             } catch (e: Exception) {
-                AppLog.w(TAG, "No se pudo preparar el vault persistente de videos", e)
+                dir.absolutePath
             }
+            if (seen.add(key)) result.add(LegacyVaultDir(dir, isVideo))
         }
-    }
-
-    private val persistentPhotoVaultDir: File by lazy {
-        File(persistentVaultDir, "photos").apply {
-            try {
-                if (!exists()) mkdirs()
-                ensureNoMedia(this)
-            } catch (e: Exception) {
-                AppLog.w(TAG, "No se pudo preparar el vault persistente de fotos", e)
-            }
+        try {
+            val docsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
+            add(docsDir, ".dave_vault/videos", true)
+            add(docsDir, ".dave_vault/photos", false)
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudieron localizar los directorios legacy de Documents", e)
         }
-    }
-
-    // App external vault directory
-    private val externalAppVaultDir: File by lazy {
-        File(context.getExternalFilesDir(null), ".secure_vault").apply {
-            try {
-                if (!exists()) mkdirs()
-                ensureNoMedia(this)
-            } catch (e: Exception) {
-                AppLog.w(TAG, "No se pudo preparar el vault externo de la app", e)
-            }
+        try {
+            val appExternalDir = context.getExternalFilesDir(null)
+            add(appExternalDir, ".secure_vault/videos", true)
+            add(appExternalDir, ".secure_vault/photos", false)
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo localizar el vault externo legacy de la app", e)
         }
+        try {
+            val rootDir = Environment.getExternalStorageDirectory()
+            add(rootDir, ".dave_vault/videos", true)
+            add(rootDir, ".dave_vault/photos", false)
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo localizar el vault legacy de la raíz externa", e)
+        }
+        result
     }
 
     init {
         migrateLegacyPrefs()
         ensureNoMedia(vaultDir)
-        try {
-            ensureNoMedia(persistentVaultDir)
-        } catch (e: Exception) {
-            AppLog.w(TAG, "No se pudo preparar el vault persistente al iniciar", e)
-        }
     }
 
     private fun migrateLegacyPrefs() {
@@ -133,6 +122,12 @@ class VaultManager(private val context: Context) {
                 val legacyPaths = legacyPrefs.getStringSet(hiddenPathsKey, null)
                 if (legacyPaths != null) {
                     prefs.edit().putStringSet(hiddenPathsKey, legacyPaths).apply()
+                }
+            }
+            if (!prefs.contains(decoyPinKey) && legacyPrefs.contains(decoyPinKey)) {
+                val legacyDecoy = legacyPrefs.getString(decoyPinKey, null)
+                if (!legacyDecoy.isNullOrBlank()) {
+                    prefs.edit().putString(decoyPinKey, legacyDecoy).apply()
                 }
             }
         } catch (e: Exception) {
@@ -176,10 +171,6 @@ class VaultManager(private val context: Context) {
         }
     }
 
-    private val biometricEnabledKey = "vault_biometric_enabled"
-    private val decoyPinKey = "vault_decoy_pin"
-    val defaultDecoyPin = "0000"
-
     var isDecoyMode: Boolean = false
         private set
 
@@ -204,21 +195,44 @@ class VaultManager(private val context: Context) {
     }
 
     fun setPin(pin: String) {
-        val hash = hashPin(pin)
+        val hash = VaultPinCrypto.hashPin(pin)
         prefs.edit().putString(pinKey, hash).apply()
     }
 
+    fun isDecoyPinConfigured(): Boolean {
+        return !prefs.getString(decoyPinKey, null).isNullOrBlank()
+    }
+
+    fun setDecoyPin(pin: String) {
+        if (pin.isBlank()) {
+            clearDecoyPin()
+            return
+        }
+        prefs.edit().putString(decoyPinKey, VaultPinCrypto.hashPin(pin)).apply()
+    }
+
+    fun clearDecoyPin() {
+        prefs.edit().remove(decoyPinKey).apply()
+        isDecoyMode = false
+    }
+
     fun verifyPin(pin: String): Boolean {
-        // 1. Check real PIN first to avoid false decoy mode if real PIN matches decoy default
+        // 1. Check real PIN first to avoid false decoy mode if real PIN matches decoy
         val stored = prefs.getString(pinKey, null)
-        if (stored != null && stored == hashPin(pin)) {
+        if (!stored.isNullOrBlank() && VaultPinCrypto.verifyPin(pin, stored)) {
+            if (VaultPinCrypto.needsUpgrade(stored)) {
+                prefs.edit().putString(pinKey, VaultPinCrypto.hashPin(pin)).apply()
+            }
             isDecoyMode = false
             return true
         }
 
-        // 2. Check decoy PIN second
-        val configuredDecoy = prefs.getString(decoyPinKey, defaultDecoyPin) ?: defaultDecoyPin
-        if (pin == configuredDecoy) {
+        // 2. Only an explicitly configured decoy PIN can unlock decoy mode
+        val configuredDecoy = prefs.getString(decoyPinKey, null)
+        if (!configuredDecoy.isNullOrBlank() && VaultPinCrypto.verifyDecoyPin(pin, configuredDecoy)) {
+            if (VaultPinCrypto.needsUpgrade(configuredDecoy)) {
+                prefs.edit().putString(decoyPinKey, VaultPinCrypto.hashPin(pin)).apply()
+            }
             isDecoyMode = true
             return true
         }
@@ -362,11 +376,6 @@ class VaultManager(private val context: Context) {
         return null
     }
 
-    private fun hashPin(pin: String): String {
-        val bytes = MessageDigest.getInstance("SHA-256").digest(pin.toByteArray())
-        return bytes.joinToString("") { "%02x".format(it) }
-    }
-
     fun resolveFileNameFromUri(uri: Uri?): String? {
         if (uri == null) return null
         try {
@@ -389,21 +398,54 @@ class VaultManager(private val context: Context) {
         return uri.lastPathSegment?.substringAfterLast("/")
     }
 
+    private fun legacyDirsFor(isVideo: Boolean): List<File> =
+        legacyVaultDirs.filter { it.isVideo == isVideo }.map { it.dir }
+
+    private fun migrateLegacyVaultsLocked() {
+        for (legacy in legacyVaultDirs) {
+            try {
+                val dir = legacy.dir
+                if (!dir.exists() || !dir.isDirectory) continue
+                val files = dir.listFiles()
+                    ?.filter { it.isFile && it.name != ".nomedia" && it.length() > 0L }
+                    ?: continue
+                if (files.isEmpty()) continue
+                val targetDir = if (legacy.isVideo) videoVaultDir else photoVaultDir
+                for (source in files) {
+                    val migrated = VaultFiles.migrateVerified(source, targetDir)
+                    if (migrated == null) {
+                        AppLog.w(TAG, "No se pudo migrar ${source.name} al almacenamiento interno; se conserva el original")
+                    }
+                }
+            } catch (e: Exception) {
+                AppLog.e(TAG, "Fallo al migrar el vault legacy al almacenamiento interno", e)
+            }
+        }
+    }
+
+    private fun deleteLegacyCopies(name: String, isVideo: Boolean) {
+        for (dir in legacyDirsFor(isVideo)) {
+            try {
+                val copy = File(dir, name)
+                if (copy.exists()) copy.delete()
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Fallo al eliminar la copia legacy del vault", e)
+            }
+        }
+    }
+
     suspend fun getVaultItems(): List<VaultItem> = withContext(vaultIo) {
         if (isDecoyMode) {
             return@withContext emptyList<VaultItem>()
         }
         val itemsMap = mutableMapOf<String, VaultItem>()
 
+        // Move any existing external/persistent vault copies into private internal storage first.
+        migrateLegacyVaultsLocked()
+
         val candidateDirs = listOf(
             videoVaultDir to true,
-            photoVaultDir to false,
-            persistentVideoVaultDir to true,
-            persistentPhotoVaultDir to false,
-            File(externalAppVaultDir, "videos") to true,
-            File(externalAppVaultDir, "photos") to false,
-            File(Environment.getExternalStorageDirectory(), ".dave_vault/videos") to true,
-            File(Environment.getExternalStorageDirectory(), ".dave_vault/photos") to false
+            photoVaultDir to false
         )
 
         for ((dir, isVideo) in candidateDirs) {
@@ -420,33 +462,34 @@ class VaultManager(private val context: Context) {
                                 sizeBytes = f.length(),
                                 dateAdded = f.lastModified()
                             )
-                            // Auto-mirror: If missing from internal, copy to internal. If missing from persistent, copy to persistent.
-                            val internalTarget = File(if (isVideo) videoVaultDir else photoVaultDir, f.name)
-                            if (!internalTarget.exists() && f.absolutePath != internalTarget.absolutePath) {
-                                try {
-                                    if (internalTarget.createNewFile()) {
-                                        VaultFiles.writeReserved(internalTarget, f.length()) { f.inputStream() }
-                                    }
-                                } catch (e: Exception) {
-                                    AppLog.w(TAG, "Fallo al replicar el archivo en el vault interno", e)
-                                }
-                            }
-                            val persistentTarget = File(if (isVideo) persistentVideoVaultDir else persistentPhotoVaultDir, f.name)
-                            if (!persistentTarget.exists() && f.absolutePath != persistentTarget.absolutePath) {
-                                try {
-                                    if (persistentTarget.createNewFile()) {
-                                        VaultFiles.writeReserved(persistentTarget, f.length()) { f.inputStream() }
-                                        prefs.edit().putBoolean("mirror_$isVideo:${f.name}", true).apply()
-                                    }
-                                } catch (e: Exception) {
-                                    AppLog.w(TAG, "Fallo al replicar el archivo en el vault persistente", e)
-                                }
-                            }
                         }
                     }
                 }
             } catch (e: Exception) {
                 AppLog.e(TAG, "Fallo al listar el directorio del vault", e)
+            }
+        }
+
+        // Read-only fallback: if migration failed, keep legacy files visible and untouched.
+        for (legacy in legacyVaultDirs) {
+            try {
+                if (legacy.dir.exists()) {
+                    legacy.dir.listFiles()?.filter { it.isFile && it.name != ".nomedia" && it.length() > 0 }?.forEach { f ->
+                        val dedupeKey = "${if (legacy.isVideo) "v_" else "p_"}${f.name.lowercase().trim()}"
+                        if (!itemsMap.containsKey(dedupeKey)) {
+                            itemsMap[dedupeKey] = VaultItem(
+                                id = f.name,
+                                file = f,
+                                name = f.nameWithoutExtension,
+                                isVideo = legacy.isVideo,
+                                sizeBytes = f.length(),
+                                dateAdded = f.lastModified()
+                            )
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                AppLog.e(TAG, "Fallo al listar el vault legacy", e)
             }
         }
 
@@ -461,7 +504,6 @@ class VaultManager(private val context: Context) {
     ): File? = withContext(vaultIo) {
         try {
             val targetDir = if (isVideo) videoVaultDir else photoVaultDir
-            val persistentDir = if (isVideo) persistentVideoVaultDir else persistentPhotoVaultDir
 
             // Determine original file name and extension
             var originalFileName: String? = null
@@ -490,27 +532,17 @@ class VaultManager(private val context: Context) {
             }
             val sourceSize = if (!realSourcePath.isNullOrBlank()) File(realSourcePath).length() else 0L
 
-            val folder = if (isVideo) "videos" else "photos"
-            val targetFile = VaultFiles.reserve(targetDir, "$safeBaseName$ext", listOf(
-                persistentDir, File(externalAppVaultDir, folder),
-                File(Environment.getExternalStorageDirectory(), ".dave_vault/$folder")
-            ))
+            migrateLegacyVaultsLocked()
+            val targetFile = VaultFiles.reserve(targetDir, "$safeBaseName$ext", legacyDirsFor(isVideo))
             val source = realSourcePath?.let { File(it) }
             VaultFiles.writeReserved(targetFile, sourceSize) {
                 if (source != null && source.exists()) source.inputStream()
                 else checkNotNull(context.contentResolver.openInputStream(checkNotNull(sourceUri)))
             }
-            val persistentFile = File(persistentDir, targetFile.name)
-            prefs.edit().remove("mirror_$isVideo:${targetFile.name}").apply()
-            try {
-                if (persistentFile.createNewFile()) {
-                    VaultFiles.writeReserved(persistentFile, targetFile.length()) { targetFile.inputStream() }
-                    prefs.edit().putBoolean("mirror_$isVideo:${targetFile.name}", true).apply()
-                }
-            } catch (e: Exception) {
-                AppLog.w(TAG, "Fallo al replicar el archivo en el vault persistente", e)
-            }
-            prefs.edit().putString("source_$isVideo:${targetFile.name}", realSourcePath).apply()
+            prefs.edit()
+                .remove("mirror_$isVideo:${targetFile.name}")
+                .putString("source_$isVideo:${targetFile.name}", realSourcePath)
+                .apply()
             markPathAsHidden(realSourcePath)
             targetFile
         } catch (e: Exception) {
@@ -523,10 +555,16 @@ class VaultManager(private val context: Context) {
         try {
             if (file == null) return@withContext
             val video = file.parentFile == videoVaultDir
-            val mirror = File(if (video) persistentVideoVaultDir else persistentPhotoVaultDir, file.name)
             val owned = prefs.getBoolean("mirror_$video:${file.name}", false)
+            val legacyMirror = if (owned) {
+                legacyDirsFor(video)
+                    .map { File(it, file.name) }
+                    .firstOrNull { it.exists() && it.absolutePath != file.absolutePath }
+            } else {
+                null
+            }
             try {
-                VaultFiles.cancelImport(file, mirror.takeIf { owned })
+                VaultFiles.cancelImport(file, legacyMirror)
             } finally {
                 clearSource(file, video)
             }
@@ -857,14 +895,7 @@ class VaultManager(private val context: Context) {
 
             if (restoredSuccessfully) {
                 item.file.delete()
-                val persistentCopy = if (item.isVideo) File(persistentVideoVaultDir, item.file.name) else File(persistentPhotoVaultDir, item.file.name)
-                try { persistentCopy.delete() } catch (e: Exception) {
-                    AppLog.e(TAG, "Fallo al eliminar la copia persistente al restaurar", e)
-                }
-                val externalCopy = File(File(externalAppVaultDir, if (item.isVideo) "videos" else "photos"), item.file.name)
-                try { externalCopy.delete() } catch (e: Exception) {
-                    AppLog.e(TAG, "Fallo al eliminar la copia externa al restaurar", e)
-                }
+                deleteLegacyCopies(item.file.name, item.isVideo)
 
                 if (restoredFilePath != null) {
                     MediaScannerConnection.scanFile(context, arrayOf(restoredFilePath), null, null)
@@ -884,14 +915,7 @@ class VaultManager(private val context: Context) {
         try {
             clearSource(item.file, item.isVideo)
             item.file.delete()
-            val persistentCopy = if (item.isVideo) File(persistentVideoVaultDir, item.file.name) else File(persistentPhotoVaultDir, item.file.name)
-            try { persistentCopy.delete() } catch (e: Exception) {
-                AppLog.e(TAG, "Fallo al eliminar la copia persistente del vault", e)
-            }
-            val externalCopy = File(File(externalAppVaultDir, if (item.isVideo) "videos" else "photos"), item.file.name)
-            try { externalCopy.delete() } catch (e: Exception) {
-                AppLog.e(TAG, "Fallo al eliminar la copia externa del vault", e)
-            }
+            deleteLegacyCopies(item.file.name, item.isVideo)
             true
         } catch (e: Exception) {
             AppLog.e(TAG, "Fallo al eliminar el archivo del vault", e)

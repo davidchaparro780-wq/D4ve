@@ -5,7 +5,9 @@ import com.auraplayer.util.AppLog
 import com.google.android.gms.tasks.Task
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
@@ -74,9 +76,13 @@ class FirestoreCloudSyncRemote(
 
         return try {
             val docRef = document(uid)
-            val favoritesSnap = docRef.collection(COL_FAVORITES).get().awaitResult()
-            val playlistsSnap = docRef.collection(COL_PLAYLISTS).get().awaitResult()
-            val historySnap = docRef.collection(COL_HISTORY).get().awaitResult()
+            val favoritesSnap = docRef.collection(COL_FAVORITES).get(Source.SERVER).awaitResult()
+            val playlistsSnap = docRef.collection(COL_PLAYLISTS).get(Source.SERVER).awaitResult()
+            val historySnap = docRef.collection(COL_HISTORY)
+                .orderBy("playedAt", Query.Direction.DESCENDING)
+                .limit(CloudSyncMerge.MAX_HISTORY.toLong())
+                .get(Source.SERVER)
+                .awaitResult()
 
             val favorites = favoritesSnap.documents.mapNotNull { doc ->
                 parseFavorite(doc.data)
@@ -115,15 +121,29 @@ class FirestoreCloudSyncRemote(
             // merge: el documento principal también guarda el perfil de la cuenta
             // (AccountDirectory) y el flag `disabled` del creador; nunca deben borrarse
             // al sincronizar. Los arrays legacy v1 se eliminan explícitamente.
+            val existingRoot = try {
+                docRef.get(Source.SERVER).awaitResult().data
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            val existingRootUpdatedAt = (existingRoot?.get("updatedAt") as? Number)?.toLong() ?: 0L
             val meta = mutableMapOf<String, Any>(
                 "schemaVersion" to SCHEMA_VERSION,
-                "updatedAt" to snapshot.updatedAt,
+                "updatedAt" to maxOf(existingRootUpdatedAt, snapshot.updatedAt),
                 "serverUpdatedAt" to FieldValue.serverTimestamp(),
                 "favorites" to FieldValue.delete(),
                 "playlists" to FieldValue.delete(),
                 "history" to FieldValue.delete()
             )
-            snapshot.settings?.let { meta["settings"] = settingsToMap(it) }
+            snapshot.settings?.let { incoming ->
+                val existingSettings = existingRoot?.get("settings") as? Map<*, *>
+                val existingSettingsUpdatedAt = (existingSettings?.get("updatedAt") as? Number)?.toLong() ?: -1L
+                if (incoming.updatedAt >= existingSettingsUpdatedAt) {
+                    meta["settings"] = settingsToMap(incoming)
+                }
+            }
             docRef.set(meta, SetOptions.merge()).awaitResult()
 
             val favoriteDocs = snapshot.favorites.associate { fav ->
@@ -167,9 +187,9 @@ class FirestoreCloudSyncRemote(
                     )
                 }
 
-            replaceCollection(firestore, docRef.collection(COL_FAVORITES), favoriteDocs)
-            replaceCollection(firestore, docRef.collection(COL_PLAYLISTS), playlistDocs)
-            replaceCollection(firestore, docRef.collection(COL_HISTORY), historyDocs)
+            upsertCollection(firestore, docRef.collection(COL_FAVORITES), favoriteDocs)
+            upsertCollection(firestore, docRef.collection(COL_PLAYLISTS), playlistDocs)
+            upsertCollection(firestore, docRef.collection(COL_HISTORY), historyDocs)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -178,23 +198,47 @@ class FirestoreCloudSyncRemote(
         }
     }
 
-    private suspend fun replaceCollection(
+    /**
+     * Sincronización aditiva: nunca borra documentos remotos ausentes del snapshot local,
+     * porque un snapshot obsoleto de otro dispositivo podría eliminar cambios recientes.
+     * Los borrados viajan como tombstones (favoritos con favorite/judged=false y playlists
+     * con deleted=true). Para favoritos/playlists con `updatedAt`, una versión remota más
+     * nueva no se pisa con datos locales antiguos.
+     */
+    private suspend fun upsertCollection(
         firestore: FirebaseFirestore,
         collection: com.google.firebase.firestore.CollectionReference,
         docs: Map<String, Map<String, Any?>>
     ) {
-        val existing = collection.get().awaitResult().documents.map { it.id }.toSet()
-        val toDelete = existing - docs.keys
-        val ops = mutableListOf<Pair<String, Any?>>()
-        toDelete.forEach { id -> ops.add(id to null) }
-        docs.forEach { (id, data) -> ops.add(id to data) }
+        if (docs.isEmpty()) return
+        val existing = collection.get(Source.SERVER).awaitResult().documents.associateBy { it.id }
+        val ops = mutableListOf<Pair<String, Map<String, Any?>>>()
+        docs.forEach { (id, data) ->
+            val remote = existing[id]?.data
+            if (remote == null) {
+                ops.add(id to data)
+                return@forEach
+            }
+            val incomingUpdatedAt = (data["updatedAt"] as? Number)?.toLong()
+            if (incomingUpdatedAt != null) {
+                val remoteUpdatedAt = (remote["updatedAt"] as? Number)?.toLong() ?: 0L
+                // Si el remoto es igual o más nuevo, no se pisa; el próximo pull fusionará.
+                if (remoteUpdatedAt >= incomingUpdatedAt) return@forEach
+                ops.add(id to data)
+                return@forEach
+            }
+            // Documentos inmutables de historial: solo se escriben si faltan o mejoran listenedMs.
+            val incomingListened = (data["listenedMs"] as? Number)?.toLong() ?: 0L
+            val remoteListened = (remote["listenedMs"] as? Number)?.toLong() ?: 0L
+            if (remoteListened >= incomingListened) return@forEach
+            ops.add(id to data)
+        }
         if (ops.isEmpty()) return
 
         ops.chunked(MAX_BATCH_OPS).forEach { chunk ->
             val batch = firestore.batch()
             chunk.forEach { (id, data) ->
-                val ref = collection.document(id)
-                if (data == null) batch.delete(ref) else batch.set(ref, data)
+                batch.set(collection.document(id), data)
             }
             batch.commit().awaitResult()
         }

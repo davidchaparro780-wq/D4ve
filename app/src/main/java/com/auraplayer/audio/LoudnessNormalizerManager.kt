@@ -32,7 +32,8 @@ class LoudnessNormalizerManager private constructor(context: Context) {
 
     fun applyLoudness() {
         if (!isEnabled) {
-            EqualizerManager.instance.setLoudnessGain(0)
+            // Restaura la ganancia propia del preset del usuario sin borrarla.
+            EqualizerManager.instance.setTemporaryLoudnessGain(null)
             return
         }
 
@@ -41,7 +42,8 @@ class LoudnessNormalizerManager private constructor(context: Context) {
             2 -> 200 // Suave / Nocturno
             else -> 450 // Equilibrado estándar
         }
-        EqualizerManager.instance.setLoudnessGain(targetMb)
+        // Ganancia temporal: no sobrescribe el valor de sonoridad del ecualizador.
+        EqualizerManager.instance.setTemporaryLoudnessGain(targetMb)
     }
 
     fun toggle(): Boolean {

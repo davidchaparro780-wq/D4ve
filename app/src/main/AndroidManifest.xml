@@ -43,6 +43,7 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.USE_FINGERPRINT" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <queries>
         <intent>
@@ -194,15 +195,16 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.auraplayer.widget.ACTION_PLAY_PAUSE" />
-                <action android:name="com.auraplayer.widget.ACTION_NEXT" />
-                <action android:name="com.auraplayer.widget.ACTION_PREV" />
-                <action android:name="com.auraplayer.widget.ACTION_FAVORITE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_dave_info" />
         </receiver>
+
+        <!-- Acciones del widget: solo alcanzables mediante sus PendingIntent propios -->
+        <receiver
+            android:name="com.auraplayer.widget.DaVEAppWidgetActionReceiver"
+            android:exported="false" />
 
         <!-- DaVE Player Square Widget 2x2 -->
         <receiver
@@ -220,6 +222,18 @@
         <receiver
             android:name="com.auraplayer.audio.MusicAlarmReceiver"
             android:exported="false" />
+
+        <!-- Reprograma alarmas musicales tras reinicio, cambio de hora o actualización -->
+        <receiver
+            android:name="com.auraplayer.audio.MusicAlarmBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Quick Settings Tile: play/pause without opening the app -->
         <service

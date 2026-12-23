@@ -161,31 +161,98 @@ fun AccountLockedScreen(
     }
 }
 
-/** Pantalla temporal mientras se confirma por primera vez el estado de la cuenta. */
+/**
+ * Pantalla de verificación previa al acceso. Si la comprobación falla (sin conexión
+ * o Firestore no disponible), permanece en modo fail-closed y ofrece reintentar en
+ * lugar de dejar entrar a la interfaz principal sin confirmación del servidor.
+ */
 @Composable
-fun AccountVerifyingScreen() {
+fun AccountVerifyingScreen(
+    notice: String? = null,
+    checking: Boolean = true,
+    onRetry: (() -> Unit)? = null
+) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF05070D), Color(0xFF0F1424)))),
+            .background(Brush.verticalGradient(listOf(Color(0xFF05070D), Color(0xFF0F1424))))
+            .padding(24.dp),
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CircularProgressIndicator(color = Color(0xFF38BDF8), strokeWidth = 3.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 420.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xFF111827))
+                .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.35f), RoundedCornerShape(24.dp))
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (checking || notice.isNullOrBlank()) {
+                CircularProgressIndicator(color = Color(0xFF38BDF8), strokeWidth = 3.dp)
+            } else {
+                Icon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = "Verificación pendiente",
+                    tint = Color(0xFF38BDF8),
+                    modifier = Modifier.size(34.dp)
+                )
+            }
             Spacer(Modifier.height(16.dp))
             Text(
                 text = "Verificando cuenta…",
                 color = Color(0xFFE2E8F0),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
                 text = "Comprobando el estado de acceso con el Creador Oficial",
                 color = Color(0xFFA9BEE3),
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 textAlign = TextAlign.Center
             )
+            notice?.takeIf { it.isNotBlank() }?.let { msg ->
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = msg,
+                    color = Color(0xFFFCA5A5),
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center
+                )
+            }
+            if (onRetry != null) {
+                Spacer(Modifier.height(20.dp))
+                Button(
+                    onClick = onRetry,
+                    enabled = !checking,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF2563EB),
+                        contentColor = Color.White,
+                        disabledContainerColor = Color(0xFF1E293B),
+                        disabledContentColor = Color(0xFFC5D2E0)
+                    )
+                ) {
+                    if (checking) {
+                        CircularProgressIndicator(
+                            color = Color(0xFFC5D2E0),
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text("Comprobando…", fontWeight = FontWeight.Bold)
+                    } else {
+                        Text("Reintentar comprobación", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
         }
     }
 }

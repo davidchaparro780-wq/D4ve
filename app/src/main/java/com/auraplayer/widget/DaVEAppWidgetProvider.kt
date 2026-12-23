@@ -3,6 +3,7 @@ package com.auraplayer.widget
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -14,6 +15,7 @@ import androidx.media3.common.Player
 import com.auraplayer.MainActivity
 import com.auraplayer.R
 import com.auraplayer.audio.SleepTimerManager
+import com.auraplayer.data.model.MediaIdentity
 import com.auraplayer.data.model.MediaModel
 import com.auraplayer.data.repository.FavoritesManager
 import com.auraplayer.data.repository.SettingsManager
@@ -45,45 +47,80 @@ open class DaVEAppWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        // El provider está exportado únicamente para recibir APPWIDGET_UPDATE del
+        // launcher. Las acciones internas las atiende DaVEAppWidgetActionReceiver
+        // (exported=false); así otra app no puede invocar play/pausa/favorito.
         super.onReceive(context, intent)
-        val player: Player? = MainActivity.activeController ?: PlaybackService.activePlayer
-
-        when (intent.action) {
-            ACTION_PLAY_PAUSE -> {
-                if (player != null) {
-                    if (player.isPlaying) player.pause() else player.play()
-                } else {
-                    try {
-                        val launchIntent = Intent(context, MainActivity::class.java).apply {
-                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                            putExtra(EXTRA_OPEN_NOW_PLAYING, true)
-                        }
-                        context.startActivity(launchIntent)
-                    } catch (_: Exception) {}
-                }
-            }
-            ACTION_NEXT -> {
-                player?.seekToNextMediaItem()
-            }
-            ACTION_PREV -> {
-                player?.seekToPreviousMediaItem()
-            }
-            ACTION_FAVORITE -> {
-                val songId = player?.currentMediaItem?.mediaId?.toLongOrNull()
-                if (songId != null) {
-                    isFavoriteCached = FavoritesManager(context).toggleFavorite(songId)
-                    updateAllWidgets(context, currentSongCached, player?.isPlaying == true, isFavoriteCached)
-                }
-            }
-        }
     }
 
     companion object {
+
         const val ACTION_PLAY_PAUSE = "com.auraplayer.widget.ACTION_PLAY_PAUSE"
         const val ACTION_NEXT = "com.auraplayer.widget.ACTION_NEXT"
         const val ACTION_PREV = "com.auraplayer.widget.ACTION_PREV"
         const val ACTION_FAVORITE = "com.auraplayer.widget.ACTION_FAVORITE"
         const val EXTRA_OPEN_NOW_PLAYING = "com.auraplayer.widget.EXTRA_OPEN_NOW_PLAYING"
+
+        private fun resolveSongId(player: Player?): Long? {
+            val item = player?.currentMediaItem ?: return null
+            return MediaIdentity.parseId(item.mediaId)
+                ?: item.mediaMetadata?.extras
+                    ?.takeIf { it.containsKey("online_id") }
+                    ?.getLong("online_id")
+                    ?.takeIf { it < 0L }
+        }
+
+        /** Gestiona únicamente las acciones internas del widget (receiver no exportado). */
+        internal fun handleWidgetAction(context: Context, intent: Intent) {
+            val player: Player? = MainActivity.activeController ?: PlaybackService.activePlayer
+            when (intent.action) {
+                ACTION_PLAY_PAUSE -> {
+                    if (player != null) {
+                        if (player.isPlaying) player.pause() else player.play()
+                    } else {
+                        try {
+                            val launchIntent = Intent(context, MainActivity::class.java).apply {
+                                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                putExtra(EXTRA_OPEN_NOW_PLAYING, true)
+                            }
+                            context.startActivity(launchIntent)
+                        } catch (_: Exception) {}
+                    }
+                }
+                ACTION_NEXT -> {
+                    player?.seekToNextMediaItem()
+                }
+                ACTION_PREV -> {
+                    player?.seekToPreviousMediaItem()
+                }
+                ACTION_FAVORITE -> {
+                    val songId = resolveSongId(player) ?: currentSongCached?.id?.takeIf { it != 0L }
+                    if (songId != null) {
+                        val nowFavorite = FavoritesManager(context).toggleFavorite(songId)
+                        val song = currentSongCached ?: player?.currentMediaItem?.let { item ->
+                            MediaModel(
+                                id = songId,
+                                title = item.mediaMetadata?.title?.toString().orEmpty(),
+                                artist = item.mediaMetadata?.artist?.toString().orEmpty(),
+                                album = item.mediaMetadata?.albumTitle?.toString().orEmpty(),
+                                duration = player.duration.coerceAtLeast(0L),
+                                path = "",
+                                uri = Uri.EMPTY,
+                                artworkUri = item.mediaMetadata?.artworkUri
+                            )
+                        }
+                        favoriteSongIdCached = songId
+                        isFavoriteCached = nowFavorite
+                        updateAllWidgets(
+                            context,
+                            song?.copy(id = songId),
+                            player?.isPlaying ?: isPlayingCached,
+                            nowFavorite
+                        )
+                    }
+                }
+            }
+        }
 
         private var currentSongCached: MediaModel? = null
         private var isPlayingCached: Boolean = false
@@ -131,11 +168,12 @@ open class DaVEAppWidgetProvider : AppWidgetProvider() {
             val artist = metadata?.artist?.toString()?.trim().orEmpty()
             val artworkUri = metadata?.artworkUri
             val isPlaying = player.isPlaying
+            val resolvedId = resolveSongId(player) ?: 0L
             val song = if (title.isBlank() && mediaItem == null) {
                 null
             } else {
                 MediaModel(
-                    id = mediaItem?.mediaId?.toLongOrNull() ?: 0L,
+                    id = resolvedId,
                     title = title.ifBlank { "// SIN REPRODUCCIÓN" },
                     artist = artist,
                     album = metadata?.albumTitle?.toString() ?: "",
@@ -149,7 +187,7 @@ open class DaVEAppWidgetProvider : AppWidgetProvider() {
             currentSongCached = song
             isPlayingCached = isPlaying
             if (!hasAnyWidget(context)) return
-            val songId = mediaItem?.mediaId?.toLongOrNull()
+            val songId = resolveSongId(player)
             val isFav = if (songId != null && songId == favoriteSongIdCached) {
                 isFavoriteCached
             } else {
@@ -297,7 +335,7 @@ open class DaVEAppWidgetProvider : AppWidgetProvider() {
         }
 
         private fun getBroadcastPendingIntent(context: Context, action: String, requestCode: Int): PendingIntent {
-            val intent = Intent(context, DaVEAppWidgetProvider::class.java).apply {
+            val intent = Intent(context, DaVEAppWidgetActionReceiver::class.java).apply {
                 this.action = action
             }
             return PendingIntent.getBroadcast(
@@ -336,5 +374,15 @@ open class DaVEAppWidgetProvider : AppWidgetProvider() {
                 bitmap
             }
         }
+    }
+}
+
+/**
+ * Receptor interno de los botones del widget. No está exportado, de modo que
+ * otras apps no pueden pausar, saltar ni marcar favoritos mediante broadcasts.
+ */
+class DaVEAppWidgetActionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        DaVEAppWidgetProvider.handleWidgetAction(context, intent)
     }
 }

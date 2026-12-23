@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import com.auraplayer.MainActivity
 import com.auraplayer.data.repository.SettingsManager
 import com.auraplayer.data.repository.UpdateInfo
+import com.auraplayer.data.repository.isReleaseApkUrl
 import com.auraplayer.util.AppLog
 
 object UpdateNotificationHelper {
@@ -24,6 +25,52 @@ object UpdateNotificationHelper {
 
     const val CHANNEL_ID = "dave_updates_channel"
     const val NOTIFICATION_ID = 2026
+    private const val PENDING_UPDATE_PREFS = "dave_pending_update"
+
+    /**
+     * Guarda la actualización en almacenamiento privado de la app. La actividad lee
+     * este registro en lugar de confiar en extras de un Intent público que otra app
+     * podría falsificar para mostrar un diálogo de actualización con URL arbitraria.
+     */
+    fun storePendingUpdate(context: Context, updateInfo: UpdateInfo) {
+        if (updateInfo.versionName.isBlank() || updateInfo.downloadUrl.isBlank()) return
+        if (!updateInfo.downloadUrl.startsWith("https://") || !isReleaseApkUrl(updateInfo.downloadUrl)) return
+        try {
+            context.applicationContext
+                .getSharedPreferences(PENDING_UPDATE_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString("versionName", updateInfo.versionName)
+                .putString("changelog", updateInfo.changelog)
+                .putString("downloadUrl", updateInfo.downloadUrl)
+                .putString("fileSizeMb", updateInfo.fileSizeMb.toString())
+                .putLong("versionCode", updateInfo.versionCode)
+                .putString("sha256", updateInfo.sha256)
+                .commit()
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo guardar la actualización pendiente", e)
+        }
+    }
+
+    /** Consume la actualización pendiente guardada internamente (o null si no es válida). */
+    fun consumePendingUpdate(context: Context): UpdateInfo? {
+        return try {
+            val prefs = context.applicationContext
+                .getSharedPreferences(PENDING_UPDATE_PREFS, Context.MODE_PRIVATE)
+            val versionName = prefs.getString("versionName", null).orEmpty()
+            val changelog = prefs.getString("changelog", "").orEmpty()
+            val downloadUrl = prefs.getString("downloadUrl", null).orEmpty()
+            val fileSizeMb = prefs.getString("fileSizeMb", "0")?.toDoubleOrNull() ?: 0.0
+            val versionCode = prefs.getLong("versionCode", 0L)
+            val sha256 = prefs.getString("sha256", "").orEmpty()
+            prefs.edit().clear().commit()
+            if (versionName.isBlank() || downloadUrl.isBlank()) return null
+            if (!downloadUrl.startsWith("https://") || !isReleaseApkUrl(downloadUrl)) return null
+            UpdateInfo(versionName, changelog, downloadUrl, fileSizeMb, versionCode, sha256)
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo leer la actualización pendiente", e)
+            null
+        }
+    }
 
     fun createNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -69,14 +116,11 @@ object UpdateNotificationHelper {
         }
 
         createNotificationChannel(context)
+        storePendingUpdate(context, updateInfo)
 
         val intent = Intent(context, MainActivity::class.java).apply {
             action = "ACTION_SHOW_UPDATE"
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("UPDATE_VERSION_NAME", updateInfo.versionName)
-            putExtra("UPDATE_CHANGELOG", updateInfo.changelog)
-            putExtra("UPDATE_DOWNLOAD_URL", updateInfo.downloadUrl)
-            putExtra("UPDATE_FILE_SIZE", updateInfo.fileSizeMb)
         }
 
         val pendingIntent = PendingIntent.getActivity(
@@ -89,10 +133,6 @@ object UpdateNotificationHelper {
         val actionIntent = Intent(context, MainActivity::class.java).apply {
             action = "ACTION_SHOW_UPDATE"
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("UPDATE_VERSION_NAME", updateInfo.versionName)
-            putExtra("UPDATE_CHANGELOG", updateInfo.changelog)
-            putExtra("UPDATE_DOWNLOAD_URL", updateInfo.downloadUrl)
-            putExtra("UPDATE_FILE_SIZE", updateInfo.fileSizeMb)
         }
 
         val actionPendingIntent = PendingIntent.getActivity(
@@ -145,14 +185,11 @@ object UpdateNotificationHelper {
         }
 
         createNotificationChannel(context)
+        storePendingUpdate(context, updateInfo)
         val safeProgress = progress.coerceIn(0, 100)
         val intent = Intent(context, MainActivity::class.java).apply {
             action = "ACTION_SHOW_UPDATE"
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("UPDATE_VERSION_NAME", updateInfo.versionName)
-            putExtra("UPDATE_CHANGELOG", updateInfo.changelog)
-            putExtra("UPDATE_DOWNLOAD_URL", updateInfo.downloadUrl)
-            putExtra("UPDATE_FILE_SIZE", updateInfo.fileSizeMb)
         }
         val pendingIntent = PendingIntent.getActivity(
             context,

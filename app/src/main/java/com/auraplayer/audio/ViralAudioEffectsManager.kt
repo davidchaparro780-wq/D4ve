@@ -12,7 +12,8 @@ enum class ViralAudioMode(val displayName: String, val speed: Float, val tag: St
 /**
  * Gestor de Efectos Virales en 1 Toque: Slowed + Reverb & Nightcore / Sped Up.
  * Modula la velocidad de reproducción, reverberación espacial y ecualización Lo-Fi al compás.
- * El modo es temporal y no se guarda entre sesiones.
+ * El modo es temporal: no se guarda entre sesiones ni modifica los ajustes persistentes
+ * de graves/espacial del ecualizador (usa capas temporales que se restauran al volver a NORMAL).
  */
 class ViralAudioEffectsManager private constructor() {
 
@@ -22,20 +23,22 @@ class ViralAudioEffectsManager private constructor() {
     fun applyMode(mode: ViralAudioMode, controller: MediaController?) {
         currentMode = mode
         controller?.let { c ->
-            c.setPlaybackSpeed(mode.speed)
+            runCatching { c.setPlaybackSpeed(mode.speed) }
         }
 
+        val eq = EqualizerManager.instance
         when (mode) {
             ViralAudioMode.SLOWED_REVERB -> {
-                EqualizerManager.instance.setBassBoostStrength(600.toShort())
-                EqualizerManager.instance.setSpatial8DEnabled(true)
+                eq.setTemporaryBassBoostStrength(600.toShort())
+                eq.setTemporarySpatial8DEnabled(true)
             }
             ViralAudioMode.NIGHTCORE -> {
-                EqualizerManager.instance.setBassBoostStrength(350.toShort())
-                EqualizerManager.instance.setSpatial8DEnabled(false)
+                eq.setTemporaryBassBoostStrength(350.toShort())
+                eq.setTemporarySpatial8DEnabled(false)
             }
             ViralAudioMode.NORMAL -> {
-                EqualizerManager.instance.setSpatial8DEnabled(false)
+                eq.clearTemporaryBassBoost()
+                eq.clearTemporarySpatial8D()
             }
         }
     }

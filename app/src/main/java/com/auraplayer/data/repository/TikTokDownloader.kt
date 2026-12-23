@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.HttpURLConnection
@@ -379,6 +380,8 @@ object TikTokDownloader {
     ): Result<Uri> = withContext(Dispatchers.IO) {
         var connection: HttpURLConnection? = null
         var inputStream: java.io.InputStream? = null
+        var pendingMediaUri: Uri? = null
+        var tempFile: File? = null
         try {
             val isVideo = !asAudioOnly
             val extension = if (isVideo) ".mp4" else ".mp3"
@@ -435,110 +438,103 @@ object TikTokDownloader {
             // Almacenamiento Scoped Storage (Android 10+)
             // Guardamos videos en DCIM/DaVEPlayer para indexación inmediata en Galería, WhatsApp y Estados
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                var pendingMediaUri: Uri? = null
-                try {
-                    val collectionUri = if (isVideo) {
-                        MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                val collectionUri = if (isVideo) {
+                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                } else {
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                }
+
+                val relativePath = if (isVideo) "DCIM/DaVEPlayer" else "Music/DaVEPlayer"
+
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                    put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                    put(MediaStore.MediaColumns.DATE_ADDED, currentTime / 1000)
+                    put(MediaStore.MediaColumns.DATE_MODIFIED, currentTime / 1000)
+                    if (!isVideo) {
+                        put(MediaStore.Audio.Media.TITLE, details.title)
+                        put(MediaStore.Audio.Media.ARTIST, details.author)
                     } else {
-                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-                    }
-
-                    val relativePath = if (isVideo) "DCIM/DaVEPlayer" else "Music/DaVEPlayer"
-
-                    val values = ContentValues().apply {
-                        put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-                        put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
-                        put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
-                        put(MediaStore.MediaColumns.IS_PENDING, 1)
-                        put(MediaStore.MediaColumns.DATE_ADDED, currentTime / 1000)
-                        put(MediaStore.MediaColumns.DATE_MODIFIED, currentTime / 1000)
-                        if (!isVideo) {
-                            put(MediaStore.Audio.Media.TITLE, details.title)
-                            put(MediaStore.Audio.Media.ARTIST, details.author)
-                        } else {
-                            put(MediaStore.Video.Media.TITLE, details.title)
-                            put(MediaStore.Video.Media.DATE_TAKEN, currentTime)
-                            if (details.durationSeconds > 0) {
-                                put(MediaStore.Video.Media.DURATION, details.durationSeconds * 1000L)
-                            }
+                        put(MediaStore.Video.Media.TITLE, details.title)
+                        put(MediaStore.Video.Media.DATE_TAKEN, currentTime)
+                        if (details.durationSeconds > 0) {
+                            put(MediaStore.Video.Media.DURATION, details.durationSeconds * 1000L)
                         }
-                    }
-
-                    val uri = context.contentResolver.insert(collectionUri, values)
-                    pendingMediaUri = uri
-                    if (uri != null) {
-                        context.contentResolver.openOutputStream(uri)?.use { output ->
-                            copyStreamWithProgress(inputStream, output, contentLength) { pct ->
-                                onProgress(pct)
-                                if (pct % 5 == 0 || pct == 100) {
-                                    showProgressNotification(context, details.title, details.author, pct)
-                                }
-                            }
-                        }
-
-                        // Extraer metadatos técnicos (duración, dimensiones) para que WhatsApp no rechace el archivo
-                        var realDuration = if (details.durationSeconds > 0) details.durationSeconds * 1000L else 15000L
-                        var videoWidth = 720
-                        var videoHeight = 1280
-                        val retriever = android.media.MediaMetadataRetriever()
-                        try {
-                            context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
-                                retriever.setDataSource(pfd.fileDescriptor)
-                                val durStr = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
-                                val wStr = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
-                                val hStr = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
-                                durStr?.toLongOrNull()?.let { if (it > 0) realDuration = it }
-                                wStr?.toIntOrNull()?.let { if (it > 0) videoWidth = it }
-                                hStr?.toIntOrNull()?.let { if (it > 0) videoHeight = it }
-                            }
-                        } catch (e: Exception) {
-                            AppLog.w(TAG, "No se pudieron extraer metadatos con retriever", e)
-                        } finally {
-                            try { retriever.release() } catch (_: Exception) {}
-                        }
-
-                        val updateValues = ContentValues().apply {
-                            put(MediaStore.MediaColumns.IS_PENDING, 0)
-                            if (isVideo) {
-                                put(MediaStore.Video.Media.DURATION, realDuration)
-                                put(MediaStore.Video.Media.WIDTH, videoWidth)
-                                put(MediaStore.Video.Media.HEIGHT, videoHeight)
-                            }
-                        }
-                        context.contentResolver.update(uri, updateValues, null, null)
-                        finalUri = uri
-
-                        // Forzar escaneo en MediaScanner con la ruta real en disco para indexación inmediata en WhatsApp
-                        try {
-                            var resolvedPath: String? = null
-                            context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)?.use { cursor ->
-                                if (cursor.moveToFirst()) {
-                                    resolvedPath = cursor.getString(0)
-                                }
-                            }
-                            val physicalDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM), "DaVEPlayer")
-                            val physicalFile = File(physicalDir, fileName)
-                            val pathToScan = resolvedPath ?: physicalFile.absolutePath
-                            MediaScannerConnection.scanFile(context, arrayOf(pathToScan), arrayOf(mimeType)) { path, scannedUri ->
-                                AppLog.d(TAG, "MediaScanner indexó archivo para WhatsApp: $path -> $scannedUri")
-                            }
-                        } catch (e: Exception) {
-                            AppLog.w(TAG, "Error escaneando ruta en MediaScanner", e)
-                        }
-                    }
-                } catch (e: Exception) {
-                    AppLog.w(TAG, "Fallo al guardar vía MediaStore", e)
-                    pendingMediaUri?.let {
-                        try { context.contentResolver.delete(it, null, null) } catch (_: Exception) {}
-                    }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        return@withContext Result.failure(e)
                     }
                 }
-            }
 
-            // Fallback para Android 9 o si falló MediaStore
-            if (finalUri == null) {
+                val uri = context.contentResolver.insert(collectionUri, values)
+                    ?: throw IOException("No se pudo crear el archivo en MediaStore")
+                pendingMediaUri = uri
+
+                val output = context.contentResolver.openOutputStream(uri)
+                    ?: throw IOException("No se pudo abrir el archivo de destino")
+                output.use { out ->
+                    copyStreamWithProgress(stream, out, contentLength) { pct ->
+                        onProgress(pct)
+                        if (pct % 5 == 0 || pct == 100) {
+                            showProgressNotification(context, details.title, details.author, pct)
+                        }
+                    }
+                }
+
+                // Extraer metadatos técnicos (duración, dimensiones) para que WhatsApp no rechace el archivo
+                var realDuration = if (details.durationSeconds > 0) details.durationSeconds * 1000L else 15000L
+                var videoWidth = 720
+                var videoHeight = 1280
+                val retriever = android.media.MediaMetadataRetriever()
+                try {
+                    context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+                        retriever.setDataSource(pfd.fileDescriptor)
+                        val durStr = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+                        val wStr = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+                        val hStr = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+                        durStr?.toLongOrNull()?.let { if (it > 0) realDuration = it }
+                        wStr?.toIntOrNull()?.let { if (it > 0) videoWidth = it }
+                        hStr?.toIntOrNull()?.let { if (it > 0) videoHeight = it }
+                    }
+                } catch (e: Exception) {
+                    AppLog.w(TAG, "No se pudieron extraer metadatos con retriever", e)
+                } finally {
+                    try { retriever.release() } catch (_: Exception) {}
+                }
+
+                val updateValues = ContentValues().apply {
+                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                    if (isVideo) {
+                        put(MediaStore.Video.Media.DURATION, realDuration)
+                        put(MediaStore.Video.Media.WIDTH, videoWidth)
+                        put(MediaStore.Video.Media.HEIGHT, videoHeight)
+                    }
+                }
+                val updated = context.contentResolver.update(uri, updateValues, null, null)
+                if (updated != 1) {
+                    throw IOException("No se pudo publicar el archivo en MediaStore")
+                }
+                pendingMediaUri = null
+                finalUri = uri
+
+                // Forzar escaneo en MediaScanner con la ruta real en disco para indexación inmediata en WhatsApp
+                try {
+                    var resolvedPath: String? = null
+                    context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            resolvedPath = cursor.getString(0)
+                        }
+                    }
+                    val physicalDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM), "DaVEPlayer")
+                    val physicalFile = File(physicalDir, fileName)
+                    val pathToScan = resolvedPath ?: physicalFile.absolutePath
+                    MediaScannerConnection.scanFile(context, arrayOf(pathToScan), arrayOf(mimeType)) { path, scannedUri ->
+                        AppLog.d(TAG, "MediaScanner indexó archivo para WhatsApp: $path -> $scannedUri")
+                    }
+                } catch (e: Exception) {
+                    AppLog.w(TAG, "Error escaneando ruta en MediaScanner", e)
+                }
+            } else {
+                // Fallback para Android 9 o anterior
                 val baseDir = if (isVideo) {
                     File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM), "DaVEPlayer")
                 } else {
@@ -546,15 +542,21 @@ object TikTokDownloader {
                 }
                 if (!baseDir.exists()) baseDir.mkdirs()
 
-                val targetFile = File(baseDir, fileName)
-                FileOutputStream(targetFile).use { output ->
-                    copyStreamWithProgress(inputStream, output, contentLength) { pct ->
+                val targetFile = uniqueDestinationFile(baseDir, fileName)
+                val partFile = File(baseDir, ".${fileName}.${System.nanoTime()}.part")
+                tempFile = partFile
+                FileOutputStream(partFile).use { output ->
+                    copyStreamWithProgress(stream, output, contentLength) { pct ->
                         onProgress(pct)
                         if (pct % 5 == 0 || pct == 100) {
                             showProgressNotification(context, details.title, details.author, pct)
                         }
                     }
                 }
+                if (!partFile.renameTo(targetFile)) {
+                    throw IOException("No se pudo finalizar el archivo descargado")
+                }
+                tempFile = null
                 finalPath = targetFile.absolutePath
                 finalUri = try {
                     androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", targetFile)
@@ -575,6 +577,12 @@ object TikTokDownloader {
             showCompletedNotification(context, details.title, details.author, isVideo, resultUri)
             Result.success(resultUri)
         } catch (e: Exception) {
+            pendingMediaUri?.let { uri ->
+                try { context.contentResolver.delete(uri, null, null) } catch (_: Exception) {}
+            }
+            tempFile?.let { file ->
+                try { if (file.exists()) file.delete() } catch (_: Exception) {}
+            }
             AppLog.e(TAG, "Error durante la descarga de TikTok", e)
             cancelNotification(context)
             Result.failure(e)
@@ -690,7 +698,7 @@ object TikTokDownloader {
         output: OutputStream,
         totalBytes: Long,
         onProgress: (Int) -> Unit
-    ) {
+    ): Long {
         val buffer = ByteArray(16 * 1024)
         var bytesRead: Int
         var totalRead = 0L
@@ -715,7 +723,27 @@ object TikTokDownloader {
             }
         }
         output.flush()
+        if (totalRead <= 0L) {
+            throw IOException("La descarga quedó vacía")
+        }
+        if (totalBytes > 0L && totalRead != totalBytes) {
+            throw IOException("Descarga incompleta ($totalRead de $totalBytes bytes)")
+        }
         onProgress(100)
+        return totalRead
+    }
+
+    private fun uniqueDestinationFile(dir: File, fileName: String): File {
+        val dotIndex = fileName.lastIndexOf('.')
+        val baseName = if (dotIndex > 0) fileName.substring(0, dotIndex) else fileName
+        val extension = if (dotIndex > 0) fileName.substring(dotIndex) else ""
+        var candidate = File(dir, fileName)
+        var counter = 1
+        while (candidate.exists()) {
+            candidate = File(dir, "${baseName}_$counter$extension")
+            counter++
+        }
+        return candidate
     }
 
     private fun sanitizeFileName(name: String): String {

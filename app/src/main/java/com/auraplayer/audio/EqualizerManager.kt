@@ -37,15 +37,22 @@ class EqualizerManager private constructor() {
     var isEnabled: Boolean = true
         private set
 
-    var isSpatial8DEnabled: Boolean = false
-        private set
+    private var spatial8DEnabledPref: Boolean = false
+
+    /** Estado efectivo (incluye efectos temporales como Viral Audio). */
+    val isSpatial8DEnabled: Boolean
+        get() = transientSpatial8D ?: spatial8DEnabledPref
 
     var isKaraokeMode: Boolean = false
         private set
 
-    private var preKaraokeBands = FloatArray(10) { 0f }
-    private var preKaraokeVirtualizer: Short = 300
-    private var preKaraokeBass: Short = 400
+    // Efectos temporales (karaoke/viral) aislados de los ajustes personales:
+    // nunca se escriben en SharedPreferences ni pisan las bandas del usuario.
+    private var transientBands: FloatArray? = null
+    private var transientVirtualizer: Short? = null
+    private var transientBass: Short? = null
+    private var transientSpatial8D: Boolean? = null
+    private var transientLoudnessGainMb: Int? = null
 
     var bassStrength: Short = 400
         private set
@@ -87,8 +94,10 @@ val bandLevels = FloatArray(10) { 0f }
     private fun loadSavedSettings() {
         prefs?.let { p ->
             isEnabled = p.getBoolean("eq_enabled", true)
-            isSpatial8DEnabled = p.getBoolean("spatial_8d_enabled", false)
-            isKaraokeMode = p.getBoolean("karaoke_mode_enabled", false)
+            spatial8DEnabledPref = p.getBoolean("spatial_8d_enabled", false)
+            // El modo karaoke es un efecto temporal de sesión: nunca se restaura del disco.
+            isKaraokeMode = false
+            runCatching { p.edit().remove("karaoke_mode_enabled").apply() }
             bassStrength = p.getInt("bass_strength", 400).toShort()
             virtualizerStrength = p.getInt("virtualizer_strength", 300).toShort()
             loudnessGain = p.getInt("loudness_gain", 0)
@@ -104,8 +113,8 @@ val bandLevels = FloatArray(10) { 0f }
     private fun persistSettings() {
         prefs?.edit()?.apply {
             putBoolean("eq_enabled", isEnabled)
-            putBoolean("spatial_8d_enabled", isSpatial8DEnabled)
-            putBoolean("karaoke_mode_enabled", isKaraokeMode)
+            putBoolean("spatial_8d_enabled", spatial8DEnabledPref)
+            remove("karaoke_mode_enabled")
             putInt("bass_strength", bassStrength.toInt())
             putInt("virtualizer_strength", virtualizerStrength.toInt())
             putInt("loudness_gain", loudnessGain)
@@ -163,7 +172,7 @@ val bandLevels = FloatArray(10) { 0f }
             virtualizer = Virtualizer(0, audioSessionId).apply {
                 enabled = isEnabled
                 if (strengthSupported) {
-                    setStrength(if (isKaraokeMode || isSpatial8DEnabled) 1000.toShort() else virtualizerStrength)
+                    setStrength(effectiveVirtualizerStrength())
                 }
             }
         } catch (e: Exception) {
@@ -185,8 +194,8 @@ val bandLevels = FloatArray(10) { 0f }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
             try {
                 loudnessEnhancer = LoudnessEnhancer(audioSessionId).apply {
-                    enabled = isEnabled
-                    setTargetGain(loudnessGain)
+                    enabled = isEnabled && effectiveLoudnessGainMb() > 0
+                    if (effectiveLoudnessGainMb() > 0) setTargetGain(effectiveLoudnessGainMb())
                 }
             } catch (e: Exception) {
                 loudnessEnhancer = null
@@ -195,6 +204,9 @@ val bandLevels = FloatArray(10) { 0f }
 
         try {
             applyBandsToHardware()
+            applyBassBoostToHardware()
+            applyVirtualizerToHardware()
+            applyLoudnessToHardware()
         } catch (e: Exception) {
             AppLog.w(TAG, "No se pudieron aplicar las bandas al hardware del ecualizador", e)
         }
@@ -206,53 +218,77 @@ val bandLevels = FloatArray(10) { 0f }
         equalizer?.enabled = enable
         bassBoost?.enabled = enable
         virtualizer?.enabled = enable
-        loudnessEnhancer?.enabled = enable
+        presetReverb?.enabled = enable && isSpatial8DEnabled
+        loudnessEnhancer?.enabled = enable && effectiveLoudnessGainMb() > 0
         persistSettings()
     }
 
+    /**
+     * ReplayGain se aplica como factor de volumen en PlaybackService; aquí solo se
+     * reaplica la ganancia real del usuario sin inventar un refuerzo de +300 mB.
+     */
+    @Suppress("UNUSED_PARAMETER")
     fun setReplayGainEnabled(enabled: Boolean) {
         try {
-            if (enabled) {
-                val target = if (loudnessGain > 0) loudnessGain else 300
-                loudnessEnhancer?.setTargetGain(target)
-                loudnessEnhancer?.enabled = isEnabled
-            } else {
-                loudnessEnhancer?.setTargetGain(loudnessGain)
-                loudnessEnhancer?.enabled = loudnessGain > 0 && isEnabled
-            }
+            applyLoudnessToHardware()
         } catch (e: Exception) {
             AppLog.e(TAG, "No se pudo aplicar la ganancia de reproducción (ReplayGain)", e)
         }
     }
 
     fun setSpatial8DEnabled(enabled: Boolean) {
-        if (isSpatial8DEnabled == enabled) return
-        isSpatial8DEnabled = enabled
+        if (spatial8DEnabledPref == enabled) return
+        spatial8DEnabledPref = enabled
         try {
-            presetReverb?.enabled = enabled
-            if (enabled) {
-                presetReverb?.preset = 6 // PresetReverb.PRESET_CONCERTHALL (Concert Hall)
-                virtualizer?.let {
-                    try {
-                        it.forceVirtualizationMode(Virtualizer.VIRTUALIZATION_MODE_BINAURAL)
-                    } catch (_: Exception) {}
-                    if (it.strengthSupported) {
-                        it.setStrength(1000.toShort())
-                    }
-                    it.enabled = true
-                }
-            } else {
-                presetReverb?.preset = PresetReverb.PRESET_NONE
-                virtualizer?.let {
-                    if (it.strengthSupported) {
-                        it.setStrength(virtualizerStrength)
-                    }
-                }
-            }
+            applySpatial8DToHardware(enabled)
         } catch (e: Exception) {
-            AppLog.e(TAG, "No se pudo cambiar el modo Spatial 8D del ecualizador", e)
+            AppLog.w(TAG, "No se pudo cambiar el modo Spatial 8D del ecualizador", e)
         }
         persistSettings()
+    }
+
+    /** Variante temporal (sin persistir) para efectos como Viral Audio. */
+    fun setTemporarySpatial8DEnabled(enabled: Boolean) {
+        transientSpatial8D = enabled
+        try {
+            applySpatial8DToHardware(enabled)
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo aplicar el Spatial 8D temporal", e)
+        }
+    }
+
+    fun clearTemporarySpatial8D() {
+        if (transientSpatial8D == null) return
+        transientSpatial8D = null
+        try {
+            applySpatial8DToHardware(spatial8DEnabledPref)
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo restaurar el Spatial 8D del usuario", e)
+        }
+    }
+
+    private fun applySpatial8DToHardware(enabled: Boolean) {
+        presetReverb?.enabled = isEnabled && enabled
+        if (enabled) {
+            presetReverb?.preset = 6 // PresetReverb.PRESET_CONCERTHALL (Concert Hall)
+            virtualizer?.let {
+                try {
+                    it.forceVirtualizationMode(Virtualizer.VIRTUALIZATION_MODE_BINAURAL)
+                } catch (_: Exception) {}
+                if (it.strengthSupported) {
+                    it.setStrength(1000.toShort())
+                }
+                it.enabled = isEnabled
+            }
+        } else {
+            presetReverb?.preset = PresetReverb.PRESET_NONE
+            virtualizer?.let {
+                if (it.strengthSupported) {
+                    it.setStrength(effectiveVirtualizerStrength())
+                }
+                it.enabled = isEnabled
+            }
+        }
     }
 
     /**
@@ -274,34 +310,32 @@ val bandLevels = FloatArray(10) { 0f }
         isKaraokeMode = enabled
         try {
             if (enabled) {
-                System.arraycopy(bandLevels, 0, preKaraokeBands, 0, 10)
-                preKaraokeVirtualizer = virtualizerStrength
-                preKaraokeBass = bassStrength
-
-                // DSP Vocal Attenuation curve:
-                // Attenuate voice fundamentals & formants (250Hz - 2kHz)
-                // Boost bass and sparkle, widen stereo field to cancel center-panned vocals
-                bandLevels[0] = 5f   // 31 Hz: sub kick boost
-                bandLevels[1] = 5f   // 62 Hz: bass boost
-                bandLevels[2] = 2f   // 125 Hz: warmth
-                bandLevels[3] = -8f  // 250 Hz: lower chest voice notch
-                bandLevels[4] = -12f // 500 Hz: deep vocal center notch
-                bandLevels[5] = -12f // 1 kHz: deep vocal presence notch
-                bandLevels[6] = -10f // 2 kHz: vocal harmonic notch
-                bandLevels[7] = -6f  // 4 kHz: presence attenuation
-                bandLevels[8] = 4f   // 8 kHz: crisp percussion/instruments
-                bandLevels[9] = 5f   // 16 kHz: airy brilliance
-                setVirtualizerStrength(1000.toShort())
+                // DSP Vocal Attenuation curve (temporal, no pisa los ajustes del usuario):
+                // Atenúa voz (250Hz - 4kHz), realza graves/agudos y maximiza el virtualizador.
+                transientBands = floatArrayOf(
+                    5f,    // 31 Hz: sub kick boost
+                    5f,    // 62 Hz: bass boost
+                    2f,    // 125 Hz: warmth
+                    -8f,   // 250 Hz: lower chest voice notch
+                    -12f,  // 500 Hz: deep vocal center notch
+                    -12f,  // 1 kHz: deep vocal presence notch
+                    -10f,  // 2 kHz: vocal harmonic notch
+                    -6f,   // 4 kHz: presence attenuation
+                    4f,    // 8 kHz: crisp percussion/instruments
+                    5f     // 16 kHz: airy brilliance
+                )
+                transientVirtualizer = 1000
             } else {
-                System.arraycopy(preKaraokeBands, 0, bandLevels, 0, 10)
-                setVirtualizerStrength(preKaraokeVirtualizer)
-                setBassBoostStrength(preKaraokeBass)
+                transientBands = null
+                transientVirtualizer = null
             }
             applyBandsToHardware()
+            applyVirtualizerToHardware()
+            applyBassBoostToHardware()
         } catch (e: Exception) {
             AppLog.e(TAG, "No se pudo cambiar el modo Karaoke del ecualizador", e)
         }
-        persistSettings()
+        // Efecto temporal de sesión: no se persiste en SharedPreferences.
     }
 
     fun setBandLevel(bandIndex: Int, levelDb: Float) {
@@ -322,10 +356,11 @@ val bandLevels = FloatArray(10) { 0f }
         val minMb = range[0]
         val maxMb = range[1]
 
+        val activeBands = transientBands ?: bandLevels
         if (hwBands >= 10) {
             // Direct 1-to-1 mapping
             for (i in 0 until 10.coerceAtMost(hwBands)) {
-                val mb = (bandLevels[i] * 100).toInt().coerceIn(minMb.toInt(), maxMb.toInt()).toShort()
+                val mb = (activeBands[i] * 100).toInt().coerceIn(minMb.toInt(), maxMb.toInt()).toShort()
                 try {
                     eq.setBandLevel(i.toShort(), mb)
                 } catch (e: Exception) {
@@ -341,7 +376,7 @@ val bandLevels = FloatArray(10) { 0f }
                 var avg = 0f
                 var count = 0
                 for (v in startV until endV) {
-                    avg += bandLevels[v]
+                    avg += activeBands[v]
                     count++
                 }
                 if (count > 0) avg /= count
@@ -355,31 +390,42 @@ val bandLevels = FloatArray(10) { 0f }
         }
     }
 
+    private fun effectiveBassStrength(): Short = transientBass ?: bassStrength
+
+    private fun effectiveVirtualizerStrength(): Short = when {
+        isKaraokeMode || isSpatial8DEnabled -> 1000
+        else -> transientVirtualizer ?: virtualizerStrength
+    }
+
+    private fun effectiveLoudnessGainMb(): Int = (transientLoudnessGainMb ?: loudnessGain).coerceIn(0, 1000)
+
     private fun applyBassBoostToHardware() {
         try {
             if (bassBoost?.strengthSupported == true) {
-                bassBoost?.setStrength(bassStrength)
+                bassBoost?.setStrength(effectiveBassStrength())
             }
         } catch (e: Exception) {
-            AppLog.e(TAG, "No se pudo aplicar la intensidad de graves", e)
+            AppLog.w(TAG, "No se pudo aplicar la intensidad de graves", e)
         }
     }
 
     private fun applyVirtualizerToHardware() {
         try {
             if (virtualizer?.strengthSupported == true) {
-                virtualizer?.setStrength(virtualizerStrength)
+                virtualizer?.setStrength(effectiveVirtualizerStrength())
             }
         } catch (e: Exception) {
-            AppLog.e(TAG, "No se pudo aplicar la intensidad del virtualizador", e)
+            AppLog.w(TAG, "No se pudo aplicar la intensidad del virtualizador", e)
         }
     }
 
     private fun applyLoudnessToHardware() {
         try {
-            loudnessEnhancer?.setTargetGain(loudnessGain)
+            val gain = effectiveLoudnessGainMb()
+            if (gain > 0) loudnessEnhancer?.setTargetGain(gain)
+            loudnessEnhancer?.enabled = isEnabled && gain > 0
         } catch (e: Exception) {
-            AppLog.e(TAG, "No se pudo aplicar la sonoridad (Loudness Enhancer)", e)
+            AppLog.w(TAG, "No se pudo aplicar la sonoridad (Loudness Enhancer)", e)
         }
     }
 
@@ -389,6 +435,18 @@ val bandLevels = FloatArray(10) { 0f }
         bassStrength = clamped
         applyBassBoostToHardware()
         persistSettings()
+    }
+
+    /** Graves temporales (sin persistir) para efectos como Viral Audio. */
+    fun setTemporaryBassBoostStrength(strength: Short) {
+        transientBass = strength.coerceIn(0, 1000)
+        applyBassBoostToHardware()
+    }
+
+    fun clearTemporaryBassBoost() {
+        if (transientBass == null) return
+        transientBass = null
+        applyBassBoostToHardware()
     }
 
     fun setVirtualizerStrength(strength: Short) {
@@ -401,10 +459,16 @@ val bandLevels = FloatArray(10) { 0f }
 
     fun setLoudnessGain(gainMb: Int) {
         val clamped = gainMb.coerceIn(0, 1000)
-        if (loudnessGain == clamped) return
+        if (loudnessGain == clamped) return run { applyLoudnessToHardware() }
         loudnessGain = clamped
         applyLoudnessToHardware()
         persistSettings()
+    }
+
+    /** Ganancia de sonoridad temporal (p. ej. Loudness Normalizer) sin tocar el preset del usuario. */
+    fun setTemporaryLoudnessGain(gainMb: Int?) {
+        transientLoudnessGainMb = gainMb?.coerceIn(0, 1000)
+        applyLoudnessToHardware()
     }
 
     fun applyPreset(presetIndex: Int) {

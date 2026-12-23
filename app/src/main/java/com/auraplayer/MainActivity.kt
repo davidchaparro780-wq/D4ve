@@ -266,12 +266,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
             "ACTION_SHOW_UPDATE" -> {
-                val vName = inIntent.getStringExtra("UPDATE_VERSION_NAME") ?: ""
-                val cLog = inIntent.getStringExtra("UPDATE_CHANGELOG") ?: ""
-                val dUrl = inIntent.getStringExtra("UPDATE_DOWNLOAD_URL") ?: ""
-                val fSize = inIntent.getDoubleExtra("UPDATE_FILE_SIZE", 23.0)
-                if (vName.isNotBlank() && dUrl.isNotBlank()) {
-                    pendingUpdateInfo = UpdateInfo(vName, cLog, dUrl, fSize)
+                // Nunca se confía en extras de un Intent público: otra app podría falsificar
+                // una URL de descarga. Solo se acepta la actualización guardada internamente
+                // por UpdateNotificationHelper tras verificar los mirrors oficiales.
+                val stored = com.auraplayer.notification.UpdateNotificationHelper
+                    .consumePendingUpdate(this)
+                if (stored != null) {
+                    pendingUpdateInfo = stored
                 }
             }
         }
@@ -525,7 +526,7 @@ fun AuraApp(
     }
     val isRestrictedMode = appLockConfig.restrictedMode
     val favoritesManager = remember { FavoritesManager(context) }
-    val sleepTimerManager = remember { SleepTimerManager(context.applicationContext) }
+    val sleepTimerManager = remember { SleepTimerManager.getInstance(context.applicationContext) }
     val syncedLyricsManager = remember { SyncedLyricsManager.getInstance(context) }
     val coverArtManager = remember { CoverArtManager(context) }
     val searchService = remember {
@@ -581,6 +582,17 @@ fun AuraApp(
         contract = ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
         if (uris.isNotEmpty()) {
+            // Sin permiso persistente las URIs SAF dejan de ser legibles tras reiniciar.
+            uris.forEach { uri ->
+                try {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                } catch (e: SecurityException) {
+                    AppLog.w(TAG, "No se pudo conservar el permiso SAF para $uri", e)
+                }
+            }
             val added = localMusicRepository.addSafUris(uris.map { it.toString() })
             safOnlyMode = true
             safRevision++
@@ -608,6 +620,7 @@ fun AuraApp(
     var songs by remember { mutableStateOf<List<MediaModel>>(emptyList()) }
     var videos by remember { mutableStateOf<List<MediaModel>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
+    var libraryLoaded by remember { mutableStateOf(false) }
 
     var selectedNavTab by rememberSaveable { mutableIntStateOf(0) } // 0: Music, 1: Videos, 2: Equalizer
     LaunchedEffect(appLockConfig.restrictedMode, selectedNavTab) {
@@ -877,9 +890,11 @@ fun AuraApp(
 
     // Deep links QR: dave://track/<id> abre y reproduce la pista local.
     val pendingDeepTrack = MainActivity.pendingDeepLinkTrackId
-    LaunchedEffect(pendingDeepTrack, songs, controller) {
+    LaunchedEffect(pendingDeepTrack, songs, controller, libraryLoaded) {
         if (pendingDeepTrack == null) return@LaunchedEffect
         val ctrl = controller ?: return@LaunchedEffect
+        // En arranque en frío la biblioteca todavía se está cargando en IO.
+        if (!libraryLoaded) return@LaunchedEffect
         val song = songs.firstOrNull { it.id == pendingDeepTrack }
         MainActivity.pendingDeepLinkTrackId = null
         if (song != null) {
@@ -908,11 +923,14 @@ fun AuraApp(
         }
     }
 
-    LaunchedEffect(sleepTimerManager, controller) {
+    DisposableEffect(sleepTimerManager, controller) {
         val ctrl = controller
         if (ctrl != null) {
             sleepTimerManager.setFinishHandler { ctrl.pause() }
         } else {
+            sleepTimerManager.setFinishHandler(null)
+        }
+        onDispose {
             sleepTimerManager.setFinishHandler(null)
         }
     }
@@ -963,8 +981,9 @@ fun AuraApp(
         }
     }
 
-    LaunchedEffect(currentMedia, isPlaying) {
-        com.auraplayer.widget.DaVEAppWidgetProvider.updateAllWidgets(context, currentMedia, isPlaying)
+    LaunchedEffect(currentMedia, isPlaying, favoritesTrigger) {
+        val isFav = currentMedia?.let { favoritesManager.isFavorite(it.id) } == true
+        com.auraplayer.widget.DaVEAppWidgetProvider.updateAllWidgets(context, currentMedia, isPlaying, isFav)
     }
 
 
@@ -1314,8 +1333,8 @@ fun AuraApp(
                 accountGateNotice = null
                 accountGateSettledUid = profile.uid
             }
-            gate == com.auraplayer.data.repository.AccountGateResult.UNAVAILABLE && next?.uid == profile.uid -> {
-                accountGateNotice = "No se pudo comprobar el estado. Revisa tu conexión e inténtalo de nuevo."
+            gate == com.auraplayer.data.repository.AccountGateResult.UNAVAILABLE -> {
+                accountGateNotice = "No se pudo comprobar el estado de la cuenta. Revisa tu conexión e inténtalo de nuevo."
             }
         }
     }
@@ -1376,7 +1395,8 @@ fun AuraApp(
         }
         if (userManager.currentUser?.uid != profile.uid) return@LaunchedEffect
         applyAccountGate(profile, gate)
-        accountGateSettledUid = profile.uid
+        // Fail-closed: no se asienta la sesión salvo ALLOWED confirmado por servidor
+        // (o cuenta bloqueada, que se gestiona en su propia pantalla).
     }
 
     // Escucha en tiempo real users/{uid}: si el Creador inhabilita la cuenta con la
@@ -1523,7 +1543,15 @@ fun AuraApp(
     // una cuenta inhabilitada también pueda recibir e instalar actualizaciones.
     LaunchedEffect(Unit) {
         globalConfigRefreshTick++
-        downloadEngine.onUpdateNeeded = {
+        val info = withContext(Dispatchers.IO) { updateManager.checkForUpdate() }
+        if (info != null) {
+            updateInfo = info
+            showUpdateDialog = true
+        }
+    }
+
+    DisposableEffect(downloadEngine, updateManager) {
+        val updateListener: () -> Unit = {
             scope.launch {
                 val info = updateManager.checkForUpdate()
                 if (info != null) {
@@ -1534,10 +1562,11 @@ fun AuraApp(
                 }
             }
         }
-        val info = withContext(Dispatchers.IO) { updateManager.checkForUpdate() }
-        if (info != null) {
-            updateInfo = info
-            showUpdateDialog = true
+        downloadEngine.onUpdateNeeded = updateListener
+        onDispose {
+            if (downloadEngine.onUpdateNeeded === updateListener) {
+                downloadEngine.onUpdateNeeded = null
+            }
         }
     }
 
@@ -1712,7 +1741,17 @@ fun AuraApp(
         !showAuthDialog &&
         accountGateSettledUid != activeProfile.uid
     if (verifyingAccount) {
-        com.auraplayer.ui.components.AccountVerifyingScreen()
+        com.auraplayer.ui.components.AccountVerifyingScreen(
+            notice = accountGateNotice,
+            checking = accountGateInFlight,
+            onRetry = {
+                if (!accountGateInFlight) {
+                    accountGateNotice = null
+                    accountGateInFlight = true
+                    accountCheckTick++
+                }
+            }
+        )
         return
     }
 
@@ -1812,8 +1851,10 @@ fun AuraApp(
             }
         }
         com.auraplayer.worker.UpdateWorker.enqueuePeriodicWork(context)
+    }
 
-        downloadEngine.onDownloadCompleted = {
+    DisposableEffect(downloadEngine) {
+        val listener: (OnlineTrack) -> Unit = {
             scope.launch(Dispatchers.IO) {
                 try {
                     mediaRepository.rescanDownloadDirectories()
@@ -1825,6 +1866,12 @@ fun AuraApp(
                     Diagnostics.trail.record(TraceEvent.FAILED)
                     AppLog.w(TAG, "No se pudo actualizar la biblioteca", e)
                 }
+            }
+        }
+        downloadEngine.onDownloadCompleted = listener
+        onDispose {
+            if (downloadEngine.onDownloadCompleted === listener) {
+                downloadEngine.onDownloadCompleted = null
             }
         }
     }
@@ -2305,8 +2352,13 @@ fun AuraApp(
     DisposableEffect(Unit) {
         val sessionToken = SessionToken(context, ComponentName(context, PlaybackService::class.java))
         val controllerFuture = MediaController.Builder(context, sessionToken).buildAsync()
+        var controllerDisposed = false
 
         controllerFuture.addListener({
+            if (controllerDisposed) {
+                runCatching { controllerFuture.get().release() }
+                return@addListener
+            }
             val mediaCtrl = controllerFuture.get()
             controller = mediaCtrl
             // Sincroniza la UI con la velocidad real del reproductor (evita mostrar 1.0x
@@ -2474,7 +2526,12 @@ fun AuraApp(
                                         )
                                         .build()
                                     controller?.run {
-                                        setMediaItem(retryItem)
+                                        val idx = currentMediaItemIndex
+                                        if (idx in 0 until mediaItemCount) {
+                                            replaceMediaItem(idx, retryItem)
+                                        } else {
+                                            setMediaItem(retryItem)
+                                        }
                                         prepare()
                                         play()
                                     }
@@ -2501,10 +2558,16 @@ fun AuraApp(
         }, MoreExecutors.directExecutor())
 
         onDispose {
+            controllerDisposed = true
             if (MainActivity.activeController == controller) {
                 MainActivity.activeController = null
             }
-            controller?.release()
+            val ctrl = controller
+            controller = null
+            runCatching { ctrl?.release() }
+            if (!controllerFuture.isDone) {
+                runCatching { controllerFuture.cancel(true) }
+            }
         }
     }
 
@@ -2518,9 +2581,6 @@ fun AuraApp(
             while (isActive && isPlaying) {
                 controller?.let {
                     positionState.value = it.currentPosition
-                    com.auraplayer.audio.AbLooperManager.instance.checkAndLoop(positionState.value) { target ->
-                        it.seekTo(target)
-                    }
                     val d = it.duration
                     if (d > 0L) {
                         durationMs = d
@@ -2560,42 +2620,47 @@ fun AuraApp(
 
     // Load media files once permission is granted (or SAF tracks exist) and auto-fetch cover art
     LaunchedEffect(hasPermission, safOnlyMode, safRevision) {
-        if (hasPermission || safOnlyMode || localMusicRepository.hasSafUris()) {
-            isLoading = true
-            val (mappedSongs, mappedVideos) = withContext(Dispatchers.IO) {
-                val rawSongs = mediaRepository.loadAudioFiles()
-                val processedSongs = rawSongs.map(applyTagOverride)
-                val rawVideos = mediaRepository.loadVideoFiles()
-                processedSongs to rawVideos
-            }
-            songs = mappedSongs
-            videos = mappedVideos
-            isLoading = false
+        val canLoadLibrary = hasPermission || safOnlyMode || localMusicRepository.hasSafUris()
+        if (!canLoadLibrary) {
+            // Sin permiso ni SAF no hay carga pendiente: no dejar atajos/enlaces en espera infinita.
+            libraryLoaded = true
+            return@LaunchedEffect
+        }
+        isLoading = true
+        val (mappedSongs, mappedVideos) = withContext(Dispatchers.IO) {
+            val rawSongs = mediaRepository.loadAudioFiles()
+            val processedSongs = rawSongs.map(applyTagOverride)
+            val rawVideos = mediaRepository.loadVideoFiles()
+            processedSongs to rawVideos
+        }
+        songs = mappedSongs
+        videos = mappedVideos
+        isLoading = false
+        libraryLoaded = true
 
-            // Sincronización proactiva y extracción de carátulas en segundo plano (diferida para proteger fluidez de arranque)
-            scope.launch(Dispatchers.IO) {
-                try {
-                    delay(3500)
-                    val missing = songs.filter { it.artworkUri == null }
-                    if (missing.isNotEmpty()) {
-                        var anySaved = false
-                        missing.take(10).forEach { song ->
-                            try {
-                                val saved = mediaRepository.coverArtManager.autoFetchAndSaveCover(song)
-                                if (saved != null) anySaved = true
-                            } catch (_: Throwable) {}
-                        }
-                        if (anySaved) {
-                            val reloaded = mediaRepository.loadAudioFiles()
-                            val reloadedSongs = reloaded.map(applyTagOverride)
-                            withContext(Dispatchers.Main) {
-                                songs = reloadedSongs
-                            }
+        // Sincronización proactiva y extracción de carátulas en segundo plano (diferida para proteger fluidez de arranque)
+        scope.launch(Dispatchers.IO) {
+            try {
+                delay(3500)
+                val missing = songs.filter { it.artworkUri == null }
+                if (missing.isNotEmpty()) {
+                    var anySaved = false
+                    missing.take(10).forEach { song ->
+                        try {
+                            val saved = mediaRepository.coverArtManager.autoFetchAndSaveCover(song)
+                            if (saved != null) anySaved = true
+                        } catch (_: Throwable) {}
+                    }
+                    if (anySaved) {
+                        val reloaded = mediaRepository.loadAudioFiles()
+                        val reloadedSongs = reloaded.map(applyTagOverride)
+                        withContext(Dispatchers.Main) {
+                            songs = reloadedSongs
                         }
                     }
-                } catch (t: Throwable) {
-                    AppLog.e(TAG, "Error seguro en sincronización de carátulas", t)
                 }
+            } catch (t: Throwable) {
+                AppLog.e(TAG, "Error seguro en sincronización de carátulas", t)
             }
         }
     }
@@ -2728,8 +2793,10 @@ fun AuraApp(
 
     // Atajos del launcher (mantener pulsado el icono de la app)
     var searchFocusRequest by remember { mutableIntStateOf(0) }
-    LaunchedEffect(MainActivity.pendingShortcut) {
+    LaunchedEffect(MainActivity.pendingShortcut, libraryLoaded, songs) {
         val sc = MainActivity.pendingShortcut ?: return@LaunchedEffect
+        // En arranque en frío "shuffle" debe esperar a que termine la carga de la biblioteca.
+        if (sc == "shuffle" && !libraryLoaded) return@LaunchedEffect
         AppLog.d(TAG, "Procesando atajo del launcher: $sc")
         MainActivity.pendingShortcut = null
         when (sc) {
@@ -4197,6 +4264,25 @@ fun AuraApp(
                     onContinueContext = handleContinueContext,
                     searchFocusRequest = searchFocusRequest,
                     isRestricted = isRestrictedMode,
+                    onPlayPauseClick = {
+                        if (playerViewModel != null) {
+                            playerViewModel.togglePlayPause()
+                        } else {
+                            controller?.let { if (it.isPlaying) it.pause() else it.play() }
+                        }
+                    },
+                    onNextClick = {
+                        if (playerViewModel != null) playerViewModel.skipNext() else controller?.seekToNextMediaItem()
+                    },
+                    onPreviousClick = {
+                        if (playerViewModel != null) playerViewModel.skipPrevious() else controller?.seekToPreviousMediaItem()
+                    },
+                    onAudioFxChange = { speed, pitch ->
+                        playbackSpeed = speed
+                        playbackPitch = pitch
+                        playerViewModel?.updateAudioFx(speed, pitch)
+                        controller?.playbackParameters = PlaybackParameters(speed, pitch)
+                    },
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -5235,6 +5321,7 @@ fun AuraApp(
     if (isAppLocked && appLockConfig.hasCredential) {
         com.auraplayer.ui.components.AppLockOverlay(
             pinHash = appLockConfig.pinHash,
+            verifyPin = { pin -> appLockStore.verifyPin(pin) },
             biometricAvailable = com.auraplayer.util.BiometricHelper.isBiometricAvailable(context),
             onUnlocked = {
                 isAppLocked = false

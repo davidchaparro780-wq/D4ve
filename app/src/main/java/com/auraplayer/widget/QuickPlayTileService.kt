@@ -35,12 +35,13 @@ class QuickPlayTileService : TileService() {
             ).action
             val runToggle = Runnable {
                 try {
+                    val manager = SleepTimerManager.getInstance(applicationContext)
                     if (action == TileAction.CANCEL_SLEEP) {
-                        val manager = SleepTimerManager(applicationContext)
                         manager.cancelTimer()
                     } else {
-                        val manager = SleepTimerManager(applicationContext)
-                        manager.startTimer(15) { }
+                        // Sin callback propio: al expirar usa el finishHandler compartido
+                        // (pausa real de la reproducción) y PlaybackService aplica el corte.
+                        manager.startTimer(15)
                     }
                 } catch (e: Exception) {
                     AppLog.w(TAG, "No se pudo alternar el temporizador desde el tile", e)

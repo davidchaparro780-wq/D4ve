@@ -4,6 +4,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -103,6 +105,39 @@ object BackupCodec {
     const val ZIP_BACKUP_ENTRY = "backup.json"
     const val ZIP_M3U_ENTRY = "playlists.m3u"
 
+    /** Tamaño máximo del archivo comprimido/JSON/M3U cargado en memoria (10 MB). */
+    const val MAX_BACKUP_FILE_BYTES = 10 * 1024 * 1024
+
+    /** Tamaño máximo total descomprimido de un ZIP de copia (20 MB). */
+    const val MAX_ZIP_TOTAL_BYTES = 20 * 1024 * 1024
+
+    /** Número máximo de entradas admitidas en un ZIP de copia. */
+    const val MAX_ZIP_ENTRIES = 64
+
+    private const val STREAM_BUFFER_BYTES = 8 * 1024
+
+    /**
+     * Lee un stream en memoria con un límite estricto de bytes.
+     * Lanza [IllegalArgumentException] si se supera [maxBytes] sin cargar el resto.
+     */
+    internal fun readBytesLimited(input: InputStream, maxBytes: Int = MAX_BACKUP_FILE_BYTES): ByteArray {
+        require(maxBytes > 0) { "El límite de lectura debe ser positivo" }
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(STREAM_BUFFER_BYTES)
+        var total = 0
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            if (read == 0) continue
+            total += read
+            if (total > maxBytes) {
+                throw IllegalArgumentException("El archivo supera el tamaño máximo permitido")
+            }
+            out.write(buffer, 0, read)
+        }
+        return out.toByteArray()
+    }
+
     // ---------------------------------------------------------------------
     // JSON
     // ---------------------------------------------------------------------
@@ -186,6 +221,7 @@ object BackupCodec {
     /** Decodifica JSON de forma tolerante: si una sección está corrupta se omiten solo sus datos. */
     fun decode(raw: String?): BackupSnapshot? {
         if (raw.isNullOrBlank()) return null
+        if (raw.length > MAX_BACKUP_FILE_BYTES) return null
         val root = try {
             JSONObject(raw)
         } catch (_: Exception) {
@@ -383,15 +419,36 @@ object BackupCodec {
 
     fun decodeZip(bytes: ByteArray): BackupSnapshot? {
         if (!isZip(bytes)) return null
+        if (bytes.size > MAX_BACKUP_FILE_BYTES) return null
         var backupJson: String? = null
         var m3uText: String? = null
+        var entryCount = 0
+        var totalRead = 0
+        val buffer = ByteArray(STREAM_BUFFER_BYTES)
         try {
             ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
                 var entry = zip.nextEntry
                 while (entry != null) {
-                    val name = entry.name.substringAfterLast('/').lowercase()
-                    if (name == ZIP_BACKUP_ENTRY || name == ZIP_M3U_ENTRY) {
-                        val content = zip.readBytes().toString(Charsets.UTF_8)
+                    entryCount++
+                    if (entryCount > MAX_ZIP_ENTRIES) return null
+                    val name = entry.name.substringAfterLast('/').lowercase(Locale.ROOT)
+                    val wantsContent = name == ZIP_BACKUP_ENTRY || name == ZIP_M3U_ENTRY
+                    val out = if (wantsContent) ByteArrayOutputStream() else null
+                    var entryRead = 0
+                    while (true) {
+                        val read = zip.read(buffer)
+                        if (read < 0) break
+                        if (read == 0) continue
+                        totalRead += read
+                        if (totalRead > MAX_ZIP_TOTAL_BYTES) return null
+                        entryRead += read
+                        if (out != null) {
+                            if (entryRead > MAX_BACKUP_FILE_BYTES) return null
+                            out.write(buffer, 0, read)
+                        }
+                    }
+                    if (out != null) {
+                        val content = out.toByteArray().toString(Charsets.UTF_8)
                         if (name == ZIP_BACKUP_ENTRY) backupJson = content else m3uText = content
                     }
                     zip.closeEntry()

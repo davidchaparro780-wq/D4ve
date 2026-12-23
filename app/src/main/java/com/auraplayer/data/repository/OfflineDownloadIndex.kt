@@ -158,6 +158,13 @@ object OfflineMediaNaming {
         sanitizePart(trackId, "track").replace(' ', '_') + ".meta.json"
 }
 
+data class OfflineIndexDecodeResult(
+    val records: List<OfflineDownloadRecord>,
+    val corrupted: Boolean = false,
+    val skippedEntries: Int = 0,
+    val error: String? = null
+)
+
 object OfflineIndexCodec {
     fun encode(records: Collection<OfflineDownloadRecord>): String {
         val arr = JSONArray()
@@ -165,20 +172,39 @@ object OfflineIndexCodec {
         return arr.toString()
     }
 
-    fun decode(raw: String?): List<OfflineDownloadRecord> {
-        if (raw.isNullOrBlank()) return emptyList()
+    /**
+     * Decodifica el índice distinguiendo un índice vacío legítimo de uno corrupto.
+     * Un JSON inválido o un array con entradas pero sin ningún registro válido se
+     * marca como `corrupted = true` para que el llamador no lo sobrescriba con vacío.
+     */
+    fun decodeDetailed(raw: String?): OfflineIndexDecodeResult {
+        if (raw.isNullOrBlank()) return OfflineIndexDecodeResult(emptyList())
         return try {
             val arr = JSONArray(raw)
-            buildList {
-                for (i in 0 until arr.length()) {
-                    val obj = arr.optJSONObject(i) ?: continue
-                    OfflineDownloadRecord.fromJson(obj)?.let { add(it) }
-                }
+            val records = ArrayList<OfflineDownloadRecord>(arr.length())
+            var skipped = 0
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i)
+                val record = obj?.let { OfflineDownloadRecord.fromJson(it) }
+                if (record != null) records.add(record) else skipped++
             }
-        } catch (_: Exception) {
-            emptyList()
+            val corrupted = arr.length() > 0 && records.isEmpty()
+            OfflineIndexDecodeResult(
+                records = records,
+                corrupted = corrupted,
+                skippedEntries = skipped,
+                error = if (corrupted) "índice sin registros válidos ($skipped entradas)" else null
+            )
+        } catch (e: Exception) {
+            OfflineIndexDecodeResult(
+                records = emptyList(),
+                corrupted = true,
+                error = e.javaClass.simpleName
+            )
         }
     }
+
+    fun decode(raw: String?): List<OfflineDownloadRecord> = decodeDetailed(raw).records
 }
 
 object OfflineIndexLogic {

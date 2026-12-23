@@ -58,8 +58,11 @@ service cloud.firestore {
     }
 
     function isAccountDisabled(uid) {
-      return exists(/databases/$(database)/documents/users/$(uid))
-        && get(/databases/$(database)/documents/users/$(uid)).data.get('disabled', false) == true;
+      return exists(/databases/$(database)/documents/account_locks/$(uid))
+        || (
+          exists(/databases/$(database)/documents/users/$(uid))
+          && get(/databases/$(database)/documents/users/$(uid)).data.get('disabled', false) == true
+        );
     }
 
     // El perfil escrito por el dueño debe reflejar exactamente los claims de Auth:
@@ -93,6 +96,7 @@ service cloud.firestore {
       // Alta del perfil/sync: el dueño no puede nacer inhabilitado y su identidad
       // debe coincidir con el token de Firebase Auth.
       allow create: if isOwner(uid)
+        && !exists(/databases/$(database)/documents/account_locks/$(uid))
         && request.resource.data.get('disabled', false) == false
         && request.resource.data.get('disabledAt', null) == null
         && request.resource.data.get('disabledBy', null) == null
@@ -129,8 +133,11 @@ service cloud.firestore {
           )
         );
 
-      // El dueño puede eliminar su propia cuenta; el Creador puede eliminar cuentas ajenas.
-      allow delete: if isOwner(uid) || (isCreator() && request.auth.uid != uid);
+      // El dueño puede eliminar su propia cuenta solo si está activa; el Creador puede
+      // eliminar cuentas ajenas. Un bloqueo persistente en account_locks impide recrear
+      // el perfil para saltarse una inhabilitación.
+      allow delete: if (isOwner(uid) && !isAccountDisabled(uid))
+        || (isCreator() && request.auth.uid != uid);
 
       // Subcolecciones de sincronización: solo el dueño activo. El dueño siempre
       // puede borrarlas al eliminar su cuenta, incluso si estaba inhabilitado.
@@ -146,6 +153,19 @@ service cloud.firestore {
         allow read, create, update: if isOwner(uid) && !isAccountDisabled(uid);
         allow delete: if isOwner(uid);
       }
+    }
+
+    // Registro inmutable de bloqueos: sobrevive aunque el dueño intente borrar o
+    // recrear `users/{uid}`. Solo el Creador puede crearlo/actualizarlo y eliminarlo
+    // al habilitar de nuevo la cuenta; el dueño solo puede leerlo.
+    match /account_locks/{uid} {
+      allow read: if isOwner(uid) || isCreator();
+      allow create, update: if isCreator()
+        && request.resource.data.get('disabled', false) == true
+        && request.resource.data.get('disabledBy', '') is string
+        && request.resource.data.get('disabledReason', '') is string
+        && request.resource.data.get('disabledReason', '').size() <= 200;
+      allow delete: if isCreator();
     }
 
     // Auditoría del Creador: cada inhabilitación/habilitación queda registrada con

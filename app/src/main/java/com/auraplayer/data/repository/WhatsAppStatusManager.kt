@@ -25,6 +25,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 
 data class WhatsAppStatusItem(
     val file: File? = null,
@@ -786,6 +787,8 @@ object WhatsAppStatusManager {
      * Compatible de forma universal tanto con archivos físicos como con DocumentFile (SAF).
      */
     suspend fun saveStatusToGallery(context: Context, item: WhatsAppStatusItem): Result<Uri> = withContext(Dispatchers.IO) {
+        var pendingMediaUri: Uri? = null
+        var tempFile: File? = null
         try {
             val extension = if (item.isVideo) ".mp4" else ".jpg"
             val mimeType = if (item.isVideo) "video/mp4" else "image/jpeg"
@@ -818,51 +821,97 @@ object WhatsAppStatusManager {
                 }
 
                 val targetUri = context.contentResolver.insert(collectionUri, values)
-                if (targetUri != null) {
-                    context.contentResolver.openOutputStream(targetUri)?.use { out ->
-                        val inStream = if (item.file != null && item.file.exists() && item.file.canRead()) {
-                            FileInputStream(item.file)
-                        } else {
-                            context.contentResolver.openInputStream(item.uri) ?: throw Exception("No se pudo leer el archivo de origen")
-                        }
-                        inStream.use { input ->
-                            input.copyTo(out)
+                    ?: throw IOException("No se pudo crear el archivo en MediaStore")
+                pendingMediaUri = targetUri
+
+                val output = context.contentResolver.openOutputStream(targetUri)
+                    ?: throw IOException("No se pudo abrir el archivo de destino")
+                output.use { out ->
+                    val inStream = if (item.file != null && item.file.exists() && item.file.canRead()) {
+                        FileInputStream(item.file)
+                    } else {
+                        context.contentResolver.openInputStream(item.uri) ?: throw Exception("No se pudo leer el archivo de origen")
+                    }
+                    inStream.use { input ->
+                        val copiedBytes = input.copyTo(out)
+                        if (copiedBytes <= 0L) {
+                            throw IOException("La descarga quedó vacía")
                         }
                     }
+                }
 
-                    val updateValues = ContentValues().apply {
-                        put(MediaStore.MediaColumns.IS_PENDING, 0)
-                    }
-                    context.contentResolver.update(targetUri, updateValues, null, null)
+                val updateValues = ContentValues().apply {
+                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                }
+                val updated = context.contentResolver.update(targetUri, updateValues, null, null)
+                if (updated != 1) {
+                    throw IOException("No se pudo publicar el archivo en MediaStore")
+                }
+                pendingMediaUri = null
 
+                try {
                     val physicalDir = File(Environment.getExternalStoragePublicDirectory(if (item.isVideo) Environment.DIRECTORY_DCIM else Environment.DIRECTORY_PICTURES), "DaVEPlayer/WhatsApp_Statuses")
                     val physicalFile = File(physicalDir, fileName)
                     MediaScannerConnection.scanFile(context, arrayOf(physicalFile.absolutePath), arrayOf(mimeType), null)
-                    return@withContext Result.success(targetUri)
+                } catch (e: Exception) {
+                    AppLog.w(TAG, "Error escaneando estado guardado", e)
                 }
+                return@withContext Result.success(targetUri)
             }
 
             // Fallback Android 9 o anterior
             val baseDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM), "DaVEPlayer/WhatsApp_Statuses")
             if (!baseDir.exists()) baseDir.mkdirs()
-            val targetFile = File(baseDir, fileName)
+            val targetFile = uniqueDestinationFile(baseDir, fileName)
+            val partFile = File(baseDir, ".${fileName}.${System.nanoTime()}.part")
+            tempFile = partFile
             val inStream = if (item.file != null && item.file.exists() && item.file.canRead()) {
                 FileInputStream(item.file)
             } else {
                 context.contentResolver.openInputStream(item.uri) ?: throw Exception("No se pudo leer el archivo de origen")
             }
             inStream.use { input ->
-                FileOutputStream(targetFile).use { out ->
-                    input.copyTo(out)
+                FileOutputStream(partFile).use { out ->
+                    val copiedBytes = input.copyTo(out)
+                    if (copiedBytes <= 0L) {
+                        throw IOException("La descarga quedó vacía")
+                    }
                 }
             }
+            if (!partFile.renameTo(targetFile)) {
+                throw IOException("No se pudo finalizar el archivo descargado")
+            }
+            tempFile = null
             val finalUri = Uri.fromFile(targetFile)
-            MediaScannerConnection.scanFile(context, arrayOf(targetFile.absolutePath), arrayOf(mimeType), null)
+            try {
+                MediaScannerConnection.scanFile(context, arrayOf(targetFile.absolutePath), arrayOf(mimeType), null)
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Error escaneando estado guardado", e)
+            }
             Result.success(finalUri)
         } catch (e: Exception) {
+            pendingMediaUri?.let { uri ->
+                try { context.contentResolver.delete(uri, null, null) } catch (_: Exception) {}
+            }
+            tempFile?.let { file ->
+                try { if (file.exists()) file.delete() } catch (_: Exception) {}
+            }
             AppLog.e(TAG, "Error guardando estado de WhatsApp", e)
             Result.failure(e)
         }
+    }
+
+    private fun uniqueDestinationFile(dir: File, fileName: String): File {
+        val dotIndex = fileName.lastIndexOf('.')
+        val baseName = if (dotIndex > 0) fileName.substring(0, dotIndex) else fileName
+        val extension = if (dotIndex > 0) fileName.substring(dotIndex) else ""
+        var candidate = File(dir, fileName)
+        var counter = 1
+        while (candidate.exists()) {
+            candidate = File(dir, "${baseName}_$counter$extension")
+            counter++
+        }
+        return candidate
     }
 
     /**

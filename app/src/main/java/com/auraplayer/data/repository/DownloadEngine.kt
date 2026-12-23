@@ -165,6 +165,8 @@ class DownloadEngine(
         private const val TAG = "DownloadEngine"
         private const val CHANNEL_COMPLETED_ID = "dave_downloads_channel"
         private const val CHANNEL_PROGRESS_ID = "dave_active_downloads_channel"
+        private const val MAX_SIDECAR_BYTES = 128 * 1024L
+        private const val MAX_COVER_BYTES = 8 * 1024 * 1024L
         private const val PREVIEW_ONLY_MESSAGE =
             "Solo se encontró una muestra de 30 segundos (preview) y no se puede descargar como canción completa. Elige una pista completa o cambia de fuente."
 
@@ -272,13 +274,41 @@ class DownloadEngine(
         get() = File(context.filesDir, "offline_library").apply { if (!exists()) mkdirs() }
     private val offlineIndexFile: File
         get() = File(offlineDir, "index.json")
+    private val offlineIndexBackupFile: File
+        get() = File(offlineDir, "index.json.bak")
     private val offlineSidecarDir: File
         get() = File(offlineDir, "sidecars").apply { if (!exists()) mkdirs() }
+    private val offlineIndexLock = Any()
+    @Volatile
+    private var offlineIndexTrusted = true
+    @Volatile
+    private var offlineIndexLoadCompleted = false
+    // Mutaciones recibidas antes de terminar la carga inicial: evitan que el índice
+    // recuperado de disco resucite pistas que el usuario ya borró o que se limpie
+    // de más cuando aún no se había leído el índice real.
+    private val pendingOfflineDeletes = HashSet<String>()
+    private var pendingOfflineClearAll = false
+    private var offlineClearWasPending = false
 
     init {
-        loadPersistedRegistry()
-        loadPendingQueue()
-        loadPersistedOfflineIndex()
+        // Las lecturas de disco y el escaneo de integridad nunca se ejecutan en el hilo
+        // principal durante la construcción (getInstance se invoca desde Compose).
+        engineScope.launch {
+            loadPersistedRegistry()
+            loadPendingQueue()
+            try {
+                loadPersistedOfflineIndex()
+            } finally {
+                if (!offlineIndexLoadCompleted) {
+                    synchronized(offlineIndexLock) {
+                        offlineIndexLoadCompleted = true
+                        if (offlineIndexTrusted && _offlineRecords.value.isNotEmpty()) {
+                            persistOfflineIndexLocked()
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private fun loadPersistedRegistry() {
@@ -311,8 +341,10 @@ class DownloadEngine(
                 }
             }
             if (tracks.isNotEmpty()) {
-                _trackRegistry.value = tracks
-                _downloadStates.value = _downloadStates.value + states
+                // Lo que ya está en memoria (p. ej. una descarga iniciada durante la carga)
+                // tiene prioridad sobre el historial persistido.
+                _trackRegistry.value = tracks + _trackRegistry.value
+                _downloadStates.value = states + _downloadStates.value
             }
         } catch (e: Exception) {
             AppLog.w(TAG, "No se pudo restaurar el historial de descargas", e)
@@ -363,17 +395,130 @@ class DownloadEngine(
     // --- Biblioteca Offline real: índice, sidecars, consulta local-first y borrado ---
 
     private fun loadPersistedOfflineIndex() {
-        val records = try {
-            if (offlineIndexFile.exists()) {
-                OfflineIndexCodec.decode(offlineIndexFile.readText())
+        val primaryRaw = runCatching {
+            if (offlineIndexFile.exists()) offlineIndexFile.readText() else null
+        }.getOrNull()
+        val prefsRaw = registryPrefs.getString("offline_index_v1", null)
+        var trusted = true
+        var loaded: List<OfflineDownloadRecord> = emptyList()
+        var needRepair = false
+
+        if (primaryRaw != null) {
+            val result = OfflineIndexCodec.decodeDetailed(primaryRaw)
+            if (!result.corrupted) {
+                loaded = result.records
+                needRepair = result.skippedEntries > 0
             } else {
-                OfflineIndexCodec.decode(registryPrefs.getString("offline_index_v1", null))
+                trusted = false
+                AppLog.w(TAG, "Índice offline corrupto (${result.error}); intentando recuperar")
+                runCatching {
+                    val backupCorrupt = File(offlineDir, "index.corrupt.${System.currentTimeMillis()}.json")
+                    offlineIndexFile.copyTo(backupCorrupt, overwrite = false)
+                }
+                val backupResult = if (offlineIndexBackupFile.exists()) {
+                    OfflineIndexCodec.decodeDetailed(
+                        runCatching { offlineIndexBackupFile.readText() }.getOrNull()
+                    )
+                } else null
+                if (backupResult != null && !backupResult.corrupted && backupResult.records.isNotEmpty()) {
+                    loaded = backupResult.records
+                    trusted = true
+                    needRepair = true
+                } else {
+                    val prefsResult = OfflineIndexCodec.decodeDetailed(prefsRaw)
+                    if (prefsResult.records.isNotEmpty()) {
+                        loaded = prefsResult.records
+                        trusted = true
+                        needRepair = true
+                    } else {
+                        val recovered = recoverRecordsFromSidecars()
+                        if (recovered.isNotEmpty()) {
+                            loaded = recovered
+                            trusted = true
+                            needRepair = true
+                        }
+                    }
+                }
             }
-        } catch (e: Exception) {
-            AppLog.w(TAG, "No se pudo leer el índice offline", e)
-            emptyList()
+        } else {
+            val prefsResult = OfflineIndexCodec.decodeDetailed(prefsRaw)
+            loaded = prefsResult.records
+            trusted = !prefsResult.corrupted
+            if (loaded.isNotEmpty()) needRepair = true
         }
-        cleanupInvalidOfflineDownloads(records, persistOnChange = true, publishNotice = true)
+
+        offlineIndexTrusted = trusted
+        if (!trusted && loaded.isEmpty()) {
+            // No se pudo recuperar nada: conservar el archivo corrupto y los sidecars,
+            // y no ejecutar limpieza ni sobrescribir el índice con una lista vacía.
+            synchronized(offlineIndexLock) {
+                applyPendingOfflineMutationsLocked(loaded)
+                offlineIndexLoadCompleted = true
+            }
+            AppLog.w(TAG, "No se pudo recuperar el índice offline; se conserva una copia y no se limpia la biblioteca")
+            return
+        }
+        val hasPersistedData = primaryRaw != null || loaded.isNotEmpty() || !prefsRaw.isNullOrBlank()
+        if (!hasPersistedData) {
+            synchronized(offlineIndexLock) {
+                applyPendingOfflineMutationsLocked(emptyList())
+                offlineIndexLoadCompleted = true
+                // Una descarga completada durante la carga inicial debe persistirse ahora.
+                if (offlineIndexTrusted && _offlineRecords.value.isNotEmpty()) {
+                    persistOfflineIndexLocked()
+                }
+            }
+            return
+        }
+
+        synchronized(offlineIndexLock) {
+            val effectiveLoaded = applyPendingOfflineMutationsLocked(loaded)
+            offlineIndexLoadCompleted = true
+            cleanupInvalidOfflineDownloadsLocked(
+                records = effectiveLoaded,
+                persistOnChange = true,
+                publishNotice = true,
+                preserveUnknownSidecars = !trusted
+            )
+            if ((needRepair || offlineClearWasPending || _offlineRecords.value.isNotEmpty()) && trusted) {
+                persistOfflineIndexLocked()
+            }
+        }
+    }
+
+    /**
+     * Aplica borrados/limpieza recibidos durante la carga inicial y los limpia.
+     * Debe invocarse con [offlineIndexLock] tomado.
+     */
+    private fun applyPendingOfflineMutationsLocked(loaded: List<OfflineDownloadRecord>): List<OfflineDownloadRecord> {
+        if (!pendingOfflineClearAll && pendingOfflineDeletes.isEmpty()) {
+            offlineClearWasPending = false
+            return loaded
+        }
+        if (pendingOfflineClearAll) {
+            offlineClearWasPending = true
+            loaded.forEach { deleteOfflineArtifacts(it) }
+            pendingOfflineClearAll = false
+            pendingOfflineDeletes.clear()
+            return emptyList()
+        }
+        val pending = pendingOfflineDeletes.toSet()
+        val (removed, kept) = loaded.partition { it.trackId in pending || it.rawTrackId in pending }
+        removed.forEach { deleteOfflineArtifacts(it) }
+        pendingOfflineDeletes.clear()
+        offlineClearWasPending = false
+        return kept
+    }
+
+    private fun recoverRecordsFromSidecars(): List<OfflineDownloadRecord> {
+        val dir = offlineSidecarDir
+        val files = runCatching { dir.listFiles() }.getOrNull() ?: return emptyList()
+        return files.filter { it.isFile && it.name.endsWith(".json") }.mapNotNull { file ->
+            runCatching {
+                if (file.length() > MAX_SIDECAR_BYTES) return@runCatching null
+                OfflineDownloadRecord.fromJson(JSONObject(file.readText()))
+            }.getOrNull()
+        }
     }
 
     private fun probeOfflineRecord(record: OfflineDownloadRecord): OfflineFileProbe {
@@ -437,17 +582,30 @@ class DownloadEngine(
      * retira registros/archivos truncados, HTML o previews de 30s guardados por error
      * y marca las pistas afectadas como Error para que el usuario pueda reintentar.
      */
-    fun cleanupInvalidOfflineDownloads(): OfflineCleanupState {
-        val records = _offlineRecords.value.values.toList()
-        return cleanupInvalidOfflineDownloads(records, persistOnChange = true, publishNotice = true)
+    fun cleanupInvalidOfflineDownloads(): OfflineCleanupState = synchronized(offlineIndexLock) {
+        if (!offlineIndexLoadCompleted) {
+            // Evita limpiar/borrar sidecars antes de haber leído el índice real.
+            return@synchronized OfflineCleanupState()
+        }
+        cleanupInvalidOfflineDownloadsLocked(
+            records = _offlineRecords.value.values.toList(),
+            persistOnChange = true,
+            publishNotice = true,
+            preserveUnknownSidecars = !offlineIndexTrusted
+        )
     }
 
-    private fun cleanupInvalidOfflineDownloads(
+    private fun cleanupInvalidOfflineDownloadsLocked(
         records: Collection<OfflineDownloadRecord>,
         persistOnChange: Boolean,
-        publishNotice: Boolean
+        publishNotice: Boolean,
+        preserveUnknownSidecars: Boolean = false
     ): OfflineCleanupState {
-        val byId = records.associateBy { it.trackId }
+        // Fusiona los registros cargados de disco con los que ya están en memoria para
+        // que una descarga recién completada durante la carga inicial nunca se pierda.
+        val byId = LinkedHashMap<String, OfflineDownloadRecord>()
+        records.forEach { byId[it.trackId] = it }
+        _offlineRecords.value.forEach { (key, record) -> byId[key] = record }
         val migration = OfflineIntegrityPolicy.migrate(byId) { probeOfflineRecord(it) }
         val messages = mutableListOf<String>()
         val newStates = _downloadStates.value.toMutableMap()
@@ -475,25 +633,28 @@ class DownloadEngine(
             }
         }
 
-        // Limpia sidecars huérfanos (sin registro válido).
-        val validIds = migration.valid.keys
-        runCatching {
-            offlineSidecarDir.listFiles()?.forEach { sidecar ->
-                if (!sidecar.isFile || !sidecar.name.endsWith(".json")) return@forEach
-                val validSidecar = validIds.any { OfflineMediaNaming.sidecarFileName(it) == sidecar.name }
-                if (!validSidecar) sidecar.delete()
+        // Limpia sidecars huérfanos (sin registro válido), salvo cuando el índice no era
+        // confiable y los sidecars son la única copia recuperable de los metadatos.
+        if (!preserveUnknownSidecars) {
+            val validIds = migration.valid.keys
+            val validNames = validIds.mapTo(HashSet()) { OfflineMediaNaming.sidecarFileName(it) }
+            runCatching {
+                offlineSidecarDir.listFiles()?.forEach { sidecar ->
+                    if (!sidecar.isFile || !sidecar.name.endsWith(".json")) return@forEach
+                    if (sidecar.name !in validNames) runCatching { sidecar.delete() }
+                }
             }
         }
 
         val removedOrphans = scanOrphanLegacyPreviews(migration.valid.values)
 
         _offlineRecords.value = migration.valid
-        if (migration.valid.isNotEmpty() || migration.invalid.isNotEmpty()) {
+        if (migration.valid.isNotEmpty() || migration.invalid.isNotEmpty() || persistOnChange) {
             _downloadStates.value = newStates
             _trackRegistry.value = newTracks
-            persistRegistry()
+            if (migration.valid.isNotEmpty() || migration.invalid.isNotEmpty()) persistRegistry()
         }
-        if (persistOnChange) persistOfflineIndex()
+        if (persistOnChange) persistOfflineIndexLocked()
 
         val state = OfflineCleanupState(
             migratedInvalidRecords = migration.invalid.size,
@@ -506,21 +667,55 @@ class DownloadEngine(
         return state
     }
 
-    private fun persistOfflineIndex() {
+    private fun persistOfflineIndex() = synchronized(offlineIndexLock) {
+        persistOfflineIndexLocked()
+    }
+
+    private fun persistOfflineIndexLocked() {
+        if (!offlineIndexLoadCompleted) {
+            // La carga inicial aún no termina: no se debe pisar el índice en disco.
+            return
+        }
+        if (!offlineIndexTrusted) {
+            AppLog.w(TAG, "No se sobrescribe el índice offline mientras no sea confiable")
+            return
+        }
         try {
             val payload = OfflineIndexCodec.encode(_offlineRecords.value.values)
             offlineDir.mkdirs()
-            offlineIndexFile.writeText(payload)
+            writeTextAtomically(offlineIndexFile, payload)
             registryPrefs.edit().putString("offline_index_v1", payload).apply()
         } catch (e: Exception) {
             AppLog.w(TAG, "No se pudo guardar el índice offline", e)
         }
     }
 
+    private fun writeTextAtomically(target: File, payload: String) {
+        val parent = target.parentFile ?: context.filesDir
+        if (!parent.exists()) parent.mkdirs()
+        val tmp = File(parent, "${target.name}.tmp")
+        val backup = File(parent, "${target.name}.bak")
+        FileOutputStream(tmp).use { out ->
+            out.write(payload.toByteArray(Charsets.UTF_8))
+            out.flush()
+            runCatching { out.fd.sync() }
+        }
+        if (target.exists()) {
+            runCatching { target.copyTo(backup, overwrite = true) }
+        }
+        if (!tmp.renameTo(target)) {
+            if (target.exists()) target.delete()
+            if (!tmp.renameTo(target)) {
+                tmp.copyTo(target, overwrite = true)
+                tmp.delete()
+            }
+        }
+    }
+
     private fun persistSidecar(record: OfflineDownloadRecord) {
         try {
             val sidecar = File(offlineSidecarDir, OfflineMediaNaming.sidecarFileName(record.trackId))
-            sidecar.writeText(record.toJson().toString())
+            writeTextAtomically(sidecar, record.toJson().toString())
         } catch (e: Exception) {
             AppLog.w(TAG, "No se pudo guardar sidecar de metadatos offline", e)
         }
@@ -633,9 +828,11 @@ class DownloadEngine(
 
     private fun registerOfflineRecord(track: OnlineTrack, saved: SavedDownload, extraFileName: String? = null) {
         val record = buildOfflineRecord(track, saved, extraFileName)
-        _offlineRecords.value = OfflineIndexLogic.merge(_offlineRecords.value, record)
-        persistOfflineIndex()
-        persistSidecar(record)
+        synchronized(offlineIndexLock) {
+            _offlineRecords.value = OfflineIndexLogic.merge(_offlineRecords.value, record)
+            persistOfflineIndexLocked()
+            persistSidecar(record)
+        }
     }
 
     /** URI local preferente si la pista ya está descargada; null => usar streaming. */
@@ -693,13 +890,26 @@ class DownloadEngine(
         return deleted
     }
 
-    /** Elimina una descarga completada y su archivo local real. */
+    /** Elimina una descarga completada y su archivo local real, cancelando un job activo si existe. */
     fun deleteOfflineDownload(key: String): Boolean {
-        val record = _offlineRecords.value[key]
-        val removed = record?.let { deleteOfflineArtifacts(it) } ?: false
-        if (record != null) {
-            _offlineRecords.value = _offlineRecords.value - key
-            persistOfflineIndex()
+        requestJobCancellation(key)
+        val removed = synchronized(offlineIndexLock) {
+            val record = _offlineRecords.value[key]
+            val deleted = record?.let { deleteOfflineArtifacts(it) } ?: false
+            if (record != null) {
+                _offlineRecords.value = _offlineRecords.value - key
+            }
+            if (!offlineIndexLoadCompleted) {
+                pendingOfflineDeletes += key
+                if (record != null) {
+                    pendingOfflineDeletes += record.trackId
+                    if (record.rawTrackId.isNotBlank()) pendingOfflineDeletes += record.rawTrackId
+                }
+            }
+            if (record != null) {
+                persistOfflineIndexLocked()
+            }
+            deleted
         }
         removeEntry(key)
         return removed
@@ -707,21 +917,34 @@ class DownloadEngine(
 
     /** Elimina todas las descargas completadas (archivos, sidecars, índice y registro). */
     fun deleteAllDownloads(): Int {
-        val records = _offlineRecords.value.values.toList()
-        records.forEach { deleteOfflineArtifacts(it) }
-        _offlineRecords.value = emptyMap()
-        persistOfflineIndex()
-        val completedKeys = _downloadStates.value.filter { it.value is DownloadStatus.Completed }.keys
-        val newStates = _downloadStates.value.toMutableMap()
-        val newRegistry = _trackRegistry.value.toMutableMap()
-        completedKeys.forEach { key ->
-            newStates.remove(key)
-            newRegistry.remove(key)
+        val activeKeys = synchronized(jobLock) { activeJobs.keys.toList() }
+        activeKeys.forEach { requestJobCancellation(it) }
+        synchronized(pendingQueueLock) {
+            pendingQueueTracks.clear()
+            persistPendingQueue()
         }
-        _downloadStates.value = newStates
-        _trackRegistry.value = newRegistry
+        val count = synchronized(offlineIndexLock) {
+            val records = _offlineRecords.value.values.toList()
+            records.forEach { deleteOfflineArtifacts(it) }
+            _offlineRecords.value = emptyMap()
+            offlineIndexTrusted = true
+            if (!offlineIndexLoadCompleted) {
+                pendingOfflineClearAll = true
+            }
+            persistOfflineIndexLocked()
+            records.size
+        }
+        val currentStates = _downloadStates.value.toMutableMap()
+        val currentRegistry = _trackRegistry.value.toMutableMap()
+        val completedKeys = currentStates.filter { it.value is DownloadStatus.Completed }.keys
+        completedKeys.forEach { key ->
+            currentStates.remove(key)
+            currentRegistry.remove(key)
+        }
+        _downloadStates.value = currentStates
+        _trackRegistry.value = currentRegistry
         persistRegistry()
-        return records.size
+        return count
     }
 
     // --- Cola de descargas con pausa / reanudar / cancelar / reintentar ---
@@ -966,7 +1189,7 @@ class DownloadEngine(
         return enqueueDownload(track)
     }
 
-    fun cancelDownload(trackId: String) {
+    private fun requestJobCancellation(trackId: String): Job? {
         val job = synchronized(jobLock) {
             controlFlags[trackId] = "cancel"
             activeJobs[trackId]
@@ -978,16 +1201,21 @@ class DownloadEngine(
         _downloadQueue.value = _downloadQueue.value.filterNot { it == trackId }
         cancelProgressNotification(trackId)
         currentProgress.remove(trackId)
+        // El flag "cancel" y la limpieza de recursos se mantienen hasta que el job termina;
+        // el finally de enqueueDownload los retira. Si no había job, se limpia aquí.
+        if (job == null) {
+            controlFlags.remove(trackId)
+        }
+        return job
+    }
+
+    fun cancelDownload(trackId: String) {
+        requestJobCancellation(trackId)
         // Si existía una descarga completada previa, se conserva; si no, se descarta la entrada.
         if (_offlineRecords.value.containsKey(trackId)) {
             updateState(trackId, DownloadStatus.Completed)
         } else {
             removeEntry(trackId)
-        }
-        // El flag "cancel" y la limpieza de recursos se mantienen hasta que el job termina;
-        // el finally de enqueueDownload los retira. Si no había job, se limpia aquí.
-        if (job == null) {
-            controlFlags.remove(trackId)
         }
     }
 
@@ -1462,6 +1690,16 @@ class DownloadEngine(
                 }) { "No se completó la descarga de Soulseek" }
                 currentCoroutineContext().ensureActive()
                 throwIfControlled(track.id)
+                // Validar el .part completo antes de reemplazar la copia anterior.
+                val partSaved = SavedDownload(
+                    uri = Uri.fromFile(partFile),
+                    filePath = partFile.absolutePath,
+                    fileName = safeFileName,
+                    mimeType = mimeType,
+                    sizeBytes = partFile.length(),
+                    expectedBytes = ready?.length()?.takeIf { it > 0L } ?: partFile.length()
+                )
+                validateSavedOrThrow(track, partSaved)
                 // Reemplazo atómico: rename() sobre Linux/Android sustituye el destino
                 // solo cuando la nueva copia está completa; la copia anterior queda intacta si falla.
                 check(partFile.renameTo(targetFile)) { "No se pudo guardar el archivo de audio" }
@@ -1470,7 +1708,7 @@ class DownloadEngine(
                 throw e
             }
             MediaScannerConnection.scanFile(context, arrayOf(targetFile.absolutePath), arrayOf(mimeType), null)
-            val saved = SavedDownload(
+            return SavedDownload(
                 uri = Uri.fromFile(targetFile),
                 filePath = targetFile.absolutePath,
                 fileName = safeFileName,
@@ -1478,8 +1716,6 @@ class DownloadEngine(
                 sizeBytes = targetFile.length(),
                 expectedBytes = ready?.length()?.takeIf { it > 0L } ?: targetFile.length()
             )
-            validateSavedOrThrow(track, saved)
-            return saved
         }
     }
 
@@ -1771,7 +2007,19 @@ class DownloadEngine(
                 val published = resolver.update(publishedUri, publishValues, null, null) == 1
                 if (!published) throw IllegalStateException("No se pudo finalizar el archivo de audio")
 
-                // 2) Recién ahora borrar copias anteriores con el mismo nombre, sin tocar la nueva.
+                // 2) Validar la copia nueva ANTES de borrar la anterior. Si es inválida,
+                // validateSavedOrThrow elimina solo la nueva y la copia buena permanece.
+                val pendingSaved = SavedDownload(
+                    uri = publishedUri,
+                    filePath = null,
+                    fileName = safeFileName,
+                    mimeType = mimeType,
+                    sizeBytes = fileSizeOf(publishedUri, null),
+                    expectedBytes = totalExpectedBytes.takeIf { it > 0L } ?: -1L
+                )
+                validateSavedOrThrow(track, pendingSaved)
+
+                // 3) Recién ahora borrar copias anteriores con el mismo nombre, sin tocar la nueva.
                 val selection = buildString {
                     append("${MediaStore.Audio.Media.DISPLAY_NAME} = ? AND ${MediaStore.Audio.Media.RELATIVE_PATH} = ?")
                     if (idSegment.isNotBlank()) append(" AND ${MediaStore.Audio.Media._ID} != ?")
@@ -1784,7 +2032,7 @@ class DownloadEngine(
                     AppLog.d(TAG, "No se pudo borrar la copia anterior en MediaStore", e)
                 }
 
-                // 3) Si MediaStore deduplicó el nombre al insertar, restaurar el nombre canónico.
+                // 4) Si MediaStore deduplicó el nombre al insertar, restaurar el nombre canónico.
                 val renameValues = ContentValues().apply {
                     put(MediaStore.Audio.Media.DISPLAY_NAME, safeFileName)
                 }
@@ -1801,6 +2049,16 @@ class DownloadEngine(
             } else if (targetAudioFile != null && pendingPartFile != null) {
                 val part = pendingPartFile
                 val target = targetAudioFile!!
+                // Validar el .part completo antes de reemplazar la copia anterior.
+                val partSaved = SavedDownload(
+                    uri = Uri.fromFile(part),
+                    filePath = part.absolutePath,
+                    fileName = safeFileName,
+                    mimeType = mimeType,
+                    sizeBytes = part.length(),
+                    expectedBytes = totalExpectedBytes.takeIf { it > 0L } ?: -1L
+                )
+                validateSavedOrThrow(track, partSaved)
                 // En Android/Linux rename() reemplaza atómicamente el archivo existente.
                 if (!part.renameTo(target)) {
                     throw IllegalStateException("No se pudo guardar el archivo de audio")
@@ -1821,7 +2079,6 @@ class DownloadEngine(
                 sizeBytes = fileSizeOf(finalUri, savedFilePath),
                 expectedBytes = totalExpectedBytes.takeIf { it > 0L } ?: -1L
             )
-            validateSavedOrThrow(track, saved)
             return saved
         } catch (e: Exception) {
             closeTransfer(track.id)
@@ -1988,48 +2245,82 @@ class DownloadEngine(
         bufferedOut.flush()
     }
 
+    private fun isSupportedCoverHeader(bytes: ByteArray): Boolean {
+        if (bytes.size < 4) return false
+        val jpeg = (bytes[0].toInt() and 0xFF) == 0xFF && (bytes[1].toInt() and 0xFF) == 0xD8
+        val png = (bytes[0].toInt() and 0xFF) == 0x89 && bytes[1] == 'P'.code.toByte() &&
+            bytes[2] == 'N'.code.toByte() && bytes[3] == 'G'.code.toByte()
+        val webp = bytes.size >= 12 &&
+            String(bytes, 0, 4, Charsets.ISO_8859_1) == "RIFF" &&
+            String(bytes, 8, 4, Charsets.ISO_8859_1) == "WEBP"
+        val gif = String(bytes, 0, 4, Charsets.ISO_8859_1) == "GIF8"
+        val bmp = (bytes[0].toInt() and 0xFF) == 0x42 && (bytes[1].toInt() and 0xFF) == 0x4D
+        return jpeg || png || webp || gif || bmp
+    }
+
     private fun downloadCoverArt(artist: String, title: String, coverUrl: String, mediaStoreId: Long? = null, safeFileName: String? = null) {
         try {
-            val coversDir = File(context.filesDir, "covers").apply { if (!exists()) mkdirs() }
-            val cleanKey = sanitize("${artist}_${title}")
-            val namedFile = File(coversDir, "$cleanKey.jpg")
-
             val conn = URL(coverUrl).openConnection() as HttpURLConnection
             conn.connectTimeout = 8000
             conn.readTimeout = 8000
-            if (conn.responseCode == 200) {
-                val bytes = conn.inputStream.use { it.readBytes() }
-                if (bytes.isNotEmpty()) {
-                    FileOutputStream(namedFile).use { it.write(bytes) }
-                    
-                    val titleFile = File(coversDir, "${sanitize(title)}.jpg")
-                    FileOutputStream(titleFile).use { it.write(bytes) }
-
-                    if (mediaStoreId != null && mediaStoreId > 0) {
-                        val idFile = File(coversDir, "$mediaStoreId.jpg")
-                        FileOutputStream(idFile).use { it.write(bytes) }
-                    }
-
-                    if (!safeFileName.isNullOrBlank()) {
-                        val safeNameNoExt = safeFileName.substringBeforeLast(".")
-                        val safeFile = File(coversDir, "${sanitize(safeNameNoExt)}.jpg")
-                        FileOutputStream(safeFile).use { it.write(bytes) }
-
-                        val directFile = File(coversDir, "$safeNameNoExt.jpg")
-                        FileOutputStream(directFile).use { it.write(bytes) }
-                    }
-
-                    // Register persistently in CoverArtManager
-                    CoverArtManager(context).registerCover(
-                        title = title,
-                        artist = artist,
-                        fileName = safeFileName ?: "",
-                        coverBytes = bytes
-                    )
+            conn.instanceFollowRedirects = true
+            try {
+                if (conn.responseCode != 200) return
+                val contentType = conn.contentType?.lowercase().orEmpty()
+                if (contentType.isNotBlank() &&
+                    (contentType.startsWith("text/") || contentType.contains("json") || contentType.contains("html"))
+                ) return
+                val declaredLength = conn.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
+                if (declaredLength > MAX_COVER_BYTES) {
+                    AppLog.w(TAG, "Carátula omitida: excede el límite de tamaño")
+                    return
                 }
+                val bytes = conn.inputStream.use { input ->
+                    val out = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(16 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        total += read
+                        if (total > MAX_COVER_BYTES) return
+                        out.write(buffer, 0, read)
+                    }
+                    out.toByteArray()
+                }
+                if (bytes.isEmpty() || !isSupportedCoverHeader(bytes)) return
+
+                // CoverArtManager guarda un archivo canónico y resuelve los alias por prefs;
+                // no se duplican copias por título, id o nombre de archivo.
+                CoverArtManager(context).registerCover(
+                    title = title,
+                    artist = artist,
+                    fileName = safeFileName ?: "",
+                    coverBytes = bytes
+                )
+            } finally {
+                runCatching { conn.disconnect() }
             }
         } catch (e: Exception) {
             AppLog.w(TAG, "No se pudo descargar la carátula durante la descarga", e)
+        }
+    }
+
+    private fun writeBytesAtomically(target: File, bytes: ByteArray) {
+        val parent = target.parentFile ?: return
+        if (!parent.exists()) parent.mkdirs()
+        val tmp = File(parent, "${target.name}.tmp")
+        FileOutputStream(tmp).use { out ->
+            out.write(bytes)
+            out.flush()
+            runCatching { out.fd.sync() }
+        }
+        if (!tmp.renameTo(target)) {
+            if (target.exists()) target.delete()
+            if (!tmp.renameTo(target)) {
+                tmp.copyTo(target, overwrite = true)
+                tmp.delete()
+            }
         }
     }
 
@@ -2353,38 +2644,72 @@ class DownloadEngine(
     }
 
     private fun saveCompletedVideoFile(sourceFile: File, fileName: String, videoTitle: String) {
+        val expectedSize = sourceFile.length()
+        if (expectedSize <= 0L) throw IllegalStateException("El video combinado está vacío")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val selection = "${MediaStore.Video.Media.DISPLAY_NAME} = ? AND ${MediaStore.Video.Media.RELATIVE_PATH} = ?"
-            val selectionArgs = arrayOf(fileName, "Movies/DaVEPlayer/")
-            runCatching { context.contentResolver.delete(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, selection, selectionArgs) }
-            val values = ContentValues().apply {
-                put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
-                put(MediaStore.Video.Media.TITLE, videoTitle)
-                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/DaVEPlayer")
-                put(MediaStore.Video.Media.IS_PENDING, 1)
-            }
-            val uri = context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-            if (uri != null) {
-                try {
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        sourceFile.inputStream().buffered(65536).use { it.copyTo(out) }
-                    }
-                    context.contentResolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
-                    val fullPath = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "DaVEPlayer/$fileName").absolutePath
-                    MediaScannerConnection.scanFile(context, arrayOf(fullPath), arrayOf("video/mp4"), null)
-                    return
-                } catch (e: Exception) {
-                    runCatching { context.contentResolver.delete(uri, null, null) }
-                    AppLog.w(TAG, "Escritura de video combinado en MediaStore falló, usando almacenamiento directo: ${e.message}")
+            val resolver = context.contentResolver
+            var pendingUri: Uri? = null
+            try {
+                val values = ContentValues().apply {
+                    put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
+                    put(MediaStore.Video.Media.TITLE, videoTitle)
+                    put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                    put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/DaVEPlayer")
+                    put(MediaStore.Video.Media.IS_PENDING, 1)
                 }
+                val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                    ?: throw IllegalStateException("No se pudo crear el video en MediaStore")
+                pendingUri = uri
+                val out = resolver.openOutputStream(uri)
+                    ?: throw IllegalStateException("No se pudo abrir el video en MediaStore")
+                out.use { destination ->
+                    sourceFile.inputStream().buffered(65536).use { input -> input.copyTo(destination) }
+                }
+                val copiedSize = fileSizeOf(uri, null)
+                if (copiedSize <= 0L || copiedSize != expectedSize) {
+                    throw IllegalStateException("Copia de video incompleta ($copiedSize de $expectedSize bytes)")
+                }
+                val updated = resolver.update(
+                    uri,
+                    ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) },
+                    null,
+                    null
+                ) == 1
+                if (!updated) throw IllegalStateException("No se pudo finalizar el video en MediaStore")
+                pendingUri = null
+                val idSegment = uri.lastPathSegment.orEmpty()
+                val selection = buildString {
+                    append("${MediaStore.Video.Media.DISPLAY_NAME} = ? AND ${MediaStore.Video.Media.RELATIVE_PATH} = ?")
+                    if (idSegment.isNotBlank()) append(" AND ${MediaStore.Video.Media._ID} != ?")
+                }
+                val selectionArgs = if (idSegment.isNotBlank()) arrayOf(fileName, "Movies/DaVEPlayer/", idSegment)
+                else arrayOf(fileName, "Movies/DaVEPlayer/")
+                runCatching { resolver.delete(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, selection, selectionArgs) }
+                val fullPath = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "DaVEPlayer/$fileName").absolutePath
+                MediaScannerConnection.scanFile(context, arrayOf(fullPath), arrayOf("video/mp4"), null)
+                return
+            } catch (e: Exception) {
+                pendingUri?.let { runCatching { resolver.delete(it, null, null) } }
+                AppLog.w(TAG, "Escritura de video combinado en MediaStore falló, usando almacenamiento directo: ${e.message}")
             }
         }
         val publicMoviesDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "DaVEPlayer")
         val targetDir = if (publicMoviesDir.exists() || publicMoviesDir.mkdirs()) publicMoviesDir
         else File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "DaVEPlayer").apply { mkdirs() }
         val targetFile = File(targetDir, fileName)
-        sourceFile.copyTo(targetFile, overwrite = true)
+        val partFile = File(targetDir, "$fileName.part")
+        try {
+            sourceFile.inputStream().buffered(65536).use { input ->
+                FileOutputStream(partFile).use { out -> input.copyTo(out) }
+            }
+            if (partFile.length() <= 0L || partFile.length() != expectedSize) {
+                throw IllegalStateException("No se completó la copia del video combinado")
+            }
+            if (!partFile.renameTo(targetFile)) throw IllegalStateException("No se pudo guardar el video")
+        } catch (e: Exception) {
+            runCatching { partFile.delete() }
+            throw e
+        }
         MediaScannerConnection.scanFile(context, arrayOf(targetFile.absolutePath), arrayOf("video/mp4"), null)
     }
 
@@ -2471,67 +2796,103 @@ class DownloadEngine(
 
         var savedUri: Uri? = null
         var savedPath: String? = null
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            try {
-                val selection = "${MediaStore.Video.Media.DISPLAY_NAME} = ? AND ${MediaStore.Video.Media.RELATIVE_PATH} = ?"
-                val selectionArgs = arrayOf(fileName, "Movies/DaVEPlayer/")
+        var streamConsumed = false
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val resolver = context.contentResolver
+                var pendingUri: Uri? = null
                 try {
-                    context.contentResolver.delete(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, selection, selectionArgs)
-                } catch (e: Exception) { AppLog.d(TAG, "No se pudo borrar el video existente en MediaStore antes de insertar", e) }
-
-                val values = ContentValues().apply {
-                    put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
-                    put(MediaStore.Video.Media.TITLE, videoTitle)
-                    put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                    put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/DaVEPlayer")
-                    put(MediaStore.Video.Media.IS_PENDING, 1)
+                    val values = ContentValues().apply {
+                        put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
+                        put(MediaStore.Video.Media.TITLE, videoTitle)
+                        put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                        put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/DaVEPlayer")
+                        put(MediaStore.Video.Media.IS_PENDING, 1)
+                    }
+                    val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                        ?: throw IllegalStateException("No se pudo crear el video en MediaStore")
+                    pendingUri = uri
+                    val outputStream = resolver.openOutputStream(uri)
+                        ?: throw IllegalStateException("No se pudo abrir el video en MediaStore")
+                    streamConsumed = true
+                    outputStream.use { out ->
+                        streamWithProgress(inputStream, out, contentLength, downloadId, videoTitle, "Video MP4")
+                    }
+                    val size = fileSizeOf(uri, null)
+                    if (size <= 0L) throw IllegalStateException("El video descargado está vacío")
+                    if (contentLength > 0L && size < contentLength) {
+                        throw IllegalStateException("Video truncado ($size de $contentLength bytes)")
+                    }
+                    val updated = resolver.update(
+                        uri,
+                        ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) },
+                        null,
+                        null
+                    ) == 1
+                    if (!updated) throw IllegalStateException("No se pudo finalizar el video en MediaStore")
+                    pendingUri = null
+                    // Solo después de validar la copia nueva se borra la anterior.
+                    val idSegment = uri.lastPathSegment.orEmpty()
+                    val selection = buildString {
+                        append("${MediaStore.Video.Media.DISPLAY_NAME} = ? AND ${MediaStore.Video.Media.RELATIVE_PATH} = ?")
+                        if (idSegment.isNotBlank()) append(" AND ${MediaStore.Video.Media._ID} != ?")
+                    }
+                    val selectionArgs = if (idSegment.isNotBlank()) arrayOf(fileName, "Movies/DaVEPlayer/", idSegment)
+                    else arrayOf(fileName, "Movies/DaVEPlayer/")
+                    runCatching {
+                        resolver.delete(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, selection, selectionArgs)
+                    }
+                    savedUri = uri
+                } catch (e: Exception) {
+                    pendingUri?.let { runCatching { resolver.delete(it, null, null) } }
+                    if (streamConsumed) throw e
+                    AppLog.w(TAG, "No se pudo preparar el video en MediaStore, se usa almacenamiento directo: ${e.message}")
                 }
-                val uri = context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-                if (uri != null) {
-                    val outputStream = context.contentResolver.openOutputStream(uri)
-                    if (outputStream != null) {
+            }
+
+            if (savedUri == null) {
+                val publicMoviesDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "DaVEPlayer")
+                val targetDir = if (publicMoviesDir.exists() || publicMoviesDir.mkdirs()) {
+                    publicMoviesDir
+                } else {
+                    File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "DaVEPlayer").apply { mkdirs() }
+                }
+                val targetFile = File(targetDir, fileName)
+                val partFile = File(targetDir, "$fileName.part")
+                try {
+                    streamConsumed = true
+                    FileOutputStream(partFile).use { outputStream ->
                         streamWithProgress(inputStream, outputStream, contentLength, downloadId, videoTitle, "Video MP4")
-                        outputStream.close()
-                        savedUri = uri
                     }
-                    val updateValues = ContentValues().apply {
-                        put(MediaStore.Video.Media.IS_PENDING, 0)
+                    val size = partFile.length()
+                    if (size <= 0L) throw IllegalStateException("El video descargado está vacío")
+                    if (contentLength > 0L && size < contentLength) {
+                        throw IllegalStateException("Video truncado ($size de $contentLength bytes)")
                     }
-                    context.contentResolver.update(uri, updateValues, null, null)
+                    if (!partFile.renameTo(targetFile)) {
+                        throw IllegalStateException("No se pudo guardar el video")
+                    }
+                } catch (e: Exception) {
+                    runCatching { partFile.delete() }
+                    throw e
                 }
-            } catch (e: Exception) {
-                AppLog.e(TAG, "Error de escritura de video en MediaStore, se usan archivos: ${e.message}", e)
-                savedUri = null
-            }
-        }
-
-        if (savedUri == null) {
-            val publicMoviesDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "DaVEPlayer")
-            val targetDir = if (publicMoviesDir.exists() || publicMoviesDir.mkdirs()) {
-                publicMoviesDir
+                savedPath = targetFile.absolutePath
+                savedUri = Uri.fromFile(targetFile)
+                MediaScannerConnection.scanFile(
+                    context,
+                    arrayOf(targetFile.absolutePath),
+                    arrayOf("video/mp4"),
+                    null
+                )
             } else {
-                File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "DaVEPlayer").apply { mkdirs() }
+                try {
+                    val fullVideoPath = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "DaVEPlayer/$fileName").absolutePath
+                    MediaScannerConnection.scanFile(context, arrayOf(fullVideoPath), arrayOf("video/mp4"), null)
+                } catch (e: Exception) { AppLog.d(TAG, "No se pudo reescanear el video guardado en MediaStore", e) }
             }
-            val targetFile = File(targetDir, fileName)
-            savedPath = targetFile.absolutePath
-            savedUri = Uri.fromFile(targetFile)
-
-            FileOutputStream(targetFile).use { outputStream ->
-                streamWithProgress(inputStream, outputStream, contentLength, downloadId, videoTitle, "Video MP4")
-            }
-
-            MediaScannerConnection.scanFile(
-                context,
-                arrayOf(targetFile.absolutePath),
-                arrayOf("video/mp4"),
-                null
-            )
-        } else {
-            try {
-                val fullVideoPath = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "DaVEPlayer/$fileName").absolutePath
-                MediaScannerConnection.scanFile(context, arrayOf(fullVideoPath), arrayOf("video/mp4"), null)
-            } catch (e: Exception) { AppLog.d(TAG, "No se pudo reescanear el video guardado en MediaStore", e) }
+        } finally {
+            runCatching { inputStream.close() }
+            runCatching { connection.disconnect() }
         }
     }
 

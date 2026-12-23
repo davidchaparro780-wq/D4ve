@@ -198,7 +198,9 @@ class BackupManager(private val context: Context) {
 
     suspend fun importBackup(uri: Uri): Result<BackupSummary> = withContext(Dispatchers.IO) {
         try {
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                BackupCodec.readBytesLimited(input, BackupCodec.MAX_BACKUP_FILE_BYTES)
+            }
             if (bytes == null) {
                 AppLog.w(TAG, "No se pudo abrir el archivo de copia seleccionado")
                 return@withContext Result.failure(
@@ -216,6 +218,9 @@ class BackupManager(private val context: Context) {
     suspend fun importBackupBytes(bytes: ByteArray): Result<BackupSummary> {
         if (bytes.isEmpty()) {
             return Result.failure(IllegalArgumentException("El archivo seleccionado está vacío"))
+        }
+        if (bytes.size > BackupCodec.MAX_BACKUP_FILE_BYTES) {
+            return Result.failure(IllegalArgumentException("El archivo de copia supera el tamaño máximo permitido"))
         }
         return try {
             if (BackupCodec.isZip(bytes)) {

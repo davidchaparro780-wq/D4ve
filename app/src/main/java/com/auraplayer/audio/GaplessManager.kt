@@ -19,9 +19,10 @@ class GaplessManager(context: Context) {
         get() = prefs.getFloat("stereo_balance", 0.0f)
         set(value) = prefs.edit().putFloat("stereo_balance", value.coerceIn(-1.0f, 1.0f)).apply()
 
+    // El modo karaoke es temporal de sesión: refleja la fuente de verdad en EqualizerManager.
     var isVocalReducerEnabled: Boolean
-        get() = prefs.getBoolean("vocal_reducer_enabled", false)
-        set(value) = prefs.edit().putBoolean("vocal_reducer_enabled", value).apply()
+        get() = EqualizerManager.instance.isKaraokeMode
+        set(value) { EqualizerManager.instance.setKaraokeMode(value) }
 
     var vocalReductionStrength: Float // 0.0f a 1.0f
         get() = prefs.getFloat("vocal_reduction_strength", 0.8f)
@@ -44,19 +45,9 @@ class GaplessManager(context: Context) {
      */
     fun toggleVocalReducer(enable: Boolean) {
         isVocalReducerEnabled = enable
-        val eq = EqualizerManager.instance
-        if (enable) {
-            // Curva de atenuación vocal: reduce frecuencias medias centrales (1 kHz - 4 kHz)
-            // donde reside la voz humana y potencia los extremos instrumentales (graves y agudos)
-            eq.setBandLevel(4, -8.0f) // 500 Hz
-            eq.setBandLevel(5, -10.0f) // 1 kHz
-            eq.setBandLevel(6, -9.0f)  // 2 kHz
-            eq.setBandLevel(7, -6.0f)  // 4 kHz
-            eq.setBassBoostStrength(500.toShort())
-        } else {
-            // Restablece valores balanceados
-            eq.applyPreset(0) // Flat
-        }
+        // Usa la misma fuente de verdad temporal que el resto de controles karaoke,
+        // sin sobrescribir ni resetear las bandas personales del usuario.
+        EqualizerManager.instance.setKaraokeMode(enable)
     }
 
     companion object {

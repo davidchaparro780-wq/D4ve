@@ -1000,14 +1000,14 @@ fun SettingsScreen(
                         SettingsDivider()
                         SettingsActionRow(
                             title = "Bóveda Señuelo (Decoy PIN)",
-                            subtitle = "El PIN 0000 abre una bóveda camuflada vacía para máxima privacidad",
+                            subtitle = "Una bóveda camuflada vacía se abre con el PIN señuelo que configures en la bóveda",
                             icon = Icons.Default.Shield,
-                            actionText = "PIN: 0000",
+                            actionText = "Configurar en Bóveda",
                             onClick = {
                                 AuraHaptic.click(view)
                                 Toast.makeText(
                                     context,
-                                    "Si alguien te obliga a abrir la bóveda, introduce '0000' para mostrarla completamente vacía.",
+                                    "Configura tu PIN señuelo dentro de la Bóveda. No hay un PIN 0000 predeterminado.",
                                     Toast.LENGTH_LONG
                                 ).show()
                             }

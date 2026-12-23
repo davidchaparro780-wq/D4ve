@@ -10,6 +10,7 @@ import com.auraplayer.util.AppLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -75,6 +76,21 @@ class SleepTimerManager(
     companion object {
         private const val TAG = "SleepTimerManager"
         const val PREFS_NAME = "dave_sleep_timer"
+
+        @Volatile
+        private var sharedInstance: SleepTimerManager? = null
+
+        /** Instancia única por proceso: comparte temporizador, deadline y finishHandler
+         *  entre MainActivity, PlaybackService y el Quick Settings Tile. */
+        fun getInstance(context: Context): SleepTimerManager {
+            val app = context.applicationContext ?: context
+            return sharedInstance ?: synchronized(this) {
+                sharedInstance ?: SleepTimerManager(
+                    context = app,
+                    scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+                ).also { sharedInstance = it }
+            }
+        }
         const val KEY_MODE = "mode"
         const val KEY_DEADLINE = "deadline_ms"
 
@@ -111,7 +127,7 @@ class SleepTimerManager(
         }
     }
 
-    fun startTimer(minutes: Int, onFinish: () -> Unit) {
+    fun startTimer(minutes: Int, onFinish: (() -> Unit)? = null) {
         if (minutes <= 0) {
             cancelTimer()
             return

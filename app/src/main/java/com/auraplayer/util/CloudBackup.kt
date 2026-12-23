@@ -113,8 +113,14 @@ object CloudBackup {
                     .filter { CloudBackupLogic.isBackupName(it.name.orEmpty()) }
                     .maxByOrNull { it.name.orEmpty() }
                     ?: return@withContext Result.failure(IllegalStateException("No hay copias en la carpeta de nube"))
-                val bytes = context.contentResolver.openInputStream(latest.uri)?.use { it.readBytes() }
-                    ?: return@withContext Result.failure(IllegalStateException("No se pudo leer la copia de nube"))
+                if (latest.length() > BackupCodec.MAX_BACKUP_FILE_BYTES) {
+                    return@withContext Result.failure(
+                        IllegalArgumentException("La copia en la nube supera el tamaño máximo permitido")
+                    )
+                }
+                val bytes = context.contentResolver.openInputStream(latest.uri)?.use { input ->
+                    BackupCodec.readBytesLimited(input, BackupCodec.MAX_BACKUP_FILE_BYTES)
+                } ?: return@withContext Result.failure(IllegalStateException("No se pudo leer la copia de nube"))
                 backupManager.importBackupBytes(bytes)
             } catch (e: Exception) {
                 AppLog.w(TAG, "No se pudo restaurar desde la nube", e)

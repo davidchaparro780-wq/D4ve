@@ -114,10 +114,10 @@ fun AlarmSetupDialog(
                 Button(
                     onClick = {
                         val alarm = MusicAlarm(
-                            id = System.currentTimeMillis().toInt() and 0xFFFF,
-                            hour = selectedHour,
-                            minute = selectedMinute,
-                            label = alarmLabel
+                            id = alarmManager.nextAlarmId(),
+                            hour = selectedHour.coerceIn(0, 23),
+                            minute = selectedMinute.coerceIn(0, 59),
+                            label = alarmLabel.ifBlank { "Alarma DaVE" }
                         )
                         alarmManager.setAlarm(alarm)
                         onDismiss()

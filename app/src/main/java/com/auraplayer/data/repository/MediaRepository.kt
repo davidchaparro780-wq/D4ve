@@ -16,6 +16,56 @@ class MediaRepository(private val context: Context) {
 
     companion object {
         private const val TAG = "MediaRepository"
+        private val VIDEO_EXTENSIONS = setOf(
+            "mp4", "mkv", "webm", "avi", "3gp", "mov", "flv", "wmv", "ts", "m4v", "mpg", "mpeg"
+        )
+        private val CALL_RECORDING_DIR_PREFIXES = listOf(
+            "callrec", "call_rec", "call-rec", "call rec",
+            "autocallrecorder", "cube_recorder", "phonerecord", "voicecall",
+            "grabacion_llamada", "grabacion-llamada", "grabacion de llamada",
+            "grabaciones_llamada", "grabaciones de llamadas",
+            "llamada_", "llamada-", "llamadas "
+        )
+        private val CALL_RECORDING_FILE_REGEX = Regex(
+            "^(?:" +
+                "callrec.*|" +
+                "call[ _-]?rec(?:ording)?.*|" +
+                "call[ _-]?(?:\\d{6,}|\\d{4}[-_]\\d{2}[-_]\\d{2}).*|" +
+                "acr[_-].*|" +
+                "llamada[ _-]?(?:\\d{6,}|\\d{4}[-_]\\d{2}[-_]\\d{2}|grabada|recibida|perdida|realizada|entrante|saliente).*|" +
+                "grabaci[oó]n(?:es)?[ _-]?(?:de[ _-])?llamadas?.*|" +
+                "autocallrecorder.*|" +
+                "cube[_-]?recorder.*|" +
+                "phonerecord.*|" +
+                "voicecall.*" +
+            ")$"
+        )
+
+        private fun pathSegments(path: String): List<String> =
+            path.replace('\\', '/').lowercase().split('/').filter { it.isNotBlank() }
+
+        private fun hasDirectorySegment(segments: List<String>, segment: String): Boolean =
+            segments.size > 1 && segments.dropLast(1).any { it == segment }
+
+        private fun hasDirectorySequence(segments: List<String>, sequence: List<String>): Boolean {
+            val directories = segments.dropLast(1)
+            if (directories.size < sequence.size) return false
+            return (0..directories.size - sequence.size).any { start ->
+                sequence.indices.all { offset -> directories[start + offset] == sequence[offset] }
+            }
+        }
+
+        private fun isCallRecordingDirectory(segment: String): Boolean {
+            if (segment == "call" || segment == "calls" || segment == "llamada" || segment == "llamadas") return true
+            return CALL_RECORDING_DIR_PREFIXES.any { segment.startsWith(it) }
+        }
+
+        private fun isCallRecording(segments: List<String>): Boolean {
+            if (segments.isEmpty()) return false
+            val directories = segments.dropLast(1)
+            if (directories.any { isCallRecordingDirectory(it) }) return true
+            return CALL_RECORDING_FILE_REGEX.matches(segments.last())
+        }
     }
 
     val coverArtManager = CoverArtManager(context)
@@ -73,39 +123,23 @@ class MediaRepository(private val context: Context) {
                 }
 
                 // 2. Filter out video files and downloaded video audios from music library
-                val ext = if (data.contains('.')) data.substringAfterLast('.').lowercase() else ""
-                val fileNameLower = try { File(data).name.lowercase() } catch (_: Exception) { "" }
-                val isVideoExt = ext in setOf("mp4", "mkv", "webm", "avi", "3gp", "mov", "flv", "wmv", "ts", "m4v", "mpg", "mpeg")
-                val pathLower = data.lowercase()
-                val isVideoPath = pathLower.contains("whatsapp video") ||
-                                  pathLower.contains("telegram video") ||
-                                  pathLower.contains("/movies") ||
-                                  pathLower.contains("/dcim/") ||
-                                  pathLower.contains("snaptube video") ||
-                                  pathLower.contains("/snaptube/download/video") ||
-                                  (pathLower.contains("/tiktok") && isVideoExt)
+                val segments = pathSegments(data)
+                val fileNameLower = segments.lastOrNull() ?: ""
+                val ext = if (fileNameLower.contains('.')) fileNameLower.substringAfterLast('.').lowercase() else ""
+                val isVideoExt = ext in VIDEO_EXTENSIONS
+                val isVideoPath = hasDirectorySegment(segments, "whatsapp video") ||
+                                  hasDirectorySegment(segments, "telegram video") ||
+                                  hasDirectorySegment(segments, "movies") ||
+                                  hasDirectorySegment(segments, "dcim") ||
+                                  hasDirectorySegment(segments, "snaptube video") ||
+                                  hasDirectorySequence(segments, listOf("snaptube", "download", "video")) ||
+                                  (hasDirectorySegment(segments, "tiktok") && isVideoExt)
                 if (isVideoExt || isVideoPath) {
                     continue
                 }
 
                 // 3. Filter out call recordings / audios de llamadas telefónicas
-                val isCallRecording = pathLower.contains("/call") ||
-                                      pathLower.contains("call_rec") ||
-                                      pathLower.contains("callrec") ||
-                                      pathLower.contains("call recording") ||
-                                      pathLower.contains("callrecorder") ||
-                                      pathLower.contains("phonerecord") ||
-                                      pathLower.contains("voicecall") ||
-                                      pathLower.contains("autocallrecorder") ||
-                                      pathLower.contains("cube_recorder") ||
-                                      pathLower.contains("/llamada") ||
-                                      pathLower.contains("grabacion_llamada") ||
-                                      fileNameLower.startsWith("call_") ||
-                                      fileNameLower.startsWith("call-") ||
-                                      fileNameLower.startsWith("callrec") ||
-                                      fileNameLower.startsWith("llamada") ||
-                                      fileNameLower.startsWith("acr_")
-                if (isCallRecording) {
+                if (isCallRecording(segments)) {
                     continue
                 }
 
@@ -117,9 +151,6 @@ class MediaRepository(private val context: Context) {
                         if (data.isNotBlank()) File(data).lastModified() / 1000L else 0L
                     } catch (_: Exception) { 0L }
                 }
-
-                // Filter out tiny sound effects or UI clicks (< 2s) if duration is known
-                if (duration in 1..2000L) continue
 
                 // Clean artist & title if MediaStore indexed file as "Artist - Title" with unknown artist
                 var finalArtist = if (rawArtist.equals("<unknown>", ignoreCase = true) || rawArtist.equals("Unknown Artist", ignoreCase = true) || rawArtist.isBlank()) {
@@ -203,7 +234,7 @@ class MediaRepository(private val context: Context) {
         }
 
         // Strategy 1: Standard broad query for Android MediaStore
-        val primarySelection = "(${MediaStore.Audio.Media.IS_MUSIC} != 0 OR ${MediaStore.Audio.Media.DURATION} >= 2000 OR ${MediaStore.Audio.Media.DURATION} IS NULL OR ${MediaStore.Audio.Media.DATA} LIKE '%DaVEPlayer%')"
+        val primarySelection = "(${MediaStore.Audio.Media.IS_MUSIC} != 0 OR ${MediaStore.Audio.Media.DURATION} >= 0 OR ${MediaStore.Audio.Media.DURATION} IS NULL OR ${MediaStore.Audio.Media.DATA} LIKE '%DaVEPlayer%')"
         try {
             context.contentResolver.query(collection, projection, primarySelection, null, sortOrder)?.use { cursor ->
                 parseCursor(cursor)
@@ -362,16 +393,20 @@ class MediaRepository(private val context: Context) {
                         continue
                     }
 
+                    val contentUri = ContentUris.withAppendedId(collection, id)
                     val file = File(data)
-                    if (!file.exists() || file.length() == 0L) {
-                        try {
-                            val staleUri = ContentUris.withAppendedId(collection, id)
-                            context.contentResolver.delete(staleUri, null, null)
-                        } catch (e: Exception) { AppLog.d(TAG, "No se pudo eliminar la entrada obsoleta de foto en MediaStore", e) }
+                    val isReadable = try {
+                        if (file.exists() && file.length() > 0L) {
+                            true
+                        } else {
+                            context.contentResolver.openAssetFileDescriptor(contentUri, "r")?.use { true } ?: false
+                        }
+                    } catch (_: Exception) { false }
+
+                    if (!isReadable) {
                         continue
                     }
 
-                    val contentUri = ContentUris.withAppendedId(collection, id)
                     val folderName = try {
                         file.parentFile?.name ?: "Fotos"
                     } catch (_: Exception) {

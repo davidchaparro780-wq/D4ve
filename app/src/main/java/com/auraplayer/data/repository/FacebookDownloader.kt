@@ -17,7 +17,10 @@ import com.auraplayer.util.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLDecoder
@@ -292,6 +295,8 @@ object FacebookDownloader {
     ): Result<Uri> = withContext(Dispatchers.IO) {
         var connection: HttpURLConnection? = null
         var inputStream: InputStream? = null
+        var pendingMediaUri: Uri? = null
+        var tempFile: File? = null
         try {
             val videoUrl = details.bestVideoUrl
             val fileName = "Facebook_${details.id}.mp4"
@@ -328,8 +333,9 @@ object FacebookDownloader {
                 return@withContext Result.failure(Exception("HTTP ${finalConn.responseCode}"))
             }
 
-            val contentLength = finalConn.contentLength.toLong()
-            inputStream = finalConn.inputStream
+            val contentLength = finalConn.getHeaderField("Content-Length")?.toLongOrNull() ?: finalConn.contentLength.toLong()
+            val stream = finalConn.inputStream
+            inputStream = stream
 
             var finalUri: Uri? = null
             val currentTime = System.currentTimeMillis()
@@ -345,58 +351,51 @@ object FacebookDownloader {
                 }
 
                 val uri = context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-                if (uri != null) {
-                    context.contentResolver.openOutputStream(uri)?.use { output ->
-                        val buffer = ByteArray(8192)
-                        var bytesRead: Int
-                        var totalRead = 0L
-                        while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                            output.write(buffer, 0, bytesRead)
-                            totalRead += bytesRead
-                            if (contentLength > 0) {
-                                onProgress(((totalRead * 100) / contentLength).toInt().coerceIn(0, 100))
-                            }
-                        }
-                    }
+                    ?: throw IOException("No se pudo crear el archivo en MediaStore")
+                pendingMediaUri = uri
 
-                    val updateValues = ContentValues().apply {
-                        put(MediaStore.MediaColumns.IS_PENDING, 0)
-                    }
-                    context.contentResolver.update(uri, updateValues, null, null)
-                    finalUri = uri
+                val output = context.contentResolver.openOutputStream(uri)
+                    ?: throw IOException("No se pudo abrir el archivo de destino")
+                output.use { out ->
+                    copyStreamWithProgress(stream, out, contentLength, onProgress)
+                }
 
-                    val physicalDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM), "DaVEPlayer")
-                    val physicalFile = File(physicalDir, fileName)
-                    MediaScannerConnection.scanFile(context, arrayOf(physicalFile.absolutePath), arrayOf("video/mp4"), null)
+                val updateValues = ContentValues().apply {
+                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                }
+                val updated = context.contentResolver.update(uri, updateValues, null, null)
+                if (updated != 1) {
+                    throw IOException("No se pudo publicar el archivo en MediaStore")
+                }
+                pendingMediaUri = null
+                finalUri = uri
 
-                    // Si solicitó extraer audio MP3 / M4A
-                    if (extractAudio) {
-                        try {
-                            val audioName = "Facebook_${details.id}.m4a"
-                            VideoToAudioExtractor.extractAudioFromVideo(context, uri, audioName)
-                        } catch (e: Exception) {
-                            AppLog.w(TAG, "Error extrayendo audio secundario: ${e.message}")
-                        }
+                val physicalDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM), "DaVEPlayer")
+                val physicalFile = File(physicalDir, fileName)
+                MediaScannerConnection.scanFile(context, arrayOf(physicalFile.absolutePath), arrayOf("video/mp4"), null)
+
+                // Si solicitó extraer audio MP3 / M4A
+                if (extractAudio) {
+                    try {
+                        val audioName = "Facebook_${details.id}.m4a"
+                        VideoToAudioExtractor.extractAudioFromVideo(context, uri, audioName)
+                    } catch (e: Exception) {
+                        AppLog.w(TAG, "Error extrayendo audio secundario: ${e.message}")
                     }
                 }
             } else {
                 val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM), "DaVEPlayer")
                 if (!dir.exists()) dir.mkdirs()
-                val targetFile = File(dir, fileName)
-
-                targetFile.outputStream().use { output ->
-                    val buffer = ByteArray(8192)
-                    var bytesRead: Int
-                    var totalRead = 0L
-                    while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                        output.write(buffer, 0, bytesRead)
-                        totalRead += bytesRead
-                        if (contentLength > 0) {
-                            onProgress(((totalRead * 100) / contentLength).toInt().coerceIn(0, 100))
-                        }
-                    }
+                val targetFile = uniqueDestinationFile(dir, fileName)
+                val partFile = File(dir, ".${fileName}.${System.nanoTime()}.part")
+                tempFile = partFile
+                FileOutputStream(partFile).use { output ->
+                    copyStreamWithProgress(stream, output, contentLength, onProgress)
                 }
-
+                if (!partFile.renameTo(targetFile)) {
+                    throw IOException("No se pudo finalizar el archivo descargado")
+                }
+                tempFile = null
                 MediaScannerConnection.scanFile(context, arrayOf(targetFile.absolutePath), arrayOf("video/mp4"), null)
                 finalUri = Uri.fromFile(targetFile)
             }
@@ -407,11 +406,57 @@ object FacebookDownloader {
                 Result.failure(Exception("No se pudo guardar el archivo en el dispositivo"))
             }
         } catch (e: Exception) {
+            pendingMediaUri?.let { uri ->
+                try { context.contentResolver.delete(uri, null, null) } catch (_: Exception) {}
+            }
+            tempFile?.let { file ->
+                try { if (file.exists()) file.delete() } catch (_: Exception) {}
+            }
             AppLog.e(TAG, "Error en downloadMedia", e)
             Result.failure(e)
         } finally {
             try { inputStream?.close() } catch (_: Exception) {}
             try { connection?.disconnect() } catch (_: Exception) {}
         }
+    }
+
+    private fun copyStreamWithProgress(
+        input: InputStream,
+        output: OutputStream,
+        totalBytes: Long,
+        onProgress: (Int) -> Unit
+    ): Long {
+        val buffer = ByteArray(8192)
+        var bytesRead: Int
+        var totalRead = 0L
+        while (input.read(buffer).also { bytesRead = it } != -1) {
+            output.write(buffer, 0, bytesRead)
+            totalRead += bytesRead
+            if (totalBytes > 0) {
+                onProgress(((totalRead * 100) / totalBytes).toInt().coerceIn(0, 100))
+            }
+        }
+        output.flush()
+        if (totalRead <= 0L) {
+            throw IOException("La descarga quedó vacía")
+        }
+        if (totalBytes > 0L && totalRead != totalBytes) {
+            throw IOException("Descarga incompleta ($totalRead de $totalBytes bytes)")
+        }
+        onProgress(100)
+        return totalRead
+    }
+
+    private fun uniqueDestinationFile(dir: File, fileName: String): File {
+        val dotIndex = fileName.lastIndexOf('.')
+        val baseName = if (dotIndex > 0) fileName.substring(0, dotIndex) else fileName
+        val extension = if (dotIndex > 0) fileName.substring(dotIndex) else ""
+        var candidate = File(dir, fileName)
+        var counter = 1
+        while (candidate.exists()) {
+            candidate = File(dir, "${baseName}_$counter$extension")
+            counter++
+        }
+        return candidate
     }
 }

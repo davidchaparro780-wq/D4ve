@@ -1,60 +1,33 @@
 package com.auraplayer.audio
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-
+/**
+ * Fachada legacy del bucle A-B. La única fuente de verdad es [ABRepeatManager],
+ * que es la que PlaybackService consulta en cada tick para repetir el segmento.
+ */
 class AbLooperManager private constructor() {
 
     companion object {
         val instance: AbLooperManager by lazy { AbLooperManager() }
     }
 
-    var isEnabled by mutableStateOf(false)
-        private set
+    val isEnabled: Boolean
+        get() = ABRepeatManager.instance.isActive.value
 
-    var pointAMs by mutableStateOf<Long?>(null)
-        private set
+    val pointAMs: Long?
+        get() = ABRepeatManager.instance.pointA.value
 
-    var pointBMs by mutableStateOf<Long?>(null)
-        private set
+    val pointBMs: Long?
+        get() = ABRepeatManager.instance.pointB.value
 
-    fun setPointA(posMs: Long) {
-        pointAMs = posMs
-        val b = pointBMs
-        if (b != null && b <= posMs) {
-            pointBMs = null
-        }
-        isEnabled = pointAMs != null && pointBMs != null
-    }
+    fun setPointA(posMs: Long) = ABRepeatManager.instance.setPointA(posMs)
 
-    fun setPointB(posMs: Long) {
-        val a = pointAMs
-        if (a != null && posMs > a) {
-            pointBMs = posMs
-            isEnabled = true
-        }
-    }
+    fun setPointB(posMs: Long) = ABRepeatManager.instance.setPointB(posMs)
 
-    fun clear() {
-        pointAMs = null
-        pointBMs = null
-        isEnabled = false
-    }
+    fun clear() = ABRepeatManager.instance.clear()
 
-    fun toggle() {
-        if (pointAMs != null && pointBMs != null) {
-            isEnabled = !isEnabled
-        }
-    }
+    fun toggle() = ABRepeatManager.instance.toggleActive()
 
     fun checkAndLoop(currentPosMs: Long, seekTo: (Long) -> Unit) {
-        if (!isEnabled) return
-        val a = pointAMs ?: return
-        val b = pointBMs ?: return
-
-        if (b > a && (currentPosMs >= b || currentPosMs < a)) {
-            seekTo(a)
-        }
+        ABRepeatManager.instance.checkPositionAndLoop(currentPosMs, seekTo)
     }
 }

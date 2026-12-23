@@ -426,10 +426,11 @@ internal fun FavoritesTabContent(
     isMysterious: Boolean,
     onContinueContext: (List<MediaModel>, Int, Long) -> Unit,
     onSongOptions: (MediaModel) -> Unit,
+    favoritesRevision: Int = 0,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
-                    val judgedExtraSongs = remember(songs, favoriteSongs) {
+                    val judgedExtraSongs = remember(songs, favoriteSongs, favoritesRevision) {
                         songs.filter { song ->
                             favoritesManager.isJudged(song.id) && favoriteSongs.none { it.id == song.id }
                         }
@@ -500,7 +501,7 @@ internal fun FavoritesTabContent(
                                     SongListItem(
                                         song = song,
                                         isSelected = currentMedia?.id == song.id,
-                                        isFavorite = favoritesManager.isFavorite(song.id),
+                                        isFavorite = favoritesRevision.let { favoritesManager.isFavorite(song.id) },
                                         isJudged = true,
                                         rowIndex = favoriteSongs.size + songIndex,
                                         lMode = lMode,

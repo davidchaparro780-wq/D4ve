@@ -339,6 +339,7 @@ class FirestoreAccountDirectoryRemote(
     companion object {
         private const val TAG = "AccountDirectory"
         const val COLLECTION = "users"
+        const val LOCK_COLLECTION = "account_locks"
         const val AUDIT_COLLECTION = "creator_audit"
         const val MAX_AUDIT_QUERY = 100
         private val SYNC_SUBCOLLECTIONS = listOf("favorites", "playlists", "history")
@@ -415,9 +416,16 @@ class FirestoreAccountDirectoryRemote(
     private fun document(uid: String) =
         firestoreProvider().collection(COLLECTION).document(uid)
 
+    private fun lockDocument(uid: String) =
+        firestoreProvider().collection(LOCK_COLLECTION).document(uid)
+
     override suspend fun registerAndCheck(profile: AccountProfile): AccountGateResult {
         try {
             val docRef = document(profile.uid)
+            // El registro de bloqueos es independiente del perfil: sobrevive aunque el
+            // usuario borre y recree `users/{uid}`.
+            val lockSnapshot = lockDocument(profile.uid).get(Source.SERVER).awaitResult()
+            if (lockSnapshot.exists()) return AccountGateResult.DISABLED
             // Source.SERVER: evita leer el estado desde caché offline y expone el error real.
             val snapshot = docRef.get(Source.SERVER).awaitResult()
             if (snapshot.data?.get("disabled") == true) return AccountGateResult.DISABLED
@@ -451,6 +459,8 @@ class FirestoreAccountDirectoryRemote(
 
     override suspend fun status(uid: String): AccountGateResult {
         return try {
+            val lockSnapshot = lockDocument(uid).get(Source.SERVER).awaitResult()
+            if (lockSnapshot.exists()) return AccountGateResult.DISABLED
             val snapshot = document(uid).get(Source.SERVER).awaitResult()
             if (snapshot.data?.get("disabled") == true) AccountGateResult.DISABLED else AccountGateResult.ALLOWED
         } catch (e: CancellationException) {
@@ -463,21 +473,49 @@ class FirestoreAccountDirectoryRemote(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun observeStatus(uid: String): Flow<AccountStatusEvent> = callbackFlow {
-        val registration = document(uid).addSnapshotListener { snapshot, error ->
+        var profileDisabled = false
+        var lockExists = false
+        // Ambos listeners deben confirmar desde servidor: si a uno le falta llegar
+        // o viene de caché, el evento se marca fromCache=true y el gate no libera.
+        var profileFromCache = true
+        var lockFromCache = true
+        fun emitStatus() {
+            trySend(
+                AccountStatusEvent(
+                    result = if (profileDisabled || lockExists) {
+                        AccountGateResult.DISABLED
+                    } else {
+                        AccountGateResult.ALLOWED
+                    },
+                    fromCache = profileFromCache || lockFromCache
+                )
+            )
+        }
+        val profileRegistration = document(uid).addSnapshotListener { snapshot, error ->
             if (error != null) {
                 AppLog.w(TAG, "No se pudo observar el estado de la cuenta (${error.javaClass.simpleName}: ${error.message})")
                 trySend(AccountStatusEvent(AccountGateResult.UNAVAILABLE, fromCache = false))
                 return@addSnapshotListener
             }
-            val disabled = snapshot?.data?.get("disabled") == true
-            trySend(
-                AccountStatusEvent(
-                    result = if (disabled) AccountGateResult.DISABLED else AccountGateResult.ALLOWED,
-                    fromCache = snapshot?.metadata?.isFromCache ?: true
-                )
-            )
+            profileDisabled = snapshot?.data?.get("disabled") == true
+            profileFromCache = snapshot?.metadata?.isFromCache ?: true
+            emitStatus()
         }
-        awaitClose { registration.remove() }
+        val lockRegistration = lockDocument(uid).addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                // Si el registro de bloqueo no se puede observar, falla cerrado.
+                AppLog.w(TAG, "No se pudo observar el bloqueo de la cuenta (${error.javaClass.simpleName}: ${error.message})")
+                trySend(AccountStatusEvent(AccountGateResult.UNAVAILABLE, fromCache = false))
+                return@addSnapshotListener
+            }
+            lockExists = snapshot?.exists() == true
+            lockFromCache = snapshot?.metadata?.isFromCache ?: true
+            emitStatus()
+        }
+        awaitClose {
+            profileRegistration.remove()
+            lockRegistration.remove()
+        }
     }
 
     private suspend fun fetchAccountsPage(afterDocumentId: String?, limit: Int): AccountPage {
@@ -589,7 +627,9 @@ class FirestoreAccountDirectoryRemote(
 
     override suspend fun setDisabledWithReason(uid: String, disabled: Boolean, byUid: String, reason: String) {
         try {
+            val firestore = firestoreProvider()
             val docRef = document(uid)
+            val lockRef = lockDocument(uid)
             val targetData = try {
                 docRef.get(Source.SERVER).awaitResult().data
             } catch (e: CancellationException) {
@@ -609,8 +649,21 @@ class FirestoreAccountDirectoryRemote(
                     FieldValue.delete()
                 }
             )
+            val lockData = mapOf<String, Any>(
+                "disabled" to true,
+                "disabledAt" to FieldValue.serverTimestamp(),
+                "disabledBy" to byUid,
+                "disabledReason" to cleanReason.ifBlank { "Sin motivo especificado" }
+            )
             try {
-                docRef.set(data, SetOptions.merge()).awaitResult()
+                val batch = firestore.batch()
+                batch.set(docRef, data, SetOptions.merge())
+                if (disabled) {
+                    batch.set(lockRef, lockData, SetOptions.merge())
+                } else {
+                    batch.delete(lockRef)
+                }
+                batch.commit().awaitResult()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 val permissionDenied = e.message.orEmpty().let { message ->
@@ -619,13 +672,31 @@ class FirestoreAccountDirectoryRemote(
                 }
                 if (!permissionDenied) throw e
                 // Compatibilidad con reglas publicadas anteriores que aún no permiten
-                // `disabledReason`: se guarda el estado igualmente sin el motivo.
+                // `disabledReason` ni `account_locks`: se guarda el estado del perfil.
                 val legacyData = mutableMapOf<String, Any>(
                     "disabled" to disabled,
                     "disabledAt" to if (disabled) FieldValue.serverTimestamp() else FieldValue.delete(),
                     "disabledBy" to if (disabled) byUid else FieldValue.delete()
                 )
                 docRef.set(legacyData, SetOptions.merge()).awaitResult()
+                try {
+                    if (disabled) {
+                        lockRef.set(
+                            mapOf(
+                                "disabled" to true,
+                                "disabledAt" to FieldValue.serverTimestamp(),
+                                "disabledBy" to byUid,
+                                "disabledReason" to cleanReason.ifBlank { "Sin motivo especificado" }
+                            ),
+                            SetOptions.merge()
+                        ).awaitResult()
+                    } else {
+                        lockRef.delete().awaitResult()
+                    }
+                } catch (lockError: Exception) {
+                    if (lockError is CancellationException) throw lockError
+                    AppLog.w(TAG, "Las reglas aún no permiten account_locks; publica firestore.rules para fijar el bloqueo")
+                }
                 AppLog.w(TAG, "Las reglas de Firestore aún no permiten disabledReason; publica firestore.rules para guardar el motivo")
             }
             // La auditoría es best-effort: si las reglas aún no incluyen creator_audit,

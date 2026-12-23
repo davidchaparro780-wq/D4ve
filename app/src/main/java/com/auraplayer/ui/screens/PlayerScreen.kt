@@ -650,29 +650,9 @@ fun PlayerScreen(
     var seekBadgeIsForward by remember { mutableStateOf(true) }
     var showHeartBurst by remember { mutableStateOf(false) }
 
-    // A-B Looper (Segment repeat studio)
-    var abLoopA by remember { mutableStateOf<Long?>(null) }
-    var abLoopB by remember { mutableStateOf<Long?>(null) }
-    var isAbLoopActive by remember { mutableStateOf(false) }
-
     // Reset A-B looper whenever track changes so new song starts fresh
     LaunchedEffect(currentMedia?.id) {
-        abLoopA = null
-        abLoopB = null
-        isAbLoopActive = false
         com.auraplayer.audio.ABRepeatManager.instance.clear()
-    }
-
-    LaunchedEffect(isAbLoopActive, abLoopA, abLoopB, isPlaying) {
-        val startA = abLoopA
-        val endB = abLoopB
-        if (isAbLoopActive && startA != null && endB != null && isPlaying) {
-            androidx.compose.runtime.snapshotFlow { currentPositionState.value }.collect { pos ->
-                if (pos >= endB) {
-                    onSeek(startA)
-                }
-            }
-        }
     }
 
     LaunchedEffect(showSeekBadge) {
@@ -719,7 +699,6 @@ fun PlayerScreen(
     }
 
     val view = LocalView.current
-    val looper = remember { com.auraplayer.audio.AbLooperManager.instance }
     val silenceTrimmerMgr = remember { SilenceTrimmerManager.getInstance(context) }
     val loudnessNormMgr = remember { LoudnessNormalizerManager.getInstance(context) }
     val zapManager = remember { ZapPreviewManager.getInstance(context) }
@@ -739,11 +718,10 @@ fun PlayerScreen(
         PlayerScreenLocalState(
             initialSpatial8D = EqualizerManager.instance.isSpatial8DEnabled,
             initialSmartDj = smartDjManager.isSmartDjEnabled,
-            initialKaraokeVocalRemoved = EqualizerManager.instance.isKaraokeMode,
             initialViralMode = viralEffectsManager.currentMode,
             initialNightDrc = tubeAmpManager.isNightDrcEnabled,
             initialQueueSheet = showQueueInitially,
-            initialKaraokeActive = com.auraplayer.audio.KaraokeVocalManager.instance.isKaraokeEnabled,
+            initialKaraokeActive = EqualizerManager.instance.isKaraokeMode,
             initialSilenceTrimmer = silenceTrimmerMgr.isEnabled,
             initialLoudnessNormalizer = loudnessNormMgr.isEnabled,
             initialBubbleActive = FloatingBubbleService.isRunning,
@@ -3520,7 +3498,7 @@ fun PlayerScreen(
                                 ) {
                                     Text("◆", fontSize = 10.sp)
                                     Text(
-                                        text = "$localUi.currentArcaneHz Hz • Armonía Sagrada",
+                                        text = "${localUi.currentArcaneHz} Hz • Armonía Sagrada",
                                         color = Color(0xFFE9D5FF),
                                         fontSize = 10.5.sp,
                                         fontWeight = FontWeight.Bold,
@@ -3605,9 +3583,9 @@ fun PlayerScreen(
                                 text = PlayerFormatTime(pos),
                                 color = CursedNotebookColors.Bone
                             )
-                            val dispA = abPointA ?: abLoopA
-                            val dispB = abPointB ?: abLoopB
-                            val isLoopOn = isAbActive || (isAbLoopActive && dispA != null && dispB != null)
+                            val dispA = abPointA
+                            val dispB = abPointB
+                            val isLoopOn = isAbActive && dispA != null && dispB != null
                             if (isLoopOn && dispA != null && dispB != null) {
                                 Text(
                                     text = "A-B ${PlayerFormatTime(dispA)} → ${PlayerFormatTime(dispB)}",
@@ -3698,9 +3676,9 @@ fun PlayerScreen(
                         }
                     }
 
-                    // A-B Looper Pill
-                    val isAbLoopSet = isAbLoopActive && abLoopA != null && abLoopB != null
-                    val isASetOnly = abLoopA != null && abLoopB == null
+                    // A-B Looper Pill (misma fuente de verdad que PlaybackService)
+                    val isAbLoopSet = isAbActive && abPointA != null && abPointB != null
+                    val isASetOnly = abPointA != null && abPointB == null
                     Box(
                         modifier = Modifier
                             .shadow(if (isAbLoopSet || isASetOnly) 4.dp else 2.5.dp, RoundedCornerShape(12.dp), spotColor = Color.Black.copy(alpha = 0.4f))
@@ -3714,27 +3692,24 @@ fun PlayerScreen(
                             )
                             .clickable {
                                 AuraHaptic.click(view)
-                                if (abLoopA == null) {
-                                    abLoopA = currentPositionState.value
-                                    abLoopB = null
-                                    isAbLoopActive = false
-                                    Toast.makeText(context, "Punto [A] marcado en ${PlayerFormatTime(abLoopA!!)}. Toca de nuevo para marcar [B]", Toast.LENGTH_SHORT).show()
-                                } else if (abLoopB == null) {
+                                val rep = com.auraplayer.audio.ABRepeatManager.instance
+                                val currentA = rep.pointA.value
+                                if (currentA == null) {
+                                    rep.setPointA(currentPositionState.value)
+                                    Toast.makeText(context, "Punto [A] marcado en ${PlayerFormatTime(currentPositionState.value)}. Toca de nuevo para marcar [B]", Toast.LENGTH_SHORT).show()
+                                } else if (rep.pointB.value == null) {
                                     var targetB = currentPositionState.value
-                                    if (targetB <= abLoopA!! + 1500L) {
-                                        targetB = if (effectiveDurationMs > abLoopA!! + 1500L) {
-                                            (abLoopA!! + 3000L).coerceAtMost(effectiveDurationMs)
+                                    if (targetB <= currentA + 1500L) {
+                                        targetB = if (effectiveDurationMs > currentA + 1500L) {
+                                            (currentA + 3000L).coerceAtMost(effectiveDurationMs)
                                         } else {
-                                            abLoopA!! + 3000L
+                                            currentA + 3000L
                                         }
                                     }
-                                    abLoopB = targetB
-                                    isAbLoopActive = true
-                                    Toast.makeText(context, "Bucle A-B activado: ${PlayerFormatTime(abLoopA!!)} ${PlayerFormatTime(abLoopB!!)}", Toast.LENGTH_SHORT).show()
+                                    rep.setPointB(targetB)
+                                    Toast.makeText(context, "Bucle A-B activado: ${PlayerFormatTime(currentA)} ${PlayerFormatTime(targetB)}", Toast.LENGTH_SHORT).show()
                                 } else {
-                                    abLoopA = null
-                                    abLoopB = null
-                                    isAbLoopActive = false
+                                    rep.clear()
                                     Toast.makeText(context, "Bucle A-B desactivado", Toast.LENGTH_SHORT).show()
                                 }
                             }
@@ -3742,8 +3717,8 @@ fun PlayerScreen(
                     ) {
                         Text(
                             text = when {
-                                isAbLoopSet -> "A-B [${PlayerFormatTime(abLoopA!!)}-${PlayerFormatTime(abLoopB!!)}]"
-                                isASetOnly -> "[${PlayerFormatTime(abLoopA!!)}] [B?]"
+                                isAbLoopSet -> "A-B [${PlayerFormatTime(abPointA!!)}-${PlayerFormatTime(abPointB!!)}]"
+                                isASetOnly -> "[${PlayerFormatTime(abPointA!!)}] [B?]"
                                 else -> "BUCLE A-B"
                             },
                             style = MaterialTheme.typography.labelMedium,
@@ -3782,8 +3757,6 @@ fun PlayerScreen(
                     }
 
                     // Karaoke Vocal Reducer Pill
-                    val gaplessManager = remember { com.auraplayer.audio.GaplessManager.getInstance(context) }
-
                     Box(
                         modifier = Modifier
                             .shadow(if (localUi.isKaraokeActive) 4.dp else 2.5.dp, RoundedCornerShape(12.dp), spotColor = Color.Black.copy(alpha = 0.4f))
@@ -3794,10 +3767,9 @@ fun PlayerScreen(
                             )
                             .clickable {
                                 AuraHaptic.click(null)
-                                localUi.isKaraokeActive = !localUi.isKaraokeActive
-                                gaplessManager.toggleVocalReducer(localUi.isKaraokeActive)
-                                com.auraplayer.audio.EqualizerManager.instance.setKaraokeMode(localUi.isKaraokeActive)
-                                Toast.makeText(context, if (localUi.isKaraokeActive) "Modo Karaoke ACTIVADO (Voz Atenuada)" else "Modo Karaoke DESACTIVADO", Toast.LENGTH_SHORT).show()
+                                val newState = !localUi.isKaraokeActive
+                                localUi.isKaraokeActive = com.auraplayer.audio.KaraokeVocalManager.instance
+                                    .setKaraokeEnabled(newState, context)
                             }
                             .padding(horizontal = 9.dp, vertical = 6.dp)
                     ) {
@@ -3995,7 +3967,7 @@ fun PlayerScreen(
                         },
                         label = {
                             Text(
-                                text = if (localUi.currentArcaneHz != 440) "$localUi.currentArcaneHz Hz Solfeggio" else "Frecuencias 432Hz",
+                                text = if (localUi.currentArcaneHz != 440) "${localUi.currentArcaneHz} Hz Solfeggio" else "Frecuencias 432Hz",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -4261,17 +4233,15 @@ fun PlayerScreen(
 
                     // Quitar Voz (Karaoke Vocal Attenuation) Chip
                     FilterChip(
-                        selected = localUi.isKaraokeVocalRemoved,
+                        selected = localUi.isKaraokeActive,
                         onClick = {
-                            val newState = !localUi.isKaraokeVocalRemoved
-                            localUi.isKaraokeVocalRemoved = newState
-                            EqualizerManager.instance.setKaraokeMode(newState)
-                            val msg = if (newState) "Modo Karaoke: Voz principal atenuada" else "Voz restaurada"
-                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            val newState = !localUi.isKaraokeActive
+                            localUi.isKaraokeActive = com.auraplayer.audio.KaraokeVocalManager.instance
+                                .setKaraokeEnabled(newState, context)
                         },
                         label = {
                             Text(
-                                text = if (localUi.isKaraokeVocalRemoved) "Voz: MUTE" else "Quitar Voz",
+                                text = if (localUi.isKaraokeActive) "Voz: MUTE" else "Quitar Voz",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -4535,7 +4505,8 @@ fun PlayerScreen(
                     FilterChip(
                         selected = localUi.isKaraokeActive,
                         onClick = {
-                            localUi.isKaraokeActive = com.auraplayer.audio.KaraokeVocalManager.instance.toggleKaraoke(context)
+                            localUi.isKaraokeActive = com.auraplayer.audio.KaraokeVocalManager.instance
+                                .setKaraokeEnabled(!localUi.isKaraokeActive, context)
                         },
                         label = { Text(if (localUi.isKaraokeActive) "Karaoke: ACTIVO" else "Modo Karaoke", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
@@ -4618,39 +4589,6 @@ fun PlayerScreen(
                         label = { Text("Visualizador 3D", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = Color(0xFF00F0FF)
-                        )
-                    )
-
-                    // A-B Looper Chip
-                    FilterChip(
-                        selected = looper.isEnabled,
-                        onClick = {
-                            if (looper.pointAMs == null) {
-                                looper.setPointA(currentPositionState.value)
-                                Toast.makeText(context, "Punto A marcado en ${PlayerFormatTime(currentPositionState.value)}", Toast.LENGTH_SHORT).show()
-                            } else if (looper.pointBMs == null) {
-                                looper.setPointB(currentPositionState.value)
-                                Toast.makeText(context, "Punto B marcado en ${PlayerFormatTime(currentPositionState.value)} (Bucle activo)", Toast.LENGTH_SHORT).show()
-                            } else {
-                                looper.clear()
-                                Toast.makeText(context, "Bucle A-B reiniciado", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        label = {
-                            Text(
-                                when {
-                                    looper.pointAMs == null -> "Marcar A-B"
-                                    looper.pointBMs == null -> "Marcar Fin B"
-                                    else -> "Bucle Activo [A-B]"
-                                },
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFFFFD700).copy(alpha = 0.25f),
-                            selectedLabelColor = Color(0xFFFFD700),
-                            labelColor = Color(0xFFFFD700)
                         )
                     )
 
@@ -6781,7 +6719,6 @@ private fun ColumnScope.PlayerColumnSection(content: @Composable ColumnScope.() 
 private class PlayerScreenLocalState(
     initialSpatial8D: Boolean,
     initialSmartDj: Boolean,
-    initialKaraokeVocalRemoved: Boolean,
     initialViralMode: com.auraplayer.audio.ViralAudioMode,
     initialNightDrc: Boolean,
     initialQueueSheet: Boolean,
@@ -6819,7 +6756,6 @@ private class PlayerScreenLocalState(
     var showMysteriousThemeDialog by mutableStateOf(false)
 
     var isSmartDj by mutableStateOf(initialSmartDj)
-    var isKaraokeVocalRemoved by mutableStateOf(initialKaraokeVocalRemoved)
     var currentViralMode by mutableStateOf(initialViralMode)
     var currentCanvasLoop by mutableStateOf(CanvasLoopTheme.OFF)
     var isNightDrcActive by mutableStateOf(initialNightDrc)

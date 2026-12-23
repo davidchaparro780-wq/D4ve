@@ -11,8 +11,12 @@ import com.auraplayer.data.repository.LyricLine
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
 import java.util.Locale
 import java.util.Random
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 import kotlin.math.roundToInt
 
 // ---------------------------------------------------------------------------
@@ -467,21 +471,94 @@ data class AppLockConfig(
 }
 
 object AppLockLogic {
-    private const val SALT = "dave-v75-lock"
+    private const val LEGACY_SALT = "dave-v75-lock"
+    private const val PBKDF2_SCHEME = "pbkdf2"
+    private const val PBKDF2_PREFIX = "pbkdf2\$"
+    private const val PBKDF2_ALGORITHM = "PBKDF2WithHmacSHA256"
+    private const val PBKDF2_ITERATIONS = 120_000
+    private const val PBKDF2_SALT_BYTES = 16
+    private const val PBKDF2_KEY_BITS = 256
+    private const val MIN_PBKDF2_ITERATIONS = 10_000
+    private const val MAX_PBKDF2_ITERATIONS = 2_000_000
+    private val secureRandom = SecureRandom()
 
     fun isValidPin(pin: String): Boolean = pin.length in 4..8 && pin.all { it.isDigit() }
 
-    fun hashPin(pin: String, salt: String = SALT): String {
+    /**
+     * Genera un hash PBKDF2WithHmacSHA256 con sal aleatoria por registro.
+     * Formato: pbkdf2$<iteraciones>$<salBase64>$<hashBase64>.
+     */
+    fun hashPin(pin: String, salt: String = LEGACY_SALT): String {
+        val saltBytes = if (salt == LEGACY_SALT) {
+            ByteArray(PBKDF2_SALT_BYTES).also { secureRandom.nextBytes(it) }
+        } else {
+            salt.toByteArray(Charsets.UTF_8).takeIf { it.isNotEmpty() }
+                ?: ByteArray(PBKDF2_SALT_BYTES).also { secureRandom.nextBytes(it) }
+        }
+        val derived = derivePbkdf2(pin, saltBytes, PBKDF2_ITERATIONS, PBKDF2_KEY_BITS)
+        val encoder = Base64.getEncoder()
+        return "$PBKDF2_SCHEME\$$PBKDF2_ITERATIONS\$${encoder.encodeToString(saltBytes)}\$${encoder.encodeToString(derived)}"
+    }
+
+    /** Hash SHA-256 legacy de una sola pasada; solo se usa para verificar credenciales antiguas. */
+    private fun legacyHashPin(pin: String, salt: String = LEGACY_SALT): String {
         val digest = MessageDigest.getInstance("SHA-256")
         val bytes = digest.digest("$salt:$pin".toByteArray(Charsets.UTF_8))
         return bytes.joinToString("") { "%02x".format(it) }
     }
 
+    fun isLegacyHash(storedHash: String): Boolean =
+        storedHash.isNotBlank() && !storedHash.startsWith(PBKDF2_PREFIX)
+
+    fun needsRehash(storedHash: String): Boolean {
+        if (storedHash.isBlank()) return false
+        if (!storedHash.startsWith(PBKDF2_PREFIX)) return true
+        val iterations = storedHash.split('$').getOrNull(1)?.toIntOrNull() ?: return true
+        return iterations < PBKDF2_ITERATIONS
+    }
+
     fun verifyPin(pin: String, storedHash: String): Boolean {
         if (storedHash.isBlank() || pin.isBlank()) return false
-        val candidate = hashPin(pin).toByteArray(Charsets.UTF_8)
+        if (storedHash.startsWith(PBKDF2_PREFIX)) return verifyPbkdf2(pin, storedHash)
+        val candidate = legacyHashPin(pin).toByteArray(Charsets.UTF_8)
         val stored = storedHash.toByteArray(Charsets.UTF_8)
         return MessageDigest.isEqual(candidate, stored)
+    }
+
+    /**
+     * Verifica el PIN y devuelve un hash nuevo si el almacenado es legacy
+     * o usa menos iteraciones que el esquema actual; devuelve null si no
+     * verifica o si ya está actualizado.
+     */
+    fun verifyPinAndRehash(pin: String, storedHash: String): String? {
+        if (!verifyPin(pin, storedHash)) return null
+        return if (needsRehash(storedHash)) hashPin(pin) else null
+    }
+
+    private fun verifyPbkdf2(pin: String, storedHash: String): Boolean {
+        return try {
+            val parts = storedHash.split('$')
+            if (parts.size != 4 || parts[0] != PBKDF2_SCHEME) return false
+            val iterations = parts[1].toIntOrNull() ?: return false
+            if (iterations !in MIN_PBKDF2_ITERATIONS..MAX_PBKDF2_ITERATIONS) return false
+            val decoder = Base64.getDecoder()
+            val salt = decoder.decode(parts[2])
+            val expected = decoder.decode(parts[3])
+            if (salt.isEmpty() || salt.size > 64 || expected.size !in 16..64) return false
+            val actual = derivePbkdf2(pin, salt, iterations, expected.size * 8)
+            MessageDigest.isEqual(actual, expected)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun derivePbkdf2(pin: String, salt: ByteArray, iterations: Int, keyBits: Int): ByteArray {
+        val spec = PBEKeySpec(pin.toCharArray(), salt, iterations, keyBits)
+        return try {
+            SecretKeyFactory.getInstance(PBKDF2_ALGORITHM).generateSecret(spec).encoded
+        } finally {
+            spec.clearPassword()
+        }
     }
 
     /**
@@ -528,6 +605,16 @@ class AppLockStore(context: Context) {
 
     fun setPin(pin: String) {
         prefs.edit().putString(KEY_PIN_HASH, AppLockLogic.hashPin(pin)).apply()
+    }
+
+    /** Verifica el PIN guardado y migra hashes legacy a PBKDF2 tras un acierto. */
+    fun verifyPin(pin: String): Boolean {
+        val stored = prefs.getString(KEY_PIN_HASH, "").orEmpty()
+        if (!AppLockLogic.verifyPin(pin, stored)) return false
+        if (AppLockLogic.needsRehash(stored)) {
+            prefs.edit().putString(KEY_PIN_HASH, AppLockLogic.hashPin(pin)).apply()
+        }
+        return true
     }
 
     fun setTimeoutSec(sec: Int) {

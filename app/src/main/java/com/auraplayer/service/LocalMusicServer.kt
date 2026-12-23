@@ -21,6 +21,8 @@ import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.URLDecoder
+import java.security.MessageDigest
 import java.util.Collections
 import java.util.Locale
 
@@ -37,8 +39,19 @@ class LocalMusicServer {
 
     companion object {
         private const val TAG = "LocalMusicServer"
+        private const val MAX_FAILED_AUTH_ATTEMPTS = 5
+        private const val AUTH_LOCKOUT_MS = 5 * 60 * 1000L
+        private const val AUTH_FAILURE_WINDOW_MS = 10 * 60 * 1000L
     }
 
+    private data class AuthAttempt(
+        var failures: Int = 0,
+        var lastFailureAt: Long = 0L,
+        var blockedUntil: Long = 0L
+    )
+
+    private val authLock = Any()
+    private val authAttempts = mutableMapOf<String, AuthAttempt>()
     private var serverSocket: ServerSocket? = null
     private var serverScope: CoroutineScope? = null
     private var songList: List<MediaModel> = emptyList()
@@ -50,8 +63,8 @@ class LocalMusicServer {
     var isRunning = false
         private set
 
-    // Código de invocación: se regenera en cada arranque y protege /api/* y /stream/*
-    // contra control y descarga no autorizada desde la red local
+    // Código de invocación: se regenera en cada arranque y protege todas las rutas
+    // contra control, listado y descarga no autorizada desde la red local
     @Volatile
     var pairingCode: String = "----"
         private set
@@ -62,6 +75,7 @@ class LocalMusicServer {
         controller = ctrl
         appContext = context?.applicationContext
         pairingCode = (1000..9999).random().toString()
+        synchronized(authLock) { authAttempts.clear() }
 
         serverScope?.cancel()
         serverScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -101,6 +115,7 @@ class LocalMusicServer {
         serverScope?.cancel()
         serverScope = null
         serverSocket = null
+        synchronized(authLock) { authAttempts.clear() }
     }
 
     fun getLocalIpAddress(context: Context): String {
@@ -207,19 +222,31 @@ class LocalMusicServer {
             val rawPath = parts.getOrNull(1) ?: "/"
             val path = rawPath.substringBefore("?")
 
-            // Guardia de invocación: comandos y streaming exigen el código de emparejamiento
-            val queryParams = rawPath.substringAfter("?", "")
-                .split("&")
-                .mapNotNull { p ->
-                    val kv = p.split("=")
-                    if (kv.size == 2) kv[0] to kv[1] else null
-                }
-                .toMap()
-            val isProtectedRoute = path.startsWith("/api/") || path.startsWith("/stream")
-            if (isProtectedRoute && queryParams["code"] != pairingCode) {
-                serve401(socket)
+            val queryParams = parseQueryParams(rawPath)
+            val clientIp = socket.inetAddress?.hostAddress ?: "unknown"
+            if (isIpBlocked(clientIp)) {
+                serve429(socket)
                 return
             }
+
+            val isHtmlRoute = path == "/" || path == "/index.html" || path == "/party"
+            val providedCode = queryParams["code"]
+            val hasProvidedCode = !providedCode.isNullOrEmpty()
+            val isAuthorized = hasProvidedCode && constantTimeEquals(providedCode.orEmpty(), pairingCode)
+
+            // Todas las rutas están protegidas salvo la página de emparejamiento sin código.
+            if (!isAuthorized) {
+                if (hasProvidedCode) {
+                    recordAuthFailure(clientIp)
+                }
+                if (isHtmlRoute && !hasProvidedCode) {
+                    servePairingPage(socket, path)
+                } else {
+                    serve401(socket)
+                }
+                return
+            }
+            clearAuthFailures(clientIp)
 
             if (method.equals("OPTIONS", ignoreCase = true)) {
                 sendOptionsResponse(socket)
@@ -279,7 +306,6 @@ class LocalMusicServer {
         val headers = "HTTP/1.1 $statusCode\r\n" +
                 "Content-Type: $contentType\r\n" +
                 "Content-Length: ${body.size}\r\n" +
-                "Access-Control-Allow-Origin: *\r\n" +
                 "Connection: close\r\n\r\n"
         val out = socket.getOutputStream()
         out.write(headers.toByteArray(Charsets.ISO_8859_1))
@@ -290,7 +316,6 @@ class LocalMusicServer {
 
     private fun sendNoContent(socket: Socket) {
         val headers = "HTTP/1.1 204 No Content\r\n" +
-                "Access-Control-Allow-Origin: *\r\n" +
                 "Connection: close\r\n\r\n"
         val out = socket.getOutputStream()
         out.write(headers.toByteArray(Charsets.ISO_8859_1))
@@ -300,7 +325,6 @@ class LocalMusicServer {
 
     private fun sendOptionsResponse(socket: Socket) {
         val headers = "HTTP/1.1 204 No Content\r\n" +
-                "Access-Control-Allow-Origin: *\r\n" +
                 "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n" +
                 "Access-Control-Allow-Headers: Content-Type\r\n" +
                 "Connection: close\r\n\r\n"
@@ -351,7 +375,7 @@ class LocalMusicServer {
             "<td><b>${escHtml(song.title)}</b></td>" +
             "<td>${escHtml(song.artist)}</td>" +
             "<td><button class='btn-play' onclick='playSong(${song.id})'>▶ Reproducir</button></td>" +
-            "<td><a class='btn-dl' href='/stream/${song.id}?code=$pairingCode' download='${escHtml(song.title)}.mp3'> Descargar</a></td>" +
+            "<td><a class='btn-dl' href='/stream/${song.id}' download='${escHtml(song.title)}.mp3'> Descargar</a></td>" +
             "</tr>"
         }
 
@@ -425,13 +449,29 @@ footer{text-align:center;color:#64748b;font-size:13px;margin-top:30px}
 
 <script>
 var failedChecks = 0;
+var authCode = '';
+try {
+  var params = new URLSearchParams(window.location.search);
+  authCode = params.get('code') || '';
+  if (!authCode) authCode = sessionStorage.getItem('dave_pair_code') || '';
+  if (authCode) sessionStorage.setItem('dave_pair_code', authCode);
+} catch (e) { authCode = ''; }
+
+function withCode(path){
+  return path + (path.indexOf('?') === -1 ? '?' : '&') + 'code=' + encodeURIComponent(authCode);
+}
+
+document.querySelectorAll('.btn-dl').forEach(function(link){
+  var href = link.getAttribute('href') || '';
+  if (href.indexOf('/stream/') === 0) link.href = withCode(href);
+});
 
 function sendCmd(cmd){
-  fetch('/api/' + cmd + '?code=$pairingCode').then(()=>updateStatus());
+  fetch(withCode('/api/' + cmd)).then(()=>updateStatus());
 }
 
 function playSong(id){
-  fetch('/api/playid/' + id + '?code=$pairingCode').then(()=>updateStatus());
+  fetch(withCode('/api/playid/' + id)).then(()=>updateStatus());
 }
 
 function togglePlayback(){
@@ -455,7 +495,7 @@ function onServerDisconnected(){
 }
 
 function updateStatus(){
-  fetch('/api/status?code=$pairingCode', { cache: 'no-store' })
+  fetch(withCode('/api/status'), { cache: 'no-store' })
     .then(function(r){
       if(!r.ok) throw new Error('status err');
       return r.json();
@@ -518,18 +558,30 @@ audio{width:100%;margin-top:20px;outline:none}
 <script>
 var audio = document.getElementById('partyAudio');
 var currentId = -1;
+var authCode = '';
+try {
+  var params = new URLSearchParams(window.location.search);
+  authCode = params.get('code') || '';
+  if (!authCode) authCode = sessionStorage.getItem('dave_pair_code') || '';
+  if (authCode) sessionStorage.setItem('dave_pair_code', authCode);
+} catch (e) { authCode = ''; }
+
+function withCode(path){
+  return path + (path.indexOf('?') === -1 ? '?' : '&') + 'code=' + encodeURIComponent(authCode);
+}
+
 function joinParty(){
   audio.style.display = 'block';
-  audio.src = '/stream/current?code=$pairingCode&t=' + Date.now();
+  audio.src = withCode('/stream/current') + '&t=' + Date.now();
   audio.play();
   document.getElementById('btnJoin').innerText = ' En Sintonía';
 }
 function checkSong(){
-  fetch('/api/status?code=$pairingCode').then(r=>r.json()).then(data=>{
+  fetch(withCode('/api/status')).then(r=>r.json()).then(data=>{
     document.getElementById('title').innerText = data.title;
     document.getElementById('artist').innerText = data.artist;
     if(currentId !== -1 && currentId !== data.id && audio.src){
-      audio.src = '/stream/current?code=$pairingCode&t=' + Date.now();
+      audio.src = withCode('/stream/current') + '&t=' + Date.now();
       audio.play();
     }
     currentId = data.id;
@@ -601,7 +653,6 @@ checkSong();
                     "Content-Range: bytes $startOffset-$endOffset/$fileSize\r\n" +
                     "Content-Length: $contentLength\r\n" +
                     "Accept-Ranges: bytes\r\n" +
-                    "Access-Control-Allow-Origin: *\r\n" +
                     "Connection: close\r\n\r\n"
             out.write(headers.toByteArray(Charsets.ISO_8859_1))
             out.flush()
@@ -633,7 +684,6 @@ checkSong();
                     "Content-Type: $mimeType\r\n" +
                     (if (fileSize > 0) "Content-Length: $fileSize\r\n" else "") +
                     "Accept-Ranges: bytes\r\n" +
-                    "Access-Control-Allow-Origin: *\r\n" +
                     "Connection: close\r\n\r\n"
             out.write(headers.toByteArray(Charsets.ISO_8859_1))
             out.flush()
@@ -647,9 +697,153 @@ checkSong();
         try { socket.shutdownOutput() } catch (e: Exception) { AppLog.d(TAG, "No se pudo hacer shutdownOutput del socket", e) }
     }
 
+    private fun parseQueryParams(rawPath: String): Map<String, String> {
+        val query = rawPath.substringAfter("?", "")
+        if (query.isEmpty()) return emptyMap()
+        val result = mutableMapOf<String, String>()
+        query.split("&").forEach { pair ->
+            val idx = pair.indexOf('=')
+            if (idx > 0) {
+                val key = decodeQueryComponent(pair.substring(0, idx))
+                val value = decodeQueryComponent(pair.substring(idx + 1))
+                result[key] = value
+            }
+        }
+        return result
+    }
+
+    private fun decodeQueryComponent(value: String): String = try {
+        URLDecoder.decode(value, "UTF-8")
+    } catch (_: Exception) {
+        value
+    }
+
+    private fun constantTimeEquals(provided: String, expected: String): Boolean {
+        if (provided.isEmpty() || expected.isEmpty()) return false
+        return MessageDigest.isEqual(
+            provided.toByteArray(Charsets.UTF_8),
+            expected.toByteArray(Charsets.UTF_8)
+        )
+    }
+
+    private fun isIpBlocked(ip: String): Boolean {
+        synchronized(authLock) {
+            val now = System.currentTimeMillis()
+            val attempt = authAttempts[ip] ?: return false
+            if (attempt.blockedUntil > now) return true
+            if (attempt.blockedUntil > 0L) {
+                authAttempts.remove(ip)
+                return false
+            }
+            if (attempt.lastFailureAt > 0L && now - attempt.lastFailureAt > AUTH_FAILURE_WINDOW_MS) {
+                authAttempts.remove(ip)
+            }
+        }
+        return false
+    }
+
+    private fun recordAuthFailure(ip: String) {
+        synchronized(authLock) {
+            val now = System.currentTimeMillis()
+            val attempt = authAttempts[ip] ?: AuthAttempt()
+            if (attempt.lastFailureAt > 0L && now - attempt.lastFailureAt > AUTH_FAILURE_WINDOW_MS) {
+                attempt.failures = 0
+            }
+            attempt.failures += 1
+            attempt.lastFailureAt = now
+            if (attempt.failures >= MAX_FAILED_AUTH_ATTEMPTS) {
+                attempt.blockedUntil = now + AUTH_LOCKOUT_MS
+            }
+            authAttempts[ip] = attempt
+            if (authAttempts.size > 256) {
+                val iterator = authAttempts.entries.iterator()
+                while (iterator.hasNext()) {
+                    val entry = iterator.next()
+                    val state = entry.value
+                    if (state.blockedUntil <= now && now - state.lastFailureAt > AUTH_FAILURE_WINDOW_MS) {
+                        iterator.remove()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun clearAuthFailures(ip: String) {
+        synchronized(authLock) { authAttempts.remove(ip) }
+    }
+
+    private fun servePairingPage(socket: Socket, path: String) {
+        val nextPath = when (path) {
+            "/party" -> "/party"
+            "/index.html" -> "/index.html"
+            else -> "/"
+        }
+        val html = """<!DOCTYPE html>
+<html lang='es'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width,initial-scale=1'>
+<title>DaVE Player — Emparejar dispositivo</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0e1a;color:#e2e8f0;font-family:system-ui,-apple-system,BlinkMacSystemFont,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.pair-card{background:linear-gradient(135deg,#1e1b4b 0%,#0f172a 100%);border:1px solid #6366f1;border-radius:24px;padding:32px;max-width:420px;width:100%;text-align:center;box-shadow:0 15px 35px rgba(99,102,241,0.2)}
+h1{color:#00f0ff;font-size:26px;margin-bottom:10px}
+.sub{color:#cbd5e1;font-size:14px;line-height:1.5;margin-bottom:22px}
+input{width:100%;padding:14px 16px;border-radius:12px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:20px;text-align:center;letter-spacing:6px;outline:none;margin-bottom:14px}
+input:focus{border-color:#00f0ff}
+button{width:100%;padding:14px 20px;border:none;border-radius:12px;background:#00f0ff;color:#000;font-size:16px;font-weight:800;cursor:pointer}
+button:hover{background:#38bdf8}
+.error{color:#ef4444;font-size:13px;min-height:18px;margin-top:12px}
+</style>
+</head>
+<body>
+<div class='pair-card'>
+<h1>DaVE Player</h1>
+<p class='sub'>Ingresa el código de invocación que aparece en la app para controlar la reproducción y descargar tus canciones.</p>
+<form id='pairForm' autocomplete='off'>
+<input id='codeInput' type='text' inputmode='numeric' maxlength='4' placeholder='Código de 4 dígitos' aria-label='Código de invocación'>
+<button type='submit'>Emparejar</button>
+</form>
+<div id='errorMsg' class='error'></div>
+</div>
+<script>
+var nextPath = '$nextPath';
+var form = document.getElementById('pairForm');
+var input = document.getElementById('codeInput');
+var errorMsg = document.getElementById('errorMsg');
+function showError(msg){ errorMsg.innerText = msg; }
+form.addEventListener('submit', function(ev){
+  ev.preventDefault();
+  var code = input.value.trim();
+  if (!/^\d{4}$/.test(code)) { showError('Ingresa el código de 4 dígitos.'); return; }
+  fetch('/api/status?code=' + encodeURIComponent(code), { cache: 'no-store' })
+    .then(function(r){
+      if (r.ok) {
+        try { sessionStorage.setItem('dave_pair_code', code); } catch (e) {}
+        window.location.href = nextPath + '?code=' + encodeURIComponent(code);
+      } else if (r.status === 429) {
+        showError('Demasiados intentos fallidos. Espera unos minutos.');
+      } else {
+        showError('Código incorrecto.');
+      }
+    })
+    .catch(function(){ showError('No se pudo conectar con DaVE Player.'); });
+});
+</script>
+</body>
+</html>"""
+        sendResponse(socket, "200 OK", "text/html; charset=UTF-8", html.toByteArray(Charsets.UTF_8))
+    }
+
     private fun serve401(socket: Socket) {
         val json = JSONObject().put("error", "Código de invocación incorrecto").toString()
         sendResponse(socket, "401 Unauthorized", "application/json", json.toByteArray(Charsets.UTF_8))
+    }
+
+    private fun serve429(socket: Socket) {
+        val json = JSONObject().put("error", "Demasiados intentos fallidos. Intenta más tarde.").toString()
+        sendResponse(socket, "429 Too Many Requests", "application/json", json.toByteArray(Charsets.UTF_8))
     }
 
     private fun serve404(socket: Socket) {

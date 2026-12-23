@@ -1405,7 +1405,8 @@ fun VaultScreen(
                                                     if (restorePinEntered.length < 4) {
                                                         restorePinEntered += key
                                                         if (restorePinEntered.length == 4) {
-                                                            if (vaultManager.verifyPin(restorePinEntered)) {
+                                                            val verified = vaultManager.verifyPin(restorePinEntered)
+                                                            if (verified && !vaultManager.isDecoyMode) {
                                                                 scope.launch {
                                                                     isLoading = true
                                                                     val ok = vaultManager.restoreMedia(item)
@@ -1419,6 +1420,7 @@ fun VaultScreen(
                                                                     itemToRestoreWithPin = null
                                                                 }
                                                             } else {
+                                                                if (vaultManager.isDecoyMode) vaultManager.lock()
                                                                 restorePinError = "Clave incorrecta"
                                                                 restorePinEntered = ""
                                                             }

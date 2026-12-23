@@ -528,8 +528,7 @@ class PlaybackService : MediaLibraryService() {
                     com.auraplayer.audio.PlaybackPerformanceLogic.serviceTickDelayMs(
                         isOverlapActive = isOverlapActive,
                         is8DEnabled = is8D,
-                        abLoopActive = com.auraplayer.audio.ABRepeatManager.instance.isActive.value ||
-                            com.auraplayer.audio.AbLooperManager.instance.isEnabled,
+                        abLoopActive = com.auraplayer.audio.ABRepeatManager.instance.isActive.value,
                         crossfadeSeconds = crossfadeSec,
                         remainingMs = (player.duration - player.currentPosition).coerceAtLeast(0L),
                         timedSleepDeadlineMs = timedDeadline,

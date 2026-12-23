@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.LocalView
@@ -225,6 +226,50 @@ import com.auraplayer.ui.components.SongOptionsBottomSheet
 import com.auraplayer.ui.components.DaveSortBottomSheet
 import java.io.File
 
+private fun toggleActivePlayback() {
+    val controller = com.auraplayer.MainActivity.activeController
+    if (controller != null) {
+        runCatching {
+            if (controller.isPlaying) controller.pause() else controller.play()
+        }
+    } else {
+        val player = com.auraplayer.service.PlaybackService.activePlayer
+        if (player != null) {
+            runCatching {
+                if (player.isPlaying) player.pause() else player.play()
+            }
+        }
+    }
+}
+
+private fun skipActiveNext() {
+    val controller = com.auraplayer.MainActivity.activeController
+    if (controller != null) {
+        runCatching { controller.seekToNextMediaItem() }
+    } else {
+        runCatching { com.auraplayer.service.PlaybackService.activePlayer?.seekToNextMediaItem() }
+    }
+}
+
+private fun skipActivePrevious() {
+    val controller = com.auraplayer.MainActivity.activeController
+    if (controller != null) {
+        runCatching { controller.seekToPreviousMediaItem() }
+    } else {
+        runCatching { com.auraplayer.service.PlaybackService.activePlayer?.seekToPreviousMediaItem() }
+    }
+}
+
+private fun applyActiveAudioFx(speed: Float, pitch: Float) {
+    val params = androidx.media3.common.PlaybackParameters(speed, pitch)
+    val controller = com.auraplayer.MainActivity.activeController
+    if (controller != null) {
+        runCatching { controller.playbackParameters = params }
+    } else {
+        runCatching { com.auraplayer.service.PlaybackService.activePlayer?.playbackParameters = params }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MusicScreen(
@@ -296,6 +341,10 @@ fun MusicScreen(
     onContinueContext: (List<MediaModel>, Int, Long) -> Unit = { _, _, _ -> },
     searchFocusRequest: Int = 0,
     isRestricted: Boolean = false,
+    onPlayPauseClick: () -> Unit = { toggleActivePlayback() },
+    onNextClick: () -> Unit = { skipActiveNext() },
+    onPreviousClick: () -> Unit = { skipActivePrevious() },
+    onAudioFxChange: (speed: Float, pitch: Float) -> Unit = { speed, pitch -> applyActiveAudioFx(speed, pitch) },
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -377,8 +426,13 @@ fun MusicScreen(
     var selectedSongForTagEdit by remember { mutableStateOf<MediaModel?>(null) }
     var songToAddToPlaylist by remember { mutableStateOf<MediaModel?>(null) }
     var songToCut by remember { mutableStateOf<MediaModel?>(null) }
-    var isSelectionMode by remember { mutableStateOf(false) }
-    var selectedSongIds by remember { mutableStateOf(setOf<Long>()) }
+    var isSelectionMode by rememberSaveable { mutableStateOf(false) }
+    var selectedSongIds by rememberSaveable(
+        stateSaver = listSaver<Set<Long>, Long>(
+            save = { it.toList() },
+            restore = { it.toSet() }
+        )
+    ) { mutableStateOf(emptySet<Long>()) }
 
     // Custom Playlist & Album view / create state
     var exportPlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -457,9 +511,12 @@ fun MusicScreen(
         }
     }
 
-    // BackHandler to handle playlist view, album view, folder view, artist view, search query, or sub-tab navigation
-    BackHandler(enabled = selectedPlaylistId != null || selectedAlbumForView != null || selectedFolderForView != null || selectedArtistForView != null || searchQuery.isNotBlank() || selectedTab != 0 || selectedFilterIndex != 0) {
-        if (selectedPlaylistId != null) {
+    // BackHandler to handle selection mode, playlist view, album view, folder view, artist view, search query, or sub-tab navigation
+    BackHandler(enabled = isSelectionMode || selectedPlaylistId != null || selectedAlbumForView != null || selectedFolderForView != null || selectedArtistForView != null || searchQuery.isNotBlank() || selectedTab != 0 || selectedFilterIndex != 0) {
+        if (isSelectionMode) {
+            isSelectionMode = false
+            selectedSongIds = emptySet()
+        } else if (selectedPlaylistId != null) {
             selectedPlaylistId = null
         } else if (selectedAlbumForView != null) {
             selectedAlbumForView = null
@@ -560,7 +617,7 @@ fun MusicScreen(
         }
     }
 
-    val favoriteSongs = remember(songs, favoritesManager) {
+    val favoriteSongs = remember(songs, favoritesManager, dnFavoritesRevision) {
         val favIds = favoritesManager.getFavoriteIds()
         songs.filter { favIds.contains(it.id) }
     }
@@ -578,9 +635,19 @@ fun MusicScreen(
     val isMysterious = com.auraplayer.ui.theme.isMysteriousAccent(currentAccent)
 
     // Canción destinada por el azar cósmico: cambia cada día del año
-    val dailyArcaneSong = remember(songs) {
+    var arcaneDayOfYear by remember { mutableIntStateOf(java.time.LocalDate.now().dayOfYear) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val now = java.time.ZonedDateTime.now()
+            val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
+            val waitMs = java.time.Duration.between(now, nextMidnight).toMillis()
+            delay(waitMs.coerceAtLeast(1_000L))
+            arcaneDayOfYear = java.time.LocalDate.now().dayOfYear
+        }
+    }
+    val dailyArcaneSong = remember(songs, arcaneDayOfYear) {
         if (songs.isEmpty()) null
-        else songs[java.time.LocalDate.now().dayOfYear % songs.size]
+        else songs[arcaneDayOfYear % songs.size]
     }
 
     Box(modifier = modifier.fillMaxSize().background(com.auraplayer.ui.theme.CursedNotebookColors.Void)) {
@@ -1547,7 +1614,7 @@ fun MusicScreen(
                                     }
                                     if (searchQuery.isBlank() && !isSelectionMode) {
                                         item(key = "quick_access_shelf") {
-                                            val quickShelfSongs = remember(songs, favoriteSongs) {
+                                            val quickShelfSongs = remember(songs, favoriteSongs, dnFavoritesRevision) {
                                                 val byId = songs.associateBy { it.id }
                                                 val recents = playlistManager.getRecentlyPlayedIds().mapNotNull { byId[it] }
                                                 (recents + favoriteSongs).distinctBy { it.id }.take(10)
@@ -2022,7 +2089,8 @@ fun MusicScreen(
                         dnAccent = dnAccent,
                         isMysterious = isMysterious,
                         onContinueContext = onContinueContext,
-                        onSongOptions = { selectedSongForMenu = it }
+                        onSongOptions = { selectedSongForMenu = it },
+                        favoritesRevision = dnFavoritesRevision
                     )
                 }
                 4 -> { // Carpetas
@@ -2371,9 +2439,7 @@ fun MusicScreen(
     // Viral Audio Studio (Slowed+Reverb, Sped Up, 8D, LoFi)
     if (showViralStudio) {
         ViralAudioStudioDialog(
-            onApplyParams = { speed, pitch ->
-                // Parameters apply via AudioEngine / PlaybackParameters
-            },
+            onApplyParams = { speed, pitch -> onAudioFxChange(speed, pitch) },
             onDismiss = { showViralStudio = false }
         )
     }
@@ -2421,7 +2487,7 @@ fun MusicScreen(
     // Live AI Stem Mixer (Vocal, Drums, Bass, Melodies)
     if (showStemMixer) {
         StemMixerDialog(
-            isPlaying = currentMedia != null,
+            isPlaying = isPlaying,
             stemManager = stemManager,
             onDismiss = { showStemMixer = false }
         )
@@ -2431,10 +2497,10 @@ fun MusicScreen(
     if (showOledSaver) {
         OledSaverDialog(
             currentSong = currentMedia,
-            isPlaying = currentMedia != null,
-            onTogglePlay = { currentMedia?.let { onSongClick(it) } },
-            onNext = { currentMedia?.let { onPlayNext(it) } },
-            onPrevious = { currentMedia?.let { onPlayNext(it) } },
+            isPlaying = isPlaying,
+            onTogglePlay = onPlayPauseClick,
+            onNext = onNextClick,
+            onPrevious = onPreviousClick,
             onDismiss = { showOledSaver = false }
         )
     }
