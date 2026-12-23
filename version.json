@@ -1,8 +1,8 @@
 {
-    "versionCode": 299,
-    "versionName": "7.6.10",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.10/app-release.apk",
-    "changelog": "v7.6.10:\n- version 7.6.10 con correcciones de auditoria\n- escapar HTML, gate de cuenta fail-closed y nombres de video seguros",
+    "versionCode": 300,
+    "versionName": "7.6.11",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.11/app-release.apk",
+    "changelog": "v7.6.11:\n- version 7.6.11 con correcciones de auditoria\n- endurecer servidor WiFi, nombres de archivo y cola Soulseek",
     "fileSizeMb": 10.5,
-    "sha256": "fae294281a0973f052d7c270a0ba9ccd2abc655f706e1f735c702f59a22d5179"
+    "sha256": "855b4327979670a5c07ef02acd7cff8816e021a13cfbe20e629ab28963382ed4"
 }
