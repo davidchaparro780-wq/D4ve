@@ -312,6 +312,9 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Servidor WiFi blindado" to "El índice escapa apóstrofos y comillas para impedir inyección HTML o JS desde títulos o artistas, manteniendo la autenticación y el límite de intentos.",
+        "Bloqueo de cuenta sin carreras" to "Un error persistente en cualquiera de los dos listeners de Firestore mantiene la verificación en UNAVAILABLE hasta recibir un snapshot válido del servidor.",
+        "Videos con nombres seguros" to "Los archivos de video usan el mismo saneado que el audio: sin caracteres de control, con límite de longitud y sin puntos finales problemáticos.",
         "Seguridad de cuentas" to "El bloqueo de cuenta se guarda en un registro inmutable, el acceso falla cerrado sin confirmación del servidor y App Lock usa PBKDF2 salado con migración del PIN existente.",
         "Descargas offline confiables" to "El índice de descargas se recupera desde respaldo ante corrupción, se escribe de forma atómica y protege contra borrados durante la carga inicial.",
         "Sincronización segura" to "La nube lee desde el servidor y fusiona sin sobrescribir cambios más recientes; el servidor WiFi exige autenticación, limita intentos y ya no expone el código de emparejamiento.",
