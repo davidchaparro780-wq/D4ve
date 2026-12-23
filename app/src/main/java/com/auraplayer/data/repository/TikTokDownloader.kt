@@ -746,9 +746,6 @@ object TikTokDownloader {
         return candidate
     }
 
-    private fun sanitizeFileName(name: String): String {
-        return name.replace(Regex("[\\\\/:*?\"<>|\\r\\n]"), "_")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-    }
+    private fun sanitizeFileName(name: String): String =
+        OfflineMediaNaming.sanitizePart(name, "")
 }

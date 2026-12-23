@@ -17,7 +17,11 @@ import com.auraplayer.data.repository.VaultFiles
 import com.auraplayer.data.repository.VaultPinCrypto
 import com.auraplayer.data.repository.accountStatusEvent
 import com.auraplayer.notification.UpdateNotificationHelper
+import com.auraplayer.service.RequestTooLargeException
 import com.auraplayer.service.escapeHtml
+import com.auraplayer.service.isAllowedServerMethod
+import com.auraplayer.service.readLineBounded
+import com.auraplayer.ui.components.safeClipBaseName
 import com.auraplayer.util.AppLockLogic
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -27,9 +31,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import java.io.BufferedReader
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.StringReader
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
@@ -334,6 +340,35 @@ class HardeningRegressionTest {
     }
 
     @Test
+    fun `wifi server bounds headers concurrency and rejects write methods`() {
+        assertTrue(isAllowedServerMethod("GET"))
+        assertTrue(isAllowedServerMethod("get"))
+        assertTrue(isAllowedServerMethod("OPTIONS"))
+        assertFalse(isAllowedServerMethod("POST"))
+        assertFalse(isAllowedServerMethod("DELETE"))
+
+        val reader = BufferedReader(StringReader("GET / HTTP/1.1\r\nHost: x\r\n\r\nrest"))
+        assertEquals("GET / HTTP/1.1", readLineBounded(reader, 64))
+        assertEquals("Host: x", readLineBounded(reader, 64))
+        assertEquals("", readLineBounded(reader, 64))
+
+        try {
+            readLineBounded(BufferedReader(StringReader("A".repeat(65))), 64)
+            fail("Debía rechazar una línea por encima del límite")
+        } catch (_: RequestTooLargeException) {
+        }
+
+        val server = mainSource("com/auraplayer/service/LocalMusicServer.kt")
+        assertTrue(server.contains("MAX_CONCURRENT_CLIENTS"))
+        assertTrue(server.contains("connectionLimit.tryAcquire()"))
+        assertTrue(server.contains("MAX_HEADER_COUNT"))
+        assertTrue(server.contains("MAX_HEADER_TOTAL_CHARS"))
+        assertTrue(server.contains("serve405(socket)"))
+        assertTrue(server.contains("secureRandom.nextInt(9000)"))
+        assertFalse(server.contains("(1000..9999).random()"))
+    }
+
+    @Test
     fun `account gate stays unavailable until failed listener recovers from server`() {
         val healthy = accountStatusEvent(
             profileDisabled = false,
@@ -411,6 +446,28 @@ class HardeningRegressionTest {
         val engine = mainSource("com/auraplayer/data/repository/DownloadEngine.kt")
         assertTrue(engine.contains("val safeTitle = OfflineMediaNaming.sanitizePart("))
         assertTrue(engine.contains("private fun sanitize(text: String): String =\n        OfflineMediaNaming.sanitizePart(text, \"\")"))
+
+        val converter = mainSource("com/auraplayer/audio/VideoToAudioConverter.kt")
+        assertTrue(converter.contains("OfflineMediaNaming.sanitizePart(videoTitle, \"Audio_Extraído\")"))
+        val tiktok = mainSource("com/auraplayer/data/repository/TikTokDownloader.kt")
+        assertTrue(tiktok.contains("private fun sanitizeFileName(name: String): String =\n        OfflineMediaNaming.sanitizePart(name, \"\")"))
+
+        val hub = mainSource("com/auraplayer/data/repository/SoulseekHub.kt")
+        assertTrue(hub.contains("waiting.getOrPut(t.audioUrl)"))
+        assertTrue(hub.contains("waiting.remove(item.track.audioUrl)"))
+        assertTrue(hub.contains("waiting.remove(track.audioUrl)"))
+
+        val clipName = safeClipBaseName("Tema con acentos ñ y espacios", "Corte")
+        assertTrue(clipName.length <= 80)
+        assertTrue(clipName.all { it.isLetterOrDigit() || it in "._-" })
+        assertTrue(safeClipBaseName("A".repeat(400), "Corte").length <= 80)
+        assertEquals("Tono", safeClipBaseName("", "Tono"))
+        val cutter = mainSource("com/auraplayer/ui/components/AudioCutterDialog.kt")
+        assertTrue(cutter.contains("safeClipBaseName(song.title, \"Tono\")"))
+        assertTrue(cutter.contains("safeClipBaseName(song.title, \"Corte\")"))
+        assertTrue(cutter.contains("safeClipBaseName(song.title, \"Estado\")"))
+        val wa = mainSource("com/auraplayer/data/repository/WhatsAppStatusManager.kt")
+        assertTrue(wa.contains("OfflineMediaNaming.sanitizePart(it, \"Status\")"))
     }
 
     @Test

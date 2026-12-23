@@ -23,8 +23,10 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
 import java.security.MessageDigest
+import java.security.SecureRandom
 import java.util.Collections
 import java.util.Locale
+import java.util.concurrent.Semaphore
 
 data class ServerController(
     val getCurrentSong: () -> MediaModel?,
@@ -42,6 +44,10 @@ class LocalMusicServer {
         private const val MAX_FAILED_AUTH_ATTEMPTS = 5
         private const val AUTH_LOCKOUT_MS = 5 * 60 * 1000L
         private const val AUTH_FAILURE_WINDOW_MS = 10 * 60 * 1000L
+        private const val MAX_CONCURRENT_CLIENTS = 32
+        private const val MAX_REQUEST_LINE_CHARS = 8 * 1024
+        private const val MAX_HEADER_COUNT = 64
+        private const val MAX_HEADER_TOTAL_CHARS = 16 * 1024
     }
 
     private data class AuthAttempt(
@@ -52,6 +58,8 @@ class LocalMusicServer {
 
     private val authLock = Any()
     private val authAttempts = mutableMapOf<String, AuthAttempt>()
+    private val connectionLimit = Semaphore(MAX_CONCURRENT_CLIENTS)
+    private val secureRandom = SecureRandom()
     private var serverSocket: ServerSocket? = null
     private var serverScope: CoroutineScope? = null
     private var songList: List<MediaModel> = emptyList()
@@ -74,7 +82,7 @@ class LocalMusicServer {
         songList = songs
         controller = ctrl
         appContext = context?.applicationContext
-        pairingCode = (1000..9999).random().toString()
+        pairingCode = (1000 + secureRandom.nextInt(9000)).toString()
         synchronized(authLock) { authAttempts.clear() }
 
         serverScope?.cancel()
@@ -94,7 +102,22 @@ class LocalMusicServer {
                     } catch (_: Exception) {
                         break
                     }
-                    launch { handleClient(client) }
+                    if (!connectionLimit.tryAcquire()) {
+                        try { serve503(client) } catch (_: Exception) {
+                        } finally {
+                            try { client.close() } catch (_: Exception) {}
+                        }
+                        continue
+                    }
+                    try {
+                        launch {
+                            try { handleClient(client) } finally { connectionLimit.release() }
+                        }
+                    } catch (e: Exception) {
+                        connectionLimit.release()
+                        runCatching { client.close() }
+                        throw e
+                    }
                 }
             } catch (e: Exception) {
                 AppLog.e(TAG, "Error en el socket del servidor WiFi: ${e.message}", e)
@@ -203,24 +226,39 @@ class LocalMusicServer {
             val inputStream = socket.getInputStream()
             val reader = BufferedReader(InputStreamReader(inputStream, Charsets.UTF_8))
 
-            val requestLine = reader.readLine() ?: return
-
+            val requestLine: String
             val reqHeaders = mutableMapOf<String, String>()
-            var headerLine: String? = reader.readLine()
-            while (!headerLine.isNullOrEmpty()) {
-                val colon = headerLine.indexOf(':')
-                if (colon > 0) {
-                    val key = headerLine.substring(0, colon).trim().lowercase()
-                    val value = headerLine.substring(colon + 1).trim()
-                    reqHeaders[key] = value
+            try {
+                requestLine = readLineBounded(reader, MAX_REQUEST_LINE_CHARS) ?: return
+                var headerCount = 0
+                var totalHeaderChars = 0
+                var headerLine: String? = readLineBounded(reader, MAX_REQUEST_LINE_CHARS)
+                while (!headerLine.isNullOrEmpty()) {
+                    headerCount++
+                    if (headerCount > MAX_HEADER_COUNT) throw RequestTooLargeException()
+                    totalHeaderChars += headerLine.length
+                    if (totalHeaderChars > MAX_HEADER_TOTAL_CHARS) throw RequestTooLargeException()
+                    val colon = headerLine.indexOf(':')
+                    if (colon > 0) {
+                        val key = headerLine.substring(0, colon).trim().lowercase()
+                        val value = headerLine.substring(colon + 1).trim()
+                        reqHeaders[key] = value
+                    }
+                    headerLine = readLineBounded(reader, MAX_REQUEST_LINE_CHARS)
                 }
-                headerLine = reader.readLine()
+            } catch (_: RequestTooLargeException) {
+                serve431(socket)
+                return
             }
 
             val parts = requestLine.split(" ")
             val method = parts.getOrNull(0) ?: "GET"
             val rawPath = parts.getOrNull(1) ?: "/"
             val path = rawPath.substringBefore("?")
+            if (!isAllowedServerMethod(method)) {
+                serve405(socket)
+                return
+            }
 
             val queryParams = parseQueryParams(rawPath)
             val clientIp = socket.inetAddress?.hostAddress ?: "unknown"
@@ -846,12 +884,46 @@ form.addEventListener('submit', function(ev){
         sendResponse(socket, "429 Too Many Requests", "application/json", json.toByteArray(Charsets.UTF_8))
     }
 
+    private fun serve431(socket: Socket) {
+        val json = JSONObject().put("error", "Cabeceras HTTP demasiado grandes.").toString()
+        sendResponse(socket, "431 Request Header Fields Too Large", "application/json", json.toByteArray(Charsets.UTF_8))
+    }
+
+    private fun serve503(socket: Socket) {
+        val json = JSONObject().put("error", "Servidor ocupado. Intenta de nuevo.").toString()
+        sendResponse(socket, "503 Service Unavailable", "application/json", json.toByteArray(Charsets.UTF_8))
+    }
+
+    private fun serve405(socket: Socket) {
+        val json = JSONObject().put("error", "Método no permitido.").toString()
+        sendResponse(socket, "405 Method Not Allowed", "application/json", json.toByteArray(Charsets.UTF_8))
+    }
+
     private fun serve404(socket: Socket) {
         val html = "<!DOCTYPE html><html><body style='background:#0a0e1a;color:#fff;font-family:sans-serif;text-align:center;padding:50px;'><h1>404 — No encontrado</h1></body></html>"
         sendResponse(socket, "404 Not Found", "text/html; charset=UTF-8", html.toByteArray(Charsets.UTF_8))
     }
 
     private fun escHtml(s: String) = escapeHtml(s)
+}
+
+/** Solo se aceptan lecturas y preflight CORS; las acciones no admiten otros métodos. */
+internal fun isAllowedServerMethod(method: String): Boolean =
+    method.equals("GET", ignoreCase = true) || method.equals("OPTIONS", ignoreCase = true)
+
+internal class RequestTooLargeException : Exception()
+
+/** Lee una línea HTTP con límite estricto de caracteres para evitar consumo ilimitado de memoria. */
+internal fun readLineBounded(reader: BufferedReader, maxChars: Int): String? {
+    val sb = StringBuilder()
+    while (true) {
+        val c = reader.read()
+        if (c == -1) return if (sb.isEmpty()) null else sb.toString()
+        if (c == '\n'.code) return sb.toString()
+        if (c == '\r'.code) continue
+        if (sb.length >= maxChars) throw RequestTooLargeException()
+        sb.append(c.toChar())
+    }
 }
 
 /** Escapa texto para insertarlo en HTML o en atributos entre comillas simples o dobles. */

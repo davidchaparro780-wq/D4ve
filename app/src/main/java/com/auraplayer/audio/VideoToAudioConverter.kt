@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import com.auraplayer.data.repository.OfflineMediaNaming
 import com.auraplayer.util.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -110,7 +111,7 @@ object VideoToAudioConverter {
             }
 
             // Guardar en la biblioteca pública de Música (MediaStore / Scoped Storage)
-            val cleanTitle = videoTitle.replace(Regex("[\\\\/:*?\"<>|\\r\\n]"), "_").trim().ifBlank { "Audio_Extraído" }
+            val cleanTitle = OfflineMediaNaming.sanitizePart(videoTitle, "Audio_Extraído")
             val fileName = "$cleanTitle.m4a"
             val mimeType = "audio/mp4"
 

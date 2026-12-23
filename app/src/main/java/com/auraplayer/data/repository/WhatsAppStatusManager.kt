@@ -795,7 +795,9 @@ object WhatsAppStatusManager {
             val originalName = item.file?.name ?: try {
                 DocumentsContract.getDocumentId(item.uri)?.substringAfterLast('/')?.substringAfterLast(':')
             } catch (_: Exception) { null }
-            val cleanOriginal = originalName?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+            val cleanOriginal = originalName?.substringBeforeLast('.')
+                ?.takeIf { it.isNotBlank() }
+                ?.let { OfflineMediaNaming.sanitizePart(it, "Status") }
             val uniqueSuffix = (System.nanoTime() % 1000).toString().padStart(3, '0')
             val fileName = if (cleanOriginal != null) {
                 "Status_${cleanOriginal}_$uniqueSuffix$extension"

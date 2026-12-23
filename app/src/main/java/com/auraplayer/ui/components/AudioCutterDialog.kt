@@ -73,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.auraplayer.data.model.MediaModel
+import com.auraplayer.data.repository.OfflineMediaNaming
 import com.auraplayer.util.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -182,7 +183,7 @@ fun AudioCutterDialog(
                 val isSubRange = startSec > 0.5f || endSec < (totalSec - 0.5f)
                 val targetUri = if (isSubRange) {
                     val dir = getCutsDirectory(context)
-                    val safeName = song.title.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "Tono" }
+                    val safeName = safeClipBaseName(song.title, "Tono")
                     val outExt = if (song.path.endsWith(".m4a", true)) "m4a" else "m4a"
                     val outFile = File(dir, "${safeName}_corte_${startSec.toInt()}s_${endSec.toInt()}s.$outExt")
                     if (!outFile.exists() || outFile.length() == 0L) {
@@ -219,7 +220,7 @@ fun AudioCutterDialog(
         scope.launch(Dispatchers.IO) {
             try {
                 val dir = getCutsDirectory(context)
-                val safeName = song.title.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "Corte" }
+                val safeName = safeClipBaseName(song.title, "Corte")
                 val outExt = if (song.path.endsWith(".m4a", true)) "m4a" else "m4a"
                 val outFile = File(dir, "${safeName}_corte_${startSec.toInt()}s_${endSec.toInt()}s.$outExt")
 
@@ -485,7 +486,7 @@ fun AudioCutterDialog(
                                 try {
                                     val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "DaVE_Cuts")
                                     if (!dir.exists()) dir.mkdirs()
-                                    val safeName = song.title.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                                    val safeName = safeClipBaseName(song.title, "Estado")
                                     val outExt = if (song.path.endsWith(".m4a", true)) "m4a" else "mp3"
 
                                     // Limit audio to maximum 30s strictly for WhatsApp Status
@@ -563,6 +564,13 @@ private fun getCutsDirectory(context: Context): File {
 /**
  * Native hardware-accelerated audio trimming using Android MediaExtractor and MediaMuxer.
  */
+internal fun safeClipBaseName(title: String, fallback: String): String =
+    OfflineMediaNaming.sanitizePart(title, fallback)
+        .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        .trim('_', '.')
+        .take(80)
+        .ifBlank { fallback }
+
 private fun trimAudioFile(
     context: Context,
     srcUri: Uri,

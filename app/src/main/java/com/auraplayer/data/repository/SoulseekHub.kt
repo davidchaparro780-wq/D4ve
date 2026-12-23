@@ -205,12 +205,15 @@ internal object SoulseekHub {
     }
 
     fun enqueue(t: OnlineTrack): Deferred<String?> {
-        val result = waiting.getOrPut(t.id) { CompletableDeferred() }
-        if (queue.value.none { it.track.audioUrl == t.audioUrl }) {
+        // La cola y los esperadores se identifican por URL: dos resultados con el mismo
+        // archivo pero distinto id deben compartir el mismo trabajo y no colgarse nunca.
+        val result = waiting.getOrPut(t.audioUrl) { CompletableDeferred() }
+        val existing = queue.value.firstOrNull { it.track.audioUrl == t.audioUrl }
+        if (existing == null) {
             queue.value += QueueEntry(t, "En cola")
             persist()
-        } else if (t.id != active) {
-            state(t.id, "En cola")
+        } else if (existing.track.id != active && existing.state == "Pausa") {
+            state(existing.track.id, "En cola")
         }
         pump()
         return result
@@ -221,8 +224,9 @@ internal object SoulseekHub {
     }
 
     fun pause(id: String) {
+        val item = queue.value.firstOrNull { it.track.id == id } ?: return
         state(id, "Pausa")
-        waiting.remove(id)?.complete("En pausa")
+        waiting.remove(item.track.audioUrl)?.complete("En pausa")
         if (id == active) running?.cancel()
     }
 
@@ -239,7 +243,7 @@ internal object SoulseekHub {
             scope.launch { job?.join(); remove(id) }
             return
         }
-        waiting.remove(id)?.complete("Se quitó de la cola")
+        waiting.remove(item.track.audioUrl)?.complete("Se quitó de la cola")
         partial(item.track).delete()
         queue.value = queue.value.filterNot { it.track.id == id }
         persist()
@@ -282,13 +286,13 @@ internal object SoulseekHub {
                 queue.value = queue.value.filterNot { it.track.id == track.id }
                 persist()
                 status.value = "Guardado · ${track.title}"
-                waiting.remove(track.id)?.complete(null)
+                waiting.remove(track.audioUrl)?.complete(null)
             } catch (e: CancellationException) {
                 if (queue.value.find { it.track.id == track.id }?.state != "En cola") state(track.id, "Pausa")
                 downloads.soulseekPaused(track)
                 throw e
             } catch (e: Exception) {
-                waiting.remove(track.id)?.complete(e.message ?: "Interrumpida")
+                waiting.remove(track.audioUrl)?.complete(e.message ?: "Interrumpida")
                 state(track.id, e.message ?: "Interrumpida")
                 downloads.soulseekPaused(track)
             } finally {
