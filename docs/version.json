@@ -1,8 +1,8 @@
 {
-    "versionCode": 301,
-    "versionName": "7.6.12",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.12/app-release.apk",
-    "changelog": "v7.6.12:\n- mejorar legibilidad y contraste de la interfaz",
+    "versionCode": 302,
+    "versionName": "7.6.13",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.13/app-release.apk",
+    "changelog": "v7.6.13:\n- selector de tamaño de letra y capturas de legibilidad",
     "fileSizeMb": 10.5,
-    "sha256": "0c9ddf326a0149d9153359f8939266b9de0391a890fc8468575c7e137d38a832"
+    "sha256": "9a2270251fccd4b17102a4603bc36fe96594a2fdda64e34e18a59ce2ae685d88"
 }
