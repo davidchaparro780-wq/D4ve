@@ -1,8 +1,8 @@
 {
-    "versionCode": 304,
-    "versionName": "7.6.15",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.15/app-release.apk",
-    "changelog": "v7.6.15:\n- filtros de artista sin nombres, actualizador guiado, descargas con aviso de espacio, HudNotice, gestos configurables y CI actualizada",
+    "versionCode": 305,
+    "versionName": "7.6.16",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.16/app-release.apk",
+    "changelog": "v7.6.16:\n- pausa y reanudación en bloque de descargas, actualizador cancelable, estados vacíos HUD unificados y aviso A-B limpio",
     "fileSizeMb": 10.5,
-    "sha256": "63632e04adb7bfbb3525942f887ad56654f57cdd68c478e720411d66e8b915d3"
+    "sha256": "55aaa885a03e4e3fac2dd244bf51cc8e3b81ef112492042197e86a87be4eae1a"
 }
