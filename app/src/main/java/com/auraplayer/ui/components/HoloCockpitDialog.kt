@@ -235,7 +235,7 @@ fun HoloCockpitDialog(
                         onDismiss()
                     },
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.08f))
                 ) {

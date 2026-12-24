@@ -84,12 +84,12 @@ jobs:
       - name: Run Unit Tests
         if: steps.reuse.outputs.reused != 'true'
         run: |
-          ./gradlew testReleaseUnitTest --no-daemon
+          bash scripts/gradle-with-retry.sh ./gradlew testReleaseUnitTest --no-daemon
 
       - name: Build APKs (release firmado con app/dave.keystore)
         if: steps.reuse.outputs.reused != 'true'
         run: |
-          ./gradlew assembleDebug assembleRelease --no-daemon --stacktrace
+          bash scripts/gradle-with-retry.sh ./gradlew assembleDebug assembleRelease --no-daemon --stacktrace
           test -f app/build/outputs/apk/release/app-release.apk || {
             echo "::error::No se generó app-release.apk firmado con app/dave.keystore."
             exit 1

@@ -273,7 +273,7 @@ fun AquaZenDialog(
                             oceanThemeIndex = (oceanThemeIndex + 1) % oceanThemes.size
                         },
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.35f))
                     ) {
@@ -286,7 +286,7 @@ fun AquaZenDialog(
                             onDismiss()
                         },
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.35f))
                     ) {

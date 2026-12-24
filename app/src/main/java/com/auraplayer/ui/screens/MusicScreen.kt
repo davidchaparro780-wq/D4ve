@@ -13,6 +13,8 @@ import com.auraplayer.audio.AuraHaptic
 import com.auraplayer.audio.StemMixerManager
 import com.auraplayer.audio.SmartSleepSensorManager
 import com.auraplayer.ui.components.AlphabetFastScroller
+import com.auraplayer.ui.components.HudChip
+import com.auraplayer.ui.components.HudEmptyState
 import com.auraplayer.ui.components.DaveRadarDialog
 import com.auraplayer.ui.components.OledSaverDialog
 import com.auraplayer.ui.components.RelaxAmbienceDialog
@@ -41,6 +43,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FilterAlt
+import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Surface
@@ -329,6 +333,7 @@ fun MusicScreen(
     onOpenAuth: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onRefreshLibrary: () -> Unit = {},
+    onImportLocalMusic: () -> Unit = {},
     onShuffleAll: (List<MediaModel>) -> Unit = {},
     onSearchOnline: (String) -> Unit = {},
     cuadernoInput: com.auraplayer.data.repository.CuadernoReglasInput = com.auraplayer.data.repository.CuadernoReglasInput(),
@@ -368,6 +373,8 @@ fun MusicScreen(
     // Filter & Sort States
     // 0: Todas, 1: Descargas, 2: Recientes, 3: Más Escuchadas, 4: HD/Lossless, 5: Favoritas, 6: Cortas, 7: Largas
     var selectedFilterIndex by rememberSaveable { mutableIntStateOf(0) }
+    var selectedArtistFacet by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedAlbumFacet by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedSortMode by rememberSaveable { mutableIntStateOf(0) } // 0: Recién Descargadas, 1: Título, 2: Artista, 3: Duración, 4: Más Escuchadas
     var showSortMenu by remember { mutableStateOf(false) }
     var showToolsMenu by remember { mutableStateOf(false) }
@@ -511,8 +518,12 @@ fun MusicScreen(
         }
     }
 
-    // BackHandler to handle selection mode, playlist view, album view, folder view, artist view, search query, or sub-tab navigation
-    BackHandler(enabled = isSelectionMode || selectedPlaylistId != null || selectedAlbumForView != null || selectedFolderForView != null || selectedArtistForView != null || searchQuery.isNotBlank() || selectedTab != 0 || selectedFilterIndex != 0) {
+    // BackHandler to handle selection mode, playlist view, album view, folder view, artist view, facets, search query, or sub-tab navigation
+    BackHandler(
+        enabled = isSelectionMode || selectedPlaylistId != null || selectedAlbumForView != null ||
+            selectedFolderForView != null || selectedArtistForView != null || searchQuery.isNotBlank() ||
+            selectedArtistFacet != null || selectedAlbumFacet != null || selectedTab != 0 || selectedFilterIndex != 0
+    ) {
         if (isSelectionMode) {
             isSelectionMode = false
             selectedSongIds = emptySet()
@@ -526,6 +537,9 @@ fun MusicScreen(
             selectedArtistForView = null
         } else if (searchQuery.isNotBlank()) {
             searchQuery = ""
+        } else if (selectedArtistFacet != null || selectedAlbumFacet != null) {
+            selectedArtistFacet = null
+            selectedAlbumFacet = null
         } else if (selectedFilterIndex != 0) {
             selectedFilterIndex = 0
         } else if (selectedTab != 0) {
@@ -542,6 +556,16 @@ fun MusicScreen(
     val folderShield = remember { com.auraplayer.data.repository.FolderShieldManager.getInstance(context) }
 
     // Folder Shield y normalización se calculan una vez por biblioteca, no en cada tecla.
+    val artistFacetOptions = remember(songs) {
+        com.auraplayer.util.LibraryFacetFilters.artistOptions(songs)
+    }
+    val albumFacetOptions = remember(songs) {
+        com.auraplayer.util.LibraryFacetFilters.albumOptions(songs)
+    }
+    val facetSelection = com.auraplayer.util.LibraryFacetFilters.Selection(
+        artist = selectedArtistFacet,
+        album = selectedAlbumFacet
+    )
     val shieldFilteredSongs = remember(
         songs,
         settings.hideShortAudioDurationSec,
@@ -565,6 +589,8 @@ fun MusicScreen(
         songSearchIndex,
         searchQuery,
         selectedFilterIndex,
+        selectedArtistFacet,
+        selectedAlbumFacet,
         selectedSortMode,
         favoritesManager
     ) {
@@ -601,6 +627,9 @@ fun MusicScreen(
                 com.auraplayer.util.SmartLibraryFilters.apply(selectedFilterIndex, list) ?: list
             else -> list
         }
+
+        // Filtros combinables por artista y álbum
+        list = com.auraplayer.util.LibraryFacetFilters.apply(list, facetSelection)
 
         // Apply sort (keep chronological order for Recientes escuchadas)
         if (selectedFilterIndex == 2) {
@@ -1069,7 +1098,7 @@ fun MusicScreen(
                                 searchQuery = ""
                                 AuraHaptic.click(view)
                             },
-                            modifier = Modifier.size(30.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Clear,
@@ -1092,7 +1121,7 @@ fun MusicScreen(
                                     Toast.makeText(context, "Reconocimiento de voz no disponible", Toast.LENGTH_SHORT).show()
                                 }
                             },
-                            modifier = Modifier.size(30.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Mic,
@@ -1280,62 +1309,39 @@ fun MusicScreen(
                     val label = filter.first
                     val filterIcon = filter.second
                     val isSelected = selectedFilterIndex == index
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(percent = 50))
-                            .background(
-                                if (isSelected) themePrimary
-                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = if (isSelected) themePrimary else Color.White.copy(alpha = 0.08f),
-                                shape = RoundedCornerShape(percent = 50)
-                            )
-                            .clickable {
-                                AuraHaptic.tick(view)
-                                selectedFilterIndex = index
-                            }
-                            .padding(horizontal = 13.dp, vertical = 7.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = filterIcon,
-                                contentDescription = null,
-                                tint = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = label,
-                                fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                    HudChip(
+                        label = label,
+                        selected = isSelected,
+                        onClick = {
+                            AuraHaptic.tick(view)
+                            selectedFilterIndex = index
+                        },
+                        accent = themePrimary,
+                        icon = filterIcon,
+                        contentDescription = "Filtro $label"
+                    )
                 }
                 item {
                     Box(
                         modifier = Modifier
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(
                                 Brush.horizontalGradient(
                                     listOf(Color(0xFF0EA5E9), Color(0xFF6366F1))
                                 )
                             )
-                            .clickable {
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button) {
                                 AuraHaptic.tick(view)
                                 onOpenHeadphones()
                             }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Default.Headphones,
-                                contentDescription = "Mis Audífonos",
+                                contentDescription = null,
                                 tint = Color.White,
                                 modifier = Modifier.size(13.dp)
                             )
@@ -1346,6 +1352,90 @@ fun MusicScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
+                        }
+                    }
+                }
+            }
+
+            // Filtros combinables por artista y álbum
+            if (artistFacetOptions.isNotEmpty() || albumFacetOptions.isNotEmpty() || facetSelection.isActive) {
+                if (artistFacetOptions.isNotEmpty()) {
+                    LazyRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        item {
+                            Text(
+                                text = "ARTISTA",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                                color = Color(0xFFC5D2E0)
+                            )
+                        }
+                        items(artistFacetOptions, key = { "artist_${it.value}" }) { option ->
+                            HudChip(
+                                label = option.label,
+                                selected = facetSelection.artist == option.value,
+                                onClick = {
+                                    AuraHaptic.tick(view)
+                                    selectedArtistFacet = if (selectedArtistFacet == option.value) null else option.value
+                                },
+                                accent = themePrimary,
+                                icon = Icons.Default.Person,
+                                contentDescription = "Artista ${option.label}, ${option.count} canciones"
+                            )
+                        }
+                    }
+                }
+                if (albumFacetOptions.isNotEmpty()) {
+                    LazyRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        item {
+                            Text(
+                                text = "ÁLBUM",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                                color = Color(0xFFC5D2E0)
+                            )
+                        }
+                        items(albumFacetOptions, key = { "album_${it.value}" }) { option ->
+                            HudChip(
+                                label = option.label,
+                                selected = facetSelection.album == option.value,
+                                onClick = {
+                                    AuraHaptic.tick(view)
+                                    selectedAlbumFacet = if (selectedAlbumFacet == option.value) null else option.value
+                                },
+                                accent = themePrimary,
+                                icon = Icons.Default.Album,
+                                contentDescription = "Álbum ${option.label}, ${option.count} canciones"
+                            )
+                        }
+                        if (facetSelection.isActive) {
+                            item {
+                                HudChip(
+                                    label = "Limpiar filtros",
+                                    selected = false,
+                                    onClick = {
+                                        AuraHaptic.tick(view)
+                                        selectedArtistFacet = null
+                                        selectedAlbumFacet = null
+                                    },
+                                    accent = com.auraplayer.ui.deathnote.DeathNoteColors.Highlight,
+                                    icon = Icons.Default.FilterAlt,
+                                    contentDescription = "Limpiar filtros de artista y álbum"
+                                )
+                            }
                         }
                     }
                 }
@@ -1392,48 +1482,57 @@ fun MusicScreen(
                 when (currentTab) {
                     0 -> { // Canciones
                         if (filteredSongs.isEmpty()) {
-                            if (searchQuery.isNotBlank()) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(28.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Text(
-                                        text = "Sin resultados para \"$searchQuery\"",
-                                        color = Color.White,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        textAlign = TextAlign.Center
+                            val hasFacetFilter = facetSelection.isActive
+                            val hasQuickFilter = selectedFilterIndex != 0
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                when {
+                                    searchQuery.isNotBlank() -> HudEmptyState(
+                                        title = "Sin resultados para \"$searchQuery\"",
+                                        message = "Esta canción aún no está descargada en tu dispositivo",
+                                        icon = Icons.Default.Search,
+                                        accent = themePrimary,
+                                        actionLabel = "Buscar y descargar en línea",
+                                        onAction = { onSearchOnline(searchQuery) },
+                                        secondaryLabel = "Limpiar búsqueda y filtros",
+                                        onSecondaryAction = {
+                                            searchQuery = ""
+                                            selectedArtistFacet = null
+                                            selectedAlbumFacet = null
+                                            selectedFilterIndex = 0
+                                        }
                                     )
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        text = "Esta canción aún no está descargada en tu dispositivo",
-                                        color = Color(0xFFC5D2E0),
-                                        fontSize = 13.sp,
-                                        textAlign = TextAlign.Center
+                                    hasFacetFilter || hasQuickFilter -> HudEmptyState(
+                                        title = "Sin canciones con estos filtros",
+                                        message = if (hasFacetFilter) {
+                                            "Ninguna pista coincide con el artista y el álbum seleccionados. Prueba otra combinación."
+                                        } else {
+                                            "Prueba con otro filtro rápido o vuelve a Todas para ver tu biblioteca completa."
+                                        },
+                                        icon = Icons.Default.FilterAlt,
+                                        accent = themePrimary,
+                                        actionLabel = "Limpiar filtros",
+                                        onAction = {
+                                            selectedArtistFacet = null
+                                            selectedAlbumFacet = null
+                                            selectedFilterIndex = 0
+                                        },
+                                        secondaryLabel = "Importar música",
+                                        onSecondaryAction = { onImportLocalMusic() }
                                     )
-                                    Spacer(modifier = Modifier.height(18.dp))
-                                    Button(
-                                        onClick = { onSearchOnline(searchQuery) },
-                                        shape = RoundedCornerShape(14.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color(0xFF38BDF8),
-                                            contentColor = Color.White
-                                        )
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Download,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text("Buscar y descargar en línea", fontWeight = FontWeight.Bold)
-                                    }
+                                    else -> HudEmptyState(
+                                        title = "Tu biblioteca está vacía",
+                                        message = "Importa música de tu dispositivo para escucharla en DaVE Player sin conexión.",
+                                        icon = Icons.Default.LibraryMusic,
+                                        accent = themePrimary,
+                                        actionLabel = "Importar música",
+                                        onAction = { onImportLocalMusic() },
+                                        secondaryLabel = "Actualizar biblioteca",
+                                        onSecondaryAction = { onRefreshLibrary() }
+                                    )
                                 }
-                            } else {
-                                EmptyListMessage(androidx.compose.ui.res.stringResource(com.auraplayer.R.string.no_songs), isMysterious)
                             }
                         } else {
                             Box(modifier = Modifier.fillMaxSize()) {
@@ -1478,7 +1577,7 @@ fun MusicScreen(
                                                         isSelectionMode = false
                                                         selectedSongIds = emptySet()
                                                     },
-                                                    modifier = Modifier.size(32.dp)
+                                                    modifier = Modifier.size(48.dp)
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Default.Close,
@@ -1502,7 +1601,7 @@ fun MusicScreen(
                                                         isSelectionMode = true
                                                         selectedSongIds = emptySet()
                                                     },
-                                                    modifier = Modifier.size(34.dp)
+                                                    modifier = Modifier.size(48.dp)
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Default.Checklist,
@@ -1865,7 +1964,7 @@ fun MusicScreen(
                                                         isSelectionMode = false
                                                         selectedSongIds = emptySet()
                                                     },
-                                                    modifier = Modifier.size(36.dp)
+                                                    modifier = Modifier.size(48.dp)
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Default.PlayArrow,
@@ -1884,7 +1983,7 @@ fun MusicScreen(
                                                         isSelectionMode = false
                                                         selectedSongIds = emptySet()
                                                     },
-                                                    modifier = Modifier.size(36.dp)
+                                                    modifier = Modifier.size(48.dp)
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.AutoMirrored.Filled.QueueMusic,
@@ -1903,7 +2002,7 @@ fun MusicScreen(
                                                         isSelectionMode = false
                                                         selectedSongIds = emptySet()
                                                     },
-                                                    modifier = Modifier.size(36.dp)
+                                                    modifier = Modifier.size(48.dp)
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Default.SkipNext,
@@ -1927,7 +2026,7 @@ fun MusicScreen(
                                                         isSelectionMode = false
                                                         selectedSongIds = emptySet()
                                                     },
-                                                    modifier = Modifier.size(36.dp)
+                                                    modifier = Modifier.size(48.dp)
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Default.Favorite,
@@ -1957,7 +2056,7 @@ fun MusicScreen(
                                                         isSelectionMode = false
                                                         selectedSongIds = emptySet()
                                                     },
-                                                    modifier = Modifier.size(36.dp)
+                                                    modifier = Modifier.size(48.dp)
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Default.AutoAwesome,
@@ -1974,7 +2073,7 @@ fun MusicScreen(
                                                         isSelectionMode = false
                                                         selectedSongIds = emptySet()
                                                     },
-                                                    modifier = Modifier.size(36.dp)
+                                                    modifier = Modifier.size(48.dp)
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Default.Close,

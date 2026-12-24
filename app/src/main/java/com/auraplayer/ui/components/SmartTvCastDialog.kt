@@ -71,7 +71,7 @@ fun SmartTvCastDialog(
                     Spacer(Modifier.width(8.dp))
                     Text("Transmitir a Smart TV", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 }
-                IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color(0xFFC5D2E0))
                 }
             }

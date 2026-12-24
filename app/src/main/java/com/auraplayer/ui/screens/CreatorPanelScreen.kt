@@ -1204,7 +1204,7 @@ fun CreatorPanelScreen(
                                 if (index in next.indices) next.removeAt(index)
                                 remoteDraft = remoteDraft.copy(notebookRules = next)
                             },
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(Icons.Default.Close, contentDescription = "Quitar regla", tint = Color(0xFFC5D2E0), modifier = Modifier.size(14.dp))
                         }

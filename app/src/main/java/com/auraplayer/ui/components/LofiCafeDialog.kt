@@ -255,7 +255,7 @@ fun LofiCafeDialog(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(20.dp)
-                    .size(40.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .background(Color.Black.copy(alpha = 0.45f))
             ) {
@@ -338,7 +338,7 @@ fun LofiCafeDialog(
                             onPreviousClick()
                         },
                         modifier = Modifier
-                            .size(46.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(Color(0xFF241A14))
                     ) {
@@ -372,7 +372,7 @@ fun LofiCafeDialog(
                             onNextClick()
                         },
                         modifier = Modifier
-                            .size(46.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(Color(0xFF241A14))
                     ) {

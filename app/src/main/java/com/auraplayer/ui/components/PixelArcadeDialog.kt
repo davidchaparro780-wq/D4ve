@@ -201,7 +201,7 @@ fun PixelArcadeDialog(
                                 AuraHaptic.click(view)
                                 paletteIndex = (paletteIndex + 1) % palettes.size
                             },
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(Icons.Default.Palette, contentDescription = "Paleta", tint = Color.White, modifier = Modifier.size(16.dp))
                         }
@@ -210,7 +210,7 @@ fun PixelArcadeDialog(
                                 AuraHaptic.click(view)
                                 onDismiss()
                             },
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color.White, modifier = Modifier.size(18.dp))
                         }

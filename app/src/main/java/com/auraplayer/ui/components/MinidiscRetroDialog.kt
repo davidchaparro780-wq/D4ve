@@ -162,7 +162,7 @@ fun MinidiscRetroDialog(
                             onDismiss()
                         },
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.4f))
                     ) {
@@ -356,7 +356,7 @@ fun MinidiscRetroDialog(
                                 onPreviousClick()
                             },
                             modifier = Modifier
-                                .size(42.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xFF1E293B))
                         ) {
@@ -390,7 +390,7 @@ fun MinidiscRetroDialog(
                                 onNextClick()
                             },
                             modifier = Modifier
-                                .size(42.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xFF1E293B))
                         ) {

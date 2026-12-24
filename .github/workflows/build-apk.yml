@@ -39,7 +39,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build Debug APK and run Unit Tests (una sola invocación)
-        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
+        run: bash scripts/gradle-with-retry.sh ./gradlew testDebugUnitTest assembleDebug --no-daemon
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4

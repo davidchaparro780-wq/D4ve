@@ -170,7 +170,7 @@ fun PictureInPictureMiniPlayer(
             ) {
                 IconButton(
                     onClick = onPrev,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.SkipPrevious,
@@ -202,7 +202,7 @@ fun PictureInPictureMiniPlayer(
 
                 IconButton(
                     onClick = onNext,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.SkipNext,

@@ -237,7 +237,7 @@ fun AuraGalaxyDialog(
                         onDismiss()
                     },
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.10f))
                 ) {

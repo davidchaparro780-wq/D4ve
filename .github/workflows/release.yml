@@ -48,10 +48,10 @@ jobs:
           echo "DAVE_KEYSTORE_PASSWORD=daveplayer" >> "$GITHUB_ENV"
 
       - name: Unit tests (debug + release)
-        run: ./gradlew testDebugUnitTest testReleaseUnitTest --no-daemon --stacktrace
+        run: bash scripts/gradle-with-retry.sh ./gradlew testDebugUnitTest testReleaseUnitTest --no-daemon --stacktrace
 
       - name: Build debug APK, release APK y release AAB
-        run: ./gradlew assembleDebug assembleRelease bundleRelease --no-daemon --stacktrace
+        run: bash scripts/gradle-with-retry.sh ./gradlew assembleDebug assembleRelease bundleRelease --no-daemon --stacktrace
 
       - name: Verificar firma permanente del APK release
         run: |

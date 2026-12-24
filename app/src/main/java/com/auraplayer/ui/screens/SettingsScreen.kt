@@ -14,13 +14,17 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -50,6 +54,7 @@ import android.os.Build
 import android.content.Intent
 import com.auraplayer.data.repository.BackupManager
 import com.auraplayer.ui.components.BackupLocalDialog
+import com.auraplayer.ui.components.HudScreenHeader
 import com.auraplayer.ui.components.SoulseekConfigDialog
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.GraphicEq
@@ -99,6 +104,7 @@ import com.auraplayer.ui.theme.FuturisticHudColors
 import com.auraplayer.ui.theme.hudCornerBrackets
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -107,6 +113,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -247,33 +255,36 @@ fun SettingsScreen(
 
                 Spacer(modifier = Modifier.width(14.dp))
 
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Ajustes & Confort",
-                        color = Color.White,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .shadow(3.dp, RoundedCornerShape(12.dp), spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color(0xFF1E2840), MaterialTheme.colorScheme.surface)
+                HudScreenHeader(
+                    title = "Ajustes & Confort",
+                    subtitle = "SYS://CONFIGURACIÓN // PREFERENCIAS",
+                    modifier = Modifier.weight(1f),
+                    accent = MaterialTheme.colorScheme.primary,
+                    titleColor = Color.White,
+                    titleFontFamily = FontFamily.Default,
+                    subtitleFontFamily = FontFamily.Monospace,
+                    titleLetterSpacing = 0.sp,
+                    trailing = {
+                        Box(
+                            modifier = Modifier
+                                .shadow(3.dp, RoundedCornerShape(12.dp), spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color(0xFF1E2840), MaterialTheme.colorScheme.surface)
+                                    )
+                                )
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = "v$appVersion",
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
                             )
-                        )
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = "v$appVersion",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                        }
+                    }
+                )
             }
 
             LazyColumn(
@@ -359,58 +370,41 @@ fun SettingsScreen(
                                     color = Color(0xFFC5D2E0),
                                     fontSize = 12.sp
                                 )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    com.auraplayer.ui.deathnote.CreatorMotionLevel.entries.forEach { level ->
-                                        val selected = creatorMotionLevel == level
-                                        val shape = RoundedCornerShape(12.dp)
+                                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                    val stacked = maxWidth < 340.dp || LocalDensity.current.fontScale >= 1.5f
+                                    if (stacked) {
                                         Column(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(shape)
-                                                .background(
-                                                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
-                                                    else Color(0xFF1E293B).copy(alpha = 0.7f)
-                                                )
-                                                .border(
-                                                    width = 1.dp,
-                                                    color = if (selected) MaterialTheme.colorScheme.primary
-                                                    else Color(0xFF334155),
-                                                    shape = shape
-                                                )
-                                                .semantics {
-                                                    role = Role.RadioButton
-                                                    contentDescription = "${level.displayName}: ${level.summary}"
-                                                }
-                                                .selectable(
-                                                    selected = selected,
-                                                    role = Role.RadioButton,
-                                                    onClick = {
-                                                        AuraHaptic.click(view)
-                                                        com.auraplayer.ui.deathnote.CreatorMotionPreferences.setLevel(context, level)
-                                                    }
-                                                )
-                                                .padding(horizontal = 6.dp, vertical = 10.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            Text(
-                                                text = level.displayName.uppercase(),
-                                                color = if (selected) MaterialTheme.colorScheme.primary else Color.White,
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                textAlign = TextAlign.Center
-                                            )
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            Text(
-                                                text = level.summary,
-                                                color = Color(0xFFC5D2E0),
-                                                fontSize = 12.sp,
-                                                lineHeight = 16.sp,
-                                                textAlign = TextAlign.Center,
-                                                maxLines = 3
-                                            )
+                                            com.auraplayer.ui.deathnote.CreatorMotionLevel.entries.forEach { level ->
+                                                CreatorMotionOption(
+                                                    level = level,
+                                                    selected = creatorMotionLevel == level,
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    view = view,
+                                                    context = context
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(IntrinsicSize.Min),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            com.auraplayer.ui.deathnote.CreatorMotionLevel.entries.forEach { level ->
+                                                CreatorMotionOption(
+                                                    level = level,
+                                                    selected = creatorMotionLevel == level,
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .fillMaxHeight(),
+                                                    view = view,
+                                                    context = context
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -1716,6 +1710,64 @@ private fun SettingsGroupCard(
         Column(modifier = Modifier.fillMaxWidth()) {
             content()
         }
+    }
+}
+
+@Composable
+private fun CreatorMotionOption(
+    level: com.auraplayer.ui.deathnote.CreatorMotionLevel,
+    selected: Boolean,
+    modifier: Modifier,
+    view: android.view.View,
+    context: android.content.Context
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = modifier
+            .heightIn(min = 64.dp)
+            .clip(shape)
+            .background(
+                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+                else Color(0xFF1E293B).copy(alpha = 0.7f)
+            )
+            .border(
+                width = 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary else Color(0xFF334155),
+                shape = shape
+            )
+            .semantics {
+                role = Role.RadioButton
+                contentDescription = "${level.displayName}: ${level.summary}"
+                stateDescription = if (selected) "Seleccionado" else "No seleccionado"
+            }
+            .selectable(
+                selected = selected,
+                role = Role.RadioButton,
+                onClick = {
+                    AuraHaptic.click(view)
+                    com.auraplayer.ui.deathnote.CreatorMotionPreferences.setLevel(context, level)
+                }
+            )
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = level.displayName.uppercase(),
+            color = if (selected) MaterialTheme.colorScheme.primary else Color.White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = level.summary,
+            color = Color(0xFFC5D2E0),
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 3
+        )
     }
 }
 

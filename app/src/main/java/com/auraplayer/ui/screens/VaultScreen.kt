@@ -1100,7 +1100,7 @@ fun VaultScreen(
                                     isBannerDismissed = true
                                     vaultPrefs.edit().putBoolean("vault_banner_dismissed", true).apply()
                                 },
-                                modifier = Modifier.size(28.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
                             }
@@ -1514,7 +1514,7 @@ fun VaultScreen(
                         IconButton(
                             onClick = { showInAppPicker = false },
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(48.dp)
                                 .background(Color(0xFF1E293B), CircleShape)
                         ) {
                             Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color.White)

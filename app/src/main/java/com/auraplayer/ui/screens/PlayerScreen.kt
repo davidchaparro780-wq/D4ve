@@ -296,7 +296,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -304,7 +307,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import com.auraplayer.ui.components.HudEmptyState
+import com.auraplayer.ui.components.HudScreenHeader
+import com.auraplayer.ui.theme.HudReadability
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -1288,6 +1295,7 @@ fun PlayerScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .background(HudReadability.topScrimBrush(), RoundedCornerShape(14.dp))
                         .pointerInput(Unit) {
                             detectVerticalDragGestures { _, dragAmount ->
                                 if (dragAmount > 20f) {
@@ -1301,7 +1309,7 @@ fun PlayerScreen(
                 ) {
                     // Left: Minimize & PiP
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp).bounceClick()) {
+                        IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp).bounceClick()) {
                             Icon(
                                 imageVector = Icons.Default.KeyboardArrowDown,
                                 contentDescription = "Minimizar",
@@ -1312,7 +1320,7 @@ fun PlayerScreen(
                         IconButton(onClick = {
                             AuraHaptic.click(view)
                             triggerPiP()
-                        }, modifier = Modifier.size(36.dp).bounceClick()) {
+                        }, modifier = Modifier.size(48.dp).bounceClick()) {
                             Icon(
                                 imageVector = Icons.Default.PictureInPictureAlt,
                                 contentDescription = "Modo PiP Cápsula Flotante",
@@ -1505,7 +1513,7 @@ fun PlayerScreen(
                                     Toast.LENGTH_SHORT
                                 ).show()
                             },
-                            modifier = Modifier.size(34.dp).bounceClick()
+                            modifier = Modifier.size(48.dp).bounceClick()
                         ) {
                             Icon(
                                 imageVector = if (localUi.isZenMode) Icons.Default.VisibilityOff else Icons.Default.Visibility,
@@ -1525,7 +1533,7 @@ fun PlayerScreen(
                                     AuraHaptic.heavy(view)
                                     onToggleFavorite()
                                     showHeartBurst = true
-                                }, modifier = Modifier.size(34.dp).deathNoteGlitchPress().bounceClick()) {
+                                }, modifier = Modifier.size(48.dp).deathNoteGlitchPress().bounceClick()) {
                                     com.auraplayer.ui.deathnote.RyukAppleIcon(
                                         isFavorite = isFavorite,
                                         size = 20.dp,
@@ -1542,7 +1550,7 @@ fun PlayerScreen(
                                             if (showLyricsView) PlayerCenterMode.ART else PlayerCenterMode.LYRICS
                                         )
                                     },
-                                    modifier = Modifier.size(34.dp).bounceClick()
+                                    modifier = Modifier.size(48.dp).bounceClick()
                                 ) {
                                     Icon(
                                         imageVector = if (showLyricsView) Icons.Default.Album else Icons.Default.Mic,
@@ -1553,7 +1561,7 @@ fun PlayerScreen(
                                 }
 
                                 // 3. Cola de Reproducción
-                                IconButton(onClick = { localUi.showQueueSheet = true }, modifier = Modifier.size(34.dp).bounceClick()) {
+                                IconButton(onClick = { localUi.showQueueSheet = true }, modifier = Modifier.size(48.dp).bounceClick()) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.QueueMusic,
                                         contentDescription = "Cola de Reproducción",
@@ -1568,7 +1576,7 @@ fun PlayerScreen(
                                         AuraHaptic.click(view)
                                         localUi.showSmartTvCastDialog = true
                                     },
-                                    modifier = Modifier.size(34.dp).bounceClick()
+                                    modifier = Modifier.size(48.dp).bounceClick()
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Cast,
@@ -1584,7 +1592,7 @@ fun PlayerScreen(
                         IconButton(onClick = {
                             AuraHaptic.click(view)
                             localUi.showMoreToolsSheet = true
-                        }, modifier = Modifier.size(34.dp).bounceClick()) {
+                        }, modifier = Modifier.size(48.dp).bounceClick()) {
                             Icon(
                                 imageVector = Icons.Default.MoreVert,
                                 contentDescription = "Más herramientas de reproducción",
@@ -1912,7 +1920,7 @@ fun PlayerScreen(
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
                                         .padding(10.dp)
-                                        .size(36.dp)
+                                        .size(48.dp)
                                         .background(Color.Black.copy(alpha = 0.65f), CircleShape)
                                 ) {
                                     Icon(
@@ -2744,8 +2752,8 @@ fun PlayerScreen(
                                 .background(
                                     Brush.verticalGradient(
                                         listOf(
-                                            Color(0xFF090E1A).copy(alpha = 0.65f),
-                                            Color(0xFF04060C).copy(alpha = 0.78f)
+                                            HudReadability.ScrimBase.copy(alpha = HudReadability.LYRICS_TOP_ALPHA),
+                                            HudReadability.ScrimBase.copy(alpha = HudReadability.LYRICS_BOTTOM_ALPHA)
                                         )
                                     )
                                 )
@@ -2778,7 +2786,7 @@ fun PlayerScreen(
                                     Icon(
                                         imageVector = Icons.Default.Mic,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.70f),
                                         modifier = Modifier.size(48.dp)
                                     )
                                     Spacer(modifier = Modifier.height(12.dp))
@@ -2795,14 +2803,16 @@ fun PlayerScreen(
                                     ) {
                                         Box(
                                             modifier = Modifier
+                                                .heightIn(min = 48.dp)
                                                 .clip(RoundedCornerShape(10.dp))
                                                 .background(activeAccent.copy(alpha = 0.18f))
                                                 .border(1.dp, activeAccent.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
-                                                .clickable {
+                                                .clickable(role = Role.Button) {
                                                     AuraHaptic.click(view)
                                                     lyricsViewModel.reload()
                                                 }
-                                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                            contentAlignment = Alignment.Center
                                         ) {
                                             Text(
                                                 text = "Reintentar búsqueda",
@@ -2813,14 +2823,16 @@ fun PlayerScreen(
                                         }
                                         Box(
                                             modifier = Modifier
+                                                .heightIn(min = 48.dp)
                                                 .clip(RoundedCornerShape(10.dp))
                                                 .background(Color(0xFFEC4899).copy(alpha = 0.16f))
                                                 .border(1.dp, Color(0xFFEC4899).copy(alpha = 0.55f), RoundedCornerShape(10.dp))
-                                                .clickable {
+                                                .clickable(role = Role.Button) {
                                                     AuraHaptic.click(view)
                                                     localUi.showSyncedLyricsDialog = true
                                                 }
-                                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                            contentAlignment = Alignment.Center
                                         ) {
                                             Text(
                                                 text = "Buscar letra",
@@ -2834,10 +2846,9 @@ fun PlayerScreen(
                             } else {
                                 Column(modifier = Modifier.fillMaxSize()) {
                                     // Controls for lyrics
-                                    Row(
+                                    Column(
                                         modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
                                         Text(
                                             text = if (lyrics.lines.isNotEmpty()) "Sincronizado en Vivo" else "Texto Completo",
@@ -2846,10 +2857,21 @@ fun PlayerScreen(
                                             fontWeight = FontWeight.Bold
                                         )
 
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.End,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
                                             IconButton(
                                                 onClick = { lyricsViewModel.setTranslationEnabled(!isPlayerTranslationEnabled) },
-                                                modifier = Modifier.size(40.dp)
+                                                modifier = Modifier
+                                                    .size(48.dp)
+                                                    .semantics {
+                                                        contentDescription = "Traducción de letra"
+                                                        stateDescription = if (isPlayerTranslationEnabled) "Activada" else "Desactivada"
+                                                    }
                                             ) {
                                                 Text(
                                                     text = if (isPlayerTranslationEnabled) "ES" else "TR",
@@ -2860,13 +2882,13 @@ fun PlayerScreen(
                                             }
                                             IconButton(
                                                 onClick = { localUi.lyricsFontSizeMultiplier = (localUi.lyricsFontSizeMultiplier - 0.15f).coerceAtLeast(1.0f) },
-                                                modifier = Modifier.size(40.dp)
+                                                modifier = Modifier.size(48.dp)
                                             ) {
                                                 Icon(Icons.Default.TextDecrease, contentDescription = "Menor tamaño", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                                             }
                                             IconButton(
                                                 onClick = { localUi.lyricsFontSizeMultiplier = (localUi.lyricsFontSizeMultiplier + 0.15f).coerceAtMost(1.6f) },
-                                                modifier = Modifier.size(40.dp)
+                                                modifier = Modifier.size(48.dp)
                                             ) {
                                                 Icon(Icons.Default.TextIncrease, contentDescription = "Mayor tamaño", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                                             }
@@ -2876,7 +2898,7 @@ fun PlayerScreen(
                                                     clipboardManager.setText(AnnotatedString(textToCopy))
                                                     Toast.makeText(context, "Letras copiadas al portapapeles", Toast.LENGTH_SHORT).show()
                                                 },
-                                                modifier = Modifier.size(40.dp)
+                                                modifier = Modifier.size(48.dp)
                                             ) {
                                                 Icon(Icons.Default.ContentCopy, contentDescription = "Copiar", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                                             }
@@ -2896,7 +2918,7 @@ fun PlayerScreen(
                                                     localUi.storyCardInitialQuote = if (activeLineText.isNotBlank()) "“$activeLineText”" else ""
                                                     localUi.showStoryCardDialog = true
                                                 },
-                                                modifier = Modifier.size(40.dp)
+                                                modifier = Modifier.size(48.dp)
                                             ) {
                                                 Icon(
                                                     Icons.Default.FormatQuote,
@@ -2910,7 +2932,7 @@ fun PlayerScreen(
                                                     AuraHaptic.click(view)
                                                     localUi.isZenMode = !localUi.isZenMode
                                                 },
-                                                modifier = Modifier.size(28.dp)
+                                                modifier = Modifier.size(48.dp)
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Default.Fullscreen,
@@ -2943,14 +2965,18 @@ fun PlayerScreen(
                                                 fontWeight = FontWeight.Bold,
                                                 color = Color(0xFF38BDF8),
                                                 modifier = Modifier
+                                                    .heightIn(min = 48.dp)
                                                     .clip(RoundedCornerShape(8.dp))
-                                                    .clickable {
+                                                    .semantics {
+                                                        contentDescription = "Retrasar letra medio segundo"
+                                                    }
+                                                    .clickable(role = Role.Button) {
                                                         AuraHaptic.tick(view)
                                                         updateLyricsOffset(
                                                             com.auraplayer.util.LyricsOffsetLogic.adjust(lyricsOffsetMs, -500L)
                                                         )
                                                     }
-                                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                                    .padding(horizontal = 10.dp, vertical = 12.dp)
                                             )
                                             Text(
                                                 text = com.auraplayer.util.LyricsOffsetLogic.formatOffset(lyricsOffsetMs),
@@ -2965,14 +2991,18 @@ fun PlayerScreen(
                                                 fontWeight = FontWeight.Bold,
                                                 color = Color(0xFF38BDF8),
                                                 modifier = Modifier
+                                                    .heightIn(min = 48.dp)
                                                     .clip(RoundedCornerShape(8.dp))
-                                                    .clickable {
+                                                    .semantics {
+                                                        contentDescription = "Adelantar letra medio segundo"
+                                                    }
+                                                    .clickable(role = Role.Button) {
                                                         AuraHaptic.tick(view)
                                                         updateLyricsOffset(
                                                             com.auraplayer.util.LyricsOffsetLogic.adjust(lyricsOffsetMs, 500L)
                                                         )
                                                     }
-                                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                                    .padding(horizontal = 10.dp, vertical = 12.dp)
                                             )
                                         }
                                         val listState = rememberLazyListState()
@@ -3266,7 +3296,9 @@ fun PlayerScreen(
                             cameraDistance = 12f * density
                             alpha = pageTurnAlpha.value
                         }
-                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                        .background(HudReadability.titleScrimBrush(), RoundedCornerShape(14.dp))
+                        .semantics { liveRegion = LiveRegionMode.Polite }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     AnimatedContent(
@@ -3886,7 +3918,7 @@ fun PlayerScreen(
                     // Ringtone Cutter Tool
                     IconButton(
                         onClick = { localUi.showCutterDialog = true },
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.ContentCut,
@@ -3899,7 +3931,7 @@ fun PlayerScreen(
                     // Floating Lyrics / PiP Mode
                     IconButton(
                         onClick = { triggerPiP() },
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.PictureInPictureAlt,
@@ -3912,7 +3944,7 @@ fun PlayerScreen(
                     // Native Share
                     IconButton(
                         onClick = { shareSong() },
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Share,
@@ -3925,7 +3957,7 @@ fun PlayerScreen(
                     // Rewind 10s
                     IconButton(
                         onClick = { onSeekRelative(-10000L) },
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.FastRewind,
@@ -3938,7 +3970,7 @@ fun PlayerScreen(
                     // Forward 10s
                     IconButton(
                         onClick = { onSeekRelative(10000L) },
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.FastForward,
@@ -5944,31 +5976,20 @@ private fun PlayerQueueSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "DAVE // MATRIZ DE COLA",
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.5.sp,
-                        color = FuturisticHudColors.Cyan
-                    )
-                    Text(
-                        text = "Cola de Reproducción",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = FuturisticHudColors.TextPrimary
-                    )
-                    Text(
-                        text = when (queueTab) {
-                            0 -> "${queueDisplay.size} canciones en cola"
-                            1 -> "${nextSongs.size} a continuación"
-                            else -> "${historySongs.size} reproducidas recientemente"
-                        },
-                        fontSize = 12.sp,
-                        color = FuturisticHudColors.TextMuted
-                    )
-                }
+                HudScreenHeader(
+                    title = "Cola de Reproducción",
+                    subtitle = "DAVE // MATRIZ DE COLA // " + when (queueTab) {
+                        0 -> "${queueDisplay.size} canciones en cola"
+                        1 -> "${nextSongs.size} a continuación"
+                        else -> "${historySongs.size} reproducidas recientemente"
+                    },
+                    modifier = Modifier.weight(1f),
+                    accent = FuturisticHudColors.Cyan,
+                    titleColor = FuturisticHudColors.TextPrimary,
+                    titleFontFamily = FontFamily.Monospace,
+                    subtitleFontFamily = FontFamily.Monospace,
+                    titleLetterSpacing = 1.2.sp
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (queueTab == 0 && queueDisplay.isNotEmpty()) {
                         IconButton(
@@ -6062,6 +6083,7 @@ private fun PlayerQueueSheet(
                     Row(
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(min = 48.dp)
                             .clip(FuturisticCutShape)
                             .background(
                                 if (isSelectedTab) {
@@ -6093,11 +6115,11 @@ private fun PlayerQueueSheet(
                                 },
                                 FuturisticCutShape
                             )
-                            .clickable {
+                            .clickable(role = Role.Tab) {
                                 AuraHaptic.click(view)
                                 queueTab = tabIndex
                             }
-                            .padding(vertical = 8.dp)
+                            .padding(vertical = 12.dp)
                             .semantics {
                                 contentDescription = "$label, $count canciones"
                                 selected = isSelectedTab
@@ -6195,9 +6217,15 @@ private fun PlayerQueueSheet(
 
             when (queueTab) {
                 0 -> if (queueDisplay.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                        Text("La cola de reproducción está vacía", color = FuturisticHudColors.TextMuted)
-                    }
+                    HudEmptyState(
+                        title = "Cola vacía",
+                        message = "Añade canciones desde tu biblioteca o mantén pulsada una pista para reproducirla a continuación.",
+                        icon = Icons.AutoMirrored.Filled.QueueMusic,
+                        accent = FuturisticHudColors.Cyan,
+                        actionLabel = "CERRAR",
+                        onAction = onDismiss,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 } else {
                 LazyColumn(
                     state = queueListState,
@@ -6416,7 +6444,7 @@ private fun PlayerQueueSheet(
                                     MainActivity.activeController?.removeMediaItem(index)
                                     queueDisplay = queueDisplay.filterIndexed { i, _ -> i != index }
                                 },
-                                modifier = Modifier.size(34.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,

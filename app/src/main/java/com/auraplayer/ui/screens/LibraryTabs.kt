@@ -261,7 +261,7 @@ internal fun AlbumsTabContent(
                                 ) {
                                     IconButton(
                                         onClick = { onSelectAlbum(null) },
-                                        modifier = Modifier.size(36.dp)
+                                        modifier = Modifier.size(48.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -322,7 +322,7 @@ internal fun AlbumsTabContent(
                                             }
                                         },
                                         modifier = Modifier
-                                            .size(34.dp)
+                                            .size(48.dp)
                                             .clip(RoundedCornerShape(10.dp))
                                             .background(Color(0xFF00F0FF).copy(alpha = 0.2f))
                                     ) {
@@ -557,7 +557,7 @@ internal fun FoldersTabContent(
                                 ) {
                                     IconButton(
                                         onClick = { onSelectFolder(null) },
-                                        modifier = Modifier.size(36.dp)
+                                        modifier = Modifier.size(48.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -600,7 +600,7 @@ internal fun FoldersTabContent(
                                     IconButton(
                                         onClick = { onShuffleAll(folderSongs) },
                                         modifier = Modifier
-                                            .size(34.dp)
+                                            .size(48.dp)
                                             .clip(RoundedCornerShape(10.dp))
                                             .background(Color(0xFF8B5CF6).copy(alpha = 0.2f))
                                     ) {
@@ -848,7 +848,7 @@ internal fun ArtistsTabContent(
                                             IconButton(
                                                 onClick = { onSelectArtist(null) },
                                                 modifier = Modifier
-                                                    .size(36.dp)
+                                                    .size(48.dp)
                                                     .clip(RoundedCornerShape(12.dp))
                                                     .background(Color.Black.copy(alpha = 0.3f))
                                             ) {

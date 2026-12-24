@@ -201,6 +201,37 @@ object DownloadQueueLogic {
     fun isVideoKey(key: String): Boolean = key.startsWith(VIDEO_PREFIX)
 
     fun trackIdFromVideoKey(key: String): String = key.removePrefix(VIDEO_PREFIX)
+
+    /**
+     * Convierte errores técnicos de descarga en mensajes concretos y accionables
+     * para la cola y la pantalla de descargas.
+     */
+    fun friendlyError(raw: String?): String {
+        val text = raw?.trim().orEmpty()
+        if (text.isBlank()) return "Error de descarga. Reintenta o elige otra fuente."
+        val lower = text.lowercase(Locale.ROOT)
+        return when {
+            lower.contains("429") || lower.contains("too many requests") ->
+                "El servidor limitó las peticiones (429). Espera unos minutos y reintenta."
+            lower.contains("403") || lower.contains("forbidden") ->
+                "La fuente rechazó la descarga (403). Prueba otra fuente o calidad."
+            lower.contains("404") || lower.contains("not found") ->
+                "El archivo ya no está disponible en la fuente (404)."
+            lower.contains("timeout") || lower.contains("timed out") || lower.contains("tardó demasiado") ->
+                "La descarga tardó demasiado. Revisa tu conexión y reintenta."
+            lower.contains("unknownhost") || lower.contains("unable to resolve host") ||
+                lower.contains("no address associated") || lower.contains("sin conexión") ->
+                "Sin conexión a internet. Revisa tu red y reintenta."
+            lower.contains("enospc") || lower.contains("no space left") || lower.contains("sin espacio") ->
+                "No hay espacio suficiente en el almacenamiento. Libera espacio y reintenta."
+            lower.contains("ssl") || lower.contains("certificate") || lower.contains("certificado") ->
+                "No se pudo establecer una conexión segura. Revisa la fecha y hora del dispositivo."
+            lower.contains("network") || lower.contains("connection") || lower.contains("conexión") ->
+                "La conexión se interrumpió. Reintenta la descarga."
+            text.length in 4..140 -> text
+            else -> "No se pudo completar la descarga. Reintenta o elige otra fuente."
+        }
+    }
 }
 
 /** Serialización JSON de la cola durable (lista de OnlineTrack pendientes en WorkManager). */

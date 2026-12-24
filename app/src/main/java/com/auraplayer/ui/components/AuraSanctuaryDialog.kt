@@ -272,7 +272,7 @@ fun AuraSanctuaryDialog(
                     },
                     modifier = Modifier
                         .padding(20.dp)
-                        .size(38.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.4f))
                 ) {
@@ -329,7 +329,7 @@ fun AuraSanctuaryDialog(
                                 onPreviousClick()
                             },
                             modifier = Modifier
-                                .size(46.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xFF261506))
                         ) {
@@ -363,7 +363,7 @@ fun AuraSanctuaryDialog(
                                 onNextClick()
                             },
                             modifier = Modifier
-                                .size(46.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xFF261506))
                         ) {

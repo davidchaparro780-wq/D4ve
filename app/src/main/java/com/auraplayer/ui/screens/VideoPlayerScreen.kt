@@ -432,7 +432,7 @@ fun VideoPlayerScreen(
                 ) {
                     IconButton(
                         onClick = onBack,
-                        modifier = Modifier.size(38.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -465,7 +465,7 @@ fun VideoPlayerScreen(
                             }
                             Toast.makeText(context, modeName, Toast.LENGTH_SHORT).show()
                         },
-                        modifier = Modifier.size(34.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.AspectRatio,
@@ -508,7 +508,7 @@ fun VideoPlayerScreen(
                             AuraHaptic.click(view)
                             Toast.makeText(context, "Pantalla bloqueada contra toques", Toast.LENGTH_SHORT).show()
                         },
-                        modifier = Modifier.size(34.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.LockOpen,
@@ -532,7 +532,7 @@ fun VideoPlayerScreen(
                                 Toast.makeText(context, "Modo audio en segundo plano desactivado", Toast.LENGTH_SHORT).show()
                             }
                         },
-                        modifier = Modifier.size(34.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Headphones,
@@ -557,7 +557,7 @@ fun VideoPlayerScreen(
                                     act?.enterPictureInPictureMode()
                                 }
                             },
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.PictureInPictureAlt,
@@ -629,7 +629,7 @@ fun VideoPlayerScreen(
 
                     IconButton(
                         onClick = { showResumePrompt = false },
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,

@@ -100,7 +100,7 @@ fun GlobalBannerHud(
                 )
             }
             if (dismissible) {
-                IconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
+                IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Descartar aviso",

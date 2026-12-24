@@ -184,7 +184,7 @@ fun SteampunkPhonographDialog(
                             onDismiss()
                         },
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.45f))
                     ) {
@@ -486,7 +486,7 @@ fun SteampunkPhonographDialog(
                             onPreviousClick()
                         },
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(Color(0xFF26120A))
                             .border(1.dp, Color(0xFF755523), CircleShape)
@@ -521,7 +521,7 @@ fun SteampunkPhonographDialog(
                             onNextClick()
                         },
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(Color(0xFF26120A))
                             .border(1.dp, Color(0xFF755523), CircleShape)

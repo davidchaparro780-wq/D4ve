@@ -87,8 +87,8 @@ class V768TextScaleTest {
     fun `controles de letra amplian su zona tactil`() {
         val player = mainSource("com/auraplayer/ui/screens/PlayerScreen.kt")
         assertTrue(
-            "Los cinco controles de letra deben medir al menos 40 dp",
-            Regex("""modifier = Modifier\.size\(40\.dp\)""").findAll(player).count() >= 5
+            "Los cinco controles de letra deben medir al menos 48 dp",
+            Regex("""modifier = Modifier\.size\(48\.dp\)""").findAll(player).count() >= 5
         )
         assertTrue(player.contains("coerceAtLeast(1.0f)"))
     }

@@ -3749,7 +3749,7 @@ fun AuraApp(
                                     dismissedClipboardUrl = detectedUrl
                                     detectedClipboardUrl = null
                                 },
-                                modifier = Modifier.size(44.dp).bounceClick()
+                                modifier = Modifier.size(48.dp).bounceClick()
                             ) {
                                 Icon(
                                     Icons.Default.Close,
@@ -4250,6 +4250,7 @@ fun AuraApp(
                     onOpenAuth = { showAuthDialog = true },
                     onOpenProfile = { showProfileDialog = true },
                     onRefreshLibrary = handleRefreshLibrary,
+                    onImportLocalMusic = { launchLocalSafPicker() },
                     onShuffleAll = handleShuffleAll,
                     onSearchOnline = { query ->
                         pendingDiscoverQuery = query

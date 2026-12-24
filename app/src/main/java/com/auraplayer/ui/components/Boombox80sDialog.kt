@@ -220,7 +220,7 @@ fun Boombox80sDialog(
                             onDismiss()
                         },
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.4f))
                     ) {

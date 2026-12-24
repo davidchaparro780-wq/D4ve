@@ -312,6 +312,12 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Objetivos táctiles de 48 dp" to "Todos los botones con icono y acciones de texto de la interfaz amplían su zona táctil a 48 dp con roles y estados para TalkBack, incluidos letras, descargas, filtros y cola.",
+        "Capturas golden y texto grande" to "Los tests de capturas comparan líneas base PNG del Hub y del selector de tamaño y verifican a 320 dp con escalas 1,3, 1,6 y 2,0 que no haya textos cortados.",
+        "HUD compartido y contraste" to "Cabeceras, paneles chamferados, chips y estados vacíos usan primitivas HUD comunes, y los scrims oscuros garantizan contraste AAA sobre carátulas y degradados.",
+        "Biblioteca con filtros combinables" to "La biblioteca filtra a la vez por artista y álbum, combina con la búsqueda y ofrece acciones directas en estados vacíos para importar música, limpiar filtros o buscar en línea.",
+        "Descargas y cola más claras" to "La cola de descargas traduce errores técnicos en mensajes concretos con reintento y el reproductor muestra un estado vacío de cola con acción para volver.",
+        "CI con reintentos de red" to "Los workflows reintentan con espera creciente solo ante fallos transitorios de red o HTTP 429 de Maven Central, y fallan rápido ante errores reales de compilación o tests.",
         "Tamaño de letra a tu gusto" to "Ajustes > Gestos & Pantalla ofrece Normal, Grande (120 %) y Extra grande (140 %) con vista previa en vivo, respetando el tamaño de fuente del sistema y manteniendo el mínimo legible de 12 sp.",
         "Pruebas visuales de legibilidad" to "Los tests Compose con Robolectric capturan el selector de tamaño en sus tres niveles y el Hub a 320 dp con texto Extra grande para detectar desbordes antes de publicar.",
         "Controles de letra más cómodos" to "Los botones de traducción, tamaño, copiar y compartir verso del reproductor amplían su zona táctil a 40 dp y el tamaño de letra nunca baja de 12 sp.",

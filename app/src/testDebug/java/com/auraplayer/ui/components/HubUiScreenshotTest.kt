@@ -80,6 +80,7 @@ class HubUiScreenshotTest {
         }
         assertTrue("Captura vacía: ${out.absolutePath}", out.length() > 512L)
         assertTrue("Captura demasiado pequeña: ${out.absolutePath}", bitmap.width > 100 && bitmap.height > 80)
+        ScreenshotGolden.assertMatches(name, bitmap)
     }
 
     private fun tool(

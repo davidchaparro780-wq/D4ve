@@ -211,7 +211,7 @@ fun StandByScreen(
                         isSuperDimMode = !isSuperDimMode
                     },
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .background(Color(0xFF18181B), CircleShape)
                 ) {
                     Icon(
@@ -252,7 +252,7 @@ fun StandByScreen(
                 IconButton(
                     onClick = onClose,
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .background(Color(0xFF18181B), CircleShape)
                 ) {
                     Icon(

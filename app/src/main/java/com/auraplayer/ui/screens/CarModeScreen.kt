@@ -220,7 +220,7 @@ fun CarModeScreen(
                                     onToggleFavorite()
                                 },
                                 modifier = Modifier
-                                    .size(46.dp)
+                                    .size(48.dp)
                                     .clip(CircleShape)
                                     .background(Color(0xFF1E2433))
                             ) {
@@ -239,7 +239,7 @@ fun CarModeScreen(
                                 onClose()
                             },
                             modifier = Modifier
-                                .size(46.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xFF1E2433))
                         ) {

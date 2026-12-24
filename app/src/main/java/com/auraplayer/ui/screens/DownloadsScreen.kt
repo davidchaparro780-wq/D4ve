@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -39,6 +40,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +57,8 @@ import com.auraplayer.data.repository.DownloadEngine
 import com.auraplayer.data.repository.DownloadFormatPlanner
 import com.auraplayer.data.repository.DownloadQueueLogic
 import com.auraplayer.data.repository.DownloadStatus
+import com.auraplayer.ui.components.HudEmptyState
+import com.auraplayer.ui.components.HudScreenHeader
 import com.auraplayer.ui.deathnote.ChamferShape
 import com.auraplayer.ui.deathnote.DeathNoteBodyFamily
 import com.auraplayer.ui.deathnote.DeathNoteChamferButton
@@ -117,63 +124,41 @@ fun DownloadsScreen(
                 .statusBarsPadding()
                 .padding(horizontal = 14.dp)
         ) {
-            // Cabecera HUD Death Note
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "OFFLINE//LIBRARY",
-                        fontFamily = DeathNoteTitleFamily,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.8.sp,
-                        color = DeathNoteColors.Bone,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "SYS://LOCAL-STORAGE // ${offlineRecords.size} PISTAS LOCALES",
-                        fontFamily = DeathNoteHudFamily,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.7.sp,
-                        color = DeathNoteColors.ColdTeal,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (offlineRecords.isNotEmpty() || completedEntries.any { !it.key.startsWith("vid_") }) {
-                        DeathNoteChamferButton(
-                            onClick = { showDeleteAllConfirm = true },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 5.dp)
-                        ) {
-                            Text(
-                                text = "BORRAR TODO",
-                                fontFamily = DeathNoteHudFamily,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp,
-                                color = DeathNoteColors.BloodRed
+            // Cabecera HUD Death Note compartida
+            HudScreenHeader(
+                title = "OFFLINE//LIBRARY",
+                subtitle = "SYS://LOCAL-STORAGE // ${offlineRecords.size} PISTAS LOCALES",
+                titleLetterSpacing = 1.8.sp,
+                modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
+                trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (offlineRecords.isNotEmpty() || completedEntries.any { !it.key.startsWith("vid_") }) {
+                            DeathNoteChamferButton(
+                                onClick = { showDeleteAllConfirm = true },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 5.dp)
+                            ) {
+                                Text(
+                                    text = "BORRAR TODO",
+                                    fontFamily = DeathNoteHudFamily,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.8.sp,
+                                    color = DeathNoteColors.BloodRed
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(4.dp))
+                        }
+                        IconButton(onClick = onClose) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Cerrar biblioteca offline",
+                                tint = DeathNoteColors.Bone,
+                                modifier = Modifier.size(22.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.width(4.dp))
-                    }
-                    IconButton(onClick = onClose) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Cerrar biblioteca offline",
-                            tint = DeathNoteColors.Bone,
-                            modifier = Modifier.size(22.dp)
-                        )
                     }
                 }
-            }
+            )
 
             // Panel de uso de almacenamiento y cola
             Row(
@@ -319,40 +304,23 @@ fun DownloadsScreen(
             Spacer(modifier = Modifier.height(10.dp))
 
             if (currentFilteredEntries.isEmpty()) {
-                Column(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = if (selectedTab == 2) Icons.Default.Videocam else Icons.Default.CloudDownload,
-                        contentDescription = null,
-                        tint = DeathNoteColors.Muted.copy(alpha = 0.45f),
-                        modifier = Modifier.size(58.dp)
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = when (selectedTab) {
+                    HudEmptyState(
+                        title = when (selectedTab) {
                             1 -> "SIN PISTAS OFFLINE"
                             2 -> "SIN VIDEOS DESCARGADOS"
                             else -> "BIBLIOTECA OFFLINE VACÍA"
                         },
-                        fontFamily = DeathNoteHudFamily,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.2.sp,
-                        color = DeathNoteColors.Bone
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Descarga música desde Explorar para escucharla sin conexión. Se conservan fuente, bitrate y metadatos.",
-                        fontFamily = DeathNoteBodyFamily,
-                        fontSize = 12.sp,
-                        color = DeathNoteColors.Muted,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 24.dp)
+                        message = "Descarga música desde Explorar para escucharla sin conexión. Se conservan fuente, bitrate y metadatos.",
+                        icon = if (selectedTab == 2) Icons.Default.Videocam else Icons.Default.CloudDownload,
+                        accent = DeathNoteColors.ColdTeal,
+                        actionLabel = "VOLVER AL HUB",
+                        onAction = onClose
                     )
                 }
             } else {
@@ -476,11 +444,12 @@ private fun OfflineTab(
     val shape = ChamferShape(cut = 7.dp)
     Box(
         modifier = modifier
+            .heightIn(min = 48.dp)
             .clip(shape)
             .background(if (selected) DeathNoteColors.BloodRed.copy(alpha = 0.22f) else DeathNoteColors.Panel)
             .border(1.dp, if (selected) DeathNoteColors.BloodRed else DeathNoteColors.PanelBorder, shape)
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
+            .clickable(role = Role.Tab, onClick = onClick)
+            .padding(vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -708,13 +677,16 @@ private fun DownloadRow(
             is DownloadStatus.Error -> {
                 Column(horizontalAlignment = Alignment.End, modifier = Modifier.width(108.dp)) {
                     Text(
-                        text = status.message.ifBlank { "Error de descarga" },
+                        text = DownloadQueueLogic.friendlyError(status.message),
                         fontFamily = DeathNoteBodyFamily,
                         fontSize = 12.sp,
                         color = DeathNoteColors.BloodRed,
-                        maxLines = 3,
+                        maxLines = 4,
                         overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.End
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.semantics {
+                            liveRegion = LiveRegionMode.Polite
+                        }
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         SmallAction("REINTENTAR", DeathNoteColors.ColdTeal, onRetry)
@@ -733,17 +705,23 @@ private fun SmallAction(
     color: Color,
     onClick: () -> Unit
 ) {
-    Text(
-        text = label,
-        fontFamily = DeathNoteHudFamily,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 0.6.sp,
-        color = color,
+    Box(
         modifier = Modifier
-            .clickable(onClick = onClick)
-            .padding(horizontal = 3.dp, vertical = 3.dp)
-    )
+            .heightIn(min = 48.dp)
+            .clip(ChamferShape(cut = 4.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontFamily = DeathNoteHudFamily,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.6.sp,
+            color = color
+        )
+    }
 }
 
 private fun formatBytes(bytes: Long): String {

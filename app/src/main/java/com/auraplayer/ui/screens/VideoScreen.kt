@@ -470,7 +470,7 @@ fun VideoScreen(
                 },
                 trailingIcon = {
                     if (videoSearchQuery.isNotEmpty()) {
-                        IconButton(onClick = { videoSearchQuery = "" }, modifier = Modifier.size(28.dp)) {
+                        IconButton(onClick = { videoSearchQuery = "" }, modifier = Modifier.size(48.dp)) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Limpiar",

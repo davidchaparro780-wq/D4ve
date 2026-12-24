@@ -922,7 +922,7 @@ fun WhatsAppStatusDialog(
                     IconButton(
                         onClick = { previewItem = null },
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(48.dp)
                             .clip(ChamferShape(7.dp))
                             .background(DeathNoteColors.HoloWhite.copy(alpha = 0.2f))
                     ) {
@@ -1136,7 +1136,7 @@ private fun WhatsAppStatusCard(
         ) {
             IconButton(
                 onClick = onShare,
-                modifier = Modifier.size(34.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     Icons.Default.Share,
