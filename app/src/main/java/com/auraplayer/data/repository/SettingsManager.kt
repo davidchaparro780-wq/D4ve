@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.auraplayer.ui.theme.UiTextScale
 
 class SettingsManager private constructor(context: Context) {
 
@@ -58,8 +59,12 @@ class SettingsManager private constructor(context: Context) {
         private set
 
     // v7.5.0: accesibilidad, letra en bloqueo, descargas inteligentes, widget, nube y reconocimiento
-    var largeTextEnabled by mutableStateOf(prefs.getBoolean(KEY_LARGE_TEXT, false))
+    // v7.6.13: escala de texto Normal / Grande / Extra grande con migración desde large_text_enabled
+    var textScale by mutableStateOf(readTextScale())
         private set
+
+    val largeTextEnabled: Boolean
+        get() = textScale != UiTextScale.NORMAL
 
     var lyricsOnLockScreen by mutableStateOf(prefs.getBoolean(KEY_LYRICS_LOCK, false))
         private set
@@ -86,8 +91,21 @@ class SettingsManager private constructor(context: Context) {
         private set
 
     fun updateLargeTextEnabled(enabled: Boolean) {
-        largeTextEnabled = enabled
-        prefs.edit().putBoolean(KEY_LARGE_TEXT, enabled).apply()
+        updateTextScale(if (enabled) UiTextScale.LARGE else UiTextScale.NORMAL)
+    }
+
+    fun updateTextScale(scale: UiTextScale) {
+        textScale = scale
+        prefs.edit()
+            .putString(KEY_TEXT_SCALE, scale.key)
+            .putBoolean(KEY_LARGE_TEXT, scale != UiTextScale.NORMAL)
+            .apply()
+    }
+
+    private fun readTextScale(): UiTextScale {
+        val stored = prefs.getString(KEY_TEXT_SCALE, null)
+        if (stored != null) return UiTextScale.fromKey(stored)
+        return if (prefs.getBoolean(KEY_LARGE_TEXT, false)) UiTextScale.LARGE else UiTextScale.NORMAL
     }
 
     fun updateLyricsOnLockScreen(enabled: Boolean) {
@@ -355,6 +373,7 @@ class SettingsManager private constructor(context: Context) {
         private const val KEY_SLSKD_URL = "slskd_url"
         private const val KEY_SLSKD_API_KEY = "slskd_api_key"
         private const val KEY_LARGE_TEXT = "large_text_enabled"
+        private const val KEY_TEXT_SCALE = "ui_text_scale"
         private const val KEY_LYRICS_LOCK = "lyrics_on_lock_screen"
         private const val KEY_DL_WIFI_ONLY = "download_wifi_only"
         private const val KEY_DL_MAX_CONCURRENT = "download_max_concurrent"

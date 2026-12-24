@@ -2849,7 +2849,7 @@ fun PlayerScreen(
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             IconButton(
                                                 onClick = { lyricsViewModel.setTranslationEnabled(!isPlayerTranslationEnabled) },
-                                                modifier = Modifier.size(28.dp)
+                                                modifier = Modifier.size(40.dp)
                                             ) {
                                                 Text(
                                                     text = if (isPlayerTranslationEnabled) "ES" else "TR",
@@ -2860,13 +2860,13 @@ fun PlayerScreen(
                                             }
                                             IconButton(
                                                 onClick = { localUi.lyricsFontSizeMultiplier = (localUi.lyricsFontSizeMultiplier - 0.15f).coerceAtLeast(1.0f) },
-                                                modifier = Modifier.size(28.dp)
+                                                modifier = Modifier.size(40.dp)
                                             ) {
                                                 Icon(Icons.Default.TextDecrease, contentDescription = "Menor tamaño", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                                             }
                                             IconButton(
                                                 onClick = { localUi.lyricsFontSizeMultiplier = (localUi.lyricsFontSizeMultiplier + 0.15f).coerceAtMost(1.6f) },
-                                                modifier = Modifier.size(28.dp)
+                                                modifier = Modifier.size(40.dp)
                                             ) {
                                                 Icon(Icons.Default.TextIncrease, contentDescription = "Mayor tamaño", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                                             }
@@ -2876,7 +2876,7 @@ fun PlayerScreen(
                                                     clipboardManager.setText(AnnotatedString(textToCopy))
                                                     Toast.makeText(context, "Letras copiadas al portapapeles", Toast.LENGTH_SHORT).show()
                                                 },
-                                                modifier = Modifier.size(28.dp)
+                                                modifier = Modifier.size(40.dp)
                                             ) {
                                                 Icon(Icons.Default.ContentCopy, contentDescription = "Copiar", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                                             }
@@ -2896,7 +2896,7 @@ fun PlayerScreen(
                                                     localUi.storyCardInitialQuote = if (activeLineText.isNotBlank()) "“$activeLineText”" else ""
                                                     localUi.showStoryCardDialog = true
                                                 },
-                                                modifier = Modifier.size(28.dp)
+                                                modifier = Modifier.size(40.dp)
                                             ) {
                                                 Icon(
                                                     Icons.Default.FormatQuote,

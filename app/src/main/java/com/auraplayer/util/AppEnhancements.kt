@@ -312,6 +312,9 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Tamaño de letra a tu gusto" to "Ajustes > Gestos & Pantalla ofrece Normal, Grande (120 %) y Extra grande (140 %) con vista previa en vivo, respetando el tamaño de fuente del sistema y manteniendo el mínimo legible de 12 sp.",
+        "Pruebas visuales de legibilidad" to "Los tests Compose con Robolectric capturan el selector de tamaño en sus tres niveles y el Hub a 320 dp con texto Extra grande para detectar desbordes antes de publicar.",
+        "Controles de letra más cómodos" to "Los botones de traducción, tamaño, copiar y compartir verso del reproductor amplían su zona táctil a 40 dp y el tamaño de letra nunca baja de 12 sp.",
         "Tipografía más legible en toda la app" to "Ningún texto de la interfaz baja de 12 sp: se agrandan etiquetas, chips, letras de canciones, descargas, reproductor, ajustes y diálogos para leerlos sin esfuerzo.",
         "Grises secundarios con contraste alto" to "Los textos secundarios Ash y Muted superan 7:1 de contraste sobre los paneles oscuros y se aclaran las ayudas de bajo contraste en diálogos y avisos.",
         "Detalles de navegación y avisos" to "La barra inferior gana altura y respiración, los botones de continuar y descartar avisos amplían su zona táctil y las cabeceras recortan con elegancia en pantallas estrechas.",

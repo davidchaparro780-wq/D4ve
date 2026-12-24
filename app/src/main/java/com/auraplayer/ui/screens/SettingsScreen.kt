@@ -737,14 +737,18 @@ fun SettingsScreen(
                             }
                         )
                         SettingsDivider()
-                        SettingsToggleRow(
-                            title = "Texto grande (accesibilidad)",
-                            subtitle = "Aumenta el tamaño de todos los textos de la app para leerlos mejor",
-                            icon = Icons.Default.Visibility,
-                            checked = settings.largeTextEnabled,
-                            onCheckedChange = {
-                                AuraHaptic.click(view)
-                                settings.updateLargeTextEnabled(it)
+                        com.auraplayer.ui.components.TextScaleSettingsCard(
+                            selectedScale = settings.textScale,
+                            onScaleSelected = { scale ->
+                                if (scale != settings.textScale) {
+                                    AuraHaptic.click(view)
+                                    settings.updateTextScale(scale)
+                                    Toast.makeText(
+                                        context,
+                                        "Tamaño de letra: ${scale.label}",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
                             }
                         )
                         SettingsDivider()
@@ -1769,7 +1773,7 @@ private fun SettingsToggleRow(
                 text = subtitle,
                 color = Color(0xFFC5D2E0),
                 fontSize = 12.sp,
-                lineHeight = 14.sp
+                lineHeight = 16.sp
             )
         }
 
@@ -1833,7 +1837,7 @@ private fun SettingsActionRow(
                 text = subtitle,
                 color = Color(0xFFC5D2E0),
                 fontSize = 12.sp,
-                lineHeight = 14.sp
+                lineHeight = 16.sp
             )
         }
 

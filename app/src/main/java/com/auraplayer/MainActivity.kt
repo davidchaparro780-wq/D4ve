@@ -333,17 +333,18 @@ class MainActivity : ComponentActivity() {
                 currentAccent
             }
 
-            // v7.5.0: texto grande de accesibilidad sin alterar el resto de la interfaz
+            // v7.6.13: escala de texto Normal / Grande / Extra grande sobre el fontScale del sistema
             val baseDensity = androidx.compose.ui.platform.LocalDensity.current
-            val largeTextEnabled = settingsManager.largeTextEnabled
-            val effectiveDensity = remember(baseDensity, largeTextEnabled) {
-                if (largeTextEnabled) {
-                    androidx.compose.ui.unit.Density(
-                        baseDensity.density,
-                        (baseDensity.fontScale * 1.2f).coerceAtMost(1.6f)
-                    )
-                } else {
+            val textScale = settingsManager.textScale
+            val effectiveDensity = remember(baseDensity, textScale) {
+                val scaledFont = com.auraplayer.ui.theme.UiTextScaleLogic.effectiveFontScale(
+                    baseDensity.fontScale,
+                    textScale
+                )
+                if (scaledFont == baseDensity.fontScale) {
                     baseDensity
+                } else {
+                    androidx.compose.ui.unit.Density(baseDensity.density, scaledFont)
                 }
             }
             androidx.compose.runtime.CompositionLocalProvider(
