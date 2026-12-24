@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Warning
@@ -59,6 +60,7 @@ import com.auraplayer.data.repository.DownloadFormatPlanner
 import com.auraplayer.data.repository.DownloadQueueLogic
 import com.auraplayer.data.repository.DownloadStatus
 import com.auraplayer.data.repository.DownloadStorageGuard
+import com.auraplayer.ui.components.HudActionButton
 import com.auraplayer.ui.components.HudEmptyState
 import com.auraplayer.ui.components.HudNotice
 import com.auraplayer.ui.components.HudScreenHeader
@@ -120,6 +122,8 @@ fun DownloadsScreen(
         DownloadStorageGuard.freeSpaceBytes(context.filesDir)
     }
     val lowSpace = DownloadStorageGuard.isLowSpace(freeSpaceBytes)
+    val pausableKeys = remember(states) { DownloadQueueLogic.pausableKeys(states) }
+    val resumableKeys = remember(states) { DownloadQueueLogic.resumableKeys(states) }
 
     Box(
         modifier = Modifier
@@ -217,10 +221,10 @@ fun DownloadsScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "AUDIO LOCAL + METADATOS",
+                        text = if (freeSpaceBytes >= 0L) "LIBRE: ${formatBytes(freeSpaceBytes)}" else "AUDIO LOCAL + METADATOS",
                         fontFamily = DeathNoteBodyFamily,
                         fontSize = 12.sp,
-                        color = DeathNoteColors.Muted,
+                        color = if (lowSpace) DeathNoteColors.Highlight else DeathNoteColors.Muted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -229,37 +233,14 @@ fun DownloadsScreen(
 
             if (cleanupNotice != null) {
                 Spacer(modifier = Modifier.height(8.dp))
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .deathNoteChamferPanel(
-                            cut = 8.dp,
-                            background = DeathNoteColors.ColdTeal.copy(alpha = 0.10f),
-                            borderColor = DeathNoteColors.ColdTeal.copy(alpha = 0.65f),
-                            hardShadow = 2.dp
-                        )
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        text = "LIMPIEZA AUTOMÁTICA DE BIBLIOTECA",
-                        fontFamily = DeathNoteHudFamily,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp,
-                        color = DeathNoteColors.ColdTeal
-                    )
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text(
-                        text = cleanupNotice?.summaryText().orEmpty(),
-                        fontFamily = DeathNoteBodyFamily,
-                        fontSize = 12.sp,
-                        color = DeathNoteColors.Bone
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    SmallAction("ENTENDIDO", DeathNoteColors.ColdTeal) {
-                        downloadEngine.dismissOfflineCleanupNotice()
-                    }
-                }
+                HudNotice(
+                    title = "LIMPIEZA AUTOMÁTICA DE BIBLIOTECA",
+                    message = cleanupNotice?.summaryText().orEmpty(),
+                    icon = Icons.Default.CleaningServices,
+                    accent = DeathNoteColors.ColdTeal,
+                    actionLabel = "ENTENDIDO",
+                    onAction = { downloadEngine.dismissOfflineCleanupNotice() }
+                )
             }
 
             if (lowSpace && !lowSpaceDismissed) {
@@ -272,6 +253,33 @@ fun DownloadsScreen(
                     actionLabel = "ENTENDIDO",
                     onAction = { lowSpaceDismissed = true }
                 )
+            }
+
+            if (pausableKeys.isNotEmpty() || resumableKeys.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (pausableKeys.isNotEmpty()) {
+                        HudActionButton(
+                            label = "PAUSAR TODO (${pausableKeys.size})",
+                            onClick = { downloadEngine.pauseAllActive() },
+                            accent = DeathNoteColors.ColdTeal,
+                            filled = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (resumableKeys.isNotEmpty()) {
+                        HudActionButton(
+                            label = "REANUDAR TODO (${resumableKeys.size})",
+                            onClick = { downloadEngine.resumeAllPaused() },
+                            accent = DeathNoteColors.ColdTeal,
+                            filled = pausableKeys.isEmpty(),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(10.dp))

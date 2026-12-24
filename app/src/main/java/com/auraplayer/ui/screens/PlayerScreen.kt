@@ -3574,8 +3574,7 @@ fun PlayerScreen(
                             )
                             val dispA = abPointA
                             val dispB = abPointB
-                            val isLoopOn = isAbActive && dispA != null && dispB != null
-                            if (isLoopOn && dispA != null && dispB != null) {
+                            if (isAbActive && dispA != null && dispB != null) {
                                 Text(
                                     text = "A-B ${PlayerFormatTime(dispA)} → ${PlayerFormatTime(dispB)}",
                                     fontFamily = CursedCondensedFamily,

@@ -36,7 +36,9 @@ import com.auraplayer.data.repository.UpdateInfo
 import com.auraplayer.data.repository.UpdateManager
 import com.auraplayer.notification.UpdateNotificationHelper
 import com.auraplayer.util.AppLog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -62,6 +64,7 @@ fun UpdateAvailableDialog(
     var alreadyDownloaded by remember(updateInfo) { mutableStateOf<File?>(null) }
     var checkingDownloaded by remember(updateInfo) { mutableStateOf(true) }
     var canInstall by remember(updateInfo) { mutableStateOf(updateManager.canInstallPackages()) }
+    var downloadJob by remember(updateInfo) { mutableStateOf<Job?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
     suspend fun findCachedApk(): File? = withContext(Dispatchers.IO) {
@@ -202,29 +205,36 @@ fun UpdateAvailableDialog(
                             progress = 0
                             isDownloading = true
                             UpdateNotificationHelper.showDownloadProgress(context, updateInfo, 0)
-                            scope.launch {
-                                updateManager.downloadAndInstall(
-                                    updateInfo = updateInfo,
-                                    onProgress = { value ->
-                                        progress = value
-                                        UpdateNotificationHelper.showDownloadProgress(context, updateInfo, value)
-                                    },
-                                    onSuccess = {
-                                        isDownloading = false
-                                        UpdateNotificationHelper.cancelNotification(context)
-                                        onDismiss()
-                                    },
-                                    onError = { err ->
-                                        isDownloading = false
-                                        error = err
-                                        UpdateNotificationHelper.showUpdateNotification(context, updateInfo)
-                                        scope.launch {
-                                            val cachedAfterError = findCachedApk()
-                                            if (cachedAfterError != null) alreadyDownloaded = cachedAfterError
+                            val job = scope.launch {
+                                try {
+                                    updateManager.downloadAndInstall(
+                                        updateInfo = updateInfo,
+                                        onProgress = { value ->
+                                            progress = value
+                                            UpdateNotificationHelper.showDownloadProgress(context, updateInfo, value)
+                                        },
+                                        onSuccess = {
+                                            downloadJob = null
+                                            isDownloading = false
+                                            UpdateNotificationHelper.cancelNotification(context)
+                                            onDismiss()
+                                        },
+                                        onError = { err ->
+                                            downloadJob = null
+                                            isDownloading = false
+                                            error = err
+                                            UpdateNotificationHelper.showUpdateNotification(context, updateInfo)
+                                            scope.launch {
+                                                val cachedAfterError = findCachedApk()
+                                                if (cachedAfterError != null) alreadyDownloaded = cachedAfterError
+                                            }
                                         }
-                                    }
-                                )
+                                    )
+                                } catch (_: CancellationException) {
+                                    // Cancelación manual: el botón ya actualizó el estado y conserva el .tmp para reanudar.
+                                }
                             }
+                            downloadJob = job
                         }
                     }
                 ) {
@@ -241,7 +251,18 @@ fun UpdateAvailableDialog(
             }
         },
         dismissButton = {
-            if (!isDownloading && !isInstalling) {
+            if (isDownloading) {
+                TextButton(onClick = {
+                    downloadJob?.cancel()
+                    downloadJob = null
+                    isDownloading = false
+                    progress = 0
+                    error = "Descarga cancelada. El archivo parcial se conserva para reanudarla cuando quieras."
+                    UpdateNotificationHelper.showUpdateNotification(context, updateInfo)
+                }) {
+                    Text("Cancelar descarga")
+                }
+            } else if (!isInstalling) {
                 Row {
                     TextButton(onClick = {
                         try {

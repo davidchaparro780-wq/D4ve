@@ -1051,6 +1051,28 @@ class DownloadEngine(
         return retried
     }
 
+    /** Pausa todas las descargas de audio activas conservando su archivo parcial. */
+    fun pauseAllActive(): Int {
+        var paused = 0
+        DownloadQueueLogic.pausableKeys(_downloadStates.value).forEach { key ->
+            pauseDownload(key)
+            paused++
+        }
+        return paused
+    }
+
+    /** Reanuda todas las descargas de audio en pausa (respeta Wi-Fi y conectividad). */
+    fun resumeAllPaused(): Int {
+        if (!NetworkStateLogic.isOnline(context)) return 0
+        val resumable = DownloadQueueLogic.resumableKeys(_downloadStates.value)
+        var resumed = 0
+        resumable.forEach { key ->
+            val track = _trackRegistry.value[key] ?: return@forEach
+            if (resumeDownload(track)) resumed++
+        }
+        return resumed
+    }
+
     /** Quita de la lista y del registro todas las entradas en estado Error. */
     fun clearErrors(): Int {
         val keys = DownloadQueueLogic.clearErrorKeys(_downloadStates.value)

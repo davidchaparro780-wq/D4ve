@@ -197,6 +197,16 @@ object DownloadQueueLogic {
     fun clearErrorKeys(states: Map<String, DownloadStatus>): Set<String> =
         states.filterValues { it is DownloadStatus.Error }.keys.toSet()
 
+    /** Descargas en curso o etiquetando que se pueden pausar en bloque. */
+    fun pausableKeys(states: Map<String, DownloadStatus>): List<String> =
+        states.filterValues {
+            it is DownloadStatus.Downloading || it is DownloadStatus.Tagging
+        }.keys.filterNot { it.startsWith(VIDEO_PREFIX) }
+
+    /** Descargas de audio en pausa reanudables en bloque (los videos se gestionan aparte). */
+    fun resumableKeys(states: Map<String, DownloadStatus>): List<String> =
+        states.filterValues { it is DownloadStatus.Paused }.keys.filterNot { it.startsWith(VIDEO_PREFIX) }
+
     fun videoKey(trackId: String): String = "vid_$trackId"
 
     fun isVideoKey(key: String): Boolean = key.startsWith(VIDEO_PREFIX)

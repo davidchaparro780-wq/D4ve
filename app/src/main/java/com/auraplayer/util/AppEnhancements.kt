@@ -312,6 +312,10 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Cola de descargas en bloque" to "La biblioteca offline permite pausar y reanudar todas las descargas de audio de una vez y muestra el espacio libre disponible junto al uso actual.",
+        "Actualizador cancelable" to "El diálogo de actualización permite cancelar la descarga conservando el archivo parcial para reanudarla después.",
+        "Estados vacíos consistentes" to "Descubrir usa el estado vacío HUD compartido con icono y acción de reintento, y la limpieza automática de descargas usa HudNotice.",
+        "Avisos de compilación limpios" to "Se elimina la condición redundante del bucle A-B del reproductor para compilar sin ese aviso.",
         "Filtros de artista sin nombres" to "Los chips de filtro por artista en la biblioteca ya no muestran nombres de artistas: se numeran con su cantidad de canciones y mantienen la combinación con álbum y búsqueda.",
         "Actualizador guiado" to "El diálogo de actualización explica paso a paso cómo activar el permiso de apps desconocidas, abre los ajustes de Android y permite reintentar la descarga sin cerrar el diálogo.",
         "Aviso de poco espacio en descargas" to "La biblioteca offline avisa antes de descargar cuando quedan menos de 300 MB libres y mantiene la cola persistente con reanudación HTTP Range y reintentos progresivos.",

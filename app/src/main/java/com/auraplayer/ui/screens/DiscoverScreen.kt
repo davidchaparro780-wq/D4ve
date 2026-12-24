@@ -949,59 +949,18 @@ fun DiscoverScreen(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 28.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            Icons.Default.Headphones,
-                            contentDescription = null,
-                            tint = accent.copy(alpha = 0.6f),
-                            modifier = Modifier.size(44.dp)
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = DeathNoteLogic.EMPTY_STATE_TEXT,
-                            fontFamily = DeathNoteHudFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            letterSpacing = 0.8.sp,
-                            color = accent,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            if (selectedSource == "Soulseek" && searchQuery.isBlank())
-                                "Escribe un artista, álbum o canción para buscar en Soulseek."
-                            else "No se encontraron canciones.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = DeathNoteColors.Bone.copy(alpha = 0.72f),
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            "Prueba con otro nombre, artista o pega un enlace de YouTube/Spotify arriba.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = DeathNoteColors.Muted,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(14.dp))
-                        com.auraplayer.ui.deathnote.DeathNoteChamferButton(
-                            onClick = { runSearch() },
-                            lMode = lMode
-                        ) {
-                            Text(
-                                text = "REINTENTAR",
-                                fontFamily = DeathNoteHudFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                                letterSpacing = 1.sp,
-                                color = accent
-                            )
-                        }
-                    }
+                    com.auraplayer.ui.components.HudEmptyState(
+                        title = DeathNoteLogic.EMPTY_STATE_TEXT,
+                        message = if (selectedSource == "Soulseek" && searchQuery.isBlank()) {
+                            "Escribe un artista, álbum o canción para buscar en Soulseek."
+                        } else {
+                            "No se encontraron canciones.\nPrueba con otro nombre, artista o pega un enlace de YouTube/Spotify arriba."
+                        },
+                        icon = Icons.Default.Headphones,
+                        accent = accent,
+                        actionLabel = "REINTENTAR",
+                        onAction = { runSearch() }
+                    )
                 }
             } else {
                 LazyColumn(
