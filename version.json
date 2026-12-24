@@ -1,8 +1,8 @@
 {
-    "versionCode": 303,
-    "versionName": "7.6.14",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.14/app-release.apk",
-    "changelog": "v7.6.14:\n- accesibilidad 48dp, golden tests, HUD compartido, filtros y CI con reintentos",
+    "versionCode": 304,
+    "versionName": "7.6.15",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.15/app-release.apk",
+    "changelog": "v7.6.15:\n- filtros de artista sin nombres, actualizador guiado, descargas con aviso de espacio, HudNotice, gestos configurables y CI actualizada",
     "fileSizeMb": 10.5,
-    "sha256": "e8c909364b5df79aac6cbd26643f8b2edfbcd158da6fdc951f89483e72833acb"
+    "sha256": "63632e04adb7bfbb3525942f887ad56654f57cdd68c478e720411d66e8b915d3"
 }
