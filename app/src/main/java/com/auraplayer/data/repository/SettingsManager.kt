@@ -30,6 +30,9 @@ class SettingsManager private constructor(context: Context) {
     var hapticFeedbackEnabled by mutableStateOf(prefs.getBoolean(KEY_HAPTIC_ENABLED, true))
         private set
 
+    var playerGesturesEnabled by mutableStateOf(prefs.getBoolean(KEY_PLAYER_GESTURES, true))
+        private set
+
     var keepScreenOnInPlayer by mutableStateOf(prefs.getBoolean(KEY_KEEP_SCREEN_ON, false))
         private set
 
@@ -304,6 +307,11 @@ class SettingsManager private constructor(context: Context) {
         prefs.edit().putBoolean(KEY_HAPTIC_ENABLED, enabled).apply()
     }
 
+    fun updatePlayerGesturesEnabled(enabled: Boolean) {
+        playerGesturesEnabled = enabled
+        prefs.edit().putBoolean(KEY_PLAYER_GESTURES, enabled).apply()
+    }
+
     fun setKeepScreenOnInPlayerEnabled(enabled: Boolean) {
         keepScreenOnInPlayer = enabled
         prefs.edit().putBoolean(KEY_KEEP_SCREEN_ON, enabled).apply()
@@ -352,6 +360,7 @@ class SettingsManager private constructor(context: Context) {
         private const val KEY_RESUME_ON_HEADPHONES_CONNECT = "resume_on_headphones_connect"
         private const val KEY_HIDE_SHORT_AUDIO_SEC = "hide_short_audio_sec"
         private const val KEY_HAPTIC_ENABLED = "haptic_enabled"
+        private const val KEY_PLAYER_GESTURES = "player_gestures_enabled"
         private const val KEY_KEEP_SCREEN_ON = "keep_screen_on_player"
         private const val KEY_DYNAMIC_PALETTE = "dynamic_palette_enabled"
         private const val KEY_DYNAMIC_COLOR = "dynamic_color_enabled"

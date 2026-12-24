@@ -302,7 +302,7 @@ class V766ReleaseQualityTest {
 
         val release = rootFile(".github/workflows/release.yml").readText()
         listOf(
-            "actions/setup-java@v5",
+            "actions/setup-java@v6",
             "hub-ui-screenshots",
             "scripts/check-size-budget.sh",
             "upload-google-play",
@@ -313,7 +313,7 @@ class V766ReleaseQualityTest {
 
         listOf("build-apk.yml", "build-release-apk.yml").forEach { name ->
             val workflow = rootFile(".github/workflows/$name").readText()
-            assertTrue("$name debe usar setup-java@v5", workflow.contains("actions/setup-java@v5"))
+            assertTrue("$name debe usar setup-java@v6", workflow.contains("actions/setup-java@v6"))
         }
         val buildApk = rootFile(".github/workflows/build-apk.yml").readText()
         assertTrue(buildApk.contains("testDebugUnitTest assembleDebug"))

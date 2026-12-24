@@ -312,6 +312,12 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Filtros de artista sin nombres" to "Los chips de filtro por artista en la biblioteca ya no muestran nombres de artistas: se numeran con su cantidad de canciones y mantienen la combinación con álbum y búsqueda.",
+        "Actualizador guiado" to "El diálogo de actualización explica paso a paso cómo activar el permiso de apps desconocidas, abre los ajustes de Android y permite reintentar la descarga sin cerrar el diálogo.",
+        "Aviso de poco espacio en descargas" to "La biblioteca offline avisa antes de descargar cuando quedan menos de 300 MB libres y mantiene la cola persistente con reanudación HTTP Range y reintentos progresivos.",
+        "Errores unificados con HudNotice" to "Descubrir y las letras del reproductor usan el mismo aviso HUD con acción de reintento, región viva para TalkBack y botones de 48 dp.",
+        "Gestos del reproductor configurables" to "Ajustes > Gestos & Pantalla permite activar o desactivar los gestos de volumen, brillo, doble toque y deslizamiento de carátula.",
+        "Dependencias de CI actualizadas" to "Los workflows usan actions/checkout v7, setup-java v6, setup-gradle v6 y upload-artifact v7 para evitar avisos de Node 20.",
         "Objetivos táctiles de 48 dp" to "Todos los botones con icono y acciones de texto de la interfaz amplían su zona táctil a 48 dp con roles y estados para TalkBack, incluidos letras, descargas, filtros y cola.",
         "Capturas golden y texto grande" to "Los tests de capturas comparan líneas base PNG del Hub y del selector de tamaño y verifican a 320 dp con escalas 1,3, 1,6 y 2,0 que no haya textos cortados.",
         "HUD compartido y contraste" to "Cabeceras, paneles chamferados, chips y estados vacíos usan primitivas HUD comunes, y los scrims oscuros garantizan contraste AAA sobre carátulas y degradados.",

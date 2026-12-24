@@ -720,6 +720,18 @@ fun SettingsScreen(
                             }
                         )
                         SettingsDivider()
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Gestos del reproductor",
+                            subtitle = "Desliza para volumen y brillo, toca dos veces para saltar 10 s y desliza la carátula para cambiar de pista",
+                            icon = Icons.Default.TouchApp,
+                            checked = settings.playerGesturesEnabled,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.updatePlayerGesturesEnabled(it)
+                            }
+                        )
+                        SettingsDivider()
                         SettingsToggleRow(
                             title = "Mantener pantalla encendida en reproductor",
                             subtitle = "Evita que la pantalla se bloquee mientras miras el reproductor",

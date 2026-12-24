@@ -998,13 +998,15 @@ fun PlayerScreen(
         }
     }
 
+    val playerGesturesEnabled = deathNoteSettings.playerGesturesEnabled
     val latestSpeedForGestures by androidx.compose.runtime.rememberUpdatedState(playbackSpeed)
     val latestPitchForGestures by androidx.compose.runtime.rememberUpdatedState(playbackPitch)
 
     Surface(
         modifier = modifier
             .fillMaxSize()
-            .pointerInput(localUi.isPocketLocked) {
+            .pointerInput(localUi.isPocketLocked, playerGesturesEnabled) {
+                if (localUi.isPocketLocked || !playerGesturesEnabled) return@pointerInput
                 detectVerticalDragGestures(
                     onVerticalDrag = { change, dragAmount ->
                         if (localUi.isPocketLocked) return@detectVerticalDragGestures
@@ -1052,8 +1054,8 @@ fun PlayerScreen(
             // v7.5.0: gestos rápidos del reproductor
             // - Doble toque izquierda/derecha: ±10 s
             // - Pulsación larga: velocidad 2x temporal (se restaura al soltar)
-            .pointerInput(localUi.isPocketLocked) {
-                if (localUi.isPocketLocked) return@pointerInput
+            .pointerInput(localUi.isPocketLocked, playerGesturesEnabled) {
+                if (localUi.isPocketLocked || !playerGesturesEnabled) return@pointerInput
                 var boosted = false
                 var preBoostSpeed = 1.0f
                 var preBoostPitch = 1.0f
@@ -1097,8 +1099,8 @@ fun PlayerScreen(
                 )
             }
             // - Deslizar horizontal: siguiente / anterior canción
-            .pointerInput(localUi.isPocketLocked) {
-                if (localUi.isPocketLocked) return@pointerInput
+            .pointerInput(localUi.isPocketLocked, playerGesturesEnabled) {
+                if (localUi.isPocketLocked || !playerGesturesEnabled) return@pointerInput
                 var totalDrag = 0f
                 detectHorizontalDragGestures(
                     onDragStart = { totalDrag = 0f },
@@ -1719,8 +1721,8 @@ fun PlayerScreen(
                             .clip(RoundedCornerShape(18.dp))
                             .background(Color(0xFF0D1222).copy(alpha = 0.9f))
                             .border(1.dp, activeAccent.copy(alpha = 0.28f), RoundedCornerShape(18.dp))
-                            .pointerInput(localUi.isPocketLocked, playerCenterMode) {
-                                if (localUi.isPocketLocked) return@pointerInput
+                            .pointerInput(localUi.isPocketLocked, playerCenterMode, playerGesturesEnabled) {
+                                if (localUi.isPocketLocked || !playerGesturesEnabled) return@pointerInput
                                 detectHorizontalDragGestures(
                                     onDragStart = { modeSwipeAccum = 0f },
                                     onHorizontalDrag = { change, dragAmount ->
@@ -1809,8 +1811,8 @@ fun PlayerScreen(
                             scaleX = (1f - factor) * artPlayingScale
                             scaleY = (1f - factor) * artPlayingScale
                         }
-                        .pointerInput(localUi.isPocketLocked) {
-                            if (localUi.isPocketLocked) return@pointerInput
+                        .pointerInput(localUi.isPocketLocked, playerGesturesEnabled) {
+                            if (localUi.isPocketLocked || !playerGesturesEnabled) return@pointerInput
                             detectHorizontalDragGestures(
                                 onDragEnd = {
                                     if (localUi.isPocketLocked) return@detectHorizontalDragGestures
@@ -2782,67 +2784,22 @@ fun PlayerScreen(
                                     )
                                 }
                             } else if (lyrics == null || (lyrics.lines.isEmpty() && lyrics.plainLyrics.isNullOrBlank())) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(
-                                        imageVector = Icons.Default.Mic,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.70f),
-                                        modifier = Modifier.size(48.dp)
-                                    )
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Text(
-                                        text = "No se encontraron letras en vivo para esta pista.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center
-                                    )
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .heightIn(min = 48.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(activeAccent.copy(alpha = 0.18f))
-                                                .border(1.dp, activeAccent.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
-                                                .clickable(role = Role.Button) {
-                                                    AuraHaptic.click(view)
-                                                    lyricsViewModel.reload()
-                                                }
-                                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = "Reintentar búsqueda",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = activeAccent
-                                            )
-                                        }
-                                        Box(
-                                            modifier = Modifier
-                                                .heightIn(min = 48.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(Color(0xFFEC4899).copy(alpha = 0.16f))
-                                                .border(1.dp, Color(0xFFEC4899).copy(alpha = 0.55f), RoundedCornerShape(10.dp))
-                                                .clickable(role = Role.Button) {
-                                                    AuraHaptic.click(view)
-                                                    localUi.showSyncedLyricsDialog = true
-                                                }
-                                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = "Buscar letra",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFFEC4899)
-                                            )
-                                        }
+                                com.auraplayer.ui.components.HudNotice(
+                                    title = "LETRAS NO DISPONIBLES",
+                                    message = "No se encontraron letras en vivo para esta pista.",
+                                    icon = Icons.Default.Mic,
+                                    accent = activeAccent,
+                                    actionLabel = "Reintentar búsqueda",
+                                    onAction = {
+                                        AuraHaptic.click(view)
+                                        lyricsViewModel.reload()
+                                    },
+                                    secondaryLabel = "Buscar letra",
+                                    onSecondaryAction = {
+                                        AuraHaptic.click(view)
+                                        localUi.showSyncedLyricsDialog = true
                                     }
-                                }
+                                )
                             } else {
                                 Column(modifier = Modifier.fillMaxSize()) {
                                     // Controls for lyrics

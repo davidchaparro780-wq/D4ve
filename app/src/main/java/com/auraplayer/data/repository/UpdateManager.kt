@@ -979,6 +979,29 @@ class UpdateManager(private val context: Context) {
         }
     }
 
+    /** Indica si Android ya permite a DaVE instalar APKs desde esta fuente. */
+    fun canInstallPackages(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+
+    /**
+     * Abre los ajustes del sistema para activar "Permitir apps desconocidas" de DaVE.
+     * Devuelve true si se pudo abrir la pantalla de permisos.
+     */
+    fun openInstallPermissionSettings(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        return try {
+            val manageIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
+                data = Uri.parse("package:${context.packageName}")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(manageIntent)
+            true
+        } catch (e: Exception) {
+            AppLog.w(tag, "No se pudo abrir el ajuste de instalación de apps desconocidas", e)
+            false
+        }
+    }
+
     /** Debe invocarse en el hilo principal. */
     private fun launchSystemInstaller(apkFile: File): Boolean {
         try {
@@ -986,17 +1009,13 @@ class UpdateManager(private val context: Context) {
 
             // Verificación de permiso en Android 8.0+
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                if (!context.packageManager.canRequestPackageInstalls()) {
+                if (!canInstallPackages()) {
                     Toast.makeText(
                         context,
                         "Por favor activa 'Permitir desde esta fuente' para instalar la actualización de DaVE",
                         Toast.LENGTH_LONG
                     ).show()
-                    val manageIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
-                        data = Uri.parse("package:${context.packageName}")
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    context.startActivity(manageIntent)
+                    openInstallPermissionSettings()
                     return false
                 }
             }

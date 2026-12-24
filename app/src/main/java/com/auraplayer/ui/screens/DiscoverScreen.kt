@@ -929,57 +929,20 @@ fun DiscoverScreen(
             } else if (trackList.isEmpty() && searchError != null) {
                 val errorMessage = searchError ?: ""
                 Box(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(horizontal = 24.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp)
-                            .clip(ChamferShape(10.dp))
-                            .background(DeathNoteColors.Panel)
-                            .border(1.dp, DeathNoteColors.PanelBorder, ChamferShape(10.dp))
-                            .padding(horizontal = 20.dp, vertical = 22.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ErrorOutline,
-                            contentDescription = null,
-                            tint = DeathNoteColors.BloodRed,
-                            modifier = Modifier.size(42.dp)
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = DeathNoteLogic.EMPTY_STATE_TEXT,
-                            fontFamily = DeathNoteHudFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            letterSpacing = 0.8.sp,
-                            color = DeathNoteColors.BloodRed,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = errorMessage,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = DeathNoteColors.Bone.copy(alpha = 0.7f),
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        com.auraplayer.ui.deathnote.DeathNoteChamferButton(
-                            onClick = { runSearch() },
-                            lMode = lMode
-                        ) {
-                            Text(
-                                text = "REINTENTAR",
-                                fontFamily = DeathNoteHudFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                                letterSpacing = 1.sp,
-                                color = accent
-                            )
-                        }
-                    }
+                    com.auraplayer.ui.components.HudNotice(
+                        title = DeathNoteLogic.EMPTY_STATE_TEXT,
+                        message = errorMessage,
+                        icon = Icons.Default.ErrorOutline,
+                        accent = DeathNoteColors.BloodRed,
+                        actionLabel = "REINTENTAR",
+                        onAction = { runSearch() }
+                    )
                 }
             } else if (trackList.isEmpty()) {
                 Box(

@@ -243,4 +243,66 @@ class HudPrimitivesTest {
         assertNoTextOverflow()
         capture("readability_hud_empty_state_320dp_xlarge")
     }
+
+    @Test
+    fun hud_notice_actions_and_live_region_screenshot() {
+        var retry = 0
+        var search = 0
+
+        compose.setContent {
+            val base = LocalDensity.current
+            val fontScale = UiTextScaleLogic.effectiveFontScale(2.0f, UiTextScale.XLARGE)
+            CompositionLocalProvider(
+                LocalDensity provides Density(base.density, fontScale)
+            ) {
+                AuraTheme(accent = "MYSTIC_OBSIDIAN") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(DeathNoteColors.Void)
+                            .padding(8.dp)
+                    ) {
+                        Box(modifier = Modifier.width(288.dp)) {
+                            HudNotice(
+                                title = "LETRAS NO DISPONIBLES",
+                                message = "No se encontraron letras en vivo para esta pista.",
+                                icon = Icons.Default.Person,
+                                accent = DeathNoteColors.Highlight,
+                                actionLabel = "Reintentar búsqueda",
+                                onAction = { retry++ },
+                                secondaryLabel = "Buscar letra",
+                                onSecondaryAction = { search++ }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        compose.waitForIdle()
+        compose.onNodeWithText("LETRAS NO DISPONIBLES").assertIsDisplayed()
+        compose.onNodeWithText("No se encontraron letras en vivo para esta pista.").assertIsDisplayed()
+        val density = compose.density.density
+        val retryNode = compose.onNodeWithText("REINTENTAR BÚSQUEDA")
+        retryNode.assertIsDisplayed().assertHasClickAction()
+        assertTrue(
+            "Acción principal de HudNotice menor de 48 dp",
+            retryNode.fetchSemanticsNode().boundsInRoot.height >= 48f * density - 1f
+        )
+        retryNode.performClick()
+        compose.waitForIdle()
+        assertEquals(1, retry)
+
+        val searchNode = compose.onNodeWithText("BUSCAR LETRA")
+        searchNode.assertIsDisplayed().assertHasClickAction()
+        assertTrue(
+            "Acción secundaria de HudNotice menor de 48 dp",
+            searchNode.fetchSemanticsNode().boundsInRoot.height >= 48f * density - 1f
+        )
+        searchNode.performClick()
+        compose.waitForIdle()
+        assertEquals(1, search)
+        assertNoTextOverflow()
+        capture("readability_hud_notice_320dp_xlarge")
+    }
 }

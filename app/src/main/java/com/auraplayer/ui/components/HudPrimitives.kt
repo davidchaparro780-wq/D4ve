@@ -303,3 +303,93 @@ fun HudEmptyState(
         }
     }
 }
+
+@Composable
+fun HudNotice(
+    title: String,
+    message: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    accent: Color = DeathNoteColors.Highlight,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    secondaryLabel: String? = null,
+    onSecondaryAction: (() -> Unit)? = null
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .deathNoteChamferPanel(
+                cut = 9.dp,
+                background = DeathNoteColors.Panel.copy(alpha = 0.96f),
+                borderColor = accent.copy(alpha = 0.80f),
+                hardShadow = 3.dp
+            )
+            .deathNoteCornerTicks(color = accent.copy(alpha = 0.55f), length = 5.dp)
+            .semantics {
+                liveRegion = LiveRegionMode.Polite
+                heading()
+            }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (icon != null) {
+                val shape = ChamferShape(8.dp)
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(shape)
+                        .background(accent.copy(alpha = 0.14f))
+                        .border(1.dp, accent.copy(alpha = 0.55f), shape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            Text(
+                text = title,
+                fontFamily = DeathNoteHudFamily,
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp,
+                color = accent,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Text(
+            text = message,
+            fontFamily = DeathNoteBodyFamily,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            color = DeathNoteColors.Bone
+        )
+        if (actionLabel != null && onAction != null) {
+            HudActionButton(
+                label = actionLabel,
+                onClick = onAction,
+                accent = accent,
+                filled = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        if (secondaryLabel != null && onSecondaryAction != null) {
+            HudActionButton(
+                label = secondaryLabel,
+                onClick = onSecondaryAction,
+                accent = accent,
+                filled = false,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}

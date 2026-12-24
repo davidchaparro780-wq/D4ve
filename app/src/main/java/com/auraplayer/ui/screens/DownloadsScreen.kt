@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -57,7 +58,9 @@ import com.auraplayer.data.repository.DownloadEngine
 import com.auraplayer.data.repository.DownloadFormatPlanner
 import com.auraplayer.data.repository.DownloadQueueLogic
 import com.auraplayer.data.repository.DownloadStatus
+import com.auraplayer.data.repository.DownloadStorageGuard
 import com.auraplayer.ui.components.HudEmptyState
+import com.auraplayer.ui.components.HudNotice
 import com.auraplayer.ui.components.HudScreenHeader
 import com.auraplayer.ui.deathnote.ChamferShape
 import com.auraplayer.ui.deathnote.DeathNoteBodyFamily
@@ -87,6 +90,7 @@ fun DownloadsScreen(
 
     var selectedTab by remember { mutableStateOf(0) } // 0: Todo, 1: Música, 2: Videos
     var showDeleteAllConfirm by remember { mutableStateOf(false) }
+    var lowSpaceDismissed by remember { mutableStateOf(false) }
     val errorEntries = remember(states, tracks) { DownloadQueueLogic.errorEntries(states, tracks) }
 
     val registryEntries = tracks.entries.toList()
@@ -112,6 +116,10 @@ fun DownloadsScreen(
         if (computed > 0L) computed else offlineRecords.values.sumOf { it.sizeBytes }
     }
     val localTrackIds = offlineRecords.keys
+    val freeSpaceBytes = remember(storageBytes, queue.size, offlineRecords.size) {
+        DownloadStorageGuard.freeSpaceBytes(context.filesDir)
+    }
+    val lowSpace = DownloadStorageGuard.isLowSpace(freeSpaceBytes)
 
     Box(
         modifier = Modifier
@@ -252,6 +260,18 @@ fun DownloadsScreen(
                         downloadEngine.dismissOfflineCleanupNotice()
                     }
                 }
+            }
+
+            if (lowSpace && !lowSpaceDismissed) {
+                Spacer(modifier = Modifier.height(8.dp))
+                HudNotice(
+                    title = "POCO ESPACIO LIBRE",
+                    message = DownloadStorageGuard.warningMessage(freeSpaceBytes),
+                    icon = Icons.Default.Warning,
+                    accent = DeathNoteColors.Highlight,
+                    actionLabel = "ENTENDIDO",
+                    onAction = { lowSpaceDismissed = true }
+                )
             }
 
             Spacer(modifier = Modifier.height(10.dp))

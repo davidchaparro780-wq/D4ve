@@ -3,6 +3,7 @@ package com.auraplayer.data.repository
 import com.auraplayer.data.model.OnlineTrack
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -231,6 +232,34 @@ object DownloadQueueLogic {
             text.length in 4..140 -> text
             else -> "No se pudo completar la descarga. Reintenta o elige otra fuente."
         }
+    }
+}
+
+/**
+ * Aviso previo de almacenamiento para descargas offline. Evita que el usuario
+ * descubra que no hay espacio solo cuando la descarga falla con ENOSPC.
+ */
+object DownloadStorageGuard {
+    const val MIN_FREE_BYTES: Long = 300L * 1024L * 1024L
+
+    fun freeSpaceBytes(dir: File): Long = try {
+        dir.usableSpace.coerceAtLeast(0L)
+    } catch (_: Exception) {
+        -1L
+    }
+
+    fun isLowSpace(freeBytes: Long, thresholdBytes: Long = MIN_FREE_BYTES): Boolean =
+        freeBytes in 0 until thresholdBytes
+
+    fun formatFreeMb(freeBytes: Long): Int =
+        (freeBytes.coerceAtLeast(0L) / (1024L * 1024L)).toInt()
+
+    fun warningMessage(freeBytes: Long): String {
+        if (freeBytes < 0L) {
+            return "No se pudo comprobar el espacio libre. Revisa el almacenamiento antes de descargar."
+        }
+        return "Quedan ${formatFreeMb(freeBytes)} MB libres para descargas offline. " +
+            "Libera espacio o elimina descargas para evitar fallos."
     }
 }
 

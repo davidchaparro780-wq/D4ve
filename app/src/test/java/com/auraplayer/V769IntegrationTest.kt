@@ -174,7 +174,8 @@ class V769IntegrationTest {
             "readability_settings_320dp_font_16",
             "readability_settings_320dp_font_20",
             "readability_hud_primitives_320dp_xlarge",
-            "readability_hud_empty_state_320dp_xlarge"
+            "readability_hud_empty_state_320dp_xlarge",
+            "readability_hud_notice_320dp_xlarge"
         )
         expected.forEach { name ->
             val file = File(goldenDir, "$name.png")
@@ -203,6 +204,7 @@ class V769IntegrationTest {
         val primitivesTest = testDebugSource("com/auraplayer/ui/components/HudPrimitivesTest.kt")
         assertTrue(primitivesTest.contains("readability_hud_primitives_320dp_xlarge"))
         assertTrue(primitivesTest.contains("readability_hud_empty_state_320dp_xlarge"))
+        assertTrue(primitivesTest.contains("readability_hud_notice_320dp_xlarge"))
     }
 
     @Test
@@ -360,6 +362,8 @@ class V769IntegrationTest {
         ).forEach { token ->
             assertTrue("Falta token de filtros/estados vacíos en MusicScreen: $token", music.contains(token))
         }
+        assertTrue(music.contains("val anonymousLabel = \"Artista \${index + 1} (\${option.count})\""))
+        assertFalse(music.contains("contentDescription = \"Artista \${option.label}"))
         assertTrue(mainSource("com/auraplayer/MainActivity.kt").contains("onImportLocalMusic = { launchLocalSafPicker() }"))
     }
 

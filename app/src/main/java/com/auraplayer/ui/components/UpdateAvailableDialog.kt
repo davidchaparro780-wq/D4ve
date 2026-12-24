@@ -13,9 +13,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -25,6 +27,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.auraplayer.data.repository.UpdateInfo
@@ -56,6 +61,8 @@ fun UpdateAvailableDialog(
     var error by remember(updateInfo) { mutableStateOf("") }
     var alreadyDownloaded by remember(updateInfo) { mutableStateOf<File?>(null) }
     var checkingDownloaded by remember(updateInfo) { mutableStateOf(true) }
+    var canInstall by remember(updateInfo) { mutableStateOf(updateManager.canInstallPackages()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     suspend fun findCachedApk(): File? = withContext(Dispatchers.IO) {
         val apk = updateManager.getDownloadedApkFile(updateInfo)
@@ -65,7 +72,19 @@ fun UpdateAvailableDialog(
     LaunchedEffect(updateInfo) {
         checkingDownloaded = true
         alreadyDownloaded = findCachedApk()
+        canInstall = updateManager.canInstallPackages()
         checkingDownloaded = false
+    }
+
+    // Al volver de los ajustes de Android refrescamos el permiso sin reabrir el diálogo.
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                canInstall = updateManager.canInstallPackages()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     AlertDialog(
@@ -85,6 +104,37 @@ fun UpdateAvailableDialog(
                     text = updateInfo.changelog.ifBlank { "Novedades, optimizaciones de velocidad y nuevas funciones." },
                     style = MaterialTheme.typography.bodyMedium
                 )
+                if (!canInstall && !isDownloading && !isInstalling) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Para instalar la actualización Android pide un permiso especial:\n" +
+                            "1. Toca \"Abrir ajustes\".\n" +
+                            "2. Activa \"Permitir desde esta fuente\" para DaVE.\n" +
+                            "3. Vuelve a esta pantalla y pulsa Instalar APK.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = {
+                            if (!updateManager.openInstallPermissionSettings()) {
+                                error = "No se pudo abrir los ajustes de permisos. Actívalo manualmente en Ajustes de Android > Aplicaciones > DaVE > Instalar apps desconocidas."
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Abrir ajustes de permiso")
+                    }
+                    if (error.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = error,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(14.dp))
                 if (isDownloading) {
                     Text(
@@ -104,13 +154,18 @@ fun UpdateAvailableDialog(
                         fontWeight = FontWeight.Bold
                     )
                 }
-                if (error.isNotBlank()) {
+                if (error.isNotBlank() && canInstall) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = error,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                         fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Puedes reintentar la descarga o instalación sin cerrar este diálogo.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -176,6 +231,8 @@ fun UpdateAvailableDialog(
                     Text(
                         when {
                             checkingDownloaded -> "Comprobando…"
+                            error.isNotBlank() && alreadyDownloaded == null -> "Reintentar"
+                            alreadyDownloaded != null && !canInstall -> "Activar permiso e instalar"
                             alreadyDownloaded != null -> "Instalar APK"
                             else -> "Actualizar Ahora"
                         }

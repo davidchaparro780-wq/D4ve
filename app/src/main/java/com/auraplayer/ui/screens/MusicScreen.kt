@@ -1376,9 +1376,10 @@ fun MusicScreen(
                                 color = Color(0xFFC5D2E0)
                             )
                         }
-                        items(artistFacetOptions, key = { "artist_${it.value}" }) { option ->
+                        itemsIndexed(artistFacetOptions, key = { _, option -> "artist_${option.value}" }) { index, option ->
+                            val anonymousLabel = "Artista ${index + 1} (${option.count})"
                             HudChip(
-                                label = option.label,
+                                label = anonymousLabel,
                                 selected = facetSelection.artist == option.value,
                                 onClick = {
                                     AuraHaptic.tick(view)
@@ -1386,7 +1387,7 @@ fun MusicScreen(
                                 },
                                 accent = themePrimary,
                                 icon = Icons.Default.Person,
-                                contentDescription = "Artista ${option.label}, ${option.count} canciones"
+                                contentDescription = "Filtro de artista ${index + 1}, ${option.count} canciones"
                             )
                         }
                     }
