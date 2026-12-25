@@ -2,7 +2,7 @@
     "versionCode": 308,
     "versionName": "7.6.19",
     "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.19/app-release.apk",
-    "changelog": "v7.6.19:\n- Carpetas y Artistas accesibles desde el menu compacto de filtros, sin pestanas extra\n- Historial de busqueda y hoja de orden con estilo HUD, objetivos de 48 dp y estados accesibles\n- Tamano de letra por pista, cache de letras acotada y mejor coincidencia\n- Cola durable de videos, pruebas HTTP locales y limpieza de archivos .part huerfanos\n- Movimiento reducido en pestanas y hojas, pruebas instrumentadas y golden a 320 dp\n- Android Lint y trabajos de calidad en CI, migracion a SDK 36 preparada en rama aparte",
-    "fileSizeMb": 10.5,
-    "sha256": ""
+    "changelog": "v7.6.19:\n- v7.6.19 filtros HUD, letras por pista, videos durables y calidad CI",
+    "fileSizeMb": 10.6,
+    "sha256": "10f03560ff451999515eea4d9ea88d0d8e9be90df6910e44a904f143c51c02f8"
 }
