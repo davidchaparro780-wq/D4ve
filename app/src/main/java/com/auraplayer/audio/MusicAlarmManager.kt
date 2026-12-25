@@ -368,7 +368,7 @@ class MusicAlarmReceiver : BroadcastReceiver() {
         val channelId = "dave_alarm_channel"
         val notificationManager =
             appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && notificationManager != null) {
+        if (notificationManager != null) {
             val channel = NotificationChannel(
                 channelId,
                 "Alarmas DaVE Player",

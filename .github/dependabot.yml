@@ -1,0 +1,23 @@
+version: 2
+updates:
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      gradle-dependencies:
+        patterns:
+          - "*"
+    ignore:
+      # compileSdk/targetSdk 35 y AGP 8.7.3 quedan fijados en main;
+      # la migración a SDK 36 se valida por separado en chore/sdk-36.
+      - dependency-name: "com.android.application"
+      - dependency-name: "com.android.test"
+      - dependency-name: "com.android.tools.build:gradle"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5

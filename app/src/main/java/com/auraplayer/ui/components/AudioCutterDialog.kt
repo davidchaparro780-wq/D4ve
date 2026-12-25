@@ -10,7 +10,6 @@ import android.media.MediaMuxer
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
-import android.os.Build
 import android.os.Environment
 import android.provider.Settings
 import android.widget.Toast
@@ -162,16 +161,14 @@ fun AudioCutterDialog(
     }
 
     fun checkWriteSettingsPermission(): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            if (!Settings.System.canWrite(context)) {
-                val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
-                    data = Uri.parse("package:" + context.packageName)
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-                context.startActivity(intent)
-                Toast.makeText(context, "Concede permiso para modificar ajustes del sistema", Toast.LENGTH_LONG).show()
-                return false
+        if (!Settings.System.canWrite(context)) {
+            val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
+                data = Uri.parse("package:" + context.packageName)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
             }
+            context.startActivity(intent)
+            Toast.makeText(context, "Concede permiso para modificar ajustes del sistema", Toast.LENGTH_LONG).show()
+            return false
         }
         return true
     }

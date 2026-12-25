@@ -115,10 +115,10 @@ fun VaultScreen(
     vaultManager: VaultManager,
     onBack: () -> Unit,
     onPlayHiddenVideo: (MediaModel) -> Unit,
+    modifier: Modifier = Modifier,
     mediaRepository: MediaRepository? = null,
     availableVideos: List<MediaModel> = emptyList(),
-    onVideosChanged: ((List<MediaModel>) -> Unit)? = null,
-    modifier: Modifier = Modifier
+    onVideosChanged: ((List<MediaModel>) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val activity = context.findActivity()

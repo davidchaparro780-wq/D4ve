@@ -108,18 +108,16 @@ class HeadphoneManager(private val context: Context) {
 
         refreshAudioDevices()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            audioDeviceCallback = object : AudioDeviceCallback() {
-                override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
-                    mainHandler.post { refreshAudioDevices() }
-                }
-
-                override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
-                    mainHandler.post { refreshAudioDevices() }
-                }
+        audioDeviceCallback = object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
+                mainHandler.post { refreshAudioDevices() }
             }
-            audioManager.registerAudioDeviceCallback(audioDeviceCallback, mainHandler)
+
+            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
+                mainHandler.post { refreshAudioDevices() }
+            }
         }
+        audioManager.registerAudioDeviceCallback(audioDeviceCallback, mainHandler)
 
         broadcastReceiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
@@ -161,10 +159,8 @@ class HeadphoneManager(private val context: Context) {
         if (!isListening) return
         isListening = false
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            audioDeviceCallback?.let { audioManager.unregisterAudioDeviceCallback(it) }
-            audioDeviceCallback = null
-        }
+        audioDeviceCallback?.let { audioManager.unregisterAudioDeviceCallback(it) }
+        audioDeviceCallback = null
 
         broadcastReceiver?.let {
             try {
@@ -179,7 +175,7 @@ class HeadphoneManager(private val context: Context) {
     fun refreshAudioDevices(applyAutoEq: Boolean = true) {
         currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        run {
             val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
             // Priority: Bluetooth -> Wired -> USB -> Builtin Speaker
             val bestDevice = devices.firstOrNull { it.isBluetooth() }
@@ -275,10 +271,13 @@ class HeadphoneManager(private val context: Context) {
     }
 
     private fun AudioDeviceInfo.isBluetooth(): Boolean {
-        return type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-               type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-               (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && type == AudioDeviceInfo.TYPE_BLE_HEADSET) ||
-               (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && type == AudioDeviceInfo.TYPE_BLE_SPEAKER)
+        if (type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+            type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+        ) {
+            return true
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+        return type == AudioDeviceInfo.TYPE_BLE_HEADSET || type == AudioDeviceInfo.TYPE_BLE_SPEAKER
     }
 
     private fun AudioDeviceInfo.isWired(): Boolean {

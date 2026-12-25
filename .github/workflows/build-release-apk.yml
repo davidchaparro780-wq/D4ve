@@ -104,6 +104,9 @@ jobs:
             exit 1
           }
 
+      - name: Verificar alineación de 16 KB del APK release
+        run: bash scripts/check-16kb-alignment.sh app/build/outputs/apk/release/app-release.apk
+
       - name: Upload app-debug.apk
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -298,6 +298,7 @@ fun MusicScreen(
     songs: List<MediaModel>,
     isLoading: Boolean,
     currentMedia: MediaModel?,
+    modifier: Modifier = Modifier,
     isPlaying: Boolean = true,
     favoritesManager: FavoritesManager,
     playlistManager: PlaylistManager,
@@ -367,8 +368,7 @@ fun MusicScreen(
     onPlayPauseClick: () -> Unit = { toggleActivePlayback() },
     onNextClick: () -> Unit = { skipActiveNext() },
     onPreviousClick: () -> Unit = { skipActivePrevious() },
-    onAudioFxChange: (speed: Float, pitch: Float) -> Unit = { speed, pitch -> applyActiveAudioFx(speed, pitch) },
-    modifier: Modifier = Modifier
+    onAudioFxChange: (speed: Float, pitch: Float) -> Unit = { speed, pitch -> applyActiveAudioFx(speed, pitch) }
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -3119,16 +3119,14 @@ internal fun EmptyListMessage(message: String, isMysterious: Boolean = false) {
 
 private fun setAsRingtone(context: android.content.Context, song: MediaModel) {
     try {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-            if (!android.provider.Settings.System.canWrite(context)) {
-                val intent = android.content.Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
-                    data = android.net.Uri.parse("package:" + context.packageName)
-                    flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-                context.startActivity(intent)
-                android.widget.Toast.makeText(context, "Concede permiso para modificar tono de llamada", android.widget.Toast.LENGTH_LONG).show()
-                return
+        if (!android.provider.Settings.System.canWrite(context)) {
+            val intent = android.content.Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
+                data = android.net.Uri.parse("package:" + context.packageName)
+                flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
             }
+            context.startActivity(intent)
+            android.widget.Toast.makeText(context, "Concede permiso para modificar tono de llamada", android.widget.Toast.LENGTH_LONG).show()
+            return
         }
         android.media.RingtoneManager.setActualDefaultRingtoneUri(
             context,

@@ -202,11 +202,11 @@ fun VideoScreen(
     videos: List<MediaModel>,
     isLoading: Boolean,
     onVideoClick: (MediaModel) -> Unit,
+    modifier: Modifier = Modifier,
     onOpenVault: () -> Unit = {},
     onHideVideo: (MediaModel) -> Unit = {},
     onRefreshVideos: () -> Unit = {},
-    onPlayDownloadedUri: (Uri) -> Unit = {},
-    modifier: Modifier = Modifier
+    onPlayDownloadedUri: (Uri) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

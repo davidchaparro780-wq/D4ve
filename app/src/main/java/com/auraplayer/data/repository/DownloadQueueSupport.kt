@@ -1,5 +1,7 @@
 package com.auraplayer.data.repository
 
+import android.content.Context
+import android.os.storage.StorageManager
 import com.auraplayer.data.model.OnlineTrack
 import org.json.JSONArray
 import org.json.JSONObject
@@ -267,10 +269,18 @@ object DownloadQueueLogic {
 object DownloadStorageGuard {
     const val MIN_FREE_BYTES: Long = 300L * 1024L * 1024L
 
-    fun freeSpaceBytes(dir: File): Long = try {
-        dir.usableSpace.coerceAtLeast(0L)
-    } catch (_: Exception) {
-        -1L
+    fun freeSpaceBytes(context: Context): Long {
+        return try {
+            val storageManager = context.getSystemService(StorageManager::class.java)
+            if (storageManager == null) {
+                -1L
+            } else {
+                storageManager.getAllocatableBytes(storageManager.getUuidForPath(context.filesDir))
+                    .coerceAtLeast(0L)
+            }
+        } catch (_: Exception) {
+            -1L
+        }
     }
 
     fun isLowSpace(freeBytes: Long, thresholdBytes: Long = MIN_FREE_BYTES): Boolean =

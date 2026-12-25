@@ -184,7 +184,7 @@ class V766ReleaseQualityTest {
             "hubStore.clearRecents()",
             "R.string.hub_clear_recents",
             "R.string.hub_pinned_hint",
-            "R.string.hub_category_chip",
+            "R.plurals.hub_category_chip",
             "onLongClick = if (pinnedTools.size > 1)",
             "semantics { contentDescription = searchHint }"
         ).forEach { token -> assertTrue("Falta en Hub: $token", hub.contains(token)) }

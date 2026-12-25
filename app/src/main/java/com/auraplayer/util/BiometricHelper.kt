@@ -25,12 +25,10 @@ object BiometricHelper {
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val biometricManager = context.getSystemService(BiometricManager::class.java)
                 biometricManager?.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            } else {
                 @Suppress("DEPRECATION")
                 val fingerprintManager = context.getSystemService(FingerprintManager::class.java)
                 fingerprintManager != null && fingerprintManager.isHardwareDetected && fingerprintManager.hasEnrolledFingerprints()
-            } else {
-                false
             }
         } catch (_: Exception) {
             context.packageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)
@@ -89,7 +87,7 @@ object BiometricHelper {
                     }
                 }
             )
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        } else {
             @Suppress("DEPRECATION")
             val fingerprintManager = activity.getSystemService(FingerprintManager::class.java)
             if (fingerprintManager != null) {

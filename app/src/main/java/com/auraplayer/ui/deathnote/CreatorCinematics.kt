@@ -105,8 +105,12 @@ object CreatorMotionPreferences {
 @Composable
 fun rememberCreatorMotionLevel(): CreatorMotionLevel {
     val context = LocalContext.current
-    remember(context) { CreatorMotionPreferences.initialize(context) }
-    return CreatorMotionPreferences.level.collectAsState().value
+    val preferences =
+        remember(context) {
+            CreatorMotionPreferences.initialize(context)
+            CreatorMotionPreferences
+        }
+    return preferences.level.collectAsState().value
 }
 
 object CreatorCinematicsLogic {

@@ -50,10 +50,10 @@ import kotlin.math.abs
 fun VideoCoverSurface(
     videoUri: Uri,
     isPlaying: Boolean,
+    modifier: Modifier = Modifier,
     currentPositionMs: Long = 0L,
     playbackSpeed: Float = 1.0f,
     userAgent: String? = null,
-    modifier: Modifier = Modifier,
     onVideoError: () -> Unit = {},
     positionState: State<Long>? = null
 ) {

@@ -31,9 +31,9 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun AlphabetFastScroller(
-    letters: List<Char> = listOf('#') + ('A'..'Z').toList(),
     onLetterSelected: (Char) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    letters: List<Char> = listOf('#') + ('A'..'Z').toList()
 ) {
     val view = LocalView.current
     var selectedLetter by remember { mutableStateOf<Char?>(null) }

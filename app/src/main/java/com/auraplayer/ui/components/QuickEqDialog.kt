@@ -36,6 +36,7 @@ import com.auraplayer.audio.LoudnessNormalizerManager
 import com.auraplayer.audio.SilenceTrimmerManager
 import com.auraplayer.data.repository.PlaylistManager
 
+@androidx.media3.common.util.UnstableApi
 @Composable
 fun QuickEqDialog(
     onDismiss: () -> Unit

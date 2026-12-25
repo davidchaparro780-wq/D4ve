@@ -3,7 +3,6 @@ package com.auraplayer.audio
 import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
-import android.os.Build
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -41,7 +40,7 @@ class FlashlightBeatManager(private val context: Context) {
     }
 
     fun start() {
-        if (isEnabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        if (isEnabled) return
         val camId = getCameraIdWithFlash() ?: return
         isEnabled = true
 
@@ -91,7 +90,7 @@ class FlashlightBeatManager(private val context: Context) {
         strobeJob?.cancel()
         strobeJob = null
         val camId = getCameraIdWithFlash()
-        if (camId != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        if (camId != null) {
             try {
                 cameraManager?.setTorchMode(camId, false)
             } catch (e: Exception) {

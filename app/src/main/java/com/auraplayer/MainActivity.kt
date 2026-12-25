@@ -294,23 +294,21 @@ class MainActivity : ComponentActivity() {
         }
 
         // Maximize display refresh rate (90Hz / 120Hz) for silky smooth 90 FPS rendering
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            try {
-                val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    display
-                } else {
-                    @Suppress("DEPRECATION")
-                    windowManager.defaultDisplay
-                }
-                val modes = display?.supportedModes
-                val maxMode = modes?.maxByOrNull { it.refreshRate }
-                if (maxMode != null) {
-                    val params = window.attributes
-                    params.preferredDisplayModeId = maxMode.modeId
-                    window.attributes = params
-                }
-            } catch (e: Exception) { AppLog.w(TAG, "No se pudo forzar la frecuencia de refresco máxima", e) }
-        }
+        try {
+            val currentDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                display
+            } else {
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay
+            }
+            val modes = currentDisplay?.supportedModes
+            val maxMode = modes?.maxByOrNull { it.refreshRate }
+            if (maxMode != null) {
+                val params = window.attributes
+                params.preferredDisplayModeId = maxMode.modeId
+                window.attributes = params
+            }
+        } catch (e: Exception) { AppLog.w(TAG, "No se pudo forzar la frecuencia de refresco máxima", e) }
 
         setContent {
             val context = LocalContext.current
@@ -407,15 +405,19 @@ class MainActivity : ComponentActivity() {
     var isPipMode by mutableStateOf(false)
 
     fun enterPip() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            try {
-                val params = android.app.PictureInPictureParams.Builder()
-                    .setAspectRatio(android.util.Rational(16, 9))
-                    .build()
-                enterPictureInPictureMode(params)
-            } catch (e: Exception) {
-                AppLog.e(TAG, "Error entrando a Picture-in-Picture", e)
+        try {
+            val builder = android.app.PictureInPictureParams.Builder()
+                .setAspectRatio(android.util.Rational(16, 9))
+            val sourceRect = android.graphics.Rect()
+            if (window.decorView.getGlobalVisibleRect(sourceRect)) {
+                builder.setSourceRectHint(sourceRect)
             }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                builder.setAutoEnterEnabled(true)
+            }
+            enterPictureInPictureMode(builder.build())
+        } catch (e: Exception) {
+            AppLog.e(TAG, "Error entrando a Picture-in-Picture", e)
         }
     }
 
@@ -2099,12 +2101,7 @@ fun AuraApp(
         ShakeDetector(context) {
             controller?.seekToNextMediaItem()
             try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator?.vibrate(VibrationEffect.createOneShot(50, VibrationEffect.DEFAULT_AMPLITUDE))
-                } else {
-                    @Suppress("DEPRECATION")
-                    vibrator?.vibrate(50)
-                }
+                vibrator?.vibrate(VibrationEffect.createOneShot(50, VibrationEffect.DEFAULT_AMPLITUDE))
             } catch (e: Exception) {
                 AppLog.d(TAG, "No se pudo vibrar al saltar canción por agitado", e)
             }
@@ -2123,12 +2120,7 @@ fun AuraApp(
         WaveGestureManager(context) {
             controller?.seekToNextMediaItem()
             try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator?.vibrate(VibrationEffect.createOneShot(45, VibrationEffect.DEFAULT_AMPLITUDE))
-                } else {
-                    @Suppress("DEPRECATION")
-                    vibrator?.vibrate(45)
-                }
+                vibrator?.vibrate(VibrationEffect.createOneShot(45, VibrationEffect.DEFAULT_AMPLITUDE))
             } catch (e: Exception) {
                 AppLog.d(TAG, "No se pudo vibrar al saltar canción por gesto de mano", e)
             }
@@ -2150,12 +2142,7 @@ fun AuraApp(
             if (ctrl?.isPlaying == true) {
                 com.auraplayer.audio.CrossfadeManager.getInstance(context).smoothPause(ctrl)
                 try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        vibrator?.vibrate(VibrationEffect.createOneShot(70, VibrationEffect.DEFAULT_AMPLITUDE))
-                    } else {
-                        @Suppress("DEPRECATION")
-                        vibrator?.vibrate(70)
-                    }
+                    vibrator?.vibrate(VibrationEffect.createOneShot(70, VibrationEffect.DEFAULT_AMPLITUDE))
                 } catch (_: Exception) {}
                 Toast.makeText(context, "Pausado al colocar boca abajo", Toast.LENGTH_SHORT).show()
             }
@@ -4179,7 +4166,7 @@ fun AuraApp(
                     onOpenTimeCapsule = { showTimeCapsuleDialog = true },
                     onOpenBatchCleaner = { showBatchCleanerDialog = true },
                     onToggleBubble = {
-                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M && !android.provider.Settings.canDrawOverlays(context)) {
+                        if (!android.provider.Settings.canDrawOverlays(context)) {
                             val intent = android.content.Intent(
                                 android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                                 android.net.Uri.parse("package:${context.packageName}")

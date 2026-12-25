@@ -862,7 +862,6 @@ class UpdateManager(private val context: Context) {
         val tempFile = File(targetFile.parentFile, "${targetFile.name}.tmp")
 
         suspend fun installVerified(file: File) {
-            file.setReadable(true, false)
             withContext(Dispatchers.Main) {
                 onProgress(100)
                 val launched = launchSystemInstaller(file)
@@ -903,7 +902,6 @@ class UpdateManager(private val context: Context) {
                     downloadAttempt(updateInfo, tempFile, onProgress, onStats)
 
                     // Validar integralidad, package, versionCode, firma y hash antes de instalar.
-                    tempFile.setReadable(true, false)
                     if (!isApkValidAndNewer(tempFile, updateInfo.versionCode, updateInfo.sha256)) {
                         tempFile.delete()
                         if (resumedFromPartial && attempt < DOWNLOAD_MAX_ATTEMPTS) {
@@ -981,7 +979,6 @@ class UpdateManager(private val context: Context) {
                 }
                 return false
             }
-            apkFile.setReadable(true, false)
             withContext(Dispatchers.Main) { launchSystemInstaller(apkFile) }
         } catch (e: Exception) {
             AppLog.e(tag, "Error al abrir el instalador: ${e.message}", e)
@@ -999,14 +996,13 @@ class UpdateManager(private val context: Context) {
 
     /** Indica si Android ya permite a DaVE instalar APKs desde esta fuente. */
     fun canInstallPackages(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+        context.packageManager.canRequestPackageInstalls()
 
     /**
      * Abre los ajustes del sistema para activar "Permitir apps desconocidas" de DaVE.
      * Devuelve true si se pudo abrir la pantalla de permisos.
      */
     fun openInstallPermissionSettings(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         return try {
             val manageIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
                 data = Uri.parse("package:${context.packageName}")
@@ -1023,19 +1019,15 @@ class UpdateManager(private val context: Context) {
     /** Debe invocarse en el hilo principal. */
     private fun launchSystemInstaller(apkFile: File): Boolean {
         try {
-            apkFile.setReadable(true, false)
-
-            // Verificación de permiso en Android 8.0+
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                if (!canInstallPackages()) {
-                    Toast.makeText(
-                        context,
-                        "Por favor activa 'Permitir desde esta fuente' para instalar la actualización de DaVE",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    openInstallPermissionSettings()
-                    return false
-                }
+            // Verificación de permiso de instalación de apps desconocidas (siempre en Android 8+).
+            if (!canInstallPackages()) {
+                Toast.makeText(
+                    context,
+                    "Por favor activa 'Permitir desde esta fuente' para instalar la actualización de DaVE",
+                    Toast.LENGTH_LONG
+                ).show()
+                openInstallPermissionSettings()
+                return false
             }
 
             val apkUri = FileProvider.getUriForFile(

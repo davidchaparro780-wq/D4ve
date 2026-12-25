@@ -45,6 +45,7 @@ class SilenceTrimmerManager private constructor(context: Context) {
         return currentPosMs >= threshold
     }
 
+    @UnstableApi
     fun toggle(): Boolean {
         val newState = !isEnabled
         isEnabled = newState

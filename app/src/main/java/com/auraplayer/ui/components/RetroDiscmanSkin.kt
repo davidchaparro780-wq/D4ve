@@ -61,11 +61,11 @@ import java.util.Locale
 fun RetroDiscmanSkin(
     song: MediaModel?,
     isPlaying: Boolean,
-    currentPositionMs: Long = 0L,
     durationMs: Long,
     onTap: () -> Unit,
     onDoubleTap: (Offset) -> Unit,
     modifier: Modifier = Modifier,
+    currentPositionMs: Long = 0L,
     positionState: State<Long>? = null
 ) {
     // Rotación continua del CD óptico solo reproduciendo, en primer plano y sin reduced motion.

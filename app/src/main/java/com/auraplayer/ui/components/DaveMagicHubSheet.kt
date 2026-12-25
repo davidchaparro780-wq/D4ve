@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -524,8 +525,9 @@ fun DaveMagicHubSheet(
                     val chipShape = ChamferShape(5.dp)
                     val categoryCount = categoryCounts.getOrElse(index) { 0 }
                     val chipLabel = "${categoryLabels[index]} · $categoryCount"
-                    val chipA11y = stringResource(
-                        R.string.hub_category_chip,
+                    val chipA11y = pluralStringResource(
+                        R.plurals.hub_category_chip,
+                        categoryCount,
                         categoryLabels[index],
                         categoryCount
                     )

@@ -91,7 +91,7 @@ class BassHapticManager private constructor() {
             if (!hasVib) return@launch
 
             val hasAmp = try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) vib.hasAmplitudeControl() else false
+                vib.hasAmplitudeControl()
             } catch (_: Throwable) { false }
 
             while (isActive && _intensity.value != HapticIntensity.OFF) {
@@ -117,17 +117,12 @@ class BassHapticManager private constructor() {
                     if (bass > 0.62f && (now - lastHitTime) > 115L) {
                         lastHitTime = now
                         try {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                val effect = if (hasAmp && current.amplitude in 1..255) {
-                                    VibrationEffect.createOneShot(current.ms.coerceAtLeast(1L), current.amplitude)
-                                } else {
-                                    VibrationEffect.createOneShot(current.ms.coerceAtLeast(1L), VibrationEffect.DEFAULT_AMPLITUDE)
-                                }
-                                vib.vibrate(effect)
+                            val amplitude = if (hasAmp && current.amplitude in 1..255) {
+                                current.amplitude
                             } else {
-                                @Suppress("DEPRECATION")
-                                vib.vibrate(current.ms.coerceAtLeast(1L))
+                                VibrationEffect.DEFAULT_AMPLITUDE
                             }
+                            vib.vibrate(VibrationEffect.createOneShot(current.ms.coerceAtLeast(1L), amplitude))
                         } catch (t: Throwable) {
                             AppLog.w(TAG, "Vibración de bajo háptico falló", t)
                         }

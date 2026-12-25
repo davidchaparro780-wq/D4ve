@@ -18,8 +18,8 @@ android {
         applicationId = "com.auraplayer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 309
-        versionName = "7.6.20"
+        versionCode = 310
+        versionName = "7.7.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -123,13 +123,14 @@ ktlint {
 
 detekt {
     buildUponDefaultConfig = true
+    config.setFrom(files("detekt.yml"))
     baseline = file("detekt-baseline.xml")
     parallel = true
     source.setFrom(
         "src/main/java",
         "src/test/java",
         "src/testDebug/java",
-        "src/androidTest/java"
+        "src/androidTest/java",
     )
 }
 

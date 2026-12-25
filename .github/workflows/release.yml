@@ -57,7 +57,7 @@ jobs:
         run: bash scripts/gradle-with-retry.sh ./gradlew testDebugUnitTest testReleaseUnitTest --no-daemon --stacktrace
 
       - name: Build debug APK, release APK y release AAB
-        run: bash scripts/gradle-with-retry.sh ./gradlew assembleDebug assembleRelease bundleRelease --no-daemon --stacktrace
+        run: bash scripts/gradle-with-retry.sh ./gradlew assembleDebug assembleRelease bundleRelease compileDebugAndroidTestKotlin --no-daemon --stacktrace
 
       - name: Verificar firma permanente del APK release
         run: |
@@ -67,6 +67,9 @@ jobs:
             echo "::error::El APK release no está firmado con la keystore permanente (SHA-256 110cd41e39fd3e3c66f225e8896a335c8945caacc021f14001bc21d4b5018634)."
             exit 1
           }
+
+      - name: Verificar alineación de 16 KB del APK release
+        run: bash scripts/check-16kb-alignment.sh app/build/outputs/apk/release/app-release.apk
 
       - name: Publicar capturas UI del Hub
         if: always()
@@ -180,36 +183,40 @@ jobs:
           if gradle_name != version_name:
               sys.exit(f"versionName de main ({gradle_name}) no coincide con el tag {tag}")
 
-          if prev_tag:
-              raw = subprocess.check_output(
-                  ["git", "log", "--no-merges", "--pretty=format:%s", f"{prev_tag}..{tag}"],
-                  text=True,
-              )
-              subjects = [line.strip() for line in raw.splitlines() if line.strip()]
-          else:
-              subjects = []
-          subjects = [
-              s for s in subjects
-              if not re.match(r"^chore:\s*version\.json\b", s, flags=re.IGNORECASE)
-          ]
-          cleaned = [
-              re.sub(
-                  r"^(feat|fix|chore|docs|refactor|test|perf)(\([^)]*\))?:\s*",
-                  "",
-                  s,
-                  flags=re.IGNORECASE,
-              ).strip()
-              for s in subjects
-          ]
-          cleaned = [s for s in cleaned if s]
-          if cleaned:
-              changelog = f"v{version_name}:\n" + "\n".join(f"- {s}" for s in cleaned[:30])
-          else:
-              changelog = f"v{version_name}:\n- Nueva versión de DaVE Player con mejoras y correcciones."
-
-          size_mb = round(int(size_bytes) / (1024 * 1024), 1)
           path = Path("version.json")
           data = json.loads(path.read_text(encoding="utf-8"))
+          curated = str(data.get("changelog", "")).strip()
+          if data.get("versionName") == version_name and curated.startswith(f"v{version_name}:"):
+              changelog = curated
+          else:
+              if prev_tag:
+                  raw = subprocess.check_output(
+                      ["git", "log", "--no-merges", "--pretty=format:%s", f"{prev_tag}..{tag}"],
+                      text=True,
+                  )
+                  subjects = [line.strip() for line in raw.splitlines() if line.strip()]
+              else:
+                  subjects = []
+              subjects = [
+                  s for s in subjects
+                  if not re.match(r"^chore:\s*version\.json\b", s, flags=re.IGNORECASE)
+              ]
+              cleaned = [
+                  re.sub(
+                      r"^(feat|fix|chore|docs|refactor|test|perf)(\([^)]*\))?:\s*",
+                      "",
+                      s,
+                      flags=re.IGNORECASE,
+                  ).strip()
+                  for s in subjects
+              ]
+              cleaned = [s for s in cleaned if s]
+              if cleaned:
+                  changelog = f"v{version_name}:\n" + "\n".join(f"- {s}" for s in cleaned[:30])
+              else:
+                  changelog = f"v{version_name}:\n- Nueva versión de DaVE Player con mejoras y correcciones."
+
+          size_mb = round(int(size_bytes) / (1024 * 1024), 1)
           data["versionCode"] = version_code
           data["versionName"] = version_name
           data["downloadUrl"] = f"https://github.com/{repo}/releases/download/{tag}/app-release.apk"

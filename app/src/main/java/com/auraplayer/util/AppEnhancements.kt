@@ -312,6 +312,22 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Menos deuda de Lint" to "Se eliminan guardas de SDK obsoletas, usos innecesarios de File.setReadable, " +
+            "cadenas sin traducir y recursos de launcher heredados; la línea base de Lint se reduce " +
+            "de forma significativa sin tocar las áreas protegidas.",
+        "Traducciones y plurales completos" to "La interfaz inglesa cubre todas las cadenas de la app y el " +
+            "chip de categoría del Hub usa plurales reales en español e inglés.",
+        "Pruebas de comportamiento" to "Nuevos tests cubren el planificador de descargas, el medidor de " +
+            "velocidad, el guard de espacio, la reanudación de video, los parsers LRC y de enlaces, " +
+            "la lógica del Hub y el temporizador de sueño.",
+        "CI y release más seguros" to "El release verifica la alineación de 16 KB del APK, conserva el " +
+            "changelog curado de version.json, compila las pruebas instrumentadas y Dependabot vigila " +
+            "Gradle y GitHub Actions.",
+        "Detekt más enfocado" to "La configuración de detekt excluye tests de MagicNumber y permite " +
+            "nombres Compose en FunctionNaming, reduciendo la línea base sin ocultar deuda de producción.",
+        "Manifest y PiP endurecidos" to "Se declaran cámara y micrófono como hardware opcional, se añaden " +
+            "reglas de extracción de datos, se mejora el PiP con sourceRectHint y auto-enter, y la " +
+            "burbuja flotante usa recursos localizados.",
         "Deuda de Lint reducida" to "Se corrigen permisos Bluetooth, banderas de MediaMuxer, formatos con " +
             "locale explícito, estados sin autoboxing y accesos API guardados; la línea base " +
             "de Lint encoge y queda protegida.",

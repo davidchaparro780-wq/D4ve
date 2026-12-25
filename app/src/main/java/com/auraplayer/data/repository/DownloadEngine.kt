@@ -3121,31 +3121,29 @@ class DownloadEngine(
         OfflineMediaNaming.sanitizePart(text, "")
 
     private fun ensureNotificationChannels() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
 
-            // Channel for completed downloads
-            val completedChannel = NotificationChannel(
-                CHANNEL_COMPLETED_ID,
-                "Descargas completadas",
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = "Notificaciones de canciones y videos descargados con éxito"
-                setShowBadge(true)
-            }
-            notificationManager.createNotificationChannel(completedChannel)
-
-            // Channel for active progress (low importance = completely silent, won't interrupt audio)
-            val progressChannel = NotificationChannel(
-                CHANNEL_PROGRESS_ID,
-                "Descargas en curso",
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "Progreso en tiempo real de descargas activas"
-                setShowBadge(false)
-            }
-            notificationManager.createNotificationChannel(progressChannel)
+        // Channel for completed downloads
+        val completedChannel = NotificationChannel(
+            CHANNEL_COMPLETED_ID,
+            "Descargas completadas",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "Notificaciones de canciones y videos descargados con éxito"
+            setShowBadge(true)
         }
+        notificationManager.createNotificationChannel(completedChannel)
+
+        // Channel for active progress (low importance = completely silent, won't interrupt audio)
+        val progressChannel = NotificationChannel(
+            CHANNEL_PROGRESS_ID,
+            "Descargas en curso",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "Progreso en tiempo real de descargas activas"
+            setShowBadge(false)
+        }
+        notificationManager.createNotificationChannel(progressChannel)
     }
 
     private fun getNotificationId(downloadId: String): Int {

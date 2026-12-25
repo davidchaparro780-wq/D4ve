@@ -113,7 +113,7 @@ fun VideoPlayerScreen(
     var isBackgroundAudio by remember { mutableStateOf(false) }
 
     var isInPipMode by remember {
-        mutableStateOf(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) activity?.isInPictureInPictureMode == true else false)
+        mutableStateOf(activity?.isInPictureInPictureMode == true)
     }
 
     DisposableEffect(activity) {
@@ -543,9 +543,7 @@ fun VideoPlayerScreen(
                     }
 
                     // Picture-in-Picture Button
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                        context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
-                    ) {
+                    if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
                         IconButton(
                             onClick = {
                                 val act = context.findActivity()
@@ -720,7 +718,6 @@ private fun formatMs(ms: Long): String {
  */
 @OptIn(UnstableApi::class)
 fun getPipParams(player: ExoPlayer, autoEnter: Boolean = false): PictureInPictureParams? {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
     val videoWidth = player.videoSize.width
     val videoHeight = player.videoSize.height
     val rational = if (videoWidth > 0 && videoHeight > 0) {

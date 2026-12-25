@@ -52,18 +52,16 @@ object TikTokDownloader {
     private const val NOTIFICATION_ID = 8841
 
     fun ensureNotificationChannel(context: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Descargas de Redes Sociales",
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "Progreso de descarga de videos de TikTok e Instagram"
-                setShowBadge(false)
-            }
-            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            nm?.createNotificationChannel(channel)
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "Descargas de Redes Sociales",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "Progreso de descarga de videos de TikTok e Instagram"
+            setShowBadge(false)
         }
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        nm?.createNotificationChannel(channel)
     }
 
     fun showProgressNotification(context: Context, title: String, author: String, progress: Int) {

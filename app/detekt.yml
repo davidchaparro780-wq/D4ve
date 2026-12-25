@@ -1,0 +1,25 @@
+# Ajustes de detekt para reducir falsos positivos en UI Compose y tests.
+# La deuda histórica se sigue controlando con detekt-baseline.xml y el presupuesto de calidad.
+style:
+  MagicNumber:
+    active: true
+    excludes:
+      - '**/test/**'
+      - '**/testDebug/**'
+      - '**/androidTest/**'
+    ignorePropertyDeclaration: true
+    ignoreLocalVariableDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+    ignoreNamedArgument: true
+    ignoreEnums: true
+    ignoreRanges: true
+naming:
+  FunctionNaming:
+    active: true
+    ignoreAnnotated:
+      - 'Composable'
+complexity:
+  LongParameterList:
+    active: true
+    ignoreAnnotated:
+      - 'Composable'

@@ -122,7 +122,7 @@ fun DownloadsScreen(
     }
     val localTrackIds = offlineRecords.keys
     val freeSpaceBytes = remember(storageBytes, queue.size, offlineRecords.size) {
-        DownloadStorageGuard.freeSpaceBytes(context.filesDir)
+        DownloadStorageGuard.freeSpaceBytes(context)
     }
     val lowSpace = DownloadStorageGuard.isLowSpace(freeSpaceBytes)
     val pausableKeys = remember(states) { DownloadQueueLogic.pausableKeys(states) }

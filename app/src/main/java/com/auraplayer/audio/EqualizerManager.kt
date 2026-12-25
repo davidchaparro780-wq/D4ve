@@ -10,7 +10,6 @@ import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.PresetReverb
 import android.media.audiofx.Virtualizer
-import android.os.Build
 import com.auraplayer.data.repository.CloudSyncEvents
 import com.auraplayer.util.AppLog
 
@@ -191,15 +190,13 @@ val bandLevels = FloatArray(10) { 0f }
             presetReverb = null
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-            try {
-                loudnessEnhancer = LoudnessEnhancer(audioSessionId).apply {
-                    enabled = isEnabled && effectiveLoudnessGainMb() > 0
-                    if (effectiveLoudnessGainMb() > 0) setTargetGain(effectiveLoudnessGainMb())
-                }
-            } catch (e: Exception) {
-                loudnessEnhancer = null
+        try {
+            loudnessEnhancer = LoudnessEnhancer(audioSessionId).apply {
+                enabled = isEnabled && effectiveLoudnessGainMb() > 0
+                if (effectiveLoudnessGainMb() > 0) setTargetGain(effectiveLoudnessGainMb())
             }
+        } catch (e: Exception) {
+            loudnessEnhancer = null
         }
 
         try {

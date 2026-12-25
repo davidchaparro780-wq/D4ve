@@ -25,6 +25,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import com.auraplayer.MainActivity
+import com.auraplayer.R
 import com.auraplayer.util.AppLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +56,7 @@ class FloatingBubbleService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+        if (!Settings.canDrawOverlays(this)) {
             AppLog.w(TAG, "Permiso de superposición (overlay) no concedido. Deteniendo FloatingBubbleService.")
             stopSelf()
             return
@@ -79,15 +80,13 @@ class FloatingBubbleService : Service() {
     }
 
     private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "DaVE Burbuja Flotante",
-                NotificationManager.IMPORTANCE_LOW
-            )
-            val nm = getSystemService(NotificationManager::class.java)
-            nm?.createNotificationChannel(channel)
-        }
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "DaVE Burbuja Flotante",
+            NotificationManager.IMPORTANCE_LOW
+        )
+        val nm = getSystemService(NotificationManager::class.java)
+        nm?.createNotificationChannel(channel)
     }
 
     private fun createNotification(): Notification {
@@ -110,17 +109,10 @@ class FloatingBubbleService : Service() {
     private fun setupFloatingView() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
-        val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        } else {
-            @Suppress("DEPRECATION")
-            WindowManager.LayoutParams.TYPE_PHONE
-        }
-
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
-            layoutType,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply {
@@ -166,7 +158,7 @@ class FloatingBubbleService : Service() {
         }
 
         val title = TextView(this).apply {
-            text = "DaVE Player"
+            text = getString(R.string.widget_app_title)
             setTextColor(Color.parseColor("#00F0FF"))
             textSize = 13f
             setPadding(dpToPx(8f), 0, dpToPx(12f), 0)
@@ -319,12 +311,7 @@ class FloatingBubbleService : Service() {
             floatingView = null
         }
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                stopForeground(STOP_FOREGROUND_REMOVE)
-            } else {
-                @Suppress("DEPRECATION")
-                stopForeground(true)
-            }
+            stopForeground(STOP_FOREGROUND_REMOVE)
         } catch (e: Exception) {
             AppLog.d(TAG, "Error deteniendo foreground en FloatingBubbleService", e)
         }

@@ -108,15 +108,9 @@ class HapticBassManager(context: Context) {
         if (!hasVib) return
 
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val amp = (intensity * 255).toInt().coerceIn(40, 255)
-                val duration = (25 + (intensity * 25)).toLong().coerceAtLeast(1L)
-                val effect = VibrationEffect.createOneShot(duration, amp)
-                vib.vibrate(effect)
-            } else {
-                @Suppress("DEPRECATION")
-                vib.vibrate(28L)
-            }
+            val amp = (intensity * 255).toInt().coerceIn(40, 255)
+            val duration = (25 + (intensity * 25)).toLong().coerceAtLeast(1L)
+            vib.vibrate(VibrationEffect.createOneShot(duration, amp))
         } catch (t: Throwable) {
             AppLog.w(TAG, "Fallo al emitir el pulso háptico de graves", t)
         }

@@ -146,7 +146,10 @@
     <string name="hub_clear_recents_cd">Borrar historial de herramientas recientes</string>
     <string name="hub_pinned_hint">MANTÉN = REORDENAR</string>
     <string name="hub_pin_moved">%1$s reordenado en accesos rápidos</string>
-    <string name="hub_category_chip">%1$s, %2$d herramientas</string>
+    <plurals name="hub_category_chip">
+        <item quantity="one">%1$s, %2$d herramienta</item>
+        <item quantity="other">%1$s, %2$d herramientas</item>
+    </plurals>
     <string name="a11y_mini_play">Reproducir</string>
     <string name="a11y_mini_pause">Pausar</string>
     <string name="a11y_mini_state_playing">Reproduciendo</string>

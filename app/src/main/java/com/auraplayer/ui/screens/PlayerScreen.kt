@@ -366,6 +366,7 @@ fun PlayerScreen(
     uiState: com.auraplayer.ui.viewmodel.PlayerUiState,
     isFavorite: Boolean,
     isShakeEnabled: Boolean,
+    modifier: Modifier = Modifier,
     isWaveEnabled: Boolean = false,
     lyrics: SongLyrics?,
     isLoadingLyrics: Boolean,
@@ -405,7 +406,6 @@ fun PlayerScreen(
     onOpenFullScreenVideo: (MediaModel) -> Unit = {},
     onDownloadVideoForSong: (MediaModel) -> Unit = {},
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
     isJudged: Boolean = false,
     showQueueInitially: Boolean = false,
     lastSkipEvent: com.auraplayer.ui.viewmodel.PlayerEvent.SkipBeforeFortySeconds? = null,
@@ -688,18 +688,14 @@ fun PlayerScreen(
     }
 
     fun triggerPiP() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            try {
-                val act = context.findActivity()
-                val params = android.app.PictureInPictureParams.Builder()
-                    .setAspectRatio(android.util.Rational(16, 9))
-                    .build()
-                act?.enterPictureInPictureMode(params)
-            } catch (e: Exception) {
-                Toast.makeText(context, "Ventana flotante: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
-            }
-        } else {
-            Toast.makeText(context, "Ventana flotante requiere Android 8+", Toast.LENGTH_SHORT).show()
+        try {
+            val act = context.findActivity()
+            val params = android.app.PictureInPictureParams.Builder()
+                .setAspectRatio(android.util.Rational(16, 9))
+                .build()
+            act?.enterPictureInPictureMode(params)
+        } catch (e: Exception) {
+            Toast.makeText(context, "Ventana flotante: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -4115,7 +4111,7 @@ fun PlayerScreen(
                         selected = localUi.isBubbleActive,
                         onClick = {
                             AuraHaptic.click(view)
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
+                            if (!Settings.canDrawOverlays(context)) {
                                 Toast.makeText(context, "Concede el permiso para mostrar la burbuja flotante", Toast.LENGTH_LONG).show()
                                 val intent = Intent(
                                     Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -4129,11 +4125,7 @@ fun PlayerScreen(
                                     localUi.isBubbleActive = false
                                     Toast.makeText(context, "Burbuja flotante cerrada", Toast.LENGTH_SHORT).show()
                                 } else {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                        context.startForegroundService(bubbleIntent)
-                                    } else {
-                                        context.startService(bubbleIntent)
-                                    }
+                                    context.startForegroundService(bubbleIntent)
                                     localUi.isBubbleActive = true
                                     Toast.makeText(context, "Burbuja Flotante ACTIVA en pantalla", Toast.LENGTH_SHORT).show()
                                 }

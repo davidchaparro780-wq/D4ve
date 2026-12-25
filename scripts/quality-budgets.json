@@ -1,32 +1,50 @@
 {
     "lint": {
-        "maxIssues": 125
+        "maxIssues": 20
     },
     "ktlint": {
         "maxFiles": 453,
-        "maxIssues": 33990
+        "maxIssues": 33973
     },
     "detekt": {
-        "maxIssues": 8287
+        "maxIssues": 5926
     },
     "forbiddenLintIds": [
+        "AppLinkUrlError",
         "ApplySharedPref",
         "AutoboxingStateCreation",
         "AutoboxingStateValueProperty",
+        "DataExtractionRules",
         "DefaultLocale",
+        "ExportedService",
         "GradleDependency",
         "HardcodedText",
+        "IconLauncherShape",
+        "IconLocation",
+        "IconXmlAndPng",
         "InlinedApi",
+        "IntentFilterUniqueDataAttributes",
         "MissingPermission",
+        "MissingTranslation",
+        "MonochromeLauncherIcon",
         "NewApi",
+        "PictureInPictureIssue",
+        "PluralsCandidate",
+        "RememberReturnType",
+        "SetTextI18n",
+        "SetWorldReadable",
         "SmallSp",
+        "StartActivityAndCollapseDeprecated",
         "StateFlowValueCalledInComposition",
         "StaticFieldLeak",
         "StringFormatInvalid",
         "SuspiciousIndentation",
         "TypographyEllipsis",
+        "UnsafeOptInUsageError",
+        "UnusedAttribute",
         "UnusedContentLambdaTargetStateParameter",
         "UnusedResources",
+        "UsableSpace",
         "UseTomlInstead",
         "WrongConstant"
     ]

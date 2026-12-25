@@ -125,6 +125,7 @@ import com.auraplayer.data.repository.PlaylistManager
 import com.auraplayer.data.repository.SettingsManager
 import com.auraplayer.data.repository.VaultManager
 
+@androidx.media3.common.util.UnstableApi
 @Composable
 fun SettingsScreen(
     onDismiss: () -> Unit,
@@ -606,7 +607,7 @@ fun SettingsScreen(
                             onCheckedChange = { enable ->
                                 AuraHaptic.click(view)
                                 if (enable) {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !android.provider.Settings.canDrawOverlays(context)) {
+                                    if (!android.provider.Settings.canDrawOverlays(context)) {
                                         Toast.makeText(context, "Concede el permiso para mostrar la burbuja flotante", Toast.LENGTH_LONG).show()
                                         val intent = Intent(
                                             android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -616,11 +617,7 @@ fun SettingsScreen(
                                     } else {
                                         try {
                                             val bubbleIntent = Intent(context, com.auraplayer.service.FloatingBubbleService::class.java)
-                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                                context.startForegroundService(bubbleIntent)
-                                            } else {
-                                                context.startService(bubbleIntent)
-                                            }
+                                            context.startForegroundService(bubbleIntent)
                                             isFloatingBubbleRunning = true
                                         } catch (e: Exception) {
                                             isFloatingBubbleRunning = false

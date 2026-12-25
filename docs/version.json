@@ -1,8 +1,8 @@
 {
-    "versionCode": 309,
-    "versionName": "7.6.20",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.20/app-release.apk",
-    "changelog": "v7.6.20:\n- v7.6.20 reduce deuda de Lint y refuerza calidad en CI\n- ci: actualizar lineas base de ktlint y detekt\n- ci: omitir emulador sin KVM en pruebas instrumentadas y benchmark",
+    "versionCode": 310,
+    "versionName": "7.7.0",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.7.0/app-release.apk",
+    "changelog": "v7.7.0:\n- Menos deuda de Lint: guardas SDK obsoletas, setReadable, traducciones y recursos de launcher\n- Traducciones y plurales completos en español e inglés\n- Pruebas de comportamiento para descargas, parsers, Hub y temporizador de sueño\n- CI y release: verificación 16 KB, Dependabot y changelog curado\n- Detekt enfocado y manifest/PiP endurecidos",
     "fileSizeMb": 10.6,
-    "sha256": "e0f976f84ec90ff79fa2d1c7c1414766be2d2f9dc4509711fde911b1cb88dbce"
+    "sha256": ""
 }

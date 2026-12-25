@@ -98,7 +98,6 @@ private fun RetroIpodTimeRow(
 fun RetroIpodSkin(
     song: MediaModel?,
     isPlaying: Boolean,
-    currentPositionMs: Long = 0L,
     durationMs: Long,
     onTap: () -> Unit,
     onTogglePlay: () -> Unit,
@@ -106,6 +105,7 @@ fun RetroIpodSkin(
     onPrev: () -> Unit,
     onSeekRelative: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    currentPositionMs: Long = 0L,
     positionState: State<Long>? = null
 ) {
     val view = LocalView.current
