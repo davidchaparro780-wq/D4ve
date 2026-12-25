@@ -10,12 +10,12 @@ plugins {
 
 android {
     namespace = "com.auraplayer"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.auraplayer"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 307
         versionName = "7.6.18"
 
