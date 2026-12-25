@@ -177,7 +177,8 @@ class V769IntegrationTest {
             "readability_hud_empty_state_320dp_xlarge",
             "readability_hud_notice_320dp_xlarge",
             "readability_download_row_320dp_xlarge",
-            "readability_queue_selection_320dp_xlarge"
+            "readability_queue_selection_320dp_xlarge",
+            "readability_library_tabs_320dp_xlarge"
         )
         expected.forEach { name ->
             val file = File(goldenDir, "$name.png")
@@ -355,6 +356,8 @@ class V769IntegrationTest {
             "LibraryFacetFilters.apply(list, facetSelection)",
             "selectedArtistFacet",
             "selectedAlbumFacet",
+            "LibraryTopTabs(",
+            "LibraryFilterSheet(",
             "HudChip(",
             "HudEmptyState(",
             "Importar música",
@@ -364,8 +367,14 @@ class V769IntegrationTest {
         ).forEach { token ->
             assertTrue("Falta token de filtros/estados vacíos en MusicScreen: $token", music.contains(token))
         }
-        assertTrue(music.contains("val anonymousLabel = \"Artista \${index + 1} (\${option.count})\""))
-        assertFalse(music.contains("contentDescription = \"Artista \${option.label}"))
+        // 7.6.18: sin filas fijas de chips, sin artistas numerados y sin filas ARTISTA/ÁLBUM bajo las pestañas.
+        assertFalse(music.contains("val anonymousLabel ="))
+        assertFalse(music.contains("Artista \${index + 1}"))
+        assertFalse(music.contains("Aesthetic Quick Filter Chips"))
+        assertFalse(music.contains("text = \"ARTISTA\""))
+        assertFalse(music.contains("text = \"ÁLBUM\""))
+        assertTrue(music.contains("contentDescription = \"Artista \${option.label}, \${option.count} canciones\""))
+        assertFalse(music.contains("ScrollableTabRow("))
         assertTrue(mainSource("com/auraplayer/MainActivity.kt").contains("onImportLocalMusic = { launchLocalSafPicker() }"))
     }
 

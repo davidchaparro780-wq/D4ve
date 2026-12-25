@@ -1,8 +1,8 @@
 {
-    "versionCode": 306,
-    "versionName": "7.6.17",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.17/app-release.apk",
-    "changelog": "v7.6.17:\n- videos en cola con pausa y reanudación, selección múltiple en cola, actualizador con velocidad/ETA y Wi-Fi, letras más precisas y offline, chips HUD, goldens, prueba instrumentada y benchmarks",
+    "versionCode": 307,
+    "versionName": "7.6.18",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.18/app-release.apk",
+    "changelog": "v7.6.18:\n- biblioteca HUD despejada: solo pestañas Canciones, Álbumes, Playlists y Favoritos, sin filas de chips ni artistas/álbumes numerados; filtros bajo demanda en un menú compacto",
     "fileSizeMb": 10.5,
-    "sha256": "26fe578c7dd80709d1a08d74aa80c5185ea85de66ee4cc5ef99bf6b6685fdae1"
+    "sha256": ""
 }

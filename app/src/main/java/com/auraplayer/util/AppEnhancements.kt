@@ -312,6 +312,9 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Biblioteca HUD despejada" to "La pestaña Canciones ya no muestra filas de chips de filtros ni artistas numerados: solo las pestañas Canciones, Álbumes, Playlists y Favoritos, con la lista justo debajo.",
+        "Pestañas HUD chamferadas" to "Las cuatro pestañas superiores de la biblioteca usan panel #050505/#0E0E10, texto hueso, indicador rojo sangre y esquinas cortadas, sin iconos amarillos ni recortes.",
+        "Filtros de biblioteca bajo demanda" to "Un icono HUD compacto junto al buscador abre un menú con filtros rápidos y artistas/álbumes reales; al cerrarlo la lista recupera todo el ancho.",
         "Videos en cola con pausa y reanudación" to "Los videos se integran en la cola de descargas con pausa, reanudación por HTTP Range, cancelación y reanudación en bloque conservando sus archivos parciales.",
         "Cola del reproductor con selección múltiple" to "La cola permite marcar varias canciones, eliminarlas de una vez, seleccionar todas y deshacer el borrado, además de persistir la cola al cerrar la app.",
         "Actualizador con velocidad ETA y Wi-Fi" to "El diálogo de actualización muestra velocidad, tiempo restante y una opción para descargar solo por Wi-Fi que pausa la descarga al perder la red.",

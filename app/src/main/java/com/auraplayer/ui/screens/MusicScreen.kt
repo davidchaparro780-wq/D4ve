@@ -71,6 +71,19 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import com.auraplayer.ui.deathnote.DeathNoteBodyFamily
+import com.auraplayer.util.LibraryFacetFilters
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -159,8 +172,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -168,9 +179,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -361,14 +369,16 @@ fun MusicScreen(
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    // Pestañas principales de la biblioteca: solo las cuatro secciones HUD limpias.
     val tabs = listOf(
-    stringResource(com.auraplayer.R.string.tab_songs),
-    stringResource(com.auraplayer.R.string.tab_albums),
-    stringResource(com.auraplayer.R.string.tab_playlists),
-    stringResource(com.auraplayer.R.string.tab_favorites),
-    stringResource(com.auraplayer.R.string.tab_folders),
-    stringResource(com.auraplayer.R.string.tab_artists)
-)
+        stringResource(com.auraplayer.R.string.tab_songs),
+        stringResource(com.auraplayer.R.string.tab_albums),
+        stringResource(com.auraplayer.R.string.tab_playlists),
+        stringResource(com.auraplayer.R.string.tab_favorites)
+    )
+    LaunchedEffect(tabs.size) {
+        if (selectedTab !in tabs.indices) selectedTab = 0
+    }
 
     // Filter & Sort States
     // 0: Todas, 1: Descargas, 2: Recientes, 3: Más Escuchadas, 4: HD/Lossless, 5: Favoritas, 6: Cortas, 7: Largas
@@ -377,6 +387,7 @@ fun MusicScreen(
     var selectedAlbumFacet by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedSortMode by rememberSaveable { mutableIntStateOf(0) } // 0: Recién Descargadas, 1: Título, 2: Artista, 3: Duración, 4: Más Escuchadas
     var showSortMenu by remember { mutableStateOf(false) }
+    var showFilterMenu by remember { mutableStateOf(false) }
     var showToolsMenu by remember { mutableStateOf(false) }
     var showMysteriousThemeDialog by remember { mutableStateOf(false) }
     var showRelaxDialog by remember { mutableStateOf(false) }
@@ -498,8 +509,6 @@ fun MusicScreen(
     }
     var selectedPlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedAlbumForView by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedFolderForView by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedArtistForView by rememberSaveable { mutableStateOf<String?>(null) }
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
     var playlistSubCategory by rememberSaveable { mutableIntStateOf(0) } // 0: Mis Playlists, 1: Top Escuchadas, 2: Historial
@@ -521,7 +530,7 @@ fun MusicScreen(
     // BackHandler to handle selection mode, playlist view, album view, folder view, artist view, facets, search query, or sub-tab navigation
     BackHandler(
         enabled = isSelectionMode || selectedPlaylistId != null || selectedAlbumForView != null ||
-            selectedFolderForView != null || selectedArtistForView != null || searchQuery.isNotBlank() ||
+            searchQuery.isNotBlank() ||
             selectedArtistFacet != null || selectedAlbumFacet != null || selectedTab != 0 || selectedFilterIndex != 0
     ) {
         if (isSelectionMode) {
@@ -531,10 +540,6 @@ fun MusicScreen(
             selectedPlaylistId = null
         } else if (selectedAlbumForView != null) {
             selectedAlbumForView = null
-        } else if (selectedFolderForView != null) {
-            selectedFolderForView = null
-        } else if (selectedArtistForView != null) {
-            selectedArtistForView = null
         } else if (searchQuery.isNotBlank()) {
             searchQuery = ""
         } else if (selectedArtistFacet != null || selectedAlbumFacet != null) {
@@ -557,12 +562,12 @@ fun MusicScreen(
 
     // Folder Shield y normalización se calculan una vez por biblioteca, no en cada tecla.
     val artistFacetOptions = remember(songs) {
-        com.auraplayer.util.LibraryFacetFilters.artistOptions(songs)
+        LibraryFacetFilters.artistOptions(songs)
     }
     val albumFacetOptions = remember(songs) {
-        com.auraplayer.util.LibraryFacetFilters.albumOptions(songs)
+        LibraryFacetFilters.albumOptions(songs)
     }
-    val facetSelection = com.auraplayer.util.LibraryFacetFilters.Selection(
+    val facetSelection = LibraryFacetFilters.Selection(
         artist = selectedArtistFacet,
         album = selectedAlbumFacet
     )
@@ -629,7 +634,7 @@ fun MusicScreen(
         }
 
         // Filtros combinables por artista y álbum
-        list = com.auraplayer.util.LibraryFacetFilters.apply(list, facetSelection)
+        list = LibraryFacetFilters.apply(list, facetSelection)
 
         // Apply sort (keep chronological order for Recientes escuchadas)
         if (selectedFilterIndex == 2) {
@@ -1136,6 +1141,40 @@ fun MusicScreen(
 
             Spacer(modifier = Modifier.width(8.dp))
 
+            // Compact HUD filter trigger: opens the filter sheet on demand (no chip rows under tabs).
+            val activeFilterCount = (if (selectedFilterIndex != 0) 1 else 0) +
+                (if (selectedArtistFacet != null) 1 else 0) +
+                (if (selectedAlbumFacet != null) 1 else 0)
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(ChamferShape(8.dp))
+                    .background(if (activeFilterCount > 0) DeathNoteColors.PanelElevated else DeathNoteColors.Panel)
+                    .border(
+                        1.dp,
+                        if (activeFilterCount > 0) DeathNoteColors.BloodRed else DeathNoteColors.PanelBorder,
+                        ChamferShape(8.dp)
+                    )
+                    .clickable(role = Role.Button) {
+                        AuraHaptic.click(view)
+                        showFilterMenu = true
+                    }
+                    .semantics {
+                        contentDescription = "Filtrar biblioteca"
+                        stateDescription = if (activeFilterCount > 0) "$activeFilterCount filtros activos" else "Sin filtros activos"
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.FilterAlt,
+                    contentDescription = null,
+                    tint = if (activeFilterCount > 0) DeathNoteColors.BloodRed else DeathNoteColors.Bone,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
             // Integrated Sort Button
             Box(
                 modifier = Modifier
@@ -1168,6 +1207,29 @@ fun MusicScreen(
                 selectedSortMode = selectedSortMode,
                 onSortSelected = { selectedSortMode = it },
                 onDismiss = { showSortMenu = false }
+            )
+        }
+
+        if (showFilterMenu) {
+            LibraryFilterSheet(
+                selectedFilterIndex = selectedFilterIndex,
+                onSelectFilter = { selectedFilterIndex = it },
+                artistOptions = artistFacetOptions,
+                albumOptions = albumFacetOptions,
+                selectedArtist = selectedArtistFacet,
+                selectedAlbum = selectedAlbumFacet,
+                onToggleArtist = { value ->
+                    selectedArtistFacet = if (selectedArtistFacet == value) null else value
+                },
+                onToggleAlbum = { value ->
+                    selectedAlbumFacet = if (selectedAlbumFacet == value) null else value
+                },
+                onClear = {
+                    selectedFilterIndex = 0
+                    selectedArtistFacet = null
+                    selectedAlbumFacet = null
+                },
+                onDismiss = { showFilterMenu = false }
             )
         }
 
@@ -1238,210 +1300,17 @@ fun MusicScreen(
             }
         }
 
-        // Tab Row with Dynamic Theme Accent Indicator (Floating Pill Style)
-        ScrollableTabRow(
-            selectedTabIndex = selectedTab,
-            edgePadding = 16.dp,
-            containerColor = Color.Transparent,
-            divider = {},
-            indicator = { tabPositions ->
-                if (selectedTab < tabPositions.size) {
-                    Box(
-                        Modifier
-                            .tabIndicatorOffset(tabPositions[selectedTab])
-                            .fillMaxHeight()
-                            .padding(horizontal = 4.dp, vertical = 6.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(themePrimary.copy(alpha = 0.16f))
-                            .border(1.dp, themePrimary.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
-                    )
-                }
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp)
-        ) {
-            tabs.forEachIndexed { index, title ->
-                Tab(
-                    selected = selectedTab == index,
-                    onClick = {
-                        AuraHaptic.tick(view)
-                        selectedTab = index
-                        selectedPlaylistId = null
-                        selectedAlbumForView = null
-                    },
-                    modifier = Modifier.clip(RoundedCornerShape(20.dp)),
-                    text = {
-                        Text(
-                            text = title,
-                            fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal,
-                            color = if (selectedTab == index) themePrimary else Color(0xFFC5D2E0),
-                            fontSize = 13.5.sp
-                        )
-                    }
-                )
+        // Pestañas HUD limpias: sin filas de chips secundarias debajo.
+        LibraryTopTabs(
+            tabs = tabs,
+            selectedTab = selectedTab,
+            onSelectTab = { index ->
+                AuraHaptic.tick(view)
+                selectedTab = index
+                selectedPlaylistId = null
+                selectedAlbumForView = null
             }
-        }
-
-        // Aesthetic Quick Filter Chips (When in Canciones tab)
-        if (selectedTab == 0) {
-            LazyRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val filters = listOf(
-                    "Todas" to Icons.AutoMirrored.Filled.QueueMusic,
-                    "Descargas" to Icons.Default.Download,
-                    "Recientes" to Icons.Default.Schedule,
-                    "Más Escuchadas" to Icons.Default.Whatshot,
-                    "Lossless" to Icons.Default.Diamond,
-                    "Olvidadas" to Icons.Default.HourglassEmpty,
-                    "Cortas" to Icons.Default.Bolt,
-                    "Largas" to Icons.Default.HourglassBottom,
-                    "Locales" to Icons.Default.Storage,
-                    "Sin carátula" to Icons.Default.BrokenImage,
-                    "Sin artista" to Icons.Default.PersonOff,
-                    "Añadidas este mes" to Icons.Default.FiberNew
-                )
-                itemsIndexed(filters) { index, filter ->
-                    val label = filter.first
-                    val filterIcon = filter.second
-                    val isSelected = selectedFilterIndex == index
-                    HudChip(
-                        label = label,
-                        selected = isSelected,
-                        onClick = {
-                            AuraHaptic.tick(view)
-                            selectedFilterIndex = index
-                        },
-                        accent = themePrimary,
-                        icon = filterIcon,
-                        contentDescription = "Filtro $label"
-                    )
-                }
-                item {
-                    Box(
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(Color(0xFF0EA5E9), Color(0xFF6366F1))
-                                )
-                            )
-                            .clickable(role = androidx.compose.ui.semantics.Role.Button) {
-                                AuraHaptic.tick(view)
-                                onOpenHeadphones()
-                            }
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Headphones,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Mis Audífonos",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Filtros combinables por artista y álbum
-            if (artistFacetOptions.isNotEmpty() || albumFacetOptions.isNotEmpty() || facetSelection.isActive) {
-                if (artistFacetOptions.isNotEmpty()) {
-                    LazyRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        item {
-                            Text(
-                                text = "ARTISTA",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp,
-                                color = Color(0xFFC5D2E0)
-                            )
-                        }
-                        itemsIndexed(artistFacetOptions, key = { _, option -> "artist_${option.value}" }) { index, option ->
-                            val anonymousLabel = "Artista ${index + 1} (${option.count})"
-                            HudChip(
-                                label = anonymousLabel,
-                                selected = facetSelection.artist == option.value,
-                                onClick = {
-                                    AuraHaptic.tick(view)
-                                    selectedArtistFacet = if (selectedArtistFacet == option.value) null else option.value
-                                },
-                                accent = themePrimary,
-                                icon = Icons.Default.Person,
-                                contentDescription = "Filtro de artista ${index + 1}, ${option.count} canciones"
-                            )
-                        }
-                    }
-                }
-                if (albumFacetOptions.isNotEmpty()) {
-                    LazyRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        item {
-                            Text(
-                                text = "ÁLBUM",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp,
-                                color = Color(0xFFC5D2E0)
-                            )
-                        }
-                        items(albumFacetOptions, key = { "album_${it.value}" }) { option ->
-                            HudChip(
-                                label = option.label,
-                                selected = facetSelection.album == option.value,
-                                onClick = {
-                                    AuraHaptic.tick(view)
-                                    selectedAlbumFacet = if (selectedAlbumFacet == option.value) null else option.value
-                                },
-                                accent = themePrimary,
-                                icon = Icons.Default.Album,
-                                contentDescription = "Álbum ${option.label}, ${option.count} canciones"
-                            )
-                        }
-                        if (facetSelection.isActive) {
-                            item {
-                                HudChip(
-                                    label = "Limpiar filtros",
-                                    selected = false,
-                                    onClick = {
-                                        AuraHaptic.tick(view)
-                                        selectedArtistFacet = null
-                                        selectedAlbumFacet = null
-                                    },
-                                    accent = com.auraplayer.ui.deathnote.DeathNoteColors.Highlight,
-                                    icon = Icons.Default.FilterAlt,
-                                    contentDescription = "Limpiar filtros de artista y álbum"
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        )
 
         if (isLoading && songs.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -2191,39 +2060,6 @@ fun MusicScreen(
                         onContinueContext = onContinueContext,
                         onSongOptions = { selectedSongForMenu = it },
                         favoritesRevision = dnFavoritesRevision
-                    )
-                }
-                4 -> { // Carpetas
-                    FoldersTabContent(
-                        songs = songs,
-                        currentMedia = currentMedia,
-                        favoritesManager = favoritesManager,
-                        selectedFolderForView = selectedFolderForView,
-                        onSelectFolder = { selectedFolderForView = it },
-                        isMysterious = isMysterious,
-                        onSongClick = onSongClick,
-                        onShuffleAll = onShuffleAll,
-                        onContinueContext = onContinueContext,
-                        onSongOptions = { selectedSongForMenu = it }
-                    )
-                }
-                5 -> { // Artistas
-                    ArtistsTabContent(
-                        songs = songs,
-                        currentMedia = currentMedia,
-                        favoritesManager = favoritesManager,
-                        playlistManager = playlistManager,
-                        selectedArtistForView = selectedArtistForView,
-                        onSelectArtist = { selectedArtistForView = it },
-                        isMysterious = isMysterious,
-                        onPlayQueue = onPlayQueue,
-                        onShuffleAll = onShuffleAll,
-                        onContinueContext = onContinueContext,
-                        onSongOptions = { selectedSongForMenu = it },
-                        onOpenAlbum = { albumName ->
-                            selectedAlbumForView = albumName
-                            selectedTab = 1
-                        }
                     )
                 }
             }
@@ -3260,5 +3096,263 @@ internal fun ArtistStatChip(
             color = Color(0xFFCBD5E1),
             maxLines = 1
         )
+    }
+}
+
+/**
+ * Pestañas superiores de la biblioteca con estética Death Note HUD:
+ * panel #050505/#0E0E10, texto hueso, indicador rojo sangre y esquinas chamferadas.
+ * Las cuatro pestañas se reparten el ancho para que ninguna quede cortada.
+ */
+@Composable
+internal fun LibraryTopTabs(
+    tabs: List<String>,
+    selectedTab: Int,
+    onSelectTab: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val panelShape = ChamferShape(10.dp)
+    val density = LocalDensity.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .clip(panelShape)
+            .background(DeathNoteColors.Void)
+            .border(1.dp, DeathNoteColors.PanelBorder, panelShape)
+            .padding(4.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        tabs.forEachIndexed { index, title ->
+            val selected = selectedTab == index
+            val label = title.uppercase()
+            val tabShape = ChamferShape(7.dp)
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .clip(tabShape)
+                    .background(if (selected) DeathNoteColors.PanelElevated else DeathNoteColors.Panel)
+                    .border(1.dp, if (selected) DeathNoteColors.BloodRed else DeathNoteColors.PanelBorderSoft, tabShape)
+                    .selectable(
+                        selected = selected,
+                        role = Role.Tab,
+                        onClick = { onSelectTab(index) }
+                    )
+                    .semantics {
+                        stateDescription = if (selected) "Pestaña seleccionada" else "Pestaña no seleccionada"
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                val fontScale = density.fontScale.coerceAtLeast(1f)
+                val availableDp = (maxWidth.value - 8f).coerceAtLeast(24f)
+                val fittedSp = (availableDp / (label.length.coerceAtLeast(1) * 0.56f * fontScale))
+                    .coerceIn(7f, 12.5f)
+                Text(
+                    text = label,
+                    fontFamily = DeathNoteBodyFamily,
+                    fontSize = fittedSp.sp,
+                    lineHeight = (fittedSp * 1.1f).sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    letterSpacing = 0.3.sp,
+                    color = if (selected) DeathNoteColors.Bone else DeathNoteColors.Muted,
+                    maxLines = 1,
+                    softWrap = false,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 4.dp)
+                            .width(18.dp)
+                            .height(2.dp)
+                            .background(DeathNoteColors.BloodRed)
+                    )
+                }
+            }
+        }
+    }
+}
+
+private data class LibraryQuickFilter(val index: Int, val label: String)
+
+private val LIBRARY_QUICK_FILTERS = listOf(
+    LibraryQuickFilter(0, "Todas"),
+    LibraryQuickFilter(1, "Descargas"),
+    LibraryQuickFilter(2, "Recientes"),
+    LibraryQuickFilter(3, "Más escuchadas"),
+    LibraryQuickFilter(4, "Lossless"),
+    LibraryQuickFilter(5, "Olvidadas"),
+    LibraryQuickFilter(6, "Cortas"),
+    LibraryQuickFilter(7, "Largas"),
+    LibraryQuickFilter(8, "Locales"),
+    LibraryQuickFilter(com.auraplayer.util.SmartLibraryFilters.INDEX_NO_COVER, "Sin carátula"),
+    LibraryQuickFilter(com.auraplayer.util.SmartLibraryFilters.INDEX_NO_ARTIST, "Sin artista"),
+    LibraryQuickFilter(com.auraplayer.util.SmartLibraryFilters.INDEX_ADDED_THIS_MONTH, "Añadidas este mes")
+)
+
+/**
+ * Menú compacto de filtros de la biblioteca. Solo se abre desde el icono HUD de filtro;
+ * nunca se renderiza como filas de chips fijas debajo de las pestañas.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun LibraryFilterSheet(
+    selectedFilterIndex: Int,
+    onSelectFilter: (Int) -> Unit,
+    artistOptions: List<LibraryFacetFilters.FacetOption>,
+    albumOptions: List<LibraryFacetFilters.FacetOption>,
+    selectedArtist: String?,
+    selectedAlbum: String?,
+    onToggleArtist: (String) -> Unit,
+    onToggleAlbum: (String) -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val hasActiveFilters = selectedFilterIndex != 0 || selectedArtist != null || selectedAlbum != null
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = DeathNoteColors.Panel,
+        contentColor = DeathNoteColors.Bone,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(vertical = 10.dp)
+                    .width(42.dp)
+                    .height(4.dp)
+                    .clip(ChamferShape(2.dp))
+                    .background(DeathNoteColors.BloodRed.copy(alpha = 0.85f))
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "FILTROS DE BIBLIOTECA",
+                        fontFamily = DeathNoteHudFamily,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.1.sp,
+                        color = DeathNoteColors.Bone,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        text = "Se aplican solo a la pestaña Canciones.",
+                        fontFamily = DeathNoteBodyFamily,
+                        fontSize = 13.sp,
+                        color = DeathNoteColors.Muted
+                    )
+                }
+                if (hasActiveFilters) {
+                    TextButton(
+                        onClick = onClear,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text(
+                            text = "LIMPIAR",
+                            fontFamily = DeathNoteHudFamily,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            color = DeathNoteColors.Highlight
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = "VISTA RÁPIDA",
+                fontFamily = DeathNoteHudFamily,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                color = DeathNoteColors.Muted
+            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                LIBRARY_QUICK_FILTERS.forEach { filter ->
+                    HudChip(
+                        label = filter.label,
+                        selected = selectedFilterIndex == filter.index,
+                        onClick = { onSelectFilter(filter.index) },
+                        accent = DeathNoteColors.Highlight,
+                        contentDescription = "Filtro ${filter.label}"
+                    )
+                }
+            }
+
+            if (artistOptions.isNotEmpty()) {
+                Text(
+                    text = "POR ARTISTA",
+                    fontFamily = DeathNoteHudFamily,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = DeathNoteColors.Muted
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    artistOptions.forEach { option ->
+                        HudChip(
+                            label = "${option.label} (${option.count})",
+                            selected = selectedArtist == option.value,
+                            onClick = { onToggleArtist(option.value) },
+                            accent = DeathNoteColors.Highlight,
+                            contentDescription = "Artista ${option.label}, ${option.count} canciones"
+                        )
+                    }
+                }
+            }
+
+            if (albumOptions.isNotEmpty()) {
+                Text(
+                    text = "POR ÁLBUM",
+                    fontFamily = DeathNoteHudFamily,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = DeathNoteColors.Muted
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    albumOptions.forEach { option ->
+                        HudChip(
+                            label = "${option.label} (${option.count})",
+                            selected = selectedAlbum == option.value,
+                            onClick = { onToggleAlbum(option.value) },
+                            accent = DeathNoteColors.Highlight,
+                            contentDescription = "Álbum ${option.label}, ${option.count} canciones"
+                        )
+                    }
+                }
+            }
+        }
     }
 }

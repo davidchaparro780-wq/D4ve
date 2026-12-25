@@ -142,9 +142,12 @@ class V760ImprovementsTest {
         ).forEach { token ->
             assertTrue("Falta '$token' en LibraryTabs", libraryTabs.contains(token))
         }
-        listOf("AlbumsTabContent(", "FavoritesTabContent(", "FoldersTabContent(", "ArtistsTabContent(").forEach { call ->
+        listOf("AlbumsTabContent(", "PlaylistsTabContent(", "FavoritesTabContent(").forEach { call ->
             assertTrue("MusicScreen debe delegar en $call", music.contains(call))
         }
+        // 7.6.18: la biblioteca muestra solo las cuatro pestañas HUD limpias.
+        assertFalse("Carpetas ya no se muestra como pestaña superior", music.contains("FoldersTabContent("))
+        assertFalse("Artistas ya no se muestra como pestaña superior", music.contains("ArtistsTabContent("))
     }
 
     @Test
