@@ -2,7 +2,7 @@
     "versionCode": 307,
     "versionName": "7.6.18",
     "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.18/app-release.apk",
-    "changelog": "v7.6.18:\n- biblioteca HUD despejada: solo pestañas Canciones, Álbumes, Playlists y Favoritos, sin filas de chips ni artistas/álbumes numerados; filtros bajo demanda en un menú compacto",
+    "changelog": "v7.6.18:\n- remove cluttered Library filter block (TODAS/DESCARGAS/ARTISTA/ALBUM chips) and dummy artist rows",
     "fileSizeMb": 10.5,
-    "sha256": ""
+    "sha256": "b4293edd2a2681a331aabee93219b9bff9d6b36f249839967024ea85d4de57f9"
 }
