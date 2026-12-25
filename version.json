@@ -1,8 +1,8 @@
 {
-    "versionCode": 305,
-    "versionName": "7.6.16",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.16/app-release.apk",
-    "changelog": "v7.6.16:\n- pausa y reanudación en bloque de descargas, actualizador cancelable, estados vacíos HUD unificados y aviso A-B limpio",
+    "versionCode": 306,
+    "versionName": "7.6.17",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.17/app-release.apk",
+    "changelog": "v7.6.17:\n- videos en cola con pausa y reanudación, selección múltiple en cola, actualizador con velocidad/ETA y Wi-Fi, letras más precisas y offline, chips HUD, goldens, prueba instrumentada y benchmarks",
     "fileSizeMb": 10.5,
-    "sha256": "55aaa885a03e4e3fac2dd244bf51cc8e3b81ef112492042197e86a87be4eae1a"
+    "sha256": "26fe578c7dd80709d1a08d74aa80c5185ea85de66ee4cc5ef99bf6b6685fdae1"
 }
