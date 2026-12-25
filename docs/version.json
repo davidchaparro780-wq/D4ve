@@ -2,7 +2,7 @@
     "versionCode": 309,
     "versionName": "7.6.20",
     "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.20/app-release.apk",
-    "changelog": "v7.6.20:\n- Deuda de Lint reducida: permisos, banderas de MediaMuxer, locale explicito, estados sin autoboxing y APIs guardadas\n- Dependencias de la app y del benchmark centralizadas en libs.versions.toml\n- Presupuesto de calidad en CI para Lint, ktlint y detekt, con pruebas unitarias release tambien en main\n- Pruebas de regresion y rendimiento reforzadas para los cambios de calidad",
+    "changelog": "v7.6.20:\n- v7.6.20 reduce deuda de Lint y refuerza calidad en CI\n- ci: actualizar lineas base de ktlint y detekt\n- ci: omitir emulador sin KVM en pruebas instrumentadas y benchmark",
     "fileSizeMb": 10.6,
-    "sha256": ""
+    "sha256": "e0f976f84ec90ff79fa2d1c7c1414766be2d2f9dc4509711fde911b1cb88dbce"
 }
