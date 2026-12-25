@@ -30,6 +30,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.TextDecrease
+import androidx.compose.material.icons.filled.TextIncrease
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,8 +53,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -104,8 +108,11 @@ fun SyncedLyricsDialog(
     lMode: Boolean = false,
     isCreator: Boolean = false,
     offsetMs: Long = 0L,
-    onOffsetChange: (Long) -> Unit = {}
+    onOffsetChange: (Long) -> Unit = {},
+    fontSizeMultiplier: Float = 1.0f,
+    onFontSizeChange: (Float) -> Unit = {}
 ) {
+    val effectiveFontScale = com.auraplayer.util.LyricsOffsetLogic.normalizeFontSize(fontSizeMultiplier)
     val context = LocalContext.current
     val reduced = rememberReducedMotion()
     val accent = deathNoteAccentColor(lMode)
@@ -287,6 +294,67 @@ fun SyncedLyricsDialog(
                                     contentDescription = "Cerrar letra",
                                     tint = DeathNoteColors.Bone,
                                     modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "LETRA ${(effectiveFontScale * 100).toInt()}%",
+                                fontFamily = DeathNoteHudFamily,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                                color = DeathNoteColors.Muted
+                            )
+                            IconButton(
+                                onClick = {
+                                    onFontSizeChange(
+                                        com.auraplayer.util.LyricsOffsetLogic.adjustFontSize(
+                                            effectiveFontScale,
+                                            -com.auraplayer.util.LyricsOffsetLogic.FONT_STEP
+                                        )
+                                    )
+                                },
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .semantics {
+                                        contentDescription = "Reducir tamaño de letra"
+                                        stateDescription = "${(effectiveFontScale * 100).toInt()} %"
+                                    }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.TextDecrease,
+                                    contentDescription = null,
+                                    tint = DeathNoteColors.Bone,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    onFontSizeChange(
+                                        com.auraplayer.util.LyricsOffsetLogic.adjustFontSize(
+                                            effectiveFontScale,
+                                            com.auraplayer.util.LyricsOffsetLogic.FONT_STEP
+                                        )
+                                    )
+                                },
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .semantics {
+                                        contentDescription = "Aumentar tamaño de letra"
+                                        stateDescription = "${(effectiveFontScale * 100).toInt()} %"
+                                    }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.TextIncrease,
+                                    contentDescription = null,
+                                    tint = DeathNoteColors.Bone,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
@@ -599,9 +667,9 @@ fun SyncedLyricsDialog(
                                                 Text(
                                                     text = line.text,
                                                     fontFamily = CursedSerifFamily,
-                                                    fontSize = if (isActive) 21.sp else 16.sp,
+                                                    fontSize = if (isActive) (21 * effectiveFontScale).sp else (16 * effectiveFontScale).sp,
                                                     fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
-                                                    lineHeight = if (isActive) 29.sp else 23.sp,
+                                                    lineHeight = if (isActive) (29 * effectiveFontScale).sp else (23 * effectiveFontScale).sp,
                                                     color = textColor
                                                 )
                                                 if (isActive && isTranslationEnabled) {
@@ -655,8 +723,8 @@ fun SyncedLyricsDialog(
                                         Text(
                                             text = text,
                                             fontFamily = CursedSerifFamily,
-                                            fontSize = 17.sp,
-                                            lineHeight = 26.sp,
+                                            fontSize = (17 * effectiveFontScale).sp,
+                                            lineHeight = (26 * effectiveFontScale).sp,
                                             color = DeathNoteColors.Bone.copy(alpha = 0.86f),
                                             modifier = Modifier
                                                 .fillMaxWidth()

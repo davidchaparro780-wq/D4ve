@@ -90,7 +90,9 @@ class V768TextScaleTest {
             "Los cinco controles de letra deben medir al menos 48 dp",
             Regex("""modifier = Modifier\.size\(48\.dp\)""").findAll(player).count() >= 5
         )
-        assertTrue(player.contains("coerceAtLeast(1.0f)"))
+        // 7.6.19: los controles de tamaño se limitan por pista entre 1,0x y 1,6x.
+        assertTrue(player.contains("LyricsOffsetLogic.normalizeFontSize(rawSize)"))
+        assertTrue(player.contains("LyricsOffsetLogic.adjustFontSize(lyricsFontSize"))
     }
 
     @Test

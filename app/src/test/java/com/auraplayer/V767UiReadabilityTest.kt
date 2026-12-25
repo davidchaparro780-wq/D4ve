@@ -99,7 +99,9 @@ class V767UiReadabilityTest {
         val motion = mainSource("com/auraplayer/ui/theme/CursedMotion.kt")
         assertFalse(motion.contains("11.5.sp"))
         val player = mainSource("com/auraplayer/ui/screens/PlayerScreen.kt")
-        assertTrue(player.contains("coerceAtLeast(1.0f)"))
+        // 7.6.19: el tamaño de letra se limita y persiste por pista con LyricsOffsetLogic.
+        assertTrue(player.contains("LyricsOffsetLogic.normalizeFontSize(rawSize)"))
+        assertTrue(player.contains("lyricsOffsetStore.setFontSize(lyricsSongKey, clamped)"))
     }
 
     @Test

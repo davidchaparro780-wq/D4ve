@@ -312,6 +312,13 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Carpetas y Artistas bajo demanda" to "El menú compacto de filtros añade accesos a Carpetas y Artistas en una vista de exploración con barra HUD de volver, sin devolver pestañas extra ni filas fijas.",
+        "Historial de búsqueda y orden HUD" to "El historial de búsqueda usa chips chamferados con acciones separadas de 48 dp y borrado claro; la hoja de orden usa el estilo HUD con selección accesible para TalkBack.",
+        "Tamaño de letra por pista y caché de letras" to "El reproductor recuerda el tamaño de letra entre 1,0x y 1,6x para cada canción, poda las letras caducadas de la caché y elige la mejor coincidencia por título, artista, duración y sincronía.",
+        "Descargas de video más fiables" to "La cola durable conserva las descargas de video tras reiniciar, los tests cubren HTTP 200/206/416, cortes y redirecciones con servidor local, y la limpieza elimina archivos .part huérfanos.",
+        "Accesibilidad y movimiento reducido" to "Las pestañas, filtros y hojas respetan MotionGate y MotionPreferences, exponen semántica de selección para TalkBack y se cubren con pruebas instrumentadas y un golden a 320 dp.",
+        "Calidad de compilación y CI" to "La integración continua añade Android Lint, pruebas instrumentadas y benchmark, además de mantener los tests unitarios y la publicación verificada.",
+        "Migración a SDK 36 en rama aparte" to "La migración de compileSdk y targetSdk a 36 con AGP y Gradle nuevos se prepara en una rama independiente sin afectar a main ni a la publicación.",
         "Biblioteca HUD despejada" to "La pestaña Canciones ya no muestra filas de chips de filtros ni artistas numerados: solo las pestañas Canciones, Álbumes, Playlists y Favoritos, con la lista justo debajo.",
         "Pestañas HUD chamferadas" to "Las cuatro pestañas superiores de la biblioteca usan panel #050505/#0E0E10, texto hueso, indicador rojo sangre y esquinas cortadas, sin iconos amarillos ni recortes.",
         "Filtros de biblioteca bajo demanda" to "Un icono HUD compacto junto al buscador abre un menú con filtros rápidos y artistas/álbumes reales; al cerrarlo la lista recupera todo el ancho.",

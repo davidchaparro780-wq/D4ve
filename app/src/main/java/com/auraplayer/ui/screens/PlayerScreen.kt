@@ -609,6 +609,14 @@ fun PlayerScreen(
         lyricsOffsetStore.set(lyricsSongKey, clamped)
     }
 
+    // v7.6.19: tamaño de letra por pista (1,0x a 1,6x) persistido junto al retardo.
+    var lyricsFontSize by remember(lyricsSongKey) { mutableStateOf(lyricsOffsetStore.getFontSize(lyricsSongKey)) }
+    val updateLyricsFontSize: (Float) -> Unit = { rawSize ->
+        val clamped = com.auraplayer.util.LyricsOffsetLogic.normalizeFontSize(rawSize)
+        lyricsFontSize = clamped
+        lyricsOffsetStore.setFontSize(lyricsSongKey, clamped)
+    }
+
     // v7.5.0: letra sincronizada en pantalla bloqueada / Wear OS.
     // Se observa la posición dentro de snapshotFlow para no recomponer la pantalla en cada tick.
     val lockLyricsLines = lyrics?.lines.orEmpty()
@@ -2839,16 +2847,26 @@ fun PlayerScreen(
                                                 )
                                             }
                                             IconButton(
-                                                onClick = { localUi.lyricsFontSizeMultiplier = (localUi.lyricsFontSizeMultiplier - 0.15f).coerceAtLeast(1.0f) },
-                                                modifier = Modifier.size(48.dp)
+                                                onClick = { updateLyricsFontSize(com.auraplayer.util.LyricsOffsetLogic.adjustFontSize(lyricsFontSize, -0.15f)) },
+                                                modifier = Modifier
+                                                    .size(48.dp)
+                                                    .semantics {
+                                                        contentDescription = "Menor tamaño de letra"
+                                                        stateDescription = "${(lyricsFontSize * 100).toInt()} %"
+                                                    }
                                             ) {
-                                                Icon(Icons.Default.TextDecrease, contentDescription = "Menor tamaño", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                                                Icon(Icons.Default.TextDecrease, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                                             }
                                             IconButton(
-                                                onClick = { localUi.lyricsFontSizeMultiplier = (localUi.lyricsFontSizeMultiplier + 0.15f).coerceAtMost(1.6f) },
-                                                modifier = Modifier.size(48.dp)
+                                                onClick = { updateLyricsFontSize(com.auraplayer.util.LyricsOffsetLogic.adjustFontSize(lyricsFontSize, 0.15f)) },
+                                                modifier = Modifier
+                                                    .size(48.dp)
+                                                    .semantics {
+                                                        contentDescription = "Mayor tamaño de letra"
+                                                        stateDescription = "${(lyricsFontSize * 100).toInt()} %"
+                                                    }
                                             ) {
-                                                Icon(Icons.Default.TextIncrease, contentDescription = "Mayor tamaño", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                                                Icon(Icons.Default.TextIncrease, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                                             }
                                             IconButton(
                                                 onClick = {
@@ -3080,10 +3098,10 @@ fun PlayerScreen(
 
                                                         Text(
                                                             text = line.text,
-                                                            fontSize = if (isActive) (24 * localUi.lyricsFontSizeMultiplier).sp else (15 * localUi.lyricsFontSizeMultiplier).sp,
+                                                            fontSize = if (isActive) (24 * lyricsFontSize).sp else (15 * lyricsFontSize).sp,
                                                             fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Medium,
                                                             textAlign = TextAlign.Center,
-                                                            lineHeight = if (isActive) (32 * localUi.lyricsFontSizeMultiplier).sp else (22 * localUi.lyricsFontSizeMultiplier).sp,
+                                                            lineHeight = if (isActive) (32 * lyricsFontSize).sp else (22 * lyricsFontSize).sp,
                                                             style = androidx.compose.ui.text.TextStyle(
                                                                 brush = if (isActive) {
                                                                     Brush.horizontalGradient(
@@ -3116,11 +3134,11 @@ fun PlayerScreen(
                                                             if (!trans.isNullOrBlank()) {
                                                                 Text(
                                                                     text = trans,
-                                                                    fontSize = if (isActive) (15 * localUi.lyricsFontSizeMultiplier).sp else (12 * localUi.lyricsFontSizeMultiplier).sp,
+                                                                    fontSize = if (isActive) (15 * lyricsFontSize).sp else (12 * lyricsFontSize).sp,
                                                                     fontWeight = FontWeight.Medium,
                                                                     color = if (isActive) Color(0xFF10B981) else Color(0xFFA9BEE3),
                                                                     textAlign = TextAlign.Center,
-                                                                    lineHeight = (18 * localUi.lyricsFontSizeMultiplier).sp,
+                                                                    lineHeight = (18 * lyricsFontSize).sp,
                                                                     modifier = Modifier.padding(top = 2.dp)
                                                                 )
                                                             } else if (isPlayerTranslating) {
@@ -3143,7 +3161,7 @@ fun PlayerScreen(
                                                 Text(
                                                     text = lyrics.plainLyrics ?: "",
                                                     style = MaterialTheme.typography.bodyMedium,
-                                                    fontSize = (15 * localUi.lyricsFontSizeMultiplier).sp,
+                                                    fontSize = (15 * lyricsFontSize).sp,
                                                     color = MaterialTheme.colorScheme.onBackground,
                                                     textAlign = TextAlign.Center,
                                                     modifier = Modifier
@@ -5310,7 +5328,9 @@ fun PlayerScreen(
                 lMode = isLModeActive,
                 isCreator = uiState.isCreator,
                 offsetMs = lyricsOffsetMs,
-                onOffsetChange = updateLyricsOffset
+                onOffsetChange = updateLyricsOffset,
+                fontSizeMultiplier = lyricsFontSize,
+                onFontSizeChange = updateLyricsFontSize
             )
         }
     }
@@ -6971,7 +6991,6 @@ private class PlayerScreenLocalState(
     var showMoreToolsSheet by mutableStateOf(false)
 
     var showAudioSpecSheet by mutableStateOf(false)
-    var lyricsFontSizeMultiplier by mutableFloatStateOf(1.0f)
 
     var showStickerDialog by mutableStateOf(false)
     var showPitchSpeedDialog by mutableStateOf(false)

@@ -7,9 +7,9 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -159,6 +159,11 @@ object MotionGate {
     fun isLoopActive(kind: String, reducedMotion: Boolean): Boolean =
         kind.isNotBlank() && !reducedMotion
 
+    /** Transiciones de pestañas y hojas: con reduced motion se muestran sin deslizamiento. */
+    fun isSheetAnimationEnabled(reducedMotion: Boolean): Boolean = !reducedMotion
+
+    fun isTransitionAnimationEnabled(reducedMotion: Boolean): Boolean = !reducedMotion
+
     /** Estado completo de loops: con reduced motion activo todo queda en false. */
     fun flags(reducedMotion: Boolean): MotionLoopFlags =
         if (reducedMotion) MotionLoopFlags(
@@ -193,7 +198,7 @@ object MotionGate {
 @Composable
 fun rememberReducedMotionState(): Boolean {
     val context = LocalContext.current
-    remember(context) { MotionPreferences.initialize(context) }
+    LaunchedEffect(context) { MotionPreferences.initialize(context) }
     val reduced by MotionPreferences.reducedMotion.collectAsState()
     return reduced
 }

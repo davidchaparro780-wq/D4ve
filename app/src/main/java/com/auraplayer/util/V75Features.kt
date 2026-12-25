@@ -651,9 +651,21 @@ class AppLockStore(context: Context) {
 object LyricsOffsetLogic {
     const val STEP_MS = 500L
     const val MAX_ABS_MS = 5000L
+    const val FONT_STEP = 0.15f
+    const val MIN_FONT_MULTIPLIER = 1.0f
+    const val MAX_FONT_MULTIPLIER = 1.6f
 
     fun adjust(currentMs: Long, deltaMs: Long = STEP_MS): Long =
         (currentMs + deltaMs).coerceIn(-MAX_ABS_MS, MAX_ABS_MS)
+
+    /** Tamaño de letra por pista: pasos de 0,15 entre 1,0 y 1,6. */
+    fun adjustFontSize(current: Float, delta: Float = FONT_STEP): Float =
+        normalizeFontSize(current + delta)
+
+    fun normalizeFontSize(raw: Float): Float {
+        if (!raw.isFinite()) return MIN_FONT_MULTIPLIER
+        return raw.coerceIn(MIN_FONT_MULTIPLIER, MAX_FONT_MULTIPLIER)
+    }
 
     /** Posición efectiva usada para localizar la línea activa. */
     fun effectivePosition(positionMs: Long, offsetMs: Long): Long =
@@ -723,6 +735,18 @@ class LyricsOffsetStore(context: Context) {
         val clamped = offsetMs.coerceIn(-LyricsOffsetLogic.MAX_ABS_MS, LyricsOffsetLogic.MAX_ABS_MS)
         if (clamped == 0L) prefs.edit().remove("off_$songKey").apply()
         else prefs.edit().putLong("off_$songKey", clamped).apply()
+    }
+
+    fun getFontSize(songKey: String): Float =
+        LyricsOffsetLogic.normalizeFontSize(prefs.getFloat("size_$songKey", LyricsOffsetLogic.MIN_FONT_MULTIPLIER))
+
+    fun setFontSize(songKey: String, multiplier: Float) {
+        val clamped = LyricsOffsetLogic.normalizeFontSize(multiplier)
+        if (clamped == LyricsOffsetLogic.MIN_FONT_MULTIPLIER) {
+            prefs.edit().remove("size_$songKey").apply()
+        } else {
+            prefs.edit().putFloat("size_$songKey", clamped).apply()
+        }
     }
 }
 

@@ -146,8 +146,13 @@ class V760ImprovementsTest {
             assertTrue("MusicScreen debe delegar en $call", music.contains(call))
         }
         // 7.6.18: la biblioteca muestra solo las cuatro pestañas HUD limpias.
-        assertFalse("Carpetas ya no se muestra como pestaña superior", music.contains("FoldersTabContent("))
-        assertFalse("Artistas ya no se muestra como pestaña superior", music.contains("ArtistsTabContent("))
+        // 7.6.19: Carpetas y Artistas se montan bajo demanda desde el menú de filtros, no como pestañas.
+        val tabsBlock = Regex("val tabs = listOf\\(([\\s\\S]*?)\\n    \\)").find(music)?.groupValues?.get(1).orEmpty()
+        assertEquals(4, Regex("R\\.string\\.tab_").findAll(tabsBlock).count())
+        assertFalse(tabsBlock.contains("tab_folders"))
+        assertFalse(tabsBlock.contains("tab_artists"))
+        assertTrue("Carpetas se abre desde el explorador de filtros", music.contains("FoldersTabContent("))
+        assertTrue("Artistas se abre desde el explorador de filtros", music.contains("ArtistsTabContent("))
     }
 
     @Test

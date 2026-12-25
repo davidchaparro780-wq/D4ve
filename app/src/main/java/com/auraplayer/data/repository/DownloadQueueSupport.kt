@@ -329,6 +329,44 @@ object UpdateDownloadPolicy {
         "La actualización está configurada solo por Wi-Fi. Conéctate a una red Wi-Fi o desactiva esa opción para descargar."
 }
 
+/**
+ * Limpieza pura de archivos `.part` huérfanos: parciales de video en caché que no
+ * pertenecen a ninguna descarga activa/pausada/pendiente y copias `.part` antiguas
+ * en Movies/DaVEPlayer que quedaron de un cierre interrumpido.
+ */
+object OrphanPartCleanupLogic {
+    const val MIN_MOVIE_PART_AGE_MS: Long = 24L * 60L * 60L * 1000L
+    private val VIDEO_STAGES = listOf("mp4", "v", "a", "mux", "main")
+
+    fun protectedVideoParts(downloadIds: Set<String>): Set<String> =
+        downloadIds.filter { it.isNotBlank() }.flatMap { id ->
+            VIDEO_STAGES.map { stage -> VideoDownloadResumeLogic.partialFileName(id, stage) }
+        }.toSet()
+
+    fun isManagedVideoPart(name: String): Boolean =
+        name.startsWith("dave_video_") && name.endsWith(".part")
+
+    fun selectOrphans(
+        files: List<File>,
+        protectedVideoPartNames: Set<String>,
+        nowMs: Long,
+        minMoviePartAgeMs: Long = MIN_MOVIE_PART_AGE_MS,
+        includeVideoCachePartials: Boolean = true
+    ): List<File> = files.filter { file ->
+        if (!file.isFile) return@filter false
+        val name = file.name
+        when {
+            !includeVideoCachePartials && isManagedVideoPart(name) -> false
+            isManagedVideoPart(name) -> name !in protectedVideoPartNames
+            name.endsWith(".part", ignoreCase = true) -> {
+                val modified = runCatching { file.lastModified() }.getOrDefault(0L)
+                modified <= 0L || (nowMs > modified && nowMs - modified >= minMoviePartAgeMs)
+            }
+            else -> false
+        }
+    }
+}
+
 /** Serialización JSON de la cola durable (lista de OnlineTrack pendientes en WorkManager). */
 object DownloadQueueCodec {
     fun encode(tracks: Collection<OnlineTrack>): String {
@@ -337,6 +375,28 @@ object DownloadQueueCodec {
             runCatching { arr.put(JSONObject(OnlineTrackCodec.encode(track))) }
         }
         return arr.toString()
+    }
+
+    /** Claves paralelas a [encode] para preservar claves de video (`vid_*`) en la cola. */
+    fun encodeKeys(keys: Collection<String>): String {
+        val arr = JSONArray()
+        keys.forEach { key -> runCatching { arr.put(key) } }
+        return arr.toString()
+    }
+
+    fun decodeKeys(raw: String?): List<String> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val key = arr.optString(i, "")
+                    if (key.isNotBlank()) add(key)
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     fun decode(raw: String?): List<OnlineTrack> {

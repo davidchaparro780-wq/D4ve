@@ -80,3 +80,53 @@ object LibraryFacetFilters {
         return songs.filter { matches(it, selection) }
     }
 }
+
+/**
+ * Estado puro del menú de filtros y pestaña activa de la biblioteca.
+ * Los filtros pertenecen a la pestaña Canciones y se conservan al cambiar de
+ * pestaña o cerrar el menú; solo se limpian con [clearFilters].
+ */
+data class LibraryFilterState(
+    val selectedFilterIndex: Int = 0,
+    val artist: String? = null,
+    val album: String? = null,
+    val activeTab: Int = 0
+) {
+    val selection: LibraryFacetFilters.Selection
+        get() = LibraryFacetFilters.Selection(artist = artist, album = album)
+
+    val activeFilterCount: Int
+        get() = (if (selectedFilterIndex != 0) 1 else 0) +
+            (if (artist != null) 1 else 0) +
+            (if (album != null) 1 else 0)
+
+    fun selectQuickFilter(index: Int): LibraryFilterState =
+        copy(selectedFilterIndex = index.coerceAtLeast(0), activeTab = 0)
+
+    fun toggleArtist(value: String): LibraryFilterState {
+        val next = if (artist != null && LibraryFacetFilters.normalize(artist) == LibraryFacetFilters.normalize(value)) {
+            null
+        } else {
+            value
+        }
+        return copy(artist = next, activeTab = 0)
+    }
+
+    fun toggleAlbum(value: String): LibraryFilterState {
+        val next = if (album != null && LibraryFacetFilters.normalize(album) == LibraryFacetFilters.normalize(value)) {
+            null
+        } else {
+            value
+        }
+        return copy(album = next, activeTab = 0)
+    }
+
+    fun clearFilters(): LibraryFilterState = copy(selectedFilterIndex = 0, artist = null, album = null)
+
+    fun onTabSelected(index: Int): LibraryFilterState = copy(activeTab = index.coerceAtLeast(0))
+
+    fun filterSongs(songs: List<MediaModel>, quickFilter: (List<MediaModel>, Int) -> List<MediaModel> = { list, _ -> list }): List<MediaModel> {
+        val byQuick = quickFilter(songs, selectedFilterIndex)
+        return LibraryFacetFilters.apply(byQuick, selection)
+    }
+}

@@ -6,6 +6,8 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.google.services)
     alias(libs.plugins.firebase.crashlytics)
+    alias(libs.plugins.ktlint)
+    alias(libs.plugins.detekt)
 }
 
 android {
@@ -16,8 +18,8 @@ android {
         applicationId = "com.auraplayer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 307
-        versionName = "7.6.18"
+        versionCode = 308
+        versionName = "7.6.19"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -95,6 +97,37 @@ android {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
     }
+    lint {
+        abortOnError = true
+        checkReleaseBuilds = true
+        warningsAsErrors = true
+        baseline = file("lint-baseline.xml")
+        xmlReport = true
+        htmlReport = true
+        textReport = true
+    }
+}
+
+ktlint {
+    android = true
+    ignoreFailures = false
+    baseline = file("ktlint-baseline.xml")
+    filter {
+        exclude("**/build/**")
+        include("**/src/**/*.kt")
+    }
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    baseline = file("detekt-baseline.xml")
+    parallel = true
+    source.setFrom(
+        "src/main/java",
+        "src/test/java",
+        "src/testDebug/java",
+        "src/androidTest/java"
+    )
 }
 
 dependencies {
@@ -166,10 +199,12 @@ dependencies {
     testImplementation(libs.androidx.test.ext.junit)
     debugImplementation(libs.androidx.ui.test.manifest)
 
-    // Pruebas instrumentadas básicas (se ejecutan en dispositivo/emulador con ADB)
+    // Pruebas instrumentadas (se ejecutan en dispositivo/emulador con ADB)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation("androidx.test:runner:1.5.2")
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.ui.test.junit4)
 }
 
 // Firestore 25.1.1 (BoM 33.7.0) espera protobuf-javalite 3.25.x y protolite-well-known-types 18.x.

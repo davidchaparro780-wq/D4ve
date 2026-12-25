@@ -61,14 +61,25 @@ class V7618ReleaseTest {
         ).forEach { token ->
             assertTrue("Falta token de pestañas limpias en MusicScreen: $token", music.contains(token))
         }
-        assertFalse("Carpetas ya no debe estar en las pestañas superiores", music.contains("R.string.tab_folders"))
-        assertFalse("Artistas ya no debe estar en las pestañas superiores", music.contains("R.string.tab_artists"))
-        assertFalse(music.contains("selectedFolderForView"))
-        assertFalse(music.contains("selectedArtistForView"))
-        assertFalse(music.contains("FoldersTabContent("))
-        assertFalse(music.contains("ArtistsTabContent("))
+        assertFalse("Carpetas no debe estar en las pestañas superiores", music.contains("R.string.tab_folders"))
+        assertFalse("Artistas no debe estar en las pestañas superiores", music.contains("R.string.tab_artists"))
 
         val tabsBlock = Regex("val tabs = listOf\\(([\\s\\S]*?)\\n    \\)").find(music)?.groupValues?.get(1).orEmpty()
+        assertFalse("Carpetas no debe estar en la lista de pestañas", tabsBlock.contains("tab_folders"))
+        assertFalse("Artistas no debe estar en la lista de pestañas", tabsBlock.contains("tab_artists"))
+        // 7.6.19: Carpetas y Artistas vuelven como explorador bajo demanda desde el menú de filtros,
+        // nunca como pestañas superiores ni filas fijas.
+        listOf(
+            "selectedFolderForView",
+            "selectedArtistForView",
+            "FoldersTabContent(",
+            "ArtistsTabContent(",
+            "LibraryExploreHeader(",
+            "onOpenFolders = {",
+            "onOpenArtists = {"
+        ).forEach { token ->
+            assertTrue("Carpetas/Artistas deben accederse desde el explorador: $token", music.contains(token))
+        }
         assertEquals(
             "Las pestañas superiores deben ser exactamente cuatro",
             4,
@@ -189,7 +200,7 @@ class V7618ReleaseTest {
     fun `novedades y version 7_6_18 configuradas`() {
         val gradle = File(baseDir(), "app/build.gradle.kts").readText()
         val version = TestVersion.parse(gradle)
-        assertTrue("El versionCode debe avanzar a 307", version.code >= 307)
+        assertTrue("El versionCode debe avanzar a 307 o más", version.code >= 307)
         assertTrue("La versión debe ser 7.6.18 o superior", version.name.compareTo("7.6.18") >= 0)
 
         val enhancements = mainSource("com/auraplayer/util/AppEnhancements.kt")
@@ -203,9 +214,12 @@ class V7618ReleaseTest {
 
         listOf("version.json", "docs/version.json").forEach { rel ->
             val json = File(baseDir(), rel).readText()
-            assertTrue("$rel debe anunciar versionCode 307", json.contains("\"versionCode\": 307"))
-            assertTrue("$rel debe anunciar versionName 7.6.18", json.contains("\"versionName\": \"7.6.18\""))
-            assertTrue("$rel debe apuntar al release v7.6.18", json.contains("releases/download/v7.6.18/app-release.apk"))
+            assertTrue("$rel debe anunciar versionCode ${version.code}", json.contains("\"versionCode\": ${version.code}"))
+            assertTrue("$rel debe anunciar versionName ${version.name}", json.contains("\"versionName\": \"${version.name}\""))
+            assertTrue(
+                "$rel debe apuntar al release v${version.name}",
+                json.contains("releases/download/v${version.name}/app-release.apk")
+            )
         }
     }
 }

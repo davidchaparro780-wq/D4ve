@@ -122,6 +122,7 @@ class DownloadEngine(
     internal var ccMixterFallbackResolverOverride: (suspend (String, String) -> OnlineTrack?)? = null
     internal var lyricsFetcher: suspend (MediaModel) -> Unit = { lyricsManager.getLyrics(it) }
     internal var downloadDirectoryOverride: File? = null
+    internal var videoDownloadDirectoryOverride: File? = null
 
     private suspend fun resolveYouTubeStream(videoId: String): String? {
         val override = streamResolverOverride
@@ -308,6 +309,7 @@ class DownloadEngine(
                     }
                 }
             }
+            cleanupOrphanPartials()
         }
     }
 
@@ -587,12 +589,74 @@ class DownloadEngine(
             // Evita limpiar/borrar sidecars antes de haber leído el índice real.
             return@synchronized OfflineCleanupState()
         }
-        cleanupInvalidOfflineDownloadsLocked(
+        val state = cleanupInvalidOfflineDownloadsLocked(
             records = _offlineRecords.value.values.toList(),
             persistOnChange = true,
             publishNotice = true,
             preserveUnknownSidecars = !offlineIndexTrusted
         )
+        cleanupOrphanPartials()
+        state
+    }
+
+    /** Nombres de parciales de video que pertenecen a descargas activas, pausadas o pendientes. */
+    private fun protectedVideoPartNames(): Set<String> {
+        val protectedKeys = buildSet {
+            synchronized(jobLock) { addAll(activeJobs.keys) }
+            synchronized(pendingQueueLock) { addAll(pendingQueueTracks.keys) }
+            _downloadStates.value.forEach { (key, status) ->
+                if (status is DownloadStatus.Downloading || status is DownloadStatus.Paused || status is DownloadStatus.Tagging) {
+                    add(key)
+                }
+            }
+        }.filter { DownloadQueueLogic.isVideoKey(it) }.toSet()
+        return OrphanPartCleanupLogic.protectedVideoParts(protectedKeys)
+    }
+
+    private fun movieDownloadDirectories(): List<File> = buildList {
+        runCatching {
+            val pub = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "DaVEPlayer")
+            if (pub.exists()) add(pub)
+        }
+        runCatching {
+            val ext = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES)?.let { File(it, "DaVEPlayer") }
+            if (ext != null && ext.exists()) add(ext)
+        }
+    }.distinctBy { entry -> runCatching { entry.canonicalPath }.getOrElse { entry.absolutePath } }
+
+    /**
+     * Borra `.part` huérfanos: parciales de video en caché sin descarga asociada y
+     * copias parciales antiguas en Movies/DaVEPlayer. Devuelve cuántos eliminó.
+     */
+    fun cleanupOrphanPartials(nowMs: Long = System.currentTimeMillis()): Int {
+        return try {
+            val protectedNames = protectedVideoPartNames()
+            val cacheFiles = runCatching { context.cacheDir.listFiles()?.toList().orEmpty() }.getOrDefault(emptyList())
+            var removed = 0
+            OrphanPartCleanupLogic.selectOrphans(
+                files = cacheFiles,
+                protectedVideoPartNames = protectedNames,
+                nowMs = nowMs,
+                includeVideoCachePartials = true
+            ).forEach { file ->
+                if (runCatching { file.delete() }.getOrDefault(false)) removed++
+            }
+            movieDownloadDirectories().forEach { dir ->
+                val files = runCatching { dir.listFiles()?.toList().orEmpty() }.getOrDefault(emptyList())
+                OrphanPartCleanupLogic.selectOrphans(
+                    files = files,
+                    protectedVideoPartNames = emptySet(),
+                    nowMs = nowMs,
+                    includeVideoCachePartials = false
+                ).forEach { file ->
+                    if (runCatching { file.delete() }.getOrDefault(false)) removed++
+                }
+            }
+            removed
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudieron limpiar archivos .part huérfanos", e)
+            0
+        }
     }
 
     private fun cleanupInvalidOfflineDownloadsLocked(
@@ -960,7 +1024,11 @@ class DownloadEngine(
     private fun loadPendingQueue() {
         try {
             val decoded = DownloadQueueCodec.decode(registryPrefs.getString("queue_tracks_v1", null))
-            decoded.forEach { track -> pendingQueueTracks[track.id] = track }
+            val keys = DownloadQueueCodec.decodeKeys(registryPrefs.getString("queue_keys_v1", null))
+            decoded.forEachIndexed { index, track ->
+                val key = keys.getOrNull(index)?.takeIf { it.isNotBlank() } ?: track.id
+                pendingQueueTracks[key] = track
+            }
         } catch (e: Exception) {
             AppLog.w(TAG, "No se pudo restaurar la cola durable de descargas", e)
         }
@@ -968,18 +1036,19 @@ class DownloadEngine(
 
     private fun persistPendingQueue() {
         try {
-            val snapshot = pendingQueueTracks.values.toList()
+            val entries = pendingQueueTracks.entries.map { it.key to it.value }
             registryPrefs.edit()
-                .putString("queue_tracks_v1", DownloadQueueCodec.encode(snapshot))
+                .putString("queue_tracks_v1", DownloadQueueCodec.encode(entries.map { it.second }))
+                .putString("queue_keys_v1", DownloadQueueCodec.encodeKeys(entries.map { it.first }))
                 .apply()
         } catch (e: Exception) {
             AppLog.w(TAG, "No se pudo persistir la cola durable de descargas", e)
         }
     }
 
-    private fun addPendingQueueTrack(track: OnlineTrack) {
+    private fun addPendingQueueTrack(track: OnlineTrack, key: String = track.id) {
         synchronized(pendingQueueLock) {
-            pendingQueueTracks[track.id] = track
+            pendingQueueTracks[key] = track
             persistPendingQueue()
         }
     }
@@ -1004,25 +1073,37 @@ class DownloadEngine(
             return 0
         }
         if (!NetworkStateLogic.isOnline(context)) return 0
-        val pending = synchronized(pendingQueueLock) { pendingQueueTracks.values.toList() }
+        val pending = synchronized(pendingQueueLock) { pendingQueueTracks.entries.map { it.key to it.value } }
         var processed = 0
-        for (track in pending) {
-            if (activeJobs.containsKey(track.id)) continue
+        for ((queueKey, track) in pending) {
+            val isVideo = DownloadQueueLogic.isVideoKey(queueKey) || DownloadQueueLogic.isVideoKey(track.id)
+            val effectiveKey = if (isVideo) {
+                if (DownloadQueueLogic.isVideoKey(queueKey)) queueKey else DownloadQueueLogic.videoKeyForTrack(track)
+            } else {
+                track.id
+            }
+            if (activeJobs.containsKey(effectiveKey)) continue
             if (!track.effectiveDownloadable) {
-                removePendingQueueTrack(track.id)
+                removePendingQueueTrack(queueKey)
                 continue
             }
-            val staleState = _downloadStates.value[track.id]
+            val staleState = _downloadStates.value[effectiveKey]
             if (staleState is DownloadStatus.Downloading || staleState is DownloadStatus.Tagging) {
                 // Estado huérfano de un proceso anterior: lo tratamos como pausa reanudable.
-                _downloadStates.value = _downloadStates.value + (track.id to DownloadStatus.Paused(0, "Reanudando…"))
+                _downloadStates.value = _downloadStates.value + (effectiveKey to DownloadStatus.Paused(0, "Reanudando…"))
             }
             try {
-                if (enqueueDownload(track)) processed++
+                if (isVideo) {
+                    controlFlags.remove(effectiveKey)
+                    engineScope.launch { downloadVideo(track = track) }
+                    processed++
+                } else if (enqueueDownload(track)) {
+                    processed++
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                AppLog.w(TAG, "Fallo procesando cola durable para ${track.id}: ${e.message}")
+                AppLog.w(TAG, "Fallo procesando cola durable para $queueKey: ${e.message}")
             }
         }
         return processed
@@ -1275,6 +1356,10 @@ class DownloadEngine(
         currentRegistry.remove(key)
         _trackRegistry.value = currentRegistry
 
+        removePendingQueueTrack(key)
+        if (DownloadQueueLogic.isVideoKey(key)) {
+            removePendingQueueTrack(DownloadQueueLogic.trackIdFromVideoKey(key))
+        }
         persistRegistry()
     }
 
@@ -2375,10 +2460,17 @@ class DownloadEngine(
             controlFlags.remove(downloadId)
             currentProgress[downloadId] = 0
             _trackRegistry.value = _trackRegistry.value + (downloadId to track)
+            // Cola durable: si el proceso muere durante la descarga del video, el worker
+            // relanzará downloadVideo con la clave vid_* al reiniciar.
+            addPendingQueueTrack(track, downloadId)
             val launched = engineScope.launch(start = CoroutineStart.LAZY) {
                 try {
                     runVideoDownload(track, downloadId, onComplete, onError)
                 } finally {
+                    // En pausa la pista sigue pendiente: si el proceso muere, el worker
+                    // la relanza con la clave vid_* y retoma el .part con Range.
+                    val paused = _downloadStates.value[downloadId] is DownloadStatus.Paused
+                    if (!paused) removePendingQueueTrack(downloadId)
                     val self = currentCoroutineContext()[Job]
                     synchronized(jobLock) {
                         if (activeJobs[downloadId] === self) {
@@ -2795,7 +2887,7 @@ class DownloadEngine(
     private fun saveCompletedVideoFile(sourceFile: File, fileName: String, videoTitle: String) {
         val expectedSize = sourceFile.length()
         if (expectedSize <= 0L) throw IllegalStateException("El video combinado está vacío")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && videoDownloadDirectoryOverride == null) {
             val resolver = context.contentResolver
             var pendingUri: Uri? = null
             try {
@@ -2842,9 +2934,14 @@ class DownloadEngine(
                 AppLog.w(TAG, "Escritura de video combinado en MediaStore falló, usando almacenamiento directo: ${e.message}")
             }
         }
-        val publicMoviesDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "DaVEPlayer")
-        val targetDir = if (publicMoviesDir.exists() || publicMoviesDir.mkdirs()) publicMoviesDir
-        else File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "DaVEPlayer").apply { mkdirs() }
+        val overrideDir = videoDownloadDirectoryOverride
+        val targetDir = if (overrideDir != null) {
+            overrideDir.apply { mkdirs() }
+        } else {
+            val publicMoviesDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "DaVEPlayer")
+            if (publicMoviesDir.exists() || publicMoviesDir.mkdirs()) publicMoviesDir
+            else File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "DaVEPlayer").apply { mkdirs() }
+        }
         val targetFile = File(targetDir, fileName)
         val partFile = File(targetDir, "$fileName.part")
         try {

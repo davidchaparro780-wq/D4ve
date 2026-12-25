@@ -47,6 +47,9 @@ jobs:
           echo "DAVE_KEYSTORE_FILE=$GITHUB_WORKSPACE/app/dave.keystore" >> "$GITHUB_ENV"
           echo "DAVE_KEYSTORE_PASSWORD=daveplayer" >> "$GITHUB_ENV"
 
+      - name: Android Lint, ktlint y detekt
+        run: bash scripts/gradle-with-retry.sh ./gradlew lintDebug ktlintCheck detekt --no-daemon --stacktrace
+
       - name: Unit tests (debug + release)
         run: bash scripts/gradle-with-retry.sh ./gradlew testDebugUnitTest testReleaseUnitTest --no-daemon --stacktrace
 

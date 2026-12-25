@@ -178,7 +178,8 @@ class V769IntegrationTest {
             "readability_hud_notice_320dp_xlarge",
             "readability_download_row_320dp_xlarge",
             "readability_queue_selection_320dp_xlarge",
-            "readability_library_tabs_320dp_xlarge"
+            "readability_library_tabs_320dp_xlarge",
+            "readability_library_filter_sheet_320dp_xlarge"
         )
         expected.forEach { name ->
             val file = File(goldenDir, "$name.png")

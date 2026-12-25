@@ -66,6 +66,13 @@ data class RemoteLyrics(
 interface LrcRemoteClient {
     suspend fun getByTrack(title: String, artist: String, durationSec: Long): RemoteLyrics?
     suspend fun search(query: String): RemoteLyrics?
+
+    /**
+     * Búsqueda con contexto de pista para elegir la mejor coincidencia.
+     * Por defecto delega en [search] para no romper clientes personalizados.
+     */
+    suspend fun searchBest(artist: String, title: String, durationSec: Long): RemoteLyrics? =
+        search(listOf(artist.trim(), title.trim()).filter { it.isNotEmpty() }.joinToString(" "))
 }
 
 /**
@@ -121,6 +128,47 @@ class LrclibClient(
             null
         }
     }
+
+    override suspend fun searchBest(artist: String, title: String, durationSec: Long): RemoteLyrics? =
+        withContext(Dispatchers.IO) {
+            currentCoroutineContext().ensureActive()
+            val cleanTitle = cleanText(title)
+            val cleanArtist = cleanText(artist)
+            val query = listOf(cleanArtist, cleanTitle).filter { it.isNotBlank() }.joinToString(" ")
+            if (query.isBlank()) return@withContext null
+            val body = httpGetText("$baseUrl/api/search?q=${encode(query)}")
+            currentCoroutineContext().ensureActive()
+            if (body.isNullOrBlank()) return@withContext null
+            try {
+                val array = JSONArray(body)
+                var best: Pair<RemoteLyrics, Int>? = null
+                var bestIndex = Int.MAX_VALUE
+                for (i in 0 until array.length()) {
+                    val obj = array.optJSONObject(i) ?: continue
+                    val parsed = parseRemote(obj) ?: continue
+                    val score = LyricsMatchScorer.score(
+                        candidateTitle = obj.optString("trackName", ""),
+                        candidateArtist = obj.optString("artistName", ""),
+                        candidateDurationSec = obj.optLong("duration", 0L),
+                        candidateSynced = !parsed.syncedLyrics.isNullOrBlank(),
+                        queryTitle = title,
+                        queryArtist = artist,
+                        queryDurationSec = durationSec
+                    )
+                    val current = best
+                    val better = current == null ||
+                        score > current.second ||
+                        (score == current.second && i < bestIndex)
+                    if (better) {
+                        best = parsed to score
+                        bestIndex = i
+                    }
+                }
+                best?.first
+            } catch (_: Exception) {
+                null
+            }
+        }
 
     private fun httpGetText(url: String): String? {
         var conn: HttpURLConnection? = null
@@ -200,6 +248,116 @@ class LrclibClient(
             } else null
             return if (synced == null && plain == null) null else RemoteLyrics(synced, plain)
         }
+    }
+}
+
+/** Política pura de caducidad y límite para la caché de letras en disco. */
+object LyricsCachePolicy {
+    const val MAX_AGE_MS: Long = 30L * 24L * 60L * 60L * 1000L
+    const val MAX_FILES: Int = 160
+    const val MAX_TOTAL_BYTES: Long = 4L * 1024L * 1024L
+
+    data class Entry(val file: File, val savedAt: Long, val sizeBytes: Long)
+
+    fun isExpired(savedAt: Long, nowMs: Long, maxAgeMs: Long = MAX_AGE_MS): Boolean =
+        savedAt > 0L && nowMs > savedAt && (nowMs - savedAt) > maxAgeMs
+
+    /**
+     * Elige archivos a borrar: primero los caducados y luego los más antiguos
+     * hasta respetar [maxFiles] y [maxBytes].
+     */
+    fun selectForDeletion(
+        entries: List<Entry>,
+        nowMs: Long,
+        maxFiles: Int = MAX_FILES,
+        maxBytes: Long = MAX_TOTAL_BYTES,
+        maxAgeMs: Long = MAX_AGE_MS
+    ): List<File> {
+        val newestFirst = entries.sortedWith(
+            compareByDescending<Entry> { it.savedAt }.thenBy { it.file.name }
+        )
+        val delete = mutableListOf<File>()
+        var kept = 0
+        var totalBytes = 0L
+        newestFirst.forEach { entry ->
+            val expired = isExpired(entry.savedAt, nowMs, maxAgeMs)
+            val overFiles = kept >= maxFiles.coerceAtLeast(0)
+            val overBytes = totalBytes + entry.sizeBytes > maxBytes.coerceAtLeast(0L)
+            if (expired || overFiles || overBytes) {
+                delete += entry.file
+            } else {
+                kept++
+                totalBytes += entry.sizeBytes
+            }
+        }
+        return delete
+    }
+}
+
+/** Puntuación pura de candidatos de letra para preferir la versión correcta. */
+object LyricsMatchScorer {
+    private val VERSION_TAGS = listOf(
+        "remix", "live", "en vivo", "acoustic", "acústica", "version", "versión",
+        "cover", "karaoke", "instrumental", "sped up", "slowed"
+    )
+
+    private fun norm(raw: String): String {
+        val decomposed = java.text.Normalizer.normalize(
+            LrclibClient.cleanText(raw).lowercase(),
+            java.text.Normalizer.Form.NFD
+        )
+        return decomposed.replace(Regex("\\p{M}+"), "").replace(Regex("\\s+"), " ").trim()
+    }
+
+    private fun hasVersionTag(text: String): Boolean {
+        val lower = text.lowercase()
+        return VERSION_TAGS.any { lower.contains(it) }
+    }
+
+    fun score(
+        candidateTitle: String,
+        candidateArtist: String,
+        candidateDurationSec: Long,
+        candidateSynced: Boolean,
+        queryTitle: String,
+        queryArtist: String,
+        queryDurationSec: Long
+    ): Int {
+        var score = 0
+        val candTitle = norm(candidateTitle)
+        val queryNormTitle = norm(queryTitle)
+        if (candTitle.isNotBlank() && queryNormTitle.isNotBlank()) {
+            score += when {
+                candTitle == queryNormTitle -> 60
+                candTitle.contains(queryNormTitle) || queryNormTitle.contains(candTitle) -> 32
+                else -> -40
+            }
+        }
+        val candArtist = norm(candidateArtist)
+        val queryNormArtist = norm(queryArtist)
+        if (candArtist.isNotBlank() && queryNormArtist.isNotBlank()) {
+            score += when {
+                candArtist == queryNormArtist -> 25
+                candArtist.contains(queryNormArtist) || queryNormArtist.contains(candArtist) -> 14
+                else -> -20
+            }
+        }
+        if (candidateDurationSec > 0L && queryDurationSec > 0L) {
+            val delta = kotlin.math.abs(candidateDurationSec - queryDurationSec)
+            score += when {
+                delta <= 2L -> 25
+                delta <= 5L -> 15
+                delta <= 10L -> 5
+                delta > 15L -> -20
+                else -> 0
+            }
+        }
+        if (candidateSynced) score += 12
+        val queryHasTag = hasVersionTag(queryTitle)
+        val candidateHasTag = hasVersionTag(candidateTitle)
+        if (!queryHasTag && candidateHasTag) score -= 25
+        if (queryHasTag && candidateHasTag) score += 8
+        return score
     }
 }
 
@@ -348,7 +506,7 @@ class SyncedLyricsManager(
                     .filter { it.isNotBlank() }
                     .joinToString(" ")
                 if (query.isNotBlank()) {
-                    val searched = remoteClient.search(query)
+                    val searched = remoteClient.searchBest(cleanArtist, cleanTitle, durationSec)
                     currentCoroutineContext().ensureActive()
                     if (searched != null) {
                         val searchDoc = documentFromRemote(searched, LyricsSource.LRCLIB_SEARCH)
@@ -420,6 +578,7 @@ class SyncedLyricsManager(
         files.forEach { file ->
             try {
                 val obj = JSONObject(file.readText())
+                if (isCacheEntryExpired(obj)) return@forEach
                 val storedTitle = normalizeKeyPart(obj.optString("title", ""))
                 if (storedTitle.isBlank() || storedTitle != normTitle) return@forEach
                 val storedArtist = normalizeKeyPart(obj.optString("artist", ""))
@@ -510,6 +669,7 @@ class SyncedLyricsManager(
     private fun readCachedCandidate(file: File): Pair<Int, LyricsDocument>? {
         return try {
             val obj = JSONObject(file.readText())
+            if (isCacheEntryExpired(obj)) return null
             val synced = obj.optString("syncedLyrics", "").ifBlank { null }
             val plain = obj.optString("plainLyrics", "").ifBlank { null }
             val sourceName = obj.optString("source", "")
@@ -545,6 +705,7 @@ class SyncedLyricsManager(
         files.forEach { file ->
             try {
                 val obj = JSONObject(file.readText())
+                if (isCacheEntryExpired(obj)) return@forEach
                 val storedTitle = normalizeKeyPart(obj.optString("title", ""))
                 if (storedTitle.isBlank() || storedTitle != normTitle) return@forEach
                 val storedArtist = normalizeKeyPart(obj.optString("artist", ""))
@@ -594,8 +755,56 @@ class SyncedLyricsManager(
             if (!syncedRaw.isNullOrBlank() && song.id > 0L) {
                 saveSyncedLyrics(song.id, syncedRaw)
             }
+            pruneCache()
         } catch (e: Exception) {
             AppLog.w(TAG, "No se pudo persistir la letra en caché", e)
+        }
+    }
+
+    private fun isCacheEntryExpired(obj: JSONObject, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val savedAt = obj.optLong("savedAt", 0L)
+        return LyricsCachePolicy.isExpired(savedAt, nowMs)
+    }
+
+    /**
+     * Poda la caché de letras: elimina entradas caducadas y respeta el límite
+     * de archivos y bytes totales. Devuelve cuántos archivos se borraron.
+     */
+    fun pruneCache(
+        nowMs: Long = System.currentTimeMillis(),
+        maxAgeMs: Long = LyricsCachePolicy.MAX_AGE_MS,
+        maxFiles: Int = LyricsCachePolicy.MAX_FILES,
+        maxBytes: Long = LyricsCachePolicy.MAX_TOTAL_BYTES
+    ): Int {
+        return try {
+            val files = lyricsDir.listFiles { file ->
+                file.isFile && (
+                    (file.name.startsWith("lyrics_") && file.name.endsWith(".json")) ||
+                        (file.name.startsWith("lrc_") && file.name.endsWith(".lrc"))
+                    )
+            }?.toList().orEmpty()
+            if (files.isEmpty()) return 0
+            val entries = files.map { file ->
+                val savedAt = if (file.name.endsWith(".json")) {
+                    runCatching { JSONObject(file.readText()).optLong("savedAt", 0L) }.getOrDefault(0L)
+                        .takeIf { it > 0L } ?: file.lastModified()
+                } else {
+                    file.lastModified()
+                }
+                LyricsCachePolicy.Entry(file = file, savedAt = savedAt, sizeBytes = file.length())
+            }
+            val toDelete = LyricsCachePolicy.selectForDeletion(
+                entries = entries,
+                nowMs = nowMs,
+                maxFiles = maxFiles,
+                maxBytes = maxBytes,
+                maxAgeMs = maxAgeMs
+            )
+            var removed = 0
+            toDelete.forEach { file -> if (runCatching { file.delete() }.getOrDefault(false)) removed++ }
+            removed
+        } catch (_: Exception) {
+            0
         }
     }
 
