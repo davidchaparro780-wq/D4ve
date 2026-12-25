@@ -34544,10 +34544,10 @@
         <error line="265" column="28" source="standard:trailing-comma-on-call-site" />
         <error line="278" column="55" source="standard:trailing-comma-on-call-site" />
         <error line="285" column="121" source="standard:trailing-comma-on-call-site" />
-        <error line="295" column="32" source="standard:trailing-comma-on-call-site" />
-        <error line="302" column="61" source="standard:trailing-comma-on-call-site" />
-        <error line="321" column="55" source="standard:trailing-comma-on-call-site" />
-        <error line="332" column="84" source="standard:trailing-comma-on-call-site" />
+        <error line="297" column="32" source="standard:trailing-comma-on-call-site" />
+        <error line="304" column="61" source="standard:trailing-comma-on-call-site" />
+        <error line="323" column="55" source="standard:trailing-comma-on-call-site" />
+        <error line="334" column="84" source="standard:trailing-comma-on-call-site" />
     </file>
     <file name="src/test/java/com/auraplayer/V761PlaybackPerformanceTest.kt">
         <error line="3" column="1" source="standard:import-ordering" />
