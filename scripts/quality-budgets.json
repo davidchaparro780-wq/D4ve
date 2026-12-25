@@ -1,0 +1,33 @@
+{
+    "lint": {
+        "maxIssues": 125
+    },
+    "ktlint": {
+        "maxFiles": 453,
+        "maxIssues": 33990
+    },
+    "detekt": {
+        "maxIssues": 8287
+    },
+    "forbiddenLintIds": [
+        "ApplySharedPref",
+        "AutoboxingStateCreation",
+        "AutoboxingStateValueProperty",
+        "DefaultLocale",
+        "GradleDependency",
+        "HardcodedText",
+        "InlinedApi",
+        "MissingPermission",
+        "NewApi",
+        "SmallSp",
+        "StateFlowValueCalledInComposition",
+        "StaticFieldLeak",
+        "StringFormatInvalid",
+        "SuspiciousIndentation",
+        "TypographyEllipsis",
+        "UnusedContentLambdaTargetStateParameter",
+        "UnusedResources",
+        "UseTomlInstead",
+        "WrongConstant"
+    ]
+}

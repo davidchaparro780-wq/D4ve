@@ -312,6 +312,17 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Deuda de Lint reducida" to "Se corrigen permisos Bluetooth, banderas de MediaMuxer, formatos con " +
+            "locale explícito, estados sin autoboxing y accesos API guardados; la línea base " +
+            "de Lint encoge y queda protegida.",
+        "Dependencias centralizadas en el catálogo" to "Todas las dependencias de la app y del benchmark " +
+            "se declaran en libs.versions.toml, sin versiones sueltas en los scripts de Gradle.",
+        "Presupuesto de calidad en CI" to "Los workflows de main y release comprueban que las líneas base " +
+            "de Lint, ktlint y detekt no crezcan, prohíben regresiones corregidas y ejecutan también los " +
+            "tests unitarios de release en main.",
+        "Pruebas y rendimiento reforzados" to "Nuevas regresiones cubren el mapeo de banderas de MediaMuxer, " +
+            "las fuentes de calidad y el presupuesto de deuda; se eliminan boxeos y recolecciones " +
+            "innecesarias en estados Compose.",
         "Carpetas y Artistas bajo demanda" to "El menú compacto de filtros añade accesos a Carpetas y Artistas en una vista de exploración con barra HUD de volver, sin devolver pestañas extra ni filas fijas.",
         "Historial de búsqueda y orden HUD" to "El historial de búsqueda usa chips chamferados con acciones separadas de 48 dp y borrado claro; la hoja de orden usa el estilo HUD con selección accesible para TalkBack.",
         "Tamaño de letra por pista y caché de letras" to "El reproductor recuerda el tamaño de letra entre 1,0x y 1,6x para cada canción, poda las letras caducadas de la caché y elige la mejor coincidencia por título, artista, duración y sincronía.",

@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.auraplayer.audio.AuraHaptic
 import com.auraplayer.audio.EqualizerManager
 import kotlin.math.pow
+import java.util.Locale
 
 /**
  * Estudio de Efectos Virales en Vivo: Slowed+Reverb, Sped Up, 8D Espacial y Lo-Fi.
@@ -285,7 +286,12 @@ fun ViralAudioStudioDialog(
                     Column(Modifier.padding(14.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Velocidad de Reproducción", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Text(String.format("%.2fx", currentSpeed), color = Color(0xFF00F0FF), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(
+                                text = String.format(Locale.getDefault(), "%.2fx", currentSpeed),
+                                color = Color(0xFF00F0FF),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
                         }
                         Slider(
                             value = currentSpeed,

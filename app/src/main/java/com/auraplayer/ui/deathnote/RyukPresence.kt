@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -242,7 +243,7 @@ fun RyukFeatherOverlayHost(modifier: Modifier = Modifier) {
     val reduced = rememberReducedMotion()
     val foreground = rememberIsAppInForeground()
     var visible by remember { mutableStateOf(false) }
-    var opacity by remember { mutableStateOf(0f) }
+    var opacity by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(Unit) {
         RyukFailureSignal.events.collect {

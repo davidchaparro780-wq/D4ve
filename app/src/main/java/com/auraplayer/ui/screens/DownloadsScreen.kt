@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -92,7 +93,7 @@ fun DownloadsScreen(
     val queue by downloadEngine.downloadQueue.collectAsState()
     val cleanupNotice by downloadEngine.offlineCleanupNotice.collectAsState()
 
-    var selectedTab by remember { mutableStateOf(0) } // 0: Todo, 1: Música, 2: Videos
+    var selectedTab by remember { mutableIntStateOf(0) } // 0: Todo, 1: Música, 2: Videos
     var showDeleteAllConfirm by remember { mutableStateOf(false) }
     var lowSpaceDismissed by remember { mutableStateOf(false) }
     val errorEntries = remember(states, tracks) { DownloadQueueLogic.errorEntries(states, tracks) }

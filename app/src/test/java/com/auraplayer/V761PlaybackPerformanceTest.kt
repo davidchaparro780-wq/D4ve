@@ -95,7 +95,8 @@ class V761PlaybackPerformanceTest {
             "val playerUiFlow:",
             "positionMs = 0L",
             "trackArtRevealFraction = 0f",
-            "val revealFractionState = produceState(",
+            "val revealFractionState = remember(playerViewModel) {",
+            "initialValue = emptyPlayerState.effectiveTrackArtRevealFraction",
             "snapshotFlow { positionState.longValue }",
             "PlaybackPerformanceLogic.shouldFlushStats(pendingStatsSeconds)",
             "PlaybackPerformanceLogic.serviceTickDelayMs("

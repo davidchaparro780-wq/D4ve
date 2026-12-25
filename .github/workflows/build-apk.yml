@@ -39,7 +39,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build Debug APK and run Unit Tests (una sola invocación)
-        run: bash scripts/gradle-with-retry.sh ./gradlew testDebugUnitTest assembleDebug --no-daemon
+        run: bash scripts/gradle-with-retry.sh ./gradlew testDebugUnitTest testReleaseUnitTest assembleDebug --no-daemon
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v7
@@ -79,6 +79,9 @@ jobs:
 
       - name: Ejecutar Android Lint, ktlint y detekt
         run: bash scripts/gradle-with-retry.sh ./gradlew lintDebug ktlintCheck detekt --no-daemon --stacktrace
+
+      - name: Comprobar presupuesto de calidad
+        run: python3 scripts/check-quality-budgets.py --show
 
       - name: Publicar informes de calidad
         if: always()

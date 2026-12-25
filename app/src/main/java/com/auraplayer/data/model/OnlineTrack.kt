@@ -1,5 +1,7 @@
 package com.auraplayer.data.model
 
+import java.util.Locale
+
 data class OnlineTrack(
     val id: String,
     val title: String,
@@ -36,7 +38,7 @@ data class OnlineTrack(
             if (durationSec <= 0) return "--:--"
             val minutes = durationSec / 60
             val seconds = durationSec % 60
-            return String.format("%02d:%02d", minutes, seconds)
+            return String.format(Locale.US, "%02d:%02d", minutes, seconds)
         }
 
     /** MIME type derivado del formato de audio. */

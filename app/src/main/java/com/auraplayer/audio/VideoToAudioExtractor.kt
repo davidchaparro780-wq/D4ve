@@ -99,7 +99,7 @@ object VideoToAudioExtractor {
                 }
 
                 bufferInfo.presentationTimeUs = lastPresentationTimeUs
-                bufferInfo.flags = extractor.sampleFlags
+                bufferInfo.flags = MuxerSampleFlags.forMuxer(extractor.sampleFlags)
                 muxer.writeSampleData(muxerAudioTrack, buffer, bufferInfo)
                 extractor.advance()
             }

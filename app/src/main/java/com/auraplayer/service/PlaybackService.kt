@@ -705,7 +705,7 @@ class PlaybackService : MediaLibraryService() {
                 if (controller.packageName != packageName) {
                     return Futures.immediateFuture(
                         androidx.media3.session.SessionResult(
-                            androidx.media3.session.SessionResult.RESULT_ERROR_PERMISSION_DENIED
+                            androidx.media3.session.SessionError.ERROR_PERMISSION_DENIED
                         )
                     )
                 }

@@ -71,6 +71,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import java.util.Locale
 
 /**
  *  Modo Boombox 80s: Experiencia inmersiva retro estilo Street Boombox / Ghetto Blaster.
@@ -103,7 +104,7 @@ fun Boombox80sDialog(
     LaunchedEffect(isPlaying, reducedMotion) {
         if (reducedMotion) {
             leftMeterEnergy = 0.1f
-        rightMeterEnergy = 0.1f
+            rightMeterEnergy = 0.1f
             return@LaunchedEffect
         }
         val visMgr = RealtimeVisualizerManager.instance
@@ -167,7 +168,7 @@ fun Boombox80sDialog(
     val counterStr = remember(currentPosition) {
         val totalSecs = currentPosition / 1000
         val countVal = (totalSecs % 9999).toInt()
-        String.format("%04d", countVal)
+        String.format(Locale.US, "%04d", countVal)
     }
 
     Dialog(

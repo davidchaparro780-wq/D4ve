@@ -31,6 +31,8 @@ class SoulseekRepository(private val context: Context? = null) {
         // A second login would disconnect any transfer using the same account.
         private val session = Mutex()
 
+        // applicationContext: instancia única durante toda la vida del proceso.
+        @android.annotation.SuppressLint("StaticFieldLeak")
         @Volatile
         private var INSTANCE: SoulseekRepository? = null
 

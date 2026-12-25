@@ -1,11 +1,13 @@
 package com.auraplayer.audio
 
+import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
@@ -288,6 +290,11 @@ class HeadphoneManager(private val context: Context) {
     }
 
     private fun queryBluetoothBattery(deviceName: String): Int? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return null
+        }
         try {
             @Suppress("DEPRECATION")
             val adapter = BluetoothAdapter.getDefaultAdapter() ?: return null

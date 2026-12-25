@@ -54,6 +54,7 @@ import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.auraplayer.data.model.MediaModel
 import kotlin.math.atan2
+import java.util.Locale
 
 /**
  * Skin Retro: iPod Classic con Click Wheel Táctil Háptica.
@@ -358,5 +359,5 @@ private fun formatTime(ms: Long): String {
     val totalSecs = (ms / 1000).coerceAtLeast(0)
     val mins = totalSecs / 60
     val secs = totalSecs % 60
-    return String.format("%02d:%02d", mins, secs)
+    return String.format(Locale.US, "%02d:%02d", mins, secs)
 }

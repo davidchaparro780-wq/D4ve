@@ -20,6 +20,7 @@ internal data class QueueEntry(val track: OnlineTrack, val state: String, val pe
 internal data class SharedFolder(val label: String, val files: Map<String, SharedAudio>)
 
 // Application lifetime. The durable queue is independent of the Discover composable.
+@android.annotation.SuppressLint("StaticFieldLeak")
 internal object SoulseekHub {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val lock = Mutex()
@@ -32,6 +33,9 @@ internal object SoulseekHub {
     val messages = MutableStateFlow<List<String>>(emptyList())
     val folders = MutableStateFlow<List<SharedFolder>>(emptyList())
     val queue = MutableStateFlow<List<QueueEntry>>(emptyList())
+
+    // applicationContext: contexto de aplicación guardado durante toda la vida del proceso.
+    @android.annotation.SuppressLint("StaticFieldLeak")
     private lateinit var app: Context
     private var engine = java.lang.ref.WeakReference<DownloadEngine>(null)
     private val waiting = mutableMapOf<String, CompletableDeferred<String?>>()

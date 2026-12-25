@@ -176,6 +176,8 @@ class PartyLinkManager private constructor(private val context: Context) {
     companion object {
         private const val TAG = "PartyLinkManager"
 
+        // applicationContext: instancia única durante toda la vida del proceso.
+        @android.annotation.SuppressLint("StaticFieldLeak")
         @Volatile
         private var instance: PartyLinkManager? = null
 

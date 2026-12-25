@@ -28,9 +28,9 @@
         android:layout_marginTop="4dp"
         android:ellipsize="end"
         android:maxLines="1"
-        android:text="DAVE PLAYER"
+        android:text="@string/widget_label"
         android:textColor="#D64550"
-        android:textSize="7sp"
+        android:textSize="11sp"
         android:textStyle="bold"
         android:letterSpacing="0.14" />
 
@@ -42,7 +42,7 @@
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="1"
-        android:text="Sin reproducción"
+        android:text="@string/widget_no_playback"
         android:textColor="#F1F2F4"
         android:textSize="12sp"
         android:textStyle="bold" />
@@ -54,9 +54,9 @@
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="1"
-        android:text="DaVE Player"
+        android:text="@string/widget_app_title"
         android:textColor="#9AA0A8"
-        android:textSize="10sp" />
+        android:textSize="11sp" />
 
     <TextView
         android:id="@+id/widget_sleep_countdown"
@@ -64,9 +64,9 @@
         android:layout_height="wrap_content"
         android:ellipsize="end"
         android:maxLines="1"
-        android:text="HORA DE MUERTE // 00:00"
+        android:text="@string/widget_sleep_countdown"
         android:textColor="#D64550"
-        android:textSize="8sp"
+        android:textSize="11sp"
         android:textStyle="bold"
         android:visibility="gone" />
 
@@ -94,7 +94,7 @@
             android:layout_height="28dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_widget_favorite_border"
-            android:contentDescription="Favorito" />
+            android:contentDescription="@string/widget_favorite" />
 
         <ImageButton
             android:id="@+id/widget_btn_prev"
@@ -102,7 +102,7 @@
             android:layout_height="30dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_widget_prev"
-            android:contentDescription="Anterior" />
+            android:contentDescription="@string/action_previous" />
 
         <ImageButton
             android:id="@+id/widget_btn_play_pause"
@@ -113,7 +113,7 @@
             android:background="@drawable/widget_play_bg"
             android:padding="7dp"
             android:src="@drawable/ic_widget_play"
-            android:contentDescription="Reproducir o pausar" />
+            android:contentDescription="@string/widget_play_pause" />
 
         <ImageButton
             android:id="@+id/widget_btn_next"
@@ -121,7 +121,7 @@
             android:layout_height="30dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_widget_next"
-            android:contentDescription="Siguiente" />
+            android:contentDescription="@string/action_next" />
     </LinearLayout>
 
 </LinearLayout>

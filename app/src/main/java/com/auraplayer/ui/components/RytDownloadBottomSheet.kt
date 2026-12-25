@@ -69,6 +69,7 @@ import com.auraplayer.data.repository.DownloadEngine
 import com.auraplayer.data.repository.DownloadFormatPlanner
 import com.auraplayer.data.repository.DownloadStatus
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -219,7 +220,7 @@ fun RytDownloadBottomSheet(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val durationMin = track.durationSec / 60
                         val durationSecRem = track.durationSec % 60
-                        val durFormatted = String.format("%d:%02d", durationMin, durationSecRem)
+                        val durFormatted = String.format(Locale.US, "%d:%02d", durationMin, durationSecRem)
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))

@@ -419,7 +419,11 @@ class V769IntegrationTest {
         assertTrue(release.contains("bash scripts/gradle-with-retry.sh ./gradlew testDebugUnitTest testReleaseUnitTest"))
         assertTrue(release.contains("bash scripts/gradle-with-retry.sh ./gradlew assembleDebug assembleRelease bundleRelease"))
         val buildApk = rootFile(".github/workflows/build-apk.yml").readText()
-        assertTrue(buildApk.contains("bash scripts/gradle-with-retry.sh ./gradlew testDebugUnitTest assembleDebug"))
+        assertTrue(
+            buildApk.contains(
+                "bash scripts/gradle-with-retry.sh ./gradlew testDebugUnitTest testReleaseUnitTest assembleDebug",
+            ),
+        )
         val buildRelease = rootFile(".github/workflows/build-release-apk.yml").readText()
         assertTrue(buildRelease.contains("bash scripts/gradle-with-retry.sh ./gradlew testReleaseUnitTest"))
         assertTrue(buildRelease.contains("bash scripts/gradle-with-retry.sh ./gradlew assembleDebug assembleRelease"))

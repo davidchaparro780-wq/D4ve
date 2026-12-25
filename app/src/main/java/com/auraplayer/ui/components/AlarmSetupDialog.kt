@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.auraplayer.audio.MusicAlarm
 import com.auraplayer.audio.MusicAlarmManager
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,7 +59,7 @@ fun AlarmSetupDialog(
                                 IconButton(onClick = { selectedHour = (selectedHour + 1) % 24 }) {
                                     Text("▲", color = Color(0xFF00F0FF), fontSize = 20.sp)
                                 }
-                                Text(String.format("%02d", selectedHour),
+                                Text(String.format(Locale.US, "%02d", selectedHour),
                                     color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)
                                 IconButton(onClick = { selectedHour = (selectedHour - 1 + 24) % 24 }) {
                                     Text("▼", color = Color(0xFF00F0FF), fontSize = 20.sp)
@@ -71,7 +72,7 @@ fun AlarmSetupDialog(
                                 IconButton(onClick = { selectedMinute = (selectedMinute + 5) % 60 }) {
                                     Text("▲", color = Color(0xFF00F0FF), fontSize = 20.sp)
                                 }
-                                Text(String.format("%02d", selectedMinute),
+                                Text(String.format(Locale.US, "%02d", selectedMinute),
                                     color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)
                                 IconButton(onClick = { selectedMinute = (selectedMinute - 5 + 60) % 60 }) {
                                     Text("▼", color = Color(0xFF00F0FF), fontSize = 20.sp)
@@ -103,7 +104,7 @@ fun AlarmSetupDialog(
                         Icon(Icons.Default.Timer, contentDescription = null,
                             tint = Color(0xFF6C63FF), modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Sonará a las ${String.format("%02d:%02d", selectedHour, selectedMinute)}",
+                        Text("Sonará a las ${String.format(Locale.US, "%02d:%02d", selectedHour, selectedMinute)}",
                             color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                 }

@@ -18,8 +18,8 @@ android {
         applicationId = "com.auraplayer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 308
-        versionName = "7.6.19"
+        versionCode = 309
+        versionName = "7.6.20"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -102,6 +102,9 @@ android {
         checkReleaseBuilds = true
         warningsAsErrors = true
         baseline = file("lint-baseline.xml")
+        // Las versiones están fijadas a compileSdk 35; las actualizaciones se validan
+        // de forma coordinada en la rama chore/sdk-36 para no mezclar saltos de SDK.
+        disable += setOf("GradleDependency")
         xmlReport = true
         htmlReport = true
         textReport = true
@@ -131,7 +134,7 @@ detekt {
 }
 
 dependencies {
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -157,41 +160,41 @@ dependencies {
     implementation(libs.coil.compose)
 
     // NewPipeExtractor v0.27.1 (latest maintained YouTube/YTMusic extractor) & OkHttp
-    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation(libs.newpipe.extractor)
+    implementation(libs.okhttp)
 
     // Palette API for dynamic album art color extraction
-    implementation("androidx.palette:palette-ktx:1.0.0")
+    implementation(libs.androidx.palette.ktx)
 
     // WorkManager for Automatic Background Update Checks
-    implementation("androidx.work:work-runtime-ktx:2.9.1")
+    implementation(libs.androidx.work.runtime.ktx)
 
     // Baseline Profiles para arranque más rápido (v7.5.0)
-    implementation("androidx.profileinstaller:profileinstaller:1.3.1")
+    implementation(libs.androidx.profileinstaller)
 
     // ZXing for Offline QR Code Sharing
-    implementation("com.google.zxing:core:3.5.3")
+    implementation(libs.zxing.core)
 
     // Storage Access Framework (SAF) DocumentFile for Android 11+ WhatsApp Statuses
-    implementation("androidx.documentfile:documentfile:1.0.1")
+    implementation(libs.androidx.documentfile)
 
     // DataStore Preferences para el estado del Hub con migración desde SharedPreferences (v7.6.6)
-    implementation("androidx.datastore:datastore-preferences:1.1.4")
+    implementation(libs.androidx.datastore.preferences)
 
     // Firebase Authentication, Firestore, Analytics & Crashlytics (BoM 33.7.0)
-    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
-    implementation("com.google.firebase:firebase-auth")
-    implementation("com.google.firebase:firebase-firestore")
-    implementation("com.google.firebase:firebase-analytics")
-    implementation("com.google.firebase:firebase-crashlytics")
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
+    implementation(libs.firebase.analytics)
+    implementation(libs.firebase.crashlytics)
     // App Check: Play Integrity en release; proveedor de depuración solo en builds debug.
-    implementation("com.google.firebase:firebase-appcheck-playintegrity")
-    debugImplementation("com.google.firebase:firebase-appcheck-debug")
+    implementation(libs.firebase.appcheck.playintegrity)
+    debugImplementation(libs.firebase.appcheck.debug)
 
     // Unit Testing
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20240303")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+    testImplementation(libs.junit)
+    testImplementation(libs.json)
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.ui.test.junit4)
     testImplementation(libs.robolectric)
@@ -202,7 +205,7 @@ dependencies {
     // Pruebas instrumentadas (se ejecutan en dispositivo/emulador con ADB)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.core)
-    androidTestImplementation("androidx.test:runner:1.5.2")
+    androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.ui.test.junit4)
 }

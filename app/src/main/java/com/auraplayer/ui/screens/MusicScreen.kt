@@ -246,6 +246,7 @@ import com.auraplayer.ui.components.DaveMagicHubSheet
 import com.auraplayer.ui.components.SongOptionsBottomSheet
 import com.auraplayer.ui.components.DaveSortBottomSheet
 import java.io.File
+import java.util.Locale
 
 private fun toggleActivePlayback() {
     val controller = com.auraplayer.MainActivity.activeController
@@ -2420,7 +2421,11 @@ fun MusicScreen(
     if (songForDetails != null) {
         val details = songForDetails!!
         val file = File(details.path)
-        val sizeMb = if (details.size > 0) String.format("%.2f MB", details.size / (1024.0 * 1024.0)) else "Desconocido"
+        val sizeMb = if (details.size > 0) {
+            String.format(Locale.getDefault(), "%.2f MB", details.size / (1024.0 * 1024.0))
+        } else {
+            "Desconocido"
+        }
 
         AlertDialog(
             onDismissRequest = { songForDetails = null },

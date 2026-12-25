@@ -82,6 +82,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.ByteBuffer
+import java.util.Locale
 
 private const val TAG = "AudioCutterDialog"
 
@@ -548,7 +549,7 @@ private fun formatSec(seconds: Float): String {
     val totalSec = seconds.toInt().coerceAtLeast(0)
     val mins = totalSec / 60
     val secs = totalSec % 60
-    return String.format("%02d:%02d", mins, secs)
+    return String.format(Locale.US, "%02d:%02d", mins, secs)
 }
 
 private fun getCutsDirectory(context: Context): File {
@@ -643,7 +644,7 @@ private fun trimAudioFile(
                 bufferInfo.offset = 0
                 bufferInfo.size = sampleSize
                 bufferInfo.presentationTimeUs = lastPresentationTimeUs
-                bufferInfo.flags = extractor.sampleFlags
+                bufferInfo.flags = com.auraplayer.audio.MuxerSampleFlags.forMuxer(extractor.sampleFlags)
 
                 muxer.writeSampleData(muxerTrack, buffer, bufferInfo)
                 extractor.advance()

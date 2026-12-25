@@ -977,6 +977,8 @@ class SyncedLyricsManager(
     }
 
     companion object {
+        // applicationContext: instancia única durante toda la vida del proceso.
+        @android.annotation.SuppressLint("StaticFieldLeak")
         @Volatile
         private var instance: SyncedLyricsManager? = null
 

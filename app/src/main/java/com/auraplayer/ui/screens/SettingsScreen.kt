@@ -545,7 +545,7 @@ fun SettingsScreen(
                                 AuraHaptic.click(view)
                                 isSilenceTrimmerEnabled = it
                                 silenceTrimmer.isEnabled = it
-                                com.auraplayer.service.PlaybackService.activePlayer?.skipSilenceEnabled = it
+                                silenceTrimmer.applyToActivePlayer(it)
                             }
                         )
                         SettingsDivider()

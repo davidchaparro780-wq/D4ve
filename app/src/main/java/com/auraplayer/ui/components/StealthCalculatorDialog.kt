@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.auraplayer.audio.AuraHaptic
+import java.util.Locale
 
 /**
  * Modo Camuflaje: Calculadora Secreta (Stealth Panic Calculator).
@@ -85,7 +86,7 @@ fun StealthCalculatorDialog(
                             else -> num2
                         }
                         expressionHistory = "$expressionHistory $displayText ="
-                        displayText = if (res % 1.0 == 0.0) res.toLong().toString() else String.format("%.2f", res)
+                        displayText = if (res % 1.0 == 0.0) res.toLong().toString() else String.format(Locale.getDefault(), "%.2f", res)
                     }
                 } catch (_: Exception) {
                     displayText = "0"

@@ -61,6 +61,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import java.util.Locale
 
 /**
  *  Modo Supercar Cockpit (Dashboard Deportivo GT)
@@ -137,7 +138,7 @@ fun SupercarCockpitDialog(
     val lapTimeStr = remember(currentPositionMs, durationMs) {
         val curSec = currentPositionMs / 1000
         val durSec = durationMs / 1000
-        String.format("%02d:%02d / %02d:%02d", curSec / 60, curSec % 60, durSec / 60, durSec % 60)
+        String.format(Locale.US, "%02d:%02d / %02d:%02d", curSec / 60, curSec % 60, durSec / 60, durSec % 60)
     }
 
     val speedKmh = remember(currentPositionMs, isPlaying) {

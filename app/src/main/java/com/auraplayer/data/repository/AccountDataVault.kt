@@ -38,7 +38,7 @@ class LocalAccountDataVault(
         val current = prefs.getString(KEY_ACTIVE_SCOPE, null)
         if (current == null) {
             // Migración legacy: los datos locales actuales pertenecen al ámbito activo.
-            prefs.edit().putString(KEY_ACTIVE_SCOPE, scope).commit()
+            prefs.edit().putString(KEY_ACTIVE_SCOPE, scope).apply()
             return@withLock false
         }
         if (current == scope) return@withLock false
@@ -51,7 +51,7 @@ class LocalAccountDataVault(
         prefs.edit()
             .putString(snapshotKey(current), CloudSyncJson.encode(currentSnapshot))
             .putString(KEY_ACTIVE_SCOPE, scope)
-            .commit()
+            .apply()
 
         localStore.applyMerged(targetSnapshot)
         true
@@ -71,6 +71,6 @@ class LocalAccountDataVault(
                 editor.putString(KEY_ACTIVE_SCOPE, scope)
             }
         }
-        editor.commit()
+        editor.apply()
     }
 }

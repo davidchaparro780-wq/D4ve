@@ -6,8 +6,10 @@ import android.media.MediaFormat
 import android.net.Uri
 import android.util.LruCache
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.auraplayer.data.model.MediaModel
 import com.auraplayer.util.AppLog
@@ -182,14 +184,16 @@ object AudioWaveformExtractor {
 @Composable
 fun rememberAudioWaveform(song: MediaModel?): State<FloatArray?> {
     val context = LocalContext.current
-    val initial = androidx.compose.runtime.remember(song?.id) {
+    val initial = remember(song?.id) {
         song?.let { AudioWaveformExtractor.getCachedWaveform(it.id) }
     }
-    return produceState<FloatArray?>(initialValue = initial, key1 = song?.id) {
+    val state = remember(song?.id) { mutableStateOf(initial) }
+    LaunchedEffect(song?.id) {
         if (song == null) {
-            value = null
-        } else if (value == null) {
-            value = AudioWaveformExtractor.getWaveform(context, song)
+            state.value = null
+        } else if (state.value == null) {
+            state.value = AudioWaveformExtractor.getWaveform(context, song)
         }
     }
+    return state
 }

@@ -341,6 +341,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import java.io.File
 import kotlin.math.sin
+import java.util.Locale
 
 private const val TAG = "PlayerScreen"
 
@@ -359,6 +360,7 @@ private data class QueueUndoSnapshot(
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@androidx.media3.common.util.UnstableApi
 @Composable
 fun PlayerScreen(
     uiState: com.auraplayer.ui.viewmodel.PlayerUiState,
@@ -599,7 +601,7 @@ fun PlayerScreen(
     ) {
         com.auraplayer.data.model.MediaIdentity.trackKey(currentMedia)
     }
-    var lyricsOffsetMs by remember(lyricsSongKey) { mutableStateOf(lyricsOffsetStore.get(lyricsSongKey)) }
+    var lyricsOffsetMs by remember(lyricsSongKey) { mutableLongStateOf(lyricsOffsetStore.get(lyricsSongKey)) }
     val updateLyricsOffset: (Long) -> Unit = { rawOffset ->
         val clamped = rawOffset.coerceIn(
             -com.auraplayer.util.LyricsOffsetLogic.MAX_ABS_MS,
@@ -610,7 +612,7 @@ fun PlayerScreen(
     }
 
     // v7.6.19: tamaño de letra por pista (1,0x a 1,6x) persistido junto al retardo.
-    var lyricsFontSize by remember(lyricsSongKey) { mutableStateOf(lyricsOffsetStore.getFontSize(lyricsSongKey)) }
+    var lyricsFontSize by remember(lyricsSongKey) { mutableFloatStateOf(lyricsOffsetStore.getFontSize(lyricsSongKey)) }
     val updateLyricsFontSize: (Float) -> Unit = { rawSize ->
         val clamped = com.auraplayer.util.LyricsOffsetLogic.normalizeFontSize(rawSize)
         lyricsFontSize = clamped
@@ -1992,7 +1994,7 @@ fun PlayerScreen(
                                 )
                             },
                             label = "visualizer_song_transition"
-                        ) { _ ->
+                        ) { targetId ->
                             // Audiophile Stage: Dynamic Ambient Bloom multi-layer halo
                             Box(
                                 modifier = Modifier.fillMaxWidth(),
@@ -2009,7 +2011,7 @@ fun PlayerScreen(
                                         ),
                                         label = "stage_bloom_pulse"
                                     )
-                                    val outerBloomBrush = remember(activeAccent) {
+                                    val outerBloomBrush = remember(activeAccent, targetId) {
                                         androidx.compose.ui.graphics.Brush.radialGradient(
                                             colors = listOf(
                                                 activeAccent,
@@ -2018,7 +2020,7 @@ fun PlayerScreen(
                                             )
                                         )
                                     }
-                                    val coreBloomBrush = remember(activeAccent) {
+                                    val coreBloomBrush = remember(activeAccent, targetId) {
                                         androidx.compose.ui.graphics.Brush.radialGradient(
                                             colors = listOf(
                                                 activeAccent,
@@ -5588,10 +5590,10 @@ fun PlayerScreen(
 
     // Party Link / Silent Disco Dialog
     if (localUi.showPartyLinkDialog) {
-        val currentPosState = remember { androidx.compose.runtime.mutableStateOf(0L) }
+        val currentPosState = remember { mutableLongStateOf(0L) }
         LaunchedEffect(Unit) {
-            currentPosState.value = currentPositionState.value
-            androidx.compose.runtime.snapshotFlow { currentPositionState.value }.collect { currentPosState.value = it }
+            currentPosState.longValue = currentPositionState.value
+            androidx.compose.runtime.snapshotFlow { currentPositionState.value }.collect { currentPosState.longValue = it }
         }
         PartyLinkDialog(
             partyManager = partyLinkManager,
@@ -5789,7 +5791,7 @@ private fun PlayerFxDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("Velocidad de Reproducción", style = MaterialTheme.typography.bodySmall, color = Color.White)
-                    Text(String.format("%.2fx", tempSpeed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text(String.format(Locale.getDefault(), "%.2fx", tempSpeed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
                 Slider(
                     value = tempSpeed,
@@ -5810,7 +5812,7 @@ private fun PlayerFxDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("Tono Musical (Pitch Shift)", style = MaterialTheme.typography.bodySmall, color = Color.White)
-                    Text(String.format("%.2fx", tempPitch), style = MaterialTheme.typography.bodySmall, color = Color(0xFFEC4899), fontWeight = FontWeight.Bold)
+                    Text(String.format(Locale.getDefault(), "%.2fx", tempPitch), style = MaterialTheme.typography.bodySmall, color = Color(0xFFEC4899), fontWeight = FontWeight.Bold)
                 }
                 Slider(
                     value = tempPitch,
@@ -7020,5 +7022,5 @@ private class PlayerScreenLocalState(
     var isHudVisible by mutableStateOf(false)
     var isPocketLocked by mutableStateOf(false)
 
-    var supernovaTrigger by mutableStateOf(0L)
+    var supernovaTrigger by mutableLongStateOf(0L)
 }

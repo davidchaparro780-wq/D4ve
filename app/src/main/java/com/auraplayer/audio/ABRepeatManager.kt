@@ -3,6 +3,7 @@ package com.auraplayer.audio
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.Locale
 
 class ABRepeatManager private constructor() {
 
@@ -63,6 +64,6 @@ class ABRepeatManager private constructor() {
         val totalSec = ms / 1000
         val m = totalSec / 60
         val s = totalSec % 60
-        return String.format("%02d:%02d", m, s)
+        return String.format(Locale.US, "%02d:%02d", m, s)
     }
 }

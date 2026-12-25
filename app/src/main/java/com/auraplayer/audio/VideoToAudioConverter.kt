@@ -83,7 +83,7 @@ object VideoToAudioConverter {
                     break
                 }
                 bufferInfo.presentationTimeUs = extractor.sampleTime
-                bufferInfo.flags = extractor.sampleFlags
+                bufferInfo.flags = MuxerSampleFlags.forMuxer(extractor.sampleFlags)
                 muxer.writeSampleData(muxerTrackIndex, buffer, bufferInfo)
                 extractor.advance()
 

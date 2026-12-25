@@ -50,6 +50,9 @@ jobs:
       - name: Android Lint, ktlint y detekt
         run: bash scripts/gradle-with-retry.sh ./gradlew lintDebug ktlintCheck detekt --no-daemon --stacktrace
 
+      - name: Comprobar presupuesto de calidad
+        run: python3 scripts/check-quality-budgets.py --show
+
       - name: Unit tests (debug + release)
         run: bash scripts/gradle-with-retry.sh ./gradlew testDebugUnitTest testReleaseUnitTest --no-daemon --stacktrace
 

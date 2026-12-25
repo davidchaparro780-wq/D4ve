@@ -1,8 +1,8 @@
 {
-    "versionCode": 308,
-    "versionName": "7.6.19",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.19/app-release.apk",
-    "changelog": "v7.6.19:\n- v7.6.19 filtros HUD, letras por pista, videos durables y calidad CI",
+    "versionCode": 309,
+    "versionName": "7.6.20",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.6.20/app-release.apk",
+    "changelog": "v7.6.20:\n- Deuda de Lint reducida: permisos, banderas de MediaMuxer, locale explicito, estados sin autoboxing y APIs guardadas\n- Dependencias de la app y del benchmark centralizadas en libs.versions.toml\n- Presupuesto de calidad en CI para Lint, ktlint y detekt, con pruebas unitarias release tambien en main\n- Pruebas de regresion y rendimiento reforzadas para los cambios de calidad",
     "fileSizeMb": 10.6,
-    "sha256": "10f03560ff451999515eea4d9ea88d0d8e9be90df6910e44a904f143c51c02f8"
+    "sha256": ""
 }

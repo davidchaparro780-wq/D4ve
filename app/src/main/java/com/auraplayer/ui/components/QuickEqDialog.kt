@@ -466,7 +466,7 @@ fun QuickEqDialog(
                             onCheckedChange = {
                                 isSilenceTrimmed = it
                                 silenceManager.isEnabled = it
-                                com.auraplayer.service.PlaybackService.activePlayer?.skipSilenceEnabled = it
+                                silenceManager.applyToActivePlayer(it)
                             },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = DeathNoteColors.HoloWhite,
@@ -501,7 +501,7 @@ fun QuickEqDialog(
                         eq.setKaraokeMode(false)
                         loudnessManager.isEnabled = false
                         silenceManager.isEnabled = false
-                        com.auraplayer.service.PlaybackService.activePlayer?.skipSilenceEnabled = false
+                        silenceManager.applyToActivePlayer(false)
                         com.auraplayer.service.PlaybackService.activePlayer?.playbackParameters = PlaybackParameters(1.0f, 1.0f)
                     }
                 ) {

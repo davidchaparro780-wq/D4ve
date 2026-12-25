@@ -5,7 +5,7 @@ import androidx.compose.animation.core.animateFloat as platformAnimateFloat
 import androidx.compose.animation.core.rememberInfiniteTransition as platformRememberInfiniteTransition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 
 /**
@@ -25,7 +25,7 @@ class MotionTransition internal constructor(val reducedMotion: Boolean) {
         label: String = "FloatAnimation"
     ): State<Float> {
         if (!MotionGate.isInfiniteLoopEnabled(reducedMotion)) {
-            return remember(initialValue) { mutableStateOf(initialValue) }
+            return remember(initialValue) { mutableFloatStateOf(initialValue) }
         }
         val transition = platformRememberInfiniteTransition(label)
         return transition.platformAnimateFloat(initialValue, targetValue, animationSpec, label)

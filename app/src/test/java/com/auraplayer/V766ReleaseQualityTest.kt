@@ -316,7 +316,7 @@ class V766ReleaseQualityTest {
             assertTrue("$name debe usar setup-java@v6", workflow.contains("actions/setup-java@v6"))
         }
         val buildApk = rootFile(".github/workflows/build-apk.yml").readText()
-        assertTrue(buildApk.contains("testDebugUnitTest assembleDebug"))
+        assertTrue(buildApk.contains("testDebugUnitTest testReleaseUnitTest assembleDebug"))
         assertTrue(buildApk.contains("hub-ui-screenshots-main"))
         val buildRelease = rootFile(".github/workflows/build-release-apk.yml").readText()
         assertTrue(buildRelease.contains("Intentar reutilizar artefactos publicados"))

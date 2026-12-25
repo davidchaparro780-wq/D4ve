@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.auraplayer.data.model.MediaModel
 import com.auraplayer.data.repository.PlaylistManager
+import java.util.Locale
 
 @Composable
 fun DaveWrappedDialog(
@@ -49,7 +50,7 @@ fun DaveWrappedDialog(
     val topSongs = playlistManager.getMostPlayedSongs(allSongs, limit = 5)
     val totalPlays = allSongs.sumOf { playlistManager.getPlayCount(it.id) }
     val topArtists = topSongs.map { it.artist }.distinct().take(3)
-    val estimatedHours = String.format("%.1f", (totalPlays * 3.5) / 60.0)
+    val estimatedHours = String.format(Locale.getDefault(), "%.1f", (totalPlays * 3.5) / 60.0)
 
     AlertDialog(
         onDismissRequest = onDismiss,

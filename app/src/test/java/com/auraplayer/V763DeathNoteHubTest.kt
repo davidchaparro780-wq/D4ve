@@ -141,7 +141,7 @@ class V763DeathNoteHubTest {
         listOf(
             "<string name=\"hub_header_title\">DAVE HUB</string>",
             "<string name=\"hub_header_subtitle\">HERRAMIENTAS &amp; EXPERIENCIAS</string>",
-            "<string name=\"hub_search_placeholder\">Buscar herramienta...</string>",
+            "<string name=\"hub_search_placeholder\">Buscar herramienta…</string>",
             "<string name=\"hub_category_all\">TODO</string>",
             "<string name=\"hub_category_downloads\">DESCARGAS</string>",
             "<string name=\"hub_category_audio\">AUDIO LAB</string>",

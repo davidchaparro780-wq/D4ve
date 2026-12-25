@@ -171,6 +171,8 @@ class DownloadEngine(
         private const val PREVIEW_ONLY_MESSAGE =
             "Solo se encontró una muestra de 30 segundos (preview) y no se puede descargar como canción completa. Elige una pista completa o cambia de fuente."
 
+        // applicationContext: instancia única durante toda la vida del proceso.
+        @android.annotation.SuppressLint("StaticFieldLeak")
         @Volatile
         private var sharedInstance: DownloadEngine? = null
 

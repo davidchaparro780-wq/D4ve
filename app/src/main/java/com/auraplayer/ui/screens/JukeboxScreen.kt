@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.auraplayer.data.model.MediaModel
+import java.util.Locale
 
 @Composable
 fun JukeboxScreen(
@@ -160,7 +161,7 @@ fun JukeboxScreen(
                     ) {
                         // Track number in neon
                         Text(
-                            String.format("%03d", index + 1),
+                            String.format(Locale.US, "%03d", index + 1),
                             fontFamily = FontFamily.Monospace,
                             color = if (isSelected) Color(0xFFFF6600) else Color(0xFF4A2000),
                             fontSize = 13.sp, fontWeight = FontWeight.Bold

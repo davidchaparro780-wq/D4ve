@@ -45,7 +45,7 @@ object UpdateNotificationHelper {
                 .putString("fileSizeMb", updateInfo.fileSizeMb.toString())
                 .putLong("versionCode", updateInfo.versionCode)
                 .putString("sha256", updateInfo.sha256)
-                .commit()
+                .apply()
         } catch (e: Exception) {
             AppLog.w(TAG, "No se pudo guardar la actualización pendiente", e)
         }
@@ -62,7 +62,7 @@ object UpdateNotificationHelper {
             val fileSizeMb = prefs.getString("fileSizeMb", "0")?.toDoubleOrNull() ?: 0.0
             val versionCode = prefs.getLong("versionCode", 0L)
             val sha256 = prefs.getString("sha256", "").orEmpty()
-            prefs.edit().clear().commit()
+            prefs.edit().clear().apply()
             if (versionName.isBlank() || downloadUrl.isBlank()) return null
             if (!downloadUrl.startsWith("https://") || !isReleaseApkUrl(downloadUrl)) return null
             UpdateInfo(versionName, changelog, downloadUrl, fileSizeMb, versionCode, sha256)
@@ -73,32 +73,30 @@ object UpdateNotificationHelper {
     }
 
     fun createNotificationChannel(context: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val name = "Actualizaciones de DaVE"
-            val descriptionText = "Notificaciones automáticas cuando haya nuevas versiones y mejoras de DaVE Player"
-            val importance = NotificationManager.IMPORTANCE_HIGH
-            val channel = NotificationChannel(CHANNEL_ID, name, importance).apply {
-                description = descriptionText
-                enableVibration(true)
-                vibrationPattern = longArrayOf(0, 250, 150, 250)
-                enableLights(true)
-                try {
-                    val defaultSoundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                    setSound(
-                        defaultSoundUri,
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build()
-                    )
-                } catch (e: Exception) {
-                    AppLog.d(TAG, "No se pudo configurar el sonido del canal de avisos", e)
-                }
+        val name = "Actualizaciones de DaVE"
+        val descriptionText = "Notificaciones automáticas cuando haya nuevas versiones y mejoras de DaVE Player"
+        val importance = NotificationManager.IMPORTANCE_HIGH
+        val channel = NotificationChannel(CHANNEL_ID, name, importance).apply {
+            description = descriptionText
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 250, 150, 250)
+            enableLights(true)
+            try {
+                val defaultSoundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                setSound(
+                    defaultSoundUri,
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+            } catch (e: Exception) {
+                AppLog.d(TAG, "No se pudo configurar el sonido del canal de avisos", e)
             }
-            val notificationManager =
-                context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            notificationManager.createNotificationChannel(channel)
         }
+        val notificationManager =
+            context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        notificationManager.createNotificationChannel(channel)
     }
 
     fun showUpdateNotification(context: Context, updateInfo: UpdateInfo) {
@@ -127,7 +125,7 @@ object UpdateNotificationHelper {
             context,
             NOTIFICATION_ID,
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         val actionIntent = Intent(context, MainActivity::class.java).apply {
@@ -139,7 +137,7 @@ object UpdateNotificationHelper {
             context,
             NOTIFICATION_ID + 1,
             actionIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -195,7 +193,7 @@ object UpdateNotificationHelper {
             context,
             NOTIFICATION_ID,
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)

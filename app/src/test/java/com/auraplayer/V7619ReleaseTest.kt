@@ -129,7 +129,7 @@ class V7619ReleaseTest {
         }
         val player = mainSource("com/auraplayer/ui/screens/PlayerScreen.kt")
         listOf(
-            "var lyricsFontSize by remember(lyricsSongKey) { mutableStateOf(lyricsOffsetStore.getFontSize(lyricsSongKey)) }",
+            "var lyricsFontSize by remember(lyricsSongKey) { mutableFloatStateOf(lyricsOffsetStore.getFontSize(lyricsSongKey)) }",
             "val updateLyricsFontSize: (Float) -> Unit",
             "lyricsOffsetStore.setFontSize(lyricsSongKey, clamped)",
             "LyricsOffsetLogic.adjustFontSize(lyricsFontSize, -0.15f)",

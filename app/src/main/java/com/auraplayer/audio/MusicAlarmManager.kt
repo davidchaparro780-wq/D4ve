@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
+import java.util.Locale
 
 private const val TAG = "MusicAlarmManager"
 private const val PREFS_NAME = "dave_alarms"
@@ -329,7 +330,7 @@ class MusicAlarmManager(private val context: Context) {
     }
 
     fun formatTime(hour: Int, minute: Int): String =
-        String.format("%02d:%02d", hour, minute)
+        String.format(Locale.US, "%02d:%02d", hour, minute)
 
     companion object {
         fun nextTriggerTimeMillis(

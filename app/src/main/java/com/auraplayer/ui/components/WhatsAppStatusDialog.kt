@@ -3,7 +3,6 @@ package com.auraplayer.ui.components
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -809,12 +808,12 @@ fun WhatsAppStatusDialog(
                     .statusBarsPadding()
                     .navigationBarsPadding()
             ) {
-                val previewThumb = produceState<Bitmap?>(
-                    initialValue = WhatsAppStatusManager.getCachedThumbnail(pItem.path),
-                    key1 = pItem.path
-                ) {
-                    if (value == null) {
-                        value = WhatsAppStatusManager.loadThumbnail(context, pItem)
+                val previewThumb = remember(pItem.path) {
+                    mutableStateOf(WhatsAppStatusManager.getCachedThumbnail(pItem.path))
+                }
+                LaunchedEffect(pItem.path) {
+                    if (previewThumb.value == null) {
+                        previewThumb.value = WhatsAppStatusManager.loadThumbnail(context, pItem)
                     }
                 }
 
@@ -996,12 +995,12 @@ private fun WhatsAppStatusCard(
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
-    val thumbState = produceState<Bitmap?>(
-        initialValue = WhatsAppStatusManager.getCachedThumbnail(item.path),
-        key1 = item.path
-    ) {
-        if (value == null) {
-            value = WhatsAppStatusManager.loadThumbnail(context, item)
+    val thumbState = remember(item.path) {
+        mutableStateOf(WhatsAppStatusManager.getCachedThumbnail(item.path))
+    }
+    LaunchedEffect(item.path) {
+        if (thumbState.value == null) {
+            thumbState.value = WhatsAppStatusManager.loadThumbnail(context, item)
         }
     }
 

@@ -190,6 +190,8 @@ class SmartSleepSensorManager(private val context: Context) : SensorEventListene
         private const val TAG = "SmartSleepSensor"
         private const val KEY_BED_SENSOR = "smart_bed_sleep_sensor_enabled"
 
+        // applicationContext: instancia única durante toda la vida del proceso.
+        @android.annotation.SuppressLint("StaticFieldLeak")
         @Volatile
         private var INSTANCE: SmartSleepSensorManager? = null
 

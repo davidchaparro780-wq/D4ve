@@ -6,6 +6,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Build
 import com.auraplayer.data.model.MediaModel
 import com.auraplayer.data.repository.LyricLine
 import org.json.JSONArray
@@ -54,23 +55,28 @@ object PlaybackExtras {
             val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
                 ?: return "default"
             val devices = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-            val active = devices.firstOrNull { device ->
-                device.type in setOf(
-                    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-                    AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
-                    AudioDeviceInfo.TYPE_BLE_HEADSET,
-                    AudioDeviceInfo.TYPE_BLE_SPEAKER,
-                    AudioDeviceInfo.TYPE_WIRED_HEADSET,
-                    AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-                    AudioDeviceInfo.TYPE_USB_HEADSET,
-                    AudioDeviceInfo.TYPE_USB_DEVICE
-                )
+            val supportedTypes = buildSet {
+                add(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
+                add(AudioDeviceInfo.TYPE_BLUETOOTH_SCO)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    add(AudioDeviceInfo.TYPE_BLE_HEADSET)
+                    add(AudioDeviceInfo.TYPE_BLE_SPEAKER)
+                }
+                add(AudioDeviceInfo.TYPE_WIRED_HEADSET)
+                add(AudioDeviceInfo.TYPE_WIRED_HEADPHONES)
+                add(AudioDeviceInfo.TYPE_USB_HEADSET)
+                add(AudioDeviceInfo.TYPE_USB_DEVICE)
             }
+            val active = devices.firstOrNull { device -> device.type in supportedTypes }
             if (active != null) {
                 val product = active.productName?.toString().orEmpty()
                 val address = try {
-                    @Suppress("DEPRECATION")
-                    active.address?.takeIf { active.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        @Suppress("DEPRECATION")
+                        active.address?.takeIf { active.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
+                    } else {
+                        null
+                    }
                 } catch (_: Throwable) {
                     null
                 }

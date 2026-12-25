@@ -16,9 +16,15 @@ object BiometricHelper {
 
     fun isBiometricAvailable(context: Context): Boolean {
         return try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val biometricManager = context.getSystemService(BiometricManager::class.java)
-                biometricManager?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+                val authenticators =
+                    BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                        BiometricManager.Authenticators.BIOMETRIC_STRONG
+                biometricManager?.canAuthenticate(authenticators) == BiometricManager.BIOMETRIC_SUCCESS
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val biometricManager = context.getSystemService(BiometricManager::class.java)
+                biometricManager?.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 @Suppress("DEPRECATION")
                 val fingerprintManager = context.getSystemService(FingerprintManager::class.java)

@@ -60,6 +60,7 @@ import com.auraplayer.audio.HeadTrackingSpatialAudioEngine
 import com.auraplayer.audio.HeadphoneProfileManager
 import com.auraplayer.data.model.MediaModel
 import java.io.File
+import java.util.Locale
 
 /**
  * HUD Audiófilo Pro & Stream Bit-Perfect Direct DAC Studio.
@@ -100,7 +101,7 @@ fun AudiophileDacHudDialog(
     val latencyEstimateStr = "< 14 ms (Zero-Jitter Buffer)"
 
     val file = remember(song.path) { File(song.path) }
-    val sizeMbStr = if (song.size > 0) String.format("%.2f MB", song.size / (1024.0 * 1024.0)) else "Desconocido"
+    val sizeMbStr = if (song.size > 0) String.format(Locale.getDefault(), "%.2f MB", song.size / (1024.0 * 1024.0)) else "Desconocido"
 
     AlertDialog(
         onDismissRequest = onDismiss,

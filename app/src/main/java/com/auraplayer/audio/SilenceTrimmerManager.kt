@@ -2,6 +2,7 @@ package com.auraplayer.audio
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.media3.common.util.UnstableApi
 
 /**
  * Gestor de Recorte Automático de Silencios Muertos (Smart Silence Trimmer).
@@ -47,8 +48,13 @@ class SilenceTrimmerManager private constructor(context: Context) {
     fun toggle(): Boolean {
         val newState = !isEnabled
         isEnabled = newState
-        com.auraplayer.service.PlaybackService.activePlayer?.skipSilenceEnabled = newState
+        applyToActivePlayer(newState)
         return newState
+    }
+
+    @UnstableApi
+    fun applyToActivePlayer(enabled: Boolean) {
+        com.auraplayer.service.PlaybackService.activePlayer?.skipSilenceEnabled = enabled
     }
 
     companion object {

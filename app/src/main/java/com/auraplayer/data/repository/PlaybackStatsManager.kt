@@ -82,7 +82,7 @@ class PlaybackStatsManager(context: Context) {
             }
         }
         val endHour = (maxHour + 1) % 24
-        return String.format("%02d:00 - %02d:00", maxHour, endHour)
+        return String.format(Locale.US, "%02d:00 - %02d:00", maxHour, endHour)
     }
 
     /**

@@ -71,9 +71,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -159,12 +159,13 @@ fun VideoThumbnail(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val bitmapState = produceState<Bitmap?>(initialValue = VideoThumbnailCache.get(video.id), key1 = video.id) {
-        if (value == null) {
+    val bitmapState = remember(video.id) { mutableStateOf(VideoThumbnailCache.get(video.id)) }
+    LaunchedEffect(video.id) {
+        if (bitmapState.value == null) {
             val loaded = loadVideoThumbnail(context, video)
             if (loaded != null) {
                 VideoThumbnailCache.put(video.id, loaded)
-                value = loaded
+                bitmapState.value = loaded
             }
         }
     }
