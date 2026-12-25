@@ -954,6 +954,31 @@ object QueueHudLogic {
         return mutable
     }
 
+    /** Selección múltiple de la cola: alterna un índice sin permitir fuera de rango. */
+    fun toggleSelection(selected: Set<Int>, index: Int, itemCount: Int): Set<Int> {
+        if (index !in 0 until itemCount) return selected
+        return if (index in selected) selected - index else selected + index
+    }
+
+    /** Selecciona todos los índices o los deselecciona si ya estaban todos. */
+    fun toggleAllSelected(selected: Set<Int>, itemCount: Int): Set<Int> {
+        if (itemCount <= 0) return emptySet()
+        val all = (0 until itemCount).toSet()
+        return if (selected.containsAll(all)) emptySet() else all
+    }
+
+    /** Elimina varios índices de la cola de una sola vez. */
+    fun <T> removeIndices(items: List<T>, indices: Set<Int>): List<T> =
+        items.filterIndexed { index, _ -> index !in indices }
+
+    /** Índice actual tras eliminar varios elementos; -1 si la cola queda vacía. */
+    fun adjustedCurrentIndex(oldIndex: Int, removedIndices: Set<Int>, newSize: Int): Int {
+        if (newSize <= 0) return -1
+        if (oldIndex < 0) return 0.coerceAtMost(newSize - 1)
+        val removedBefore = removedIndices.count { it in 0 until oldIndex }
+        return (oldIndex - removedBefore).coerceIn(0, newSize - 1)
+    }
+
     /** Ids guardables en playlists locales: solo pistas locales (id > 0), sin duplicados. */
     fun localSongIds(songs: List<MediaModel>): List<Long> =
         songs.map { it.id }.filter { it > 0L }.distinct()

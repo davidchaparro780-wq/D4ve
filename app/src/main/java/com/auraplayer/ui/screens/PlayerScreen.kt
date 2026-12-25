@@ -221,6 +221,7 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -5814,6 +5815,107 @@ private fun PlayerFxDialog(
     )
 }
 
+@Composable
+internal fun QueueSelectionBar(
+    selectedCount: Int,
+    totalCount: Int,
+    onToggleAll: () -> Unit,
+    onDeleteSelected: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val allSelected = totalCount > 0 && selectedCount == totalCount
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(FuturisticCutShape)
+            .background(
+                Brush.horizontalGradient(
+                    listOf(Color(0xFF10203A), Color(0xFF0A1428))
+                )
+            )
+            .border(
+                1.dp,
+                FuturisticHudColors.Magenta.copy(alpha = 0.55f),
+                FuturisticCutShape
+            )
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .semantics {
+                liveRegion = LiveRegionMode.Polite
+                stateDescription = "$selectedCount de $totalCount canciones seleccionadas"
+            },
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = "SELECCIÓN MÚLTIPLE // $selectedCount DE $totalCount",
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = FuturisticHudColors.TextPrimary,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(
+                onClick = onToggleAll,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = if (allSelected) "QUITAR TODO" else "TODO",
+                    color = FuturisticHudColors.Cyan,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2
+                )
+            }
+            TextButton(
+                onClick = onDeleteSelected,
+                enabled = selectedCount > 0,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = "ELIMINAR ($selectedCount)",
+                    color = if (selectedCount > 0) FuturisticHudColors.Magenta else FuturisticHudColors.TextMuted,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2
+                )
+            }
+            TextButton(
+                onClick = onCancel,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = "CANCELAR",
+                    color = FuturisticHudColors.TextMuted,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun PlayerQueueSheet(
@@ -5833,6 +5935,9 @@ private fun PlayerQueueSheet(
     var queueDisplay by remember(queueSongs) { mutableStateOf(queueSongs) }
     var queueTab by remember { mutableIntStateOf(0) } // 0 Cola, 1 Siguiente, 2 Historial
     var queueUndo by remember { mutableStateOf<QueueUndoSnapshot?>(null) }
+    var queueUndoMessage by remember { mutableStateOf("Cola vaciada") }
+    var queueSelectionMode by remember { mutableStateOf(false) }
+    var queueSelectedIndices by remember { mutableStateOf(setOf<Int>()) }
     var showSaveQueueDialog by remember { mutableStateOf(false) }
     var queueSaveName by remember { mutableStateOf("") }
     var draggingIndex by remember { mutableIntStateOf(-1) }
@@ -5887,6 +5992,25 @@ private fun PlayerQueueSheet(
         if (queueUndo != null) {
             delay(7000L)
             queueUndo = null
+        }
+    }
+    LaunchedEffect(queueTab) {
+        if (queueTab != 0) {
+            queueSelectionMode = false
+            queueSelectedIndices = emptySet()
+        }
+    }
+    fun captureQueueUndo() {
+        val ctrl = MainActivity.activeController ?: return
+        runCatching {
+            val previousItems = (0 until ctrl.mediaItemCount).map { ctrl.getMediaItemAt(it) }
+            queueUndo = QueueUndoSnapshot(
+                entries = queueDisplay.toList(),
+                mediaItems = previousItems,
+                currentIndex = ctrl.currentMediaItemIndex,
+                positionMs = ctrl.currentPosition,
+                wasPlaying = ctrl.isPlaying
+            )
         }
     }
     ModalBottomSheet(
@@ -5977,21 +6101,33 @@ private fun PlayerQueueSheet(
                             modifier = Modifier.size(20.dp)
                         )
                     }
-                    if (queueTab == 0 && queueDisplay.size > 1) {
+                    if (queueTab == 0 && queueDisplay.isNotEmpty()) {
                         IconButton(
                             onClick = {
                                 AuraHaptic.click(view)
+                                queueSelectionMode = !queueSelectionMode
+                                queueSelectedIndices = emptySet()
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = if (queueSelectionMode) {
+                                    "Cancelar selección múltiple"
+                                } else {
+                                    "Seleccionar varias canciones de la cola"
+                                },
+                                tint = if (queueSelectionMode) FuturisticHudColors.Magenta else FuturisticHudColors.Cyan
+                            )
+                        }
+                    }
+                    if (queueTab == 0 && queueDisplay.size > 1 && !queueSelectionMode) {
+                        IconButton(
+                            onClick = {
+                                AuraHaptic.click(view)
+                                captureQueueUndo()
                                 val ctrl = MainActivity.activeController
                                 if (ctrl != null) {
                                     runCatching {
-                                        val previousItems = (0 until ctrl.mediaItemCount).map { ctrl.getMediaItemAt(it) }
-                                        queueUndo = QueueUndoSnapshot(
-                                            entries = queueDisplay.toList(),
-                                            mediaItems = previousItems,
-                                            currentIndex = ctrl.currentMediaItemIndex,
-                                            positionMs = ctrl.currentPosition,
-                                            wasPlaying = ctrl.isPlaying
-                                        )
                                         val currentIdx = ctrl.currentMediaItemIndex
                                         while (ctrl.mediaItemCount > currentIdx + 1) {
                                             ctrl.removeMediaItem(ctrl.mediaItemCount - 1)
@@ -6003,6 +6139,8 @@ private fun PlayerQueueSheet(
                                 }
                                 queueDisplay = queueDisplay.filter { it.id == currentMedia.id }
                                     .ifEmpty { listOf(currentMedia) }
+                                queueUndoMessage = "Cola vaciada"
+                                queueSelectedIndices = emptySet()
                             }
                         ) {
                             Icon(
@@ -6101,6 +6239,49 @@ private fun PlayerQueueSheet(
                 }
             }
 
+            if (queueSelectionMode && queueTab == 0) {
+                QueueSelectionBar(
+                    selectedCount = queueSelectedIndices.size,
+                    totalCount = queueDisplay.size,
+                    onToggleAll = {
+                        AuraHaptic.click(view)
+                        queueSelectedIndices = QueueHudLogic.toggleAllSelected(
+                            selected = queueSelectedIndices,
+                            itemCount = queueDisplay.size
+                        )
+                    },
+                    onDeleteSelected = {
+                        if (queueSelectedIndices.isNotEmpty()) {
+                            AuraHaptic.click(view)
+                            val removed = queueSelectedIndices
+                            captureQueueUndo()
+                            val ctrl = MainActivity.activeController
+                            if (ctrl != null) {
+                                runCatching {
+                                    removed.sortedDescending().forEach { idx ->
+                                        if (idx in 0 until ctrl.mediaItemCount) ctrl.removeMediaItem(idx)
+                                    }
+                                }
+                            }
+                            queueDisplay = QueueHudLogic.removeIndices(queueDisplay, removed)
+                            queueUndoMessage = if (removed.size == 1) {
+                                "Canción eliminada de la cola"
+                            } else {
+                                "${removed.size} canciones eliminadas de la cola"
+                            }
+                            queueSelectedIndices = emptySet()
+                            queueSelectionMode = false
+                        }
+                    },
+                    onCancel = {
+                        AuraHaptic.tick(view)
+                        queueSelectionMode = false
+                        queueSelectedIndices = emptySet()
+                    },
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+
             if (queueUndo != null) {
                 Row(
                     modifier = Modifier
@@ -6136,7 +6317,7 @@ private fun PlayerQueueSheet(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Cola vaciada",
+                        text = queueUndoMessage,
                         color = FuturisticHudColors.TextPrimary,
                         fontSize = 12.sp,
                         modifier = Modifier.weight(1f)
@@ -6156,6 +6337,8 @@ private fun PlayerQueueSheet(
                                 }
                                 queueDisplay = undo.entries
                                 queueUndo = null
+                                queueSelectionMode = false
+                                queueSelectedIndices = emptySet()
                             }
                         }
                     ) {
@@ -6195,6 +6378,7 @@ private fun PlayerQueueSheet(
                         key = { idx, _ -> queueRowKeys.getOrElse(idx) { "q_row_$idx" } }
                     ) { index, song ->
                         val isPlayingThis = index == queueCurrentIndex || song.id == currentMedia.id
+                        val isSelectedForRemoval = index in queueSelectedIndices
                         val isDraggingThis = draggingIndex == index
                         val latestIndex = rememberUpdatedState(index)
                         Row(
@@ -6214,7 +6398,9 @@ private fun PlayerQueueSheet(
                                 .clip(FuturisticCutShape)
                                 .background(
                                     Brush.linearGradient(
-                                        if (isPlayingThis) {
+                                        if (isSelectedForRemoval) {
+                                            listOf(Color(0xFF3A1020), Color(0xFF1C0A18), Color(0xFF0A0610))
+                                        } else if (isPlayingThis) {
                                             listOf(Color(0xFF12305A), Color(0xFF0B1A36), Color(0xFF070E1E))
                                         } else {
                                             listOf(Color(0xFF0E1A32), Color(0xFF091224), Color(0xFF060B16))
@@ -6224,7 +6410,12 @@ private fun PlayerQueueSheet(
                                 .border(
                                     1.dp,
                                     Brush.linearGradient(
-                                        if (isPlayingThis) {
+                                        if (isSelectedForRemoval) {
+                                            listOf(
+                                                FuturisticHudColors.Magenta.copy(alpha = 0.9f),
+                                                FuturisticHudColors.Cyan.copy(alpha = 0.5f)
+                                            )
+                                        } else if (isPlayingThis) {
                                             listOf(
                                                 FuturisticHudColors.Cyan.copy(alpha = 0.85f),
                                                 FuturisticHudColors.Violet.copy(alpha = 0.65f)
@@ -6240,12 +6431,34 @@ private fun PlayerQueueSheet(
                                 )
                                 .clickable {
                                     AuraHaptic.click(view)
-                                    onQueueSongClick(song, index)
-                                    onDismiss()
+                                    if (queueSelectionMode) {
+                                        queueSelectedIndices = QueueHudLogic.toggleSelection(
+                                            selected = queueSelectedIndices,
+                                            index = index,
+                                            itemCount = queueDisplay.size
+                                        )
+                                    } else {
+                                        onQueueSongClick(song, index)
+                                        onDismiss()
+                                    }
                                 }
-                                .padding(start = 10.dp, end = 6.dp, top = 9.dp, bottom = 9.dp),
+                                .padding(start = 10.dp, end = 6.dp, top = 9.dp, bottom = 9.dp)
+                                .semantics {
+                                    if (queueSelectionMode) {
+                                        stateDescription = if (isSelectedForRemoval) "Seleccionada para eliminar" else "No seleccionada"
+                                    }
+                                },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            if (queueSelectionMode) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = if (isSelectedForRemoval) FuturisticHudColors.Magenta else FuturisticHudColors.TextMuted.copy(alpha = 0.55f),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                            }
                             Text(
                                 text = (index + 1).toString().padStart(2, '0'),
                                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
@@ -6339,75 +6552,79 @@ private fun PlayerQueueSheet(
                                 Spacer(modifier = Modifier.width(2.dp))
                             }
 
-                            // Tirador futurista: arrastra verticalmente para reordenar
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .semantics {
-                                        contentDescription = "Mantén y arrastra para reordenar ${song.title}"
-                                    }
-                                    .pointerInput(song.id, song.title) {
-                                        detectDragGestures(
-                                            onDragStart = {
-                                                AuraHaptic.tick(view)
-                                                draggingIndex = latestIndex.value
-                                                dragOffsetY = 0f
-                                            },
-                                            onDrag = { change, dragAmount ->
-                                                change.consume()
-                                                val currentList = latestQueueDisplay.value
-                                                val from = latestIndex.value.coerceIn(0, (currentList.size - 1).coerceAtLeast(0))
-                                                val currentOffset = if (draggingIndex == from) dragOffsetY else 0f
-                                                val newOffset = currentOffset + dragAmount.y
-                                                dragOffsetY = newOffset
-                                                val target = QueueHudLogic.targetIndex(
-                                                    fromIndex = from,
-                                                    dragDeltaY = newOffset,
-                                                    rowHeightPx = queueRowHeightPx,
-                                                    itemCount = currentList.size
-                                                )
-                                                if (target != from && target in currentList.indices) {
-                                                    AuraHaptic.click(view)
-                                                    MainActivity.activeController?.moveMediaItem(from, target)
-                                                    queueDisplay = QueueHudLogic.moveItem(currentList, from, target)
-                                                    draggingIndex = target
+                            if (!queueSelectionMode) {
+                                // Tirador futurista: arrastra verticalmente para reordenar
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .semantics {
+                                            contentDescription = "Mantén y arrastra para reordenar ${song.title}"
+                                        }
+                                        .pointerInput(song.id, song.title) {
+                                            detectDragGestures(
+                                                onDragStart = {
+                                                    AuraHaptic.tick(view)
+                                                    draggingIndex = latestIndex.value
+                                                    dragOffsetY = 0f
+                                                },
+                                                onDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    val currentList = latestQueueDisplay.value
+                                                    val from = latestIndex.value.coerceIn(0, (currentList.size - 1).coerceAtLeast(0))
+                                                    val currentOffset = if (draggingIndex == from) dragOffsetY else 0f
+                                                    val newOffset = currentOffset + dragAmount.y
+                                                    dragOffsetY = newOffset
+                                                    val target = QueueHudLogic.targetIndex(
+                                                        fromIndex = from,
+                                                        dragDeltaY = newOffset,
+                                                        rowHeightPx = queueRowHeightPx,
+                                                        itemCount = currentList.size
+                                                    )
+                                                    if (target != from && target in currentList.indices) {
+                                                        AuraHaptic.click(view)
+                                                        MainActivity.activeController?.moveMediaItem(from, target)
+                                                        queueDisplay = QueueHudLogic.moveItem(currentList, from, target)
+                                                        draggingIndex = target
+                                                        dragOffsetY = 0f
+                                                    }
+                                                },
+                                                onDragEnd = {
+                                                    draggingIndex = -1
+                                                    dragOffsetY = 0f
+                                                },
+                                                onDragCancel = {
+                                                    draggingIndex = -1
                                                     dragOffsetY = 0f
                                                 }
-                                            },
-                                            onDragEnd = {
-                                                draggingIndex = -1
-                                                dragOffsetY = 0f
-                                            },
-                                            onDragCancel = {
-                                                draggingIndex = -1
-                                                dragOffsetY = 0f
-                                            }
-                                        )
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.DragHandle,
-                                    contentDescription = "Reordenar",
-                                    tint = FuturisticHudColors.Cyan.copy(alpha = 0.8f),
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
+                                            )
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.DragHandle,
+                                        contentDescription = "Reordenar",
+                                        tint = FuturisticHudColors.Cyan.copy(alpha = 0.8f),
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
 
-                            IconButton(
-                                onClick = {
-                                    AuraHaptic.click(view)
-                                    MainActivity.activeController?.removeMediaItem(index)
-                                    queueDisplay = queueDisplay.filterIndexed { i, _ -> i != index }
-                                },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Quitar de la cola",
-                                    tint = FuturisticHudColors.TextMuted,
-                                    modifier = Modifier.size(19.dp)
-                                )
+                                IconButton(
+                                    onClick = {
+                                        AuraHaptic.click(view)
+                                        captureQueueUndo()
+                                        MainActivity.activeController?.removeMediaItem(index)
+                                        queueDisplay = queueDisplay.filterIndexed { i, _ -> i != index }
+                                        queueUndoMessage = "Canción eliminada de la cola"
+                                    },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Quitar de la cola",
+                                        tint = FuturisticHudColors.TextMuted,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
                             }
                         }
                     }

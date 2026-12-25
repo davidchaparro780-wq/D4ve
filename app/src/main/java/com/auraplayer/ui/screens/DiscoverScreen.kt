@@ -68,6 +68,7 @@ import com.auraplayer.data.repository.FacebookDownloader
 import com.auraplayer.data.repository.InstagramDownloader
 import com.auraplayer.data.repository.TikTokDownloader
 import com.auraplayer.ui.components.DaveRadarDialog
+import com.auraplayer.ui.components.HudChip
 import com.auraplayer.ui.components.FacebookDownloaderDialog
 import com.auraplayer.ui.components.InstagramDownloaderDialog
 import com.auraplayer.ui.components.RytDownloadBottomSheet
@@ -977,48 +978,31 @@ fun DiscoverScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 items(searchHistory.historyList, key = { "hist_$it" }) { q ->
-                                    val histShape = ChamferShape(5.dp)
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(histShape)
-                                            .background(DeathNoteColors.Panel)
-                                            .border(1.dp, DeathNoteColors.PanelBorder, histShape)
-                                            .clickable {
-                                                AuraHaptic.tick(view)
-                                                searchQuery = q
-                                                executeSearch()
-                                            }
-                                            .padding(horizontal = 9.dp, vertical = 4.dp)
-                                    ) {
-                                        Text(
-                                            text = q,
-                                            fontFamily = DeathNoteBodyFamily,
-                                            fontSize = 12.sp,
-                                            color = DeathNoteColors.Bone.copy(alpha = 0.82f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
+                                    HudChip(
+                                        label = q,
+                                        selected = false,
+                                        onClick = {
+                                            AuraHaptic.tick(view)
+                                            searchQuery = q
+                                            executeSearch()
+                                        },
+                                        accent = accent,
+                                        icon = Icons.Default.Search,
+                                        contentDescription = "Buscar de nuevo: $q"
+                                    )
                                 }
                                 item(key = "clear_hist_btn") {
-                                    val clearShape = ChamferShape(5.dp)
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(clearShape)
-                                            .background(DeathNoteColors.Panel)
-                                            .border(1.dp, DeathNoteColors.PanelBorder, clearShape)
-                                            .clickable {
-                                                AuraHaptic.click(view)
-                                                searchHistory.clear()
-                                            }
-                                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                                    ) {
-                                        Text(
-                                            text = "×",
-                                            fontSize = 12.sp,
-                                            color = DeathNoteColors.Muted
-                                        )
-                                    }
+                                    HudChip(
+                                        label = "Borrar",
+                                        selected = false,
+                                        onClick = {
+                                            AuraHaptic.click(view)
+                                            searchHistory.clear()
+                                        },
+                                        accent = DeathNoteColors.BloodRed,
+                                        icon = Icons.Default.Clear,
+                                        contentDescription = "Borrar historial de búsqueda"
+                                    )
                                 }
                             }
                         }
@@ -1034,36 +1018,20 @@ fun DiscoverScreen(
                             ) {
                                 items(genres, key = { it.first }) { (key, label) ->
                                     val isSelected = selectedGenre == key
-                                    val chipShape = ChamferShape(5.dp)
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(chipShape)
-                                            .background(if (isSelected) accent.copy(alpha = 0.14f) else DeathNoteColors.Panel)
-                                            .border(
-                                                1.dp,
-                                                if (isSelected) accent.copy(alpha = 0.80f) else DeathNoteColors.PanelBorder,
-                                                chipShape
-                                            )
-                                            .clickable {
-                                                AuraHaptic.tick(view)
-                                                searchQuery = ""
-                                                searchSuggestions = emptyList()
-                                                activePlaylistTitle = null
-                                                selectedGenre = key
-                                                trendingRequest++
-                                            }
-                                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            fontFamily = DeathNoteHudFamily,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            letterSpacing = 0.4.sp,
-                                            color = if (isSelected) DeathNoteColors.Bone else DeathNoteColors.Muted
-                                        )
-                                    }
+                                    HudChip(
+                                        label = label,
+                                        selected = isSelected,
+                                        onClick = {
+                                            AuraHaptic.tick(view)
+                                            searchQuery = ""
+                                            searchSuggestions = emptyList()
+                                            activePlaylistTitle = null
+                                            selectedGenre = key
+                                            trendingRequest++
+                                        },
+                                        accent = accent,
+                                        contentDescription = "Género $label"
+                                    )
                                 }
                             }
                         }

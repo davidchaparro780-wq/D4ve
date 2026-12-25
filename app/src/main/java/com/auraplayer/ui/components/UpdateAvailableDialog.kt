@@ -3,14 +3,18 @@ package com.auraplayer.ui.components
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -25,20 +29,30 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.auraplayer.data.repository.SettingsManager
+import com.auraplayer.data.repository.UpdateDownloadPolicy
+import com.auraplayer.data.repository.UpdateDownloadStats
 import com.auraplayer.data.repository.UpdateInfo
 import com.auraplayer.data.repository.UpdateManager
 import com.auraplayer.notification.UpdateNotificationHelper
 import com.auraplayer.util.AppLog
+import com.auraplayer.util.NetworkStateLogic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -56,14 +70,17 @@ fun UpdateAvailableDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val settings = remember { SettingsManager.getInstance(context) }
 
     var isDownloading by remember(updateInfo) { mutableStateOf(false) }
     var isInstalling by remember(updateInfo) { mutableStateOf(false) }
     var progress by remember(updateInfo) { mutableIntStateOf(0) }
+    var downloadStats by remember(updateInfo) { mutableStateOf<UpdateDownloadStats?>(null) }
     var error by remember(updateInfo) { mutableStateOf("") }
     var alreadyDownloaded by remember(updateInfo) { mutableStateOf<File?>(null) }
     var checkingDownloaded by remember(updateInfo) { mutableStateOf(true) }
     var canInstall by remember(updateInfo) { mutableStateOf(updateManager.canInstallPackages()) }
+    var onWifi by remember(updateInfo) { mutableStateOf(NetworkStateLogic.isOnWifi(context)) }
     var downloadJob by remember(updateInfo) { mutableStateOf<Job?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -76,24 +93,51 @@ fun UpdateAvailableDialog(
         checkingDownloaded = true
         alreadyDownloaded = findCachedApk()
         canInstall = updateManager.canInstallPackages()
+        onWifi = NetworkStateLogic.isOnWifi(context)
         checkingDownloaded = false
     }
 
-    // Al volver de los ajustes de Android refrescamos el permiso sin reabrir el diálogo.
+    // Al volver de los ajustes de Android refrescamos permiso y red sin reabrir el diálogo.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 canInstall = updateManager.canInstallPackages()
+                onWifi = NetworkStateLogic.isOnWifi(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // Si la opción "solo Wi-Fi" está activa y se pierde la red Wi-Fi, pausa la descarga
+    // conservando el .tmp parcial para reanudarla cuando vuelva la cobertura.
+    LaunchedEffect(isDownloading, settings.updateWifiOnly) {
+        if (!isDownloading) return@LaunchedEffect
+        while (true) {
+            delay(1000L)
+            val wifi = NetworkStateLogic.isOnWifi(context)
+            onWifi = wifi
+            if (settings.updateWifiOnly && !wifi) {
+                downloadJob?.cancel()
+                downloadJob = null
+                isDownloading = false
+                progress = 0
+                downloadStats = null
+                error = "Descarga detenida al perder la conexión Wi-Fi. El archivo parcial se conserva para reanudarla."
+                UpdateNotificationHelper.showUpdateNotification(context, updateInfo)
+                break
+            }
+        }
+    }
+
     AlertDialog(
         onDismissRequest = { if (!isDownloading && !isInstalling) onDismiss() },
         title = {
-            Text("Nueva versión disponible", fontWeight = FontWeight.Bold)
+            Text(
+                text = "Nueva versión disponible",
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { heading() }
+            )
         },
         text = {
             Column {
@@ -107,6 +151,45 @@ fun UpdateAvailableDialog(
                     text = updateInfo.changelog.ifBlank { "Novedades, optimizaciones de velocidad y nuevas funciones." },
                     style = MaterialTheme.typography.bodyMedium
                 )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clickable(enabled = !isDownloading && !isInstalling) {
+                            settings.updateUpdateWifiOnly(!settings.updateWifiOnly)
+                        },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = settings.updateWifiOnly,
+                        enabled = !isDownloading && !isInstalling,
+                        onCheckedChange = { settings.updateUpdateWifiOnly(it) }
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Descargar solo por Wi-Fi",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = if (onWifi) {
+                                "Wi-Fi conectado"
+                            } else if (settings.updateWifiOnly) {
+                                "Sin Wi-Fi: la descarga esperará una red Wi-Fi"
+                            } else {
+                                "Sin Wi-Fi: se usará la conexión móvil disponible"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (settings.updateWifiOnly && !onWifi) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
+                }
                 if (!canInstall && !isDownloading && !isInstalling) {
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
@@ -128,23 +211,29 @@ fun UpdateAvailableDialog(
                     ) {
                         Text("Abrir ajustes de permiso")
                     }
-                    if (error.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = error,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
                 }
                 Spacer(modifier = Modifier.height(14.dp))
                 if (isDownloading) {
                     Text(
                         "Descargando actualización: $progress%",
                         style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
+                    val stats = downloadStats
+                    val detail = stats?.let { s ->
+                        listOfNotNull(
+                            s.speedText().takeIf { it.isNotBlank() }?.let { "Velocidad $it" },
+                            s.etaText().takeIf { it.isNotBlank() }?.let { "Restan $it" }
+                        ).joinToString(" · ")
+                    }.orEmpty()
+                    if (detail.isNotBlank()) {
+                        Text(
+                            text = detail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Spacer(modifier = Modifier.height(6.dp))
                     LinearProgressIndicator(
                         progress = { progress / 100f },
@@ -157,13 +246,14 @@ fun UpdateAvailableDialog(
                         fontWeight = FontWeight.Bold
                     )
                 }
-                if (error.isNotBlank() && canInstall) {
+                if (error.isNotBlank()) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = error,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
                     Text(
                         text = "Puedes reintentar la descarga o instalación sin cerrar este diálogo.",
@@ -201,40 +291,50 @@ fun UpdateAvailableDialog(
                                 }
                             }
                         } else {
-                            error = ""
-                            progress = 0
-                            isDownloading = true
-                            UpdateNotificationHelper.showDownloadProgress(context, updateInfo, 0)
-                            val job = scope.launch {
-                                try {
-                                    updateManager.downloadAndInstall(
-                                        updateInfo = updateInfo,
-                                        onProgress = { value ->
-                                            progress = value
-                                            UpdateNotificationHelper.showDownloadProgress(context, updateInfo, value)
-                                        },
-                                        onSuccess = {
-                                            downloadJob = null
-                                            isDownloading = false
-                                            UpdateNotificationHelper.cancelNotification(context)
-                                            onDismiss()
-                                        },
-                                        onError = { err ->
-                                            downloadJob = null
-                                            isDownloading = false
-                                            error = err
-                                            UpdateNotificationHelper.showUpdateNotification(context, updateInfo)
-                                            scope.launch {
-                                                val cachedAfterError = findCachedApk()
-                                                if (cachedAfterError != null) alreadyDownloaded = cachedAfterError
-                                            }
-                                        }
-                                    )
-                                } catch (_: CancellationException) {
-                                    // Cancelación manual: el botón ya actualizó el estado y conserva el .tmp para reanudar.
+                            val wifi = NetworkStateLogic.isOnWifi(context)
+                            onWifi = wifi
+                            if (UpdateDownloadPolicy.isWifiOnlyBlocked(settings.updateWifiOnly, wifi)) {
+                                error = UpdateDownloadPolicy.blockedMessage()
+                            } else {
+                                error = ""
+                                progress = 0
+                                downloadStats = null
+                                isDownloading = true
+                                UpdateNotificationHelper.showDownloadProgress(context, updateInfo, 0)
+                                val job = scope.launch {
+                                    try {
+                                        updateManager.downloadAndInstall(
+                                            updateInfo = updateInfo,
+                                            onProgress = { value ->
+                                                progress = value
+                                                UpdateNotificationHelper.showDownloadProgress(context, updateInfo, value)
+                                            },
+                                            onSuccess = {
+                                                downloadJob = null
+                                                isDownloading = false
+                                                downloadStats = null
+                                                UpdateNotificationHelper.cancelNotification(context)
+                                                onDismiss()
+                                            },
+                                            onError = { err ->
+                                                downloadJob = null
+                                                isDownloading = false
+                                                downloadStats = null
+                                                error = err
+                                                UpdateNotificationHelper.showUpdateNotification(context, updateInfo)
+                                                scope.launch {
+                                                    val cachedAfterError = findCachedApk()
+                                                    if (cachedAfterError != null) alreadyDownloaded = cachedAfterError
+                                                }
+                                            },
+                                            onStats = { stats -> downloadStats = stats }
+                                        )
+                                    } catch (_: CancellationException) {
+                                        // Cancelación manual: el botón ya actualizó el estado y conserva el .tmp para reanudar.
+                                    }
                                 }
+                                downloadJob = job
                             }
-                            downloadJob = job
                         }
                     }
                 ) {
@@ -257,6 +357,7 @@ fun UpdateAvailableDialog(
                     downloadJob = null
                     isDownloading = false
                     progress = 0
+                    downloadStats = null
                     error = "Descarga cancelada. El archivo parcial se conserva para reanudarla cuando quieras."
                     UpdateNotificationHelper.showUpdateNotification(context, updateInfo)
                 }) {

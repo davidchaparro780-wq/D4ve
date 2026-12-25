@@ -737,7 +737,8 @@ class UpdateManager(private val context: Context) {
     private suspend fun downloadAttempt(
         updateInfo: UpdateInfo,
         tempFile: File,
-        onProgress: (Int) -> Unit
+        onProgress: (Int) -> Unit,
+        onStats: (UpdateDownloadStats) -> Unit = {}
     ) {
         var currentUrl = updateInfo.downloadUrl
         var redirects = 0
@@ -795,6 +796,10 @@ class UpdateManager(private val context: Context) {
                 else -> 0L
             }
             val startOffset = if (append) rangeStart else 0L
+            val speedMeter = DownloadSpeedMeter().apply {
+                reset(initialBytes = startOffset, nowMs = System.currentTimeMillis())
+            }
+            var lastStatsMs = 0L
 
             activeConn.inputStream.use { input ->
                 FileOutputStream(tempFile, append).use { output ->
@@ -809,10 +814,22 @@ class UpdateManager(private val context: Context) {
                             output.write(buffer, 0, bytesRead)
                             totalDownloaded += bytesRead
                             if (expectedTotal > 0L) {
+                                val nowMs = System.currentTimeMillis()
+                                val speed = speedMeter.onBytes(totalDownloaded, nowMs)
                                 val progress = ((totalDownloaded * 100) / expectedTotal).toInt().coerceIn(1, 99)
-                                if (progress != lastProgress) {
+                                val progressChanged = progress != lastProgress
+                                if (progressChanged) {
                                     lastProgress = progress
                                     withContext(Dispatchers.Main) { onProgress(progress) }
+                                }
+                                if (progressChanged || nowMs - lastStatsMs >= 600L) {
+                                    lastStatsMs = nowMs
+                                    val stats = UpdateDownloadStats(
+                                        downloadedBytes = totalDownloaded,
+                                        totalBytes = expectedTotal,
+                                        speedBytesPerSec = speed
+                                    )
+                                    withContext(Dispatchers.Main) { onStats(stats) }
                                 }
                             }
                         }
@@ -838,7 +855,8 @@ class UpdateManager(private val context: Context) {
         updateInfo: UpdateInfo,
         onProgress: (Int) -> Unit,
         onSuccess: () -> Unit = {},
-        onError: (String) -> Unit
+        onError: (String) -> Unit,
+        onStats: (UpdateDownloadStats) -> Unit = {}
     ) = withContext(Dispatchers.IO) {
         val targetFile = getDownloadedApkFile(updateInfo)
         val tempFile = File(targetFile.parentFile, "${targetFile.name}.tmp")
@@ -882,7 +900,7 @@ class UpdateManager(private val context: Context) {
                 currentCoroutineContext().ensureActive()
                 val resumedFromPartial = tempFile.exists() && tempFile.length() > 0L
                 try {
-                    downloadAttempt(updateInfo, tempFile, onProgress)
+                    downloadAttempt(updateInfo, tempFile, onProgress, onStats)
 
                     // Validar integralidad, package, versionCode, firma y hash antes de instalar.
                     tempFile.setReadable(true, false)

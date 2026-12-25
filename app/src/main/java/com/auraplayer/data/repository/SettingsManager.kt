@@ -75,6 +75,9 @@ class SettingsManager private constructor(context: Context) {
     var downloadWifiOnly by mutableStateOf(prefs.getBoolean(KEY_DL_WIFI_ONLY, false))
         private set
 
+    var updateWifiOnly by mutableStateOf(prefs.getBoolean(KEY_UPDATE_WIFI_ONLY, false))
+        private set
+
     var maxConcurrentDownloads by mutableIntStateOf(prefs.getInt(KEY_DL_MAX_CONCURRENT, 2))
         private set
 
@@ -119,6 +122,11 @@ class SettingsManager private constructor(context: Context) {
     fun updateDownloadWifiOnly(enabled: Boolean) {
         downloadWifiOnly = enabled
         prefs.edit().putBoolean(KEY_DL_WIFI_ONLY, enabled).apply()
+    }
+
+    fun updateUpdateWifiOnly(enabled: Boolean) {
+        updateWifiOnly = enabled
+        prefs.edit().putBoolean(KEY_UPDATE_WIFI_ONLY, enabled).apply()
     }
 
     fun updateMaxConcurrentDownloads(count: Int) {
@@ -385,6 +393,7 @@ class SettingsManager private constructor(context: Context) {
         private const val KEY_TEXT_SCALE = "ui_text_scale"
         private const val KEY_LYRICS_LOCK = "lyrics_on_lock_screen"
         private const val KEY_DL_WIFI_ONLY = "download_wifi_only"
+        private const val KEY_UPDATE_WIFI_ONLY = "update_wifi_only"
         private const val KEY_DL_MAX_CONCURRENT = "download_max_concurrent"
         private const val KEY_DL_AUTO_RETRY = "download_auto_retry"
         private const val KEY_DL_AUTO_FAV = "auto_download_favorites"

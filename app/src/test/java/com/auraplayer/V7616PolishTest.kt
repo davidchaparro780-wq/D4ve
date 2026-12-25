@@ -30,8 +30,9 @@ class V7616PolishTest {
             "e" to DownloadStatus.Error("x"),
             "vid_v2" to DownloadStatus.Paused(10)
         )
-        assertEquals(listOf("a", "c"), DownloadQueueLogic.pausableKeys(states))
-        assertEquals(listOf("b"), DownloadQueueLogic.resumableKeys(states))
+        // Desde 7.6.17 los videos también forman parte de la cola en bloque.
+        assertEquals(listOf("a", "vid_v1", "c"), DownloadQueueLogic.pausableKeys(states))
+        assertEquals(listOf("b", "vid_v2"), DownloadQueueLogic.resumableKeys(states))
         assertTrue(DownloadQueueLogic.pausableKeys(emptyMap()).isEmpty())
         assertTrue(DownloadQueueLogic.resumableKeys(emptyMap()).isEmpty())
 

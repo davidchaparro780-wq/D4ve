@@ -789,6 +789,17 @@ fun SettingsScreen(
                             }
                         )
                         SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Actualizaciones solo con Wi-Fi",
+                            subtitle = "El actualizador in-app espera una red Wi-Fi y no gasta datos móviles",
+                            icon = Icons.Default.Refresh,
+                            checked = settings.updateWifiOnly,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.updateUpdateWifiOnly(it)
+                            }
+                        )
+                        SettingsDivider()
                         SettingsActionRow(
                             title = "Descargas simultáneas",
                             subtitle = "Número máximo de pistas descargando al mismo tiempo (1-4)",

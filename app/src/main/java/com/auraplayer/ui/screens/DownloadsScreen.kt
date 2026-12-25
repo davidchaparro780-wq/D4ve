@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,7 +36,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,8 +45,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,7 +76,6 @@ import com.auraplayer.ui.deathnote.DeathNoteHudFamily
 import com.auraplayer.ui.deathnote.DeathNoteTitleFamily
 import com.auraplayer.ui.deathnote.deathNoteChamferPanel
 import com.auraplayer.ui.deathnote.deathNoteCornerTicks
-import kotlinx.coroutines.launch
 import java.util.Locale
 
 @Composable
@@ -82,7 +85,6 @@ fun DownloadsScreen(
     onPlayTrack: (OnlineTrack) -> Unit = {},
     onPlayVideo: (OnlineTrack) -> Unit = {}
 ) {
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val states by downloadEngine.downloadStates.collectAsState()
     val tracks by downloadEngine.trackRegistry.collectAsState()
@@ -374,22 +376,11 @@ fun DownloadsScreen(
                                 }
                             },
                             onPause = { downloadEngine.pauseDownload(downloadKey) },
-                            onResume = {
-                                if (isVideo) {
-                                    scope.launch { downloadEngine.downloadVideo(track = track) }
-                                } else {
-                                    downloadEngine.resumeDownload(track)
-                                }
-                            },
+                            // Audio y video comparten pausa/reanudación/reintento controlados por DownloadEngine.
+                            onResume = { downloadEngine.resumeDownload(track) },
                             onCancel = { downloadEngine.cancelDownload(downloadKey) },
                             onDelete = { downloadEngine.deleteOfflineDownload(downloadKey) },
-                            onRetry = {
-                                if (isVideo) {
-                                    scope.launch { downloadEngine.downloadVideo(track = track) }
-                                } else {
-                                    downloadEngine.enqueueDownload(track)
-                                }
-                            }
+                            onRetry = { downloadEngine.retryDownload(track) }
                         )
                     }
                 }
@@ -477,6 +468,11 @@ private fun OfflineTab(
             .background(if (selected) DeathNoteColors.BloodRed.copy(alpha = 0.22f) else DeathNoteColors.Panel)
             .border(1.dp, if (selected) DeathNoteColors.BloodRed else DeathNoteColors.PanelBorder, shape)
             .clickable(role = Role.Tab, onClick = onClick)
+            .semantics {
+                this.selected = selected
+                contentDescription = label
+                stateDescription = if (selected) "Pestaña seleccionada" else "Pestaña no seleccionada"
+            }
             .padding(vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -529,8 +525,9 @@ private fun QualityBadge(text: String, color: Color) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DownloadRow(
+internal fun DownloadRow(
     track: OnlineTrack,
     isVideo: Boolean,
     isLocal: Boolean,
@@ -544,7 +541,9 @@ private fun DownloadRow(
 ) {
     val isCompleted = status is DownloadStatus.Completed
     val shape = ChamferShape(cut = 9.dp)
-    Row(
+    // Estructura vertical: portada/metadatos arriba y estado/acciones a ancho completo.
+    // Así los botones de 48 dp y los textos grandes no se cortan en pantallas de 320 dp.
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
@@ -556,84 +555,91 @@ private fun DownloadRow(
             )
             .clickable(enabled = isCompleted, onClick = onClick)
             .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(50.dp)
-                .clip(ChamferShape(cut = 6.dp))
-                .background(DeathNoteColors.PanelElevated),
-            contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            if (track.coverUrl.isNotBlank()) {
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(track.coverUrl)
-                        .size(100, 100)
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = track.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                Icon(
-                    imageVector = if (isVideo) Icons.Default.Videocam else Icons.Default.CloudDownload,
-                    contentDescription = null,
-                    tint = if (isVideo) DeathNoteColors.ColdTeal else DeathNoteColors.BloodRed.copy(alpha = 0.75f),
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.width(10.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = track.title,
-                fontFamily = DeathNoteBodyFamily,
-                fontWeight = FontWeight.Bold,
-                color = DeathNoteColors.HoloWhite,
-                fontSize = 14.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = track.artist,
-                fontFamily = DeathNoteBodyFamily,
-                color = DeathNoteColors.Muted,
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                modifier = Modifier.padding(top = 4.dp)
+            Box(
+                modifier = Modifier
+                    .size(50.dp)
+                    .clip(ChamferShape(cut = 6.dp))
+                    .background(DeathNoteColors.PanelElevated),
+                contentAlignment = Alignment.Center
             ) {
-                if (isCompleted && isLocal) {
-                    LocalBadge(isVideo)
-                } else if (isVideo) {
-                    QualityBadge("MP4 ≤720p", DeathNoteColors.ColdTeal)
+                if (track.coverUrl.isNotBlank()) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(LocalContext.current)
+                            .data(track.coverUrl)
+                            .size(100, 100)
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = track.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 } else {
-                    QualityBadge(DownloadFormatPlanner.audioQualityBadge(track), DeathNoteColors.Bone)
-                }
-                if (track.durationSec > 0) {
-                    QualityBadge(
-                        String.format(Locale.US, "%d:%02d", track.durationSec / 60, track.durationSec % 60),
-                        DeathNoteColors.Muted
+                    Icon(
+                        imageVector = if (isVideo) Icons.Default.Videocam else Icons.Default.CloudDownload,
+                        contentDescription = null,
+                        tint = if (isVideo) DeathNoteColors.ColdTeal else DeathNoteColors.BloodRed.copy(alpha = 0.75f),
+                        modifier = Modifier.size(22.dp)
                     )
                 }
-                val sourceLabel = track.realSourceName.ifBlank { track.source }.ifBlank { "Local" }
-                QualityBadge(sourceLabel.take(14).uppercase(), DeathNoteColors.Muted)
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = track.title,
+                    fontFamily = DeathNoteBodyFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = DeathNoteColors.HoloWhite,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = track.artist,
+                    fontFamily = DeathNoteBodyFamily,
+                    color = DeathNoteColors.Muted,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (isCompleted && isLocal) {
+                        LocalBadge(isVideo)
+                    } else if (isVideo) {
+                        QualityBadge("MP4 ≤720p", DeathNoteColors.ColdTeal)
+                    } else {
+                        QualityBadge(DownloadFormatPlanner.audioQualityBadge(track), DeathNoteColors.Bone)
+                    }
+                    if (track.durationSec > 0) {
+                        QualityBadge(
+                            String.format(Locale.US, "%d:%02d", track.durationSec / 60, track.durationSec % 60),
+                            DeathNoteColors.Muted
+                        )
+                    }
+                    val sourceLabel = track.realSourceName.ifBlank { track.source }.ifBlank { "Local" }
+                    QualityBadge(sourceLabel.take(14).uppercase(), DeathNoteColors.Muted)
+                }
             }
         }
-
-        Spacer(modifier = Modifier.width(6.dp))
 
         when (status) {
             is DownloadStatus.Downloading -> {
-                Column(horizontalAlignment = Alignment.End, modifier = Modifier.width(104.dp)) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     LinearProgressIndicator(
                         progress = { status.progress / 100f },
                         modifier = Modifier
@@ -643,37 +649,54 @@ private fun DownloadRow(
                         color = DeathNoteColors.ColdTeal,
                         trackColor = DeathNoteColors.PanelElevated
                     )
-                    Spacer(modifier = Modifier.height(3.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     val speedText = DownloadFormatPlanner.formatSpeed(status.speedBytesPerSec)
+                    val etaText = DownloadFormatPlanner.formatEta(
+                        remainingBytes = (status.totalBytes - status.downloadedBytes).coerceAtLeast(0L),
+                        bytesPerSec = status.speedBytesPerSec
+                    )
+                    val detail = listOfNotNull(
+                        speedText.takeIf { it.isNotBlank() },
+                        etaText.takeIf { it.isNotBlank() }?.let { "restan $it" }
+                    ).joinToString(" · ")
                     Text(
-                        text = if (speedText.isNotBlank()) "DESCARGANDO ${status.progress}% · $speedText" else "DESCARGANDO ${status.progress}%",
+                        text = buildString {
+                            append("DESCARGANDO ${status.progress}%")
+                            if (detail.isNotBlank()) append(" · $detail")
+                        },
                         fontFamily = DeathNoteHudFamily,
                         fontSize = 12.sp,
+                        lineHeight = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = DeathNoteColors.ColdTeal,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.End
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)
+                    ) {
                         SmallAction("PAUSA", DeathNoteColors.Bone, onPause)
                         SmallAction("CANCELAR", DeathNoteColors.BloodRed, onCancel)
                     }
                 }
             }
             is DownloadStatus.Paused -> {
-                Column(horizontalAlignment = Alignment.End, modifier = Modifier.width(104.dp)) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = status.message.ifBlank { "Descarga en pausa" },
                         fontFamily = DeathNoteHudFamily,
                         fontSize = 12.sp,
+                        lineHeight = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = DeathNoteColors.Bone,
                         textAlign = TextAlign.End,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)
+                    ) {
                         SmallAction("REANUDAR", DeathNoteColors.ColdTeal, onResume)
                         SmallAction("QUITAR", DeathNoteColors.Muted, onCancel)
                     }
@@ -684,26 +707,33 @@ private fun DownloadRow(
                     text = "APLICANDO ETIQUETAS…",
                     fontFamily = DeathNoteHudFamily,
                     fontSize = 12.sp,
+                    lineHeight = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = DeathNoteColors.Muted,
                     textAlign = TextAlign.End,
-                    modifier = Modifier.width(86.dp)
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
             is DownloadStatus.Completed -> {
-                Column(horizontalAlignment = Alignment.End) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = if (isVideo) "VIDEO LISTO" else if (isLocal)"DISPONIBLE OFFLINE" else "LISTO",
+                        text = if (isVideo) "VIDEO LISTO" else if (isLocal) "DISPONIBLE OFFLINE" else "LISTO",
                         fontFamily = DeathNoteHudFamily,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = DeathNoteColors.ColdTeal
+                        color = DeathNoteColors.ColdTeal,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.weight(1f)
                     )
                     SmallAction("ELIMINAR", DeathNoteColors.BloodRed, onDelete)
                 }
             }
             is DownloadStatus.Error -> {
-                Column(horizontalAlignment = Alignment.End, modifier = Modifier.width(108.dp)) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = DownloadQueueLogic.friendlyError(status.message),
                         fontFamily = DeathNoteBodyFamily,
@@ -712,11 +742,16 @@ private fun DownloadRow(
                         maxLines = 4,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.End,
-                        modifier = Modifier.semantics {
-                            liveRegion = LiveRegionMode.Polite
-                        }
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics {
+                                liveRegion = LiveRegionMode.Polite
+                            }
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)
+                    ) {
                         SmallAction("REINTENTAR", DeathNoteColors.ColdTeal, onRetry)
                         SmallAction("QUITAR", DeathNoteColors.Muted, onCancel)
                     }

@@ -312,6 +312,16 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Videos en cola con pausa y reanudación" to "Los videos se integran en la cola de descargas con pausa, reanudación por HTTP Range, cancelación y reanudación en bloque conservando sus archivos parciales.",
+        "Cola del reproductor con selección múltiple" to "La cola permite marcar varias canciones, eliminarlas de una vez, seleccionar todas y deshacer el borrado, además de persistir la cola al cerrar la app.",
+        "Actualizador con velocidad ETA y Wi-Fi" to "El diálogo de actualización muestra velocidad, tiempo restante y una opción para descargar solo por Wi-Fi que pausa la descarga al perder la red.",
+        "Letras más precisas y offline" to "La limpieza de títulos y artistas ignora feat, remaster, versiones en vivo, audio/video oficial y letras; la búsqueda manual rescata copias en caché sin conexión.",
+        "Chips HUD y filas adaptables" to "Descubrir usa HudChip para historial y géneros, las pestañas de descargas exponen su estado de selección y las filas de descarga se adaptan a 320 dp y texto extra grande.",
+        "Pruebas instrumentadas y benchmark" to "Se añade una prueba instrumentada de versión y un macrobenchmark de desplazamiento de biblioteca y cola para medir fluidez en dispositivo real.",
+        "Rendimiento de descargas y biblioteca" to "La reanudación de video evita descargas duplicadas y las operaciones de cola del reproductor trabajan con índices puros y listas inmutables.",
+        "Progreso visible en descargas" to "Cada descarga en curso muestra velocidad y tiempo restante estimado junto al progreso, y las pestañas offline indican su estado a TalkBack.",
+        "Diálogos con semántica y región viva" to "Actualización, letras y descargas anuncian progreso y errores a TalkBack, con encabezados y estados seleccionados consistentes.",
+        "Dependencias y SDK evaluados" to "Se mantiene compileSdk 35 por compatibilidad con el SDK local y se documenta la migración a SDK 36 como pendiente de integración continua.",
         "Cola de descargas en bloque" to "La biblioteca offline permite pausar y reanudar todas las descargas de audio de una vez y muestra el espacio libre disponible junto al uso actual.",
         "Actualizador cancelable" to "El diálogo de actualización permite cancelar la descarga conservando el archivo parcial para reanudarla después.",
         "Estados vacíos consistentes" to "Descubrir usa el estado vacío HUD compartido con icono y acción de reintento, y la limpieza automática de descargas usa HudNotice.",

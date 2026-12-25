@@ -69,6 +69,17 @@ object DownloadFormatPlanner {
         }
     }
 
+    /** Tiempo restante estimado y legible; vacío si aún no hay velocidad o bytes suficientes. */
+    fun formatEta(remainingBytes: Long, bytesPerSec: Long): String {
+        if (remainingBytes <= 0L || bytesPerSec <= 0L) return ""
+        val seconds = ((remainingBytes + bytesPerSec - 1L) / bytesPerSec).coerceAtLeast(1L)
+        return when {
+            seconds < 60L -> "${seconds}s"
+            seconds < 3600L -> "${seconds / 60L}m ${seconds % 60L}s"
+            else -> "${seconds / 3600L}h ${(seconds % 3600L) / 60L}m"
+        }
+    }
+
     fun isYouTubeTrack(track: OnlineTrack): Boolean {
         val source = track.source
         val real = track.realSourceName
@@ -197,21 +208,25 @@ object DownloadQueueLogic {
     fun clearErrorKeys(states: Map<String, DownloadStatus>): Set<String> =
         states.filterValues { it is DownloadStatus.Error }.keys.toSet()
 
-    /** Descargas en curso o etiquetando que se pueden pausar en bloque. */
+    /** Descargas de audio o video en curso que se pueden pausar en bloque. */
     fun pausableKeys(states: Map<String, DownloadStatus>): List<String> =
         states.filterValues {
             it is DownloadStatus.Downloading || it is DownloadStatus.Tagging
-        }.keys.filterNot { it.startsWith(VIDEO_PREFIX) }
+        }.keys.toList()
 
-    /** Descargas de audio en pausa reanudables en bloque (los videos se gestionan aparte). */
+    /** Descargas de audio o video en pausa reanudables en bloque. */
     fun resumableKeys(states: Map<String, DownloadStatus>): List<String> =
-        states.filterValues { it is DownloadStatus.Paused }.keys.filterNot { it.startsWith(VIDEO_PREFIX) }
+        states.filterValues { it is DownloadStatus.Paused }.keys.toList()
 
     fun videoKey(trackId: String): String = "vid_$trackId"
 
     fun isVideoKey(key: String): Boolean = key.startsWith(VIDEO_PREFIX)
 
     fun trackIdFromVideoKey(key: String): String = key.removePrefix(VIDEO_PREFIX)
+
+    /** Clave de estado/registro para una descarga de video, sin duplicar el prefijo. */
+    fun videoKeyForTrack(track: OnlineTrack): String =
+        if (isVideoKey(track.id)) track.id else videoKey(track.id)
 
     /**
      * Convierte errores técnicos de descarga en mensajes concretos y accionables
@@ -271,6 +286,47 @@ object DownloadStorageGuard {
         return "Quedan ${formatFreeMb(freeBytes)} MB libres para descargas offline. " +
             "Libera espacio o elimina descargas para evitar fallos."
     }
+}
+
+/** Archivos parciales deterministas para reanudar videos tras pausa o cierre. */
+object VideoDownloadResumeLogic {
+    fun partialFileName(downloadId: String, stage: String = "main"): String {
+        val safe = downloadId.trim()
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .trim('_')
+            .take(64)
+            .ifBlank { "video" }
+        val suffix = stage.trim()
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .trim('_')
+            .ifBlank { "main" }
+        return "dave_video_${safe}_$suffix.part"
+    }
+}
+
+/** Estadísticas del actualizador para mostrar velocidad y tiempo restante. */
+data class UpdateDownloadStats(
+    val downloadedBytes: Long,
+    val totalBytes: Long,
+    val speedBytesPerSec: Long
+) {
+    val progress: Int
+        get() = if (totalBytes > 0L) ((downloadedBytes * 100L) / totalBytes).toInt().coerceIn(0, 100) else 0
+
+    fun etaText(): String = DownloadFormatPlanner.formatEta(
+        remainingBytes = (totalBytes - downloadedBytes).coerceAtLeast(0L),
+        bytesPerSec = speedBytesPerSec
+    )
+
+    fun speedText(): String = DownloadFormatPlanner.formatSpeed(speedBytesPerSec)
+}
+
+/** Reglas de red del actualizador in-app (independientes del resto de descargas). */
+object UpdateDownloadPolicy {
+    fun isWifiOnlyBlocked(wifiOnly: Boolean, onWifi: Boolean): Boolean = wifiOnly && !onWifi
+
+    fun blockedMessage(): String =
+        "La actualización está configurada solo por Wi-Fi. Conéctate a una red Wi-Fi o desactiva esa opción para descargar."
 }
 
 /** Serialización JSON de la cola durable (lista de OnlineTrack pendientes en WorkManager). */

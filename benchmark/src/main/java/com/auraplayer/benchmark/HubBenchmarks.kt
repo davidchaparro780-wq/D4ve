@@ -73,4 +73,68 @@ class HubBenchmarks {
             }
         }
     }
+
+    @Test
+    fun libraryScrollFrameTiming() {
+        benchmarkRule.measureRepeated(
+            packageName = packageName,
+            metrics = listOf(FrameTimingMetric()),
+            iterations = 5,
+            startupMode = StartupMode.WARM,
+            compilationMode = CompilationMode.Partial()
+        ) {
+            killProcess()
+            startActivityAndWait()
+            val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            device.waitForIdle()
+            val library = device.findObject(By.desc("Biblioteca"))
+                ?: device.findObject(By.textContains("BIBLIOTECA"))
+            if (library != null) {
+                library.click()
+                device.waitForIdle()
+                repeat(4) {
+                    device.swipe(
+                        device.displayWidth / 2,
+                        (device.displayHeight * 0.78f).toInt(),
+                        device.displayWidth / 2,
+                        (device.displayHeight * 0.22f).toInt(),
+                        12
+                    )
+                    device.waitForIdle()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun queueScrollFrameTiming() {
+        benchmarkRule.measureRepeated(
+            packageName = packageName,
+            metrics = listOf(FrameTimingMetric()),
+            iterations = 5,
+            startupMode = StartupMode.WARM,
+            compilationMode = CompilationMode.Partial()
+        ) {
+            killProcess()
+            startActivityAndWait()
+            val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            device.waitForIdle()
+            val queueButton = device.findObject(By.desc("Ver cola de reproducción"))
+            if (queueButton != null) {
+                queueButton.click()
+                device.wait(Until.hasObject(By.textContains("COLA DE REPRODUCCIÓN")), 3_000)
+                device.waitForIdle()
+                repeat(4) {
+                    device.swipe(
+                        device.displayWidth / 2,
+                        (device.displayHeight * 0.75f).toInt(),
+                        device.displayWidth / 2,
+                        (device.displayHeight * 0.28f).toInt(),
+                        12
+                    )
+                    device.waitForIdle()
+                }
+            }
+        }
+    }
 }

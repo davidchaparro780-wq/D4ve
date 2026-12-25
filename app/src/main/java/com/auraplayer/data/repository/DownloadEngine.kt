@@ -1038,8 +1038,8 @@ class DownloadEngine(
         var retried = 0
         errorEntries.forEach { (key, track) ->
             if (DownloadQueueLogic.isVideoKey(key)) {
-                val videoKey = key
-                updateState(videoKey, DownloadStatus.Downloading(0, 0L, 0L, 0L))
+                controlFlags.remove(key)
+                updateState(key, DownloadStatus.Downloading(0, 0L, 0L, 0L))
                 engineScope.launch {
                     downloadVideo(track = track)
                 }
@@ -1051,7 +1051,7 @@ class DownloadEngine(
         return retried
     }
 
-    /** Pausa todas las descargas de audio activas conservando su archivo parcial. */
+    /** Pausa todas las descargas de audio y video activas conservando su archivo parcial. */
     fun pauseAllActive(): Int {
         var paused = 0
         DownloadQueueLogic.pausableKeys(_downloadStates.value).forEach { key ->
@@ -1061,7 +1061,7 @@ class DownloadEngine(
         return paused
     }
 
-    /** Reanuda todas las descargas de audio en pausa (respeta Wi-Fi y conectividad). */
+    /** Reanuda todas las descargas de audio y video en pausa (respeta Wi-Fi y conectividad). */
     fun resumeAllPaused(): Int {
         if (!NetworkStateLogic.isOnline(context)) return 0
         val resumable = DownloadQueueLogic.resumableKeys(_downloadStates.value)
@@ -1205,7 +1205,20 @@ class DownloadEngine(
         }
     }
 
+    /** Reintenta una descarga con error (audio por cola durable o video por job controlado). */
+    fun retryDownload(track: OnlineTrack): Boolean = resumeDownload(track)
+
     fun resumeDownload(track: OnlineTrack): Boolean {
+        val videoKey = DownloadQueueLogic.videoKeyForTrack(track)
+        val isVideoDownload = _downloadStates.value.containsKey(videoKey) ||
+            _trackRegistry.value.containsKey(videoKey) ||
+            DownloadQueueLogic.isVideoKey(track.id)
+        if (isVideoDownload) {
+            if (activeJobs.containsKey(videoKey)) return false
+            controlFlags.remove(videoKey)
+            engineScope.launch { downloadVideo(track = track) }
+            return true
+        }
         if (activeJobs.containsKey(track.id)) return false
         controlFlags.remove(track.id)
         return enqueueDownload(track)
@@ -2355,8 +2368,42 @@ class DownloadEngine(
         onComplete: (() -> Unit)? = null,
         onError: ((String) -> Unit)? = null
     ) = withContext(Dispatchers.IO) {
-        _trackRegistry.value = _trackRegistry.value + ("vid_${track.id}" to track)
-        val downloadId = "vid_${track.id}"
+        val downloadId = DownloadQueueLogic.videoKeyForTrack(track)
+        // Un solo job activo por video: pulsar dos veces no duplica la descarga ni el muxado.
+        val job = synchronized(jobLock) {
+            if (activeJobs.containsKey(downloadId)) return@withContext
+            controlFlags.remove(downloadId)
+            currentProgress[downloadId] = 0
+            _trackRegistry.value = _trackRegistry.value + (downloadId to track)
+            val launched = engineScope.launch(start = CoroutineStart.LAZY) {
+                try {
+                    runVideoDownload(track, downloadId, onComplete, onError)
+                } finally {
+                    val self = currentCoroutineContext()[Job]
+                    synchronized(jobLock) {
+                        if (activeJobs[downloadId] === self) {
+                            activeJobs.remove(downloadId)
+                            if (controlFlags[downloadId] != "pause") controlFlags.remove(downloadId)
+                            currentProgress.remove(downloadId)
+                        }
+                    }
+                    closeTransfer(downloadId)
+                }
+            }
+            activeJobs[downloadId] = launched
+            launched
+        }
+        job.start()
+        job.join()
+    }
+
+    private suspend fun runVideoDownload(
+        track: OnlineTrack,
+        downloadId: String,
+        onComplete: (() -> Unit)?,
+        onError: ((String) -> Unit)?
+    ) = withContext(Dispatchers.IO) {
+        _trackRegistry.value = _trackRegistry.value + (downloadId to track)
         updateState(downloadId, DownloadStatus.Downloading(0))
 
         try {
@@ -2413,6 +2460,10 @@ class DownloadEngine(
                         onDownloadCompleted?.invoke(track)
                         withContext(Dispatchers.Main) { onComplete?.invoke() }
                         return@withContext
+                    } catch (control: DownloadControlException) {
+                        throw control
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (muxErr: Exception) {
                         AppLog.w(TAG, "Fallo en muxing adaptativo MP4+M4A (intento $adaptiveAttempt), intentando stream directo muxed: ${muxErr.message}")
                         adaptivePair = if (adaptiveAttempt < 2) {
@@ -2454,6 +2505,10 @@ class DownloadEngine(
                         onComplete?.invoke()
                     }
                     return@withContext
+                } catch (control: DownloadControlException) {
+                    throw control
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (e: Exception) {
                     lastVideoException = e
                     AppLog.w(TAG, "Intento de descarga de video $attempt falló: ${e.message}", e)
@@ -2485,6 +2540,23 @@ class DownloadEngine(
                 }
             }
             throw lastVideoException ?: IllegalStateException("Error al descargar el video")
+        } catch (control: DownloadControlException) {
+            cancelProgressNotification(downloadId)
+            if (control.paused) {
+                updateState(
+                    downloadId,
+                    DownloadStatus.Paused(control.progress.coerceIn(0, 99), "Descarga de video en pausa")
+                )
+            } else {
+                removeEntry(downloadId)
+            }
+            controlFlags.remove(downloadId)
+        } catch (cancelled: CancellationException) {
+            cancelProgressNotification(downloadId)
+            if (controlFlags[downloadId] == "cancel" || _downloadStates.value[downloadId] is DownloadStatus.Downloading) {
+                removeEntry(downloadId)
+            }
+            throw cancelled
         } catch (e: Exception) {
             AppLog.e(TAG, "No se pudo descargar el video ${track.title}", e)
             val userMsg = com.auraplayer.util.FriendlyErrors.forThrowable(e, "No se pudo descargar el video. Inténtalo de nuevo.")
@@ -2502,10 +2574,10 @@ class DownloadEngine(
         fileName: String,
         videoTitle: String
     ) = withContext(Dispatchers.IO) {
-        val stamp = System.currentTimeMillis()
-        val tempVideo = File(context.cacheDir, "dave_v_$stamp.mp4")
-        val tempAudio = File(context.cacheDir, "dave_a_$stamp.m4a")
-        val tempMuxed = File(context.cacheDir, "dave_mux_$stamp.mp4")
+        val tempVideo = File(context.cacheDir, VideoDownloadResumeLogic.partialFileName(downloadId, "v"))
+        val tempAudio = File(context.cacheDir, VideoDownloadResumeLogic.partialFileName(downloadId, "a"))
+        val tempMuxed = File(context.cacheDir, VideoDownloadResumeLogic.partialFileName(downloadId, "mux"))
+        var completed = false
         try {
             downloadRawToFile(pair.videoUrl, tempVideo, pair.userAgent, downloadId, videoTitle, "Video", 0, 55)
             downloadRawToFile(pair.audioUrl, tempAudio, pair.userAgent, downloadId, videoTitle, "Audio", 55, 85)
@@ -2517,14 +2589,31 @@ class DownloadEngine(
 
             updateState(downloadId, DownloadStatus.Downloading(96))
             saveCompletedVideoFile(tempMuxed, fileName, videoTitle)
-        } finally {
+            completed = true
+        } catch (control: DownloadControlException) {
+            if (!control.paused) {
+                runCatching { tempVideo.delete() }
+                runCatching { tempAudio.delete() }
+            }
+            throw control
+        } catch (cancelled: CancellationException) {
             runCatching { tempVideo.delete() }
             runCatching { tempAudio.delete() }
+            throw cancelled
+        } catch (e: Exception) {
+            runCatching { tempVideo.delete() }
+            runCatching { tempAudio.delete() }
+            throw e
+        } finally {
             runCatching { tempMuxed.delete() }
+            if (completed) {
+                runCatching { tempVideo.delete() }
+                runCatching { tempAudio.delete() }
+            }
         }
     }
 
-    private fun downloadRawToFile(
+    private suspend fun downloadRawToFile(
         rawUrl: String,
         dest: File,
         userAgent: String,
@@ -2538,6 +2627,7 @@ class DownloadEngine(
         var redirects = 0
         var useRange = true
         var conn: HttpURLConnection
+        var existingOffset = if (dest.exists()) dest.length().coerceAtLeast(0L) else 0L
         while (true) {
             conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 25000
@@ -2547,7 +2637,12 @@ class DownloadEngine(
                 setRequestProperty("User-Agent", userAgent)
                 setRequestProperty("Accept", "*/*")
                 setRequestProperty("Accept-Encoding", "identity;q=1, *;q=0")
-                if (useRange) setRequestProperty("Range", "bytes=0-")
+                if (useRange) {
+                    setRequestProperty(
+                        "Range",
+                        if (existingOffset > 0L) HttpRangeResumeLogic.rangeHeader(existingOffset) else "bytes=0-"
+                    )
+                }
             }
             val code = conn.responseCode
             if (code in 301..308 && code != 304 && redirects < 8) {
@@ -2558,6 +2653,12 @@ class DownloadEngine(
                     conn.disconnect()
                     continue
                 }
+            }
+            if (code == 416 && existingOffset > 0L) {
+                conn.disconnect()
+                runCatching { dest.delete() }
+                existingOffset = 0L
+                continue
             }
             if ((code == 403 || code == 416) && useRange) {
                 useRange = false
@@ -2571,32 +2672,55 @@ class DownloadEngine(
             conn.disconnect()
             throw IllegalStateException("Error HTTP $code descargando $stageLabel")
         }
-        val totalBytes = conn.getHeaderField("Content-Length")?.toLongOrNull() ?: conn.contentLengthLong
+        val contentLength = conn.getHeaderField("Content-Length")?.toLongOrNull() ?: conn.contentLengthLong
+        val append = HttpRangeResumeLogic.shouldAppend(existingOffset, code)
+        val startOffset = if (append) existingOffset else 0L
+        val totalBytes = HttpRangeResumeLogic.totalBytes(
+            offsetBytes = existingOffset,
+            responseCode = code,
+            contentLength = contentLength,
+            contentRangeHeader = conn.getHeaderField("Content-Range")
+        ).let { if (it > 0L) it else contentLength }
+        val input = conn.inputStream
+        activeConnections[downloadId] = conn
+        activeStreams[downloadId] = input
         try {
-            conn.inputStream.buffered(65536).use { input ->
-                FileOutputStream(dest).buffered(65536).use { output ->
-                    val buf = ByteArray(65536)
-                    var read: Int
-                    var downloaded = 0L
-                    var lastPct = -1
-                    while (input.read(buf).also { read = it } != -1) {
-                        output.write(buf, 0, read)
-                        downloaded += read
-                        if (totalBytes > 0L) {
-                            val ratio = (downloaded.toDouble() / totalBytes.toDouble()).coerceIn(0.0, 1.0)
-                            val pct = startPct + (ratio * (endPct - startPct)).toInt()
-                            if (pct != lastPct) {
-                                lastPct = pct
-                                updateState(downloadId, DownloadStatus.Downloading(pct))
-                                if (pct % 5 == 0) showProgressNotification(downloadId, title, stageLabel, pct, false)
-                            }
+            FileOutputStream(dest, append).buffered(65536).use { output ->
+                val buf = ByteArray(65536)
+                var downloaded = startOffset
+                var lastPct = -1
+                while (true) {
+                    throwIfControlled(downloadId)
+                    currentCoroutineContext().ensureActive()
+                    val read = try {
+                        input.read(buf)
+                    } catch (e: IOException) {
+                        if (!currentCoroutineContext().isActive) throw CancellationException("Descarga cancelada", e)
+                        throwIfControlled(downloadId)
+                        throw e
+                    }
+                    if (read == -1) break
+                    throwIfControlled(downloadId)
+                    output.write(buf, 0, read)
+                    downloaded += read
+                    if (totalBytes > 0L) {
+                        val ratio = (downloaded.toDouble() / totalBytes.toDouble()).coerceIn(0.0, 1.0)
+                        val pct = startPct + (ratio * (endPct - startPct)).toInt().coerceIn(startPct, endPct)
+                        if (pct != lastPct) {
+                            lastPct = pct
+                            currentProgress[downloadId] = pct
+                            updateState(downloadId, DownloadStatus.Downloading(pct))
+                            if (pct % 5 == 0) showProgressNotification(downloadId, title, stageLabel, pct, false)
                         }
                     }
-                    output.flush()
                 }
+                output.flush()
             }
         } finally {
-            conn.disconnect()
+            activeStreams.remove(downloadId)?.let { runCatching { it.close() } }
+            activeConnections.remove(downloadId)?.let { runCatching { it.disconnect() } }
+            runCatching { input.close() }
+            runCatching { conn.disconnect() }
         }
     }
 
@@ -2745,12 +2869,17 @@ class DownloadEngine(
         videoTitle: String,
         userAgentOverride: String? = null
     ) = withContext(Dispatchers.IO) {
+        // El MP4 se descarga primero a un .part determinista en caché: así se reanuda con Range
+        // tras pausa/corte de red y solo se publica en MediaStore cuando está completo.
+        val partFile = File(context.cacheDir, VideoDownloadResumeLogic.partialFileName(downloadId, "mp4"))
         var currentUrl = videoUrl
         var connection: HttpURLConnection
         var redirectCount = 0
         var useRangeHeader = true
+        var rangeReset = 0
 
         while (true) {
+            val existingOffset = if (partFile.exists()) partFile.length().coerceAtLeast(0L) else 0L
             val url = URL(currentUrl)
             val isGoogleVideo = currentUrl.contains("googlevideo.com", ignoreCase = true)
             val inferredUa = when {
@@ -2787,7 +2916,10 @@ class DownloadEngine(
                     setRequestProperty(header, value)
                 }
                 if (useRangeHeader) {
-                    setRequestProperty("Range", "bytes=0-")
+                    setRequestProperty(
+                        "Range",
+                        if (existingOffset > 0L) HttpRangeResumeLogic.rangeHeader(existingOffset) else "bytes=0-"
+                    )
                 }
             }
             val code = connection.responseCode
@@ -2799,6 +2931,12 @@ class DownloadEngine(
                     connection.disconnect()
                     continue
                 }
+            }
+            if (code == 416 && existingOffset > 0L && rangeReset < 1) {
+                connection.disconnect()
+                runCatching { partFile.delete() }
+                rangeReset++
+                continue
             }
             if ((code == 403 || code == 416) && useRangeHeader) {
                 useRangeHeader = false
@@ -2814,108 +2952,60 @@ class DownloadEngine(
             throw IllegalStateException("Servidor de video respondió con código $responseCode")
         }
 
+        val existingOffset = if (partFile.exists()) partFile.length().coerceAtLeast(0L) else 0L
+        val append = HttpRangeResumeLogic.shouldAppend(existingOffset, responseCode)
+        val startOffset = if (append) existingOffset else 0L
         val contentLength = connection.getHeaderField("Content-Length")?.toLongOrNull()?.takeIf { it > 0L }
             ?: connection.contentLengthLong.takeIf { it > 0L }
             ?: -1L
+        val totalBytes = HttpRangeResumeLogic.totalBytes(
+            offsetBytes = existingOffset,
+            responseCode = responseCode,
+            contentLength = contentLength,
+            contentRangeHeader = connection.getHeaderField("Content-Range")
+        ).let { if (it > 0L) it else contentLength }
         val inputStream = connection.inputStream
+        activeConnections[downloadId] = connection
+        activeStreams[downloadId] = inputStream
 
-        var savedUri: Uri? = null
-        var savedPath: String? = null
-        var streamConsumed = false
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val resolver = context.contentResolver
-                var pendingUri: Uri? = null
-                try {
-                    val values = ContentValues().apply {
-                        put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
-                        put(MediaStore.Video.Media.TITLE, videoTitle)
-                        put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                        put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/DaVEPlayer")
-                        put(MediaStore.Video.Media.IS_PENDING, 1)
-                    }
-                    val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-                        ?: throw IllegalStateException("No se pudo crear el video en MediaStore")
-                    pendingUri = uri
-                    val outputStream = resolver.openOutputStream(uri)
-                        ?: throw IllegalStateException("No se pudo abrir el video en MediaStore")
-                    streamConsumed = true
-                    outputStream.use { out ->
-                        streamWithProgress(inputStream, out, contentLength, downloadId, videoTitle, "Video MP4")
-                    }
-                    val size = fileSizeOf(uri, null)
-                    if (size <= 0L) throw IllegalStateException("El video descargado está vacío")
-                    if (contentLength > 0L && size < contentLength) {
-                        throw IllegalStateException("Video truncado ($size de $contentLength bytes)")
-                    }
-                    val updated = resolver.update(
-                        uri,
-                        ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) },
-                        null,
-                        null
-                    ) == 1
-                    if (!updated) throw IllegalStateException("No se pudo finalizar el video en MediaStore")
-                    pendingUri = null
-                    // Solo después de validar la copia nueva se borra la anterior.
-                    val idSegment = uri.lastPathSegment.orEmpty()
-                    val selection = buildString {
-                        append("${MediaStore.Video.Media.DISPLAY_NAME} = ? AND ${MediaStore.Video.Media.RELATIVE_PATH} = ?")
-                        if (idSegment.isNotBlank()) append(" AND ${MediaStore.Video.Media._ID} != ?")
-                    }
-                    val selectionArgs = if (idSegment.isNotBlank()) arrayOf(fileName, "Movies/DaVEPlayer/", idSegment)
-                    else arrayOf(fileName, "Movies/DaVEPlayer/")
-                    runCatching {
-                        resolver.delete(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, selection, selectionArgs)
-                    }
-                    savedUri = uri
-                } catch (e: Exception) {
-                    pendingUri?.let { runCatching { resolver.delete(it, null, null) } }
-                    if (streamConsumed) throw e
-                    AppLog.w(TAG, "No se pudo preparar el video en MediaStore, se usa almacenamiento directo: ${e.message}")
-                }
-            }
-
-            if (savedUri == null) {
-                val publicMoviesDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "DaVEPlayer")
-                val targetDir = if (publicMoviesDir.exists() || publicMoviesDir.mkdirs()) {
-                    publicMoviesDir
-                } else {
-                    File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "DaVEPlayer").apply { mkdirs() }
-                }
-                val targetFile = File(targetDir, fileName)
-                val partFile = File(targetDir, "$fileName.part")
-                try {
-                    streamConsumed = true
-                    FileOutputStream(partFile).use { outputStream ->
-                        streamWithProgress(inputStream, outputStream, contentLength, downloadId, videoTitle, "Video MP4")
-                    }
-                    val size = partFile.length()
-                    if (size <= 0L) throw IllegalStateException("El video descargado está vacío")
-                    if (contentLength > 0L && size < contentLength) {
-                        throw IllegalStateException("Video truncado ($size de $contentLength bytes)")
-                    }
-                    if (!partFile.renameTo(targetFile)) {
-                        throw IllegalStateException("No se pudo guardar el video")
-                    }
-                } catch (e: Exception) {
-                    runCatching { partFile.delete() }
-                    throw e
-                }
-                savedPath = targetFile.absolutePath
-                savedUri = Uri.fromFile(targetFile)
-                MediaScannerConnection.scanFile(
-                    context,
-                    arrayOf(targetFile.absolutePath),
-                    arrayOf("video/mp4"),
-                    null
+            FileOutputStream(partFile, append).use { output ->
+                streamWithProgress(
+                    inputStream = inputStream,
+                    outputStream = output,
+                    contentLength = totalBytes,
+                    trackId = downloadId,
+                    title = videoTitle,
+                    subtitle = "Video MP4",
+                    initialBytes = startOffset
                 )
-            } else {
-                try {
-                    val fullVideoPath = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "DaVEPlayer/$fileName").absolutePath
-                    MediaScannerConnection.scanFile(context, arrayOf(fullVideoPath), arrayOf("video/mp4"), null)
-                } catch (e: Exception) { AppLog.d(TAG, "No se pudo reescanear el video guardado en MediaStore", e) }
             }
+            val size = partFile.length()
+            if (size <= 0L) throw IllegalStateException("El video descargado está vacío")
+            if (totalBytes > 0L && size < totalBytes) {
+                throw IllegalStateException("Video truncado ($size de $totalBytes bytes)")
+            }
+            saveCompletedVideoFile(partFile, fileName, videoTitle)
+            runCatching { partFile.delete() }
+            try {
+                val fullVideoPath = File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
+                    "DaVEPlayer/$fileName"
+                ).absolutePath
+                MediaScannerConnection.scanFile(context, arrayOf(fullVideoPath), arrayOf("video/mp4"), null)
+            } catch (e: Exception) {
+                AppLog.d(TAG, "No se pudo reescanear el video guardado", e)
+            }
+        } catch (e: Exception) {
+            val cancelled = (e is DownloadControlException && !e.paused) ||
+                e is CancellationException ||
+                controlFlags[downloadId] == "cancel"
+            // Pausa o fallo de red: conservar el .part para reanudar con Range.
+            if (cancelled) runCatching { partFile.delete() }
+            throw e
         } finally {
+            activeStreams.remove(downloadId)?.let { runCatching { it.close() } }
+            activeConnections.remove(downloadId)?.let { runCatching { it.disconnect() } }
             runCatching { inputStream.close() }
             runCatching { connection.disconnect() }
         }

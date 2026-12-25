@@ -153,8 +153,43 @@ class LrclibClient(
     companion object {
         private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
 
-        fun cleanText(raw: String): String =
-            raw.replace(Regex("(?i)\\(.*?\\)|\\[.*?\\]"), "").trim()
+        fun cleanText(raw: String): String {
+            if (raw.isBlank()) return ""
+            var text = raw
+                .replace(Regex("(?i)\\([^)]*\\)|\\[[^\\]]*\\]|\\{[^}]*\\}"), " ")
+                .replace(Regex("(?i)\\s+(?:feat\\.?|ft\\.?|featuring)\\s+.*$"), " ")
+            val separator = Regex("\\s+[-–—|/]\\s+")
+            val match = separator.find(text)
+            if (match != null) {
+                val suffix = text.substring(match.range.last + 1)
+                if (isQualifierSuffix(suffix)) {
+                    text = text.substring(0, match.range.first)
+                }
+            }
+            // Colas sin guion: "Tema Official Video", "Tema Remastered 2011", "Tema Live".
+            text = text.replace(
+                Regex(
+                    "(?i)\\s+(?:(?:19|20)\\d{2}\\s+)?" +
+                        "(?:remaster(?:ed)?|live|en\\s+vivo|official\\s+(?:audio|video)|" +
+                        "video\\s+oficial|audio\\s+oficial|lyrics?|lyric\\s+video|radio\\s+edit|" +
+                        "version|versión)(?:\\s+(?:19|20)\\d{2})?\\s*$"
+                ),
+                " "
+            )
+            return text.replace(Regex("\\s+"), " ").trim().trim('-', '–', '—', '|', '/').trim()
+        }
+
+        private fun isQualifierSuffix(suffix: String): Boolean {
+            val s = suffix.lowercase()
+            val keys = listOf(
+                "feat", "ft", "featuring", "remaster", "live", "en vivo",
+                "official audio", "official video", "video oficial", "audio oficial",
+                "lyric", "lyrics", "version", "versión", "radio edit", "acoustic"
+            )
+            return keys.any { key ->
+                Regex("(^|\\b)" + Regex.escape(key) + "(\\b|$)").containsMatchIn(s)
+            }
+        }
 
         fun parseRemote(obj: JSONObject): RemoteLyrics? {
             val synced = if (obj.has("syncedLyrics") && !obj.isNull("syncedLyrics")) {
@@ -347,25 +382,65 @@ class SyncedLyricsManager(
         persistDocument(song, doc.copy(source = LyricsSource.MANUAL), rawSynced, rawPlain)
     }
 
-    /** Búsqueda manual por texto (artista/título) sin tocar la caché automática. */
+    /** Búsqueda manual por texto (artista/título) con rescate en caché si no hay red. */
     suspend fun searchLyricsDocument(artist: String, title: String): LyricsDocument =
         withContext(Dispatchers.IO) {
             currentCoroutineContext().ensureActive()
+            val cleanArtist = LrclibClient.cleanText(artist)
+            val cleanTitle = LrclibClient.cleanText(title)
+            val query = listOf(cleanArtist, cleanTitle)
+                .filter { it.isNotBlank() }
+                .joinToString(" ")
+            if (query.isBlank()) return@withContext LyricsDocument()
             try {
-                val query = listOf(LrclibClient.cleanText(artist), LrclibClient.cleanText(title))
-                    .filter { it.isNotBlank() }
-                    .joinToString(" ")
-                if (query.isBlank()) return@withContext LyricsDocument()
-                val remote = remoteClient.search(query) ?: return@withContext LyricsDocument()
+                val remote = remoteClient.search(query)
                 currentCoroutineContext().ensureActive()
-                documentFromRemote(remote, LyricsSource.MANUAL)
+                if (remote != null) {
+                    val doc = documentFromRemote(remote, LyricsSource.MANUAL)
+                    if (!doc.isEmpty) return@withContext doc
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                AppLog.w(TAG, "Fallo en búsqueda manual de letras", e)
-                LyricsDocument()
+                AppLog.w(TAG, "Fallo en búsqueda manual de letras; se intentará caché local", e)
+            }
+            findCachedByMetadata(artist = cleanArtist, title = cleanTitle) ?: LyricsDocument()
+        }
+
+    /** Busca en la caché local por título/artista normalizados (funciona sin conexión). */
+    private fun findCachedByMetadata(artist: String, title: String): LyricsDocument? {
+        val normTitle = normalizeKeyPart(title)
+        if (normTitle.isBlank()) return null
+        val normArtist = normalizeKeyPart(artist)
+        val files = lyricsDir.listFiles { file ->
+            file.isFile && file.name.startsWith("lyrics_") && file.name.endsWith(".json")
+        }?.toList().orEmpty()
+        if (files.isEmpty()) return null
+        val candidates = mutableListOf<Pair<Int, LyricsDocument>>()
+        files.forEach { file ->
+            try {
+                val obj = JSONObject(file.readText())
+                val storedTitle = normalizeKeyPart(obj.optString("title", ""))
+                if (storedTitle.isBlank() || storedTitle != normTitle) return@forEach
+                val storedArtist = normalizeKeyPart(obj.optString("artist", ""))
+                if (normArtist.isNotBlank() && storedArtist.isNotBlank() && storedArtist != normArtist) {
+                    return@forEach
+                }
+                val synced = obj.optString("syncedLyrics", "").ifBlank { null }
+                val plain = obj.optString("plainLyrics", "").ifBlank { null }
+                val sourceName = obj.optString("source", "")
+                val source = runCatching { LyricsSource.valueOf(sourceName) }.getOrNull() ?: LyricsSource.CACHE
+                val doc = if (synced != null) {
+                    documentFromSynced(synced, plain, source)
+                } else {
+                    documentFromPlain(plain, source)
+                }
+                if (!doc.isEmpty) candidates += sourcePriority(source) to doc
+            } catch (_: Exception) {
             }
         }
+        return bestCachedCandidate(candidates)
+    }
 
     // ---------------------------------------------------------------------
     // Caché persistente por fingerprint + fuente
