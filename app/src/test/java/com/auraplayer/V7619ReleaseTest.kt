@@ -290,6 +290,8 @@ class V7619ReleaseTest {
             "connectedDebugAndroidTest",
             ":benchmark:connectedBenchmarkAndroidTest",
             "reactivecircus/android-emulator-runner@v2",
+            "Comprobar aceleración KVM",
+            "steps.kvm.outputs.available == 'true'",
             "android-lint-reports",
             "instrumented-test-reports",
             "benchmark-reports"
