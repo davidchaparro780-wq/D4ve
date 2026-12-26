@@ -4,6 +4,7 @@ import com.auraplayer.data.repository.AccountDirectoryRemote
 import com.auraplayer.data.repository.AccountDirectoryRepository
 import com.auraplayer.data.repository.AccountGateResult
 import com.auraplayer.data.repository.AccountKindFilter
+import com.auraplayer.data.repository.AccountStateWriteMode
 import com.auraplayer.data.repository.AccountListEvent
 import com.auraplayer.data.repository.AccountProfile
 import com.auraplayer.data.repository.AccountSortOrder
@@ -19,8 +20,10 @@ import com.auraplayer.data.repository.auditTargetLabel
 import com.auraplayer.data.repository.deviceInfoLabel
 import com.auraplayer.data.repository.filterAndSortAccounts
 import com.auraplayer.data.repository.isAccountOnline
+import com.auraplayer.data.repository.isFirestorePermissionDenied
 import com.auraplayer.data.repository.presenceLabel
 import com.auraplayer.data.repository.resolveAccountLock
+import com.auraplayer.data.repository.runAccountStateWritePlan
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
@@ -727,6 +730,65 @@ class AccountDirectoryTest {
         val failed = repo.listAudit()
         assertTrue(failed.isFailure)
         assertTrue(failed.exceptionOrNull()?.message.orEmpty().contains("reglas", ignoreCase = true))
+    }
+
+    @Test
+    fun accountStateWritePlanFallsBackOnlyOnPermissionErrors() = runTest {
+        val attempts = mutableListOf<AccountStateWriteMode>()
+        val denied = mutableListOf<AccountStateWriteMode>()
+        val used = runAccountStateWritePlan(
+            attempt = { mode ->
+                attempts += mode
+                if (mode == AccountStateWriteMode.ATOMIC_WITH_LOCK) {
+                    throw IllegalStateException("PERMISSION_DENIED: Missing or insufficient permissions.")
+                }
+            },
+            onPermissionDenied = { mode, _ -> denied += mode }
+        )
+        assertEquals(AccountStateWriteMode.PROFILE_WITH_REASON, used)
+        assertEquals(
+            listOf(AccountStateWriteMode.ATOMIC_WITH_LOCK, AccountStateWriteMode.PROFILE_WITH_REASON),
+            attempts
+        )
+        assertEquals(listOf(AccountStateWriteMode.ATOMIC_WITH_LOCK), denied)
+    }
+
+    @Test
+    fun accountStateWritePlanRetriesUntilLegacyProfile() = runTest {
+        val attempts = mutableListOf<AccountStateWriteMode>()
+        val used = runAccountStateWritePlan(
+            attempt = { mode ->
+                attempts += mode
+                if (mode != AccountStateWriteMode.LEGACY_PROFILE) {
+                    throw IllegalStateException("Missing or insufficient permissions.")
+                }
+            }
+        )
+        assertEquals(AccountStateWriteMode.LEGACY_PROFILE, used)
+        assertEquals(AccountStateWriteMode.entries.toList(), attempts)
+    }
+
+    @Test
+    fun accountStateWritePlanDoesNotSwallowNonPermissionErrors() = runTest {
+        val attempts = mutableListOf<AccountStateWriteMode>()
+        val result = runCatching {
+            runAccountStateWritePlan(
+                attempt = { mode ->
+                    attempts += mode
+                    throw IllegalStateException("UNAVAILABLE: backend offline")
+                }
+            )
+        }
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("UNAVAILABLE"))
+        assertEquals(listOf(AccountStateWriteMode.ATOMIC_WITH_LOCK), attempts)
+    }
+
+    @Test
+    fun permissionDeniedDetectionCoversFirestoreMessages() {
+        assertTrue(isFirestorePermissionDenied(IllegalStateException("PERMISSION_DENIED: nope")))
+        assertTrue(isFirestorePermissionDenied(IllegalStateException("Missing or insufficient permissions.")))
+        assertFalse(isFirestorePermissionDenied(IllegalStateException("UNAVAILABLE: offline")))
     }
 
     @Test

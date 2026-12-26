@@ -217,6 +217,49 @@ internal fun accountStatusEvent(
     )
 }
 
+/**
+ * Modos de escritura del estado de una cuenta. Se prueban en orden para mantener
+ * compatibilidad con reglas de Firestore de distintas generaciones:
+ * 1. Batch atómico `users/{uid}` + `account_locks/{uid}` (reglas actuales).
+ * 2. Perfil con motivo y lock opcional (reglas v7.2.0+ sin `account_locks`).
+ * 3. Perfil legacy sin motivo (reglas anteriores a v7.2.0).
+ */
+internal enum class AccountStateWriteMode {
+    ATOMIC_WITH_LOCK,
+    PROFILE_WITH_REASON,
+    LEGACY_PROFILE
+}
+
+internal fun isFirestorePermissionDenied(error: Throwable): Boolean {
+    val message = error.message.orEmpty()
+    return message.contains("PERMISSION_DENIED", ignoreCase = true) ||
+        message.contains("Missing or insufficient permissions", ignoreCase = true)
+}
+
+/**
+ * Ejecuta los modos de escritura en orden. Solo reintenta cuando el fallo es de
+ * permisos (reglas desplegadas antiguas); cualquier otro error se propaga.
+ */
+internal suspend fun runAccountStateWritePlan(
+    attempt: suspend (AccountStateWriteMode) -> Unit,
+    onPermissionDenied: (AccountStateWriteMode, Exception) -> Unit = { _, _ -> }
+): AccountStateWriteMode {
+    var lastError: Exception? = null
+    for (mode in AccountStateWriteMode.entries) {
+        try {
+            attempt(mode)
+            return mode
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!isFirestorePermissionDenied(e)) throw e
+            lastError = e
+            onPermissionDenied(mode, e)
+        }
+    }
+    throw lastError ?: IllegalStateException("No se pudo actualizar el estado de la cuenta")
+}
+
 /** Evento del listado de usuarios en tiempo real para el Panel del Creador. */
 sealed interface AccountListEvent {
     data class Success(
@@ -652,8 +695,39 @@ class FirestoreAccountDirectoryRemote(
         )
     }
 
+    private suspend fun refreshAuthTokenBestEffort() {
+        try {
+            FirebaseAuth.getInstance().currentUser?.getIdToken(true)?.awaitResult()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "No se pudo refrescar el token de Auth (${e.javaClass.simpleName})")
+        }
+    }
+
+    private suspend fun writeLockBestEffort(
+        lockRef: com.google.firebase.firestore.DocumentReference,
+        lockData: Map<String, Any>,
+        disabled: Boolean
+    ) {
+        try {
+            if (disabled) {
+                lockRef.set(lockData, SetOptions.merge()).awaitResult()
+            } else {
+                lockRef.delete().awaitResult()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Las reglas aún no permiten account_locks; publica firestore.rules para fijar el bloqueo")
+        }
+    }
+
     override suspend fun setDisabledWithReason(uid: String, disabled: Boolean, byUid: String, reason: String) {
         try {
+            // Si el claim email_verified del ID token está obsoleto, las reglas del
+            // Creador rechazan la escritura. Se intenta refrescar antes de escribir.
+            refreshAuthTokenBestEffort()
             val firestore = firestoreProvider()
             val docRef = document(uid)
             val lockRef = lockDocument(uid)
@@ -666,65 +740,57 @@ class FirestoreAccountDirectoryRemote(
                 null
             }
             val cleanReason = reason.trim().take(200)
+            val safeReason = cleanReason.ifBlank { "Sin motivo especificado" }
             val data = mutableMapOf<String, Any>(
                 "disabled" to disabled,
                 "disabledAt" to if (disabled) FieldValue.serverTimestamp() else FieldValue.delete(),
                 "disabledBy" to if (disabled) byUid else FieldValue.delete(),
-                "disabledReason" to if (disabled) {
-                    cleanReason.ifBlank { "Sin motivo especificado" }
-                } else {
-                    FieldValue.delete()
-                }
+                "disabledReason" to if (disabled) safeReason else FieldValue.delete()
             )
             val lockData = mapOf<String, Any>(
                 "disabled" to true,
                 "disabledAt" to FieldValue.serverTimestamp(),
                 "disabledBy" to byUid,
-                "disabledReason" to cleanReason.ifBlank { "Sin motivo especificado" }
+                "disabledReason" to safeReason
             )
-            try {
-                val batch = firestore.batch()
-                batch.set(docRef, data, SetOptions.merge())
-                if (disabled) {
-                    batch.set(lockRef, lockData, SetOptions.merge())
-                } else {
-                    batch.delete(lockRef)
-                }
-                batch.commit().awaitResult()
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                val permissionDenied = e.message.orEmpty().let { message ->
-                    message.contains("PERMISSION_DENIED", ignoreCase = true) ||
-                        message.contains("Missing or insufficient permissions", ignoreCase = true)
-                }
-                if (!permissionDenied) throw e
-                // Compatibilidad con reglas publicadas anteriores que aún no permiten
-                // `disabledReason` ni `account_locks`: se guarda el estado del perfil.
-                val legacyData = mutableMapOf<String, Any>(
-                    "disabled" to disabled,
-                    "disabledAt" to if (disabled) FieldValue.serverTimestamp() else FieldValue.delete(),
-                    "disabledBy" to if (disabled) byUid else FieldValue.delete()
-                )
-                docRef.set(legacyData, SetOptions.merge()).awaitResult()
-                try {
-                    if (disabled) {
-                        lockRef.set(
-                            mapOf(
-                                "disabled" to true,
-                                "disabledAt" to FieldValue.serverTimestamp(),
-                                "disabledBy" to byUid,
-                                "disabledReason" to cleanReason.ifBlank { "Sin motivo especificado" }
-                            ),
-                            SetOptions.merge()
-                        ).awaitResult()
-                    } else {
-                        lockRef.delete().awaitResult()
+            val legacyData = mutableMapOf<String, Any>(
+                "disabled" to disabled,
+                "disabledAt" to if (disabled) FieldValue.serverTimestamp() else FieldValue.delete(),
+                "disabledBy" to if (disabled) byUid else FieldValue.delete()
+            )
+            val usedMode = runAccountStateWritePlan(
+                attempt = { mode ->
+                    when (mode) {
+                        AccountStateWriteMode.ATOMIC_WITH_LOCK -> {
+                            val batch = firestore.batch()
+                            batch.set(docRef, data, SetOptions.merge())
+                            if (disabled) {
+                                batch.set(lockRef, lockData, SetOptions.merge())
+                            } else {
+                                batch.delete(lockRef)
+                            }
+                            batch.commit().awaitResult()
+                        }
+                        AccountStateWriteMode.PROFILE_WITH_REASON -> {
+                            docRef.set(data, SetOptions.merge()).awaitResult()
+                            writeLockBestEffort(lockRef, lockData, disabled)
+                        }
+                        AccountStateWriteMode.LEGACY_PROFILE -> {
+                            docRef.set(legacyData, SetOptions.merge()).awaitResult()
+                            writeLockBestEffort(lockRef, lockData, disabled)
+                        }
                     }
-                } catch (lockError: Exception) {
-                    if (lockError is CancellationException) throw lockError
-                    AppLog.w(TAG, "Las reglas aún no permiten account_locks; publica firestore.rules para fijar el bloqueo")
+                },
+                onPermissionDenied = { mode, error ->
+                    AppLog.w(
+                        TAG,
+                        "Reglas de Firestore rechazaron ${mode.name}; probando compatibilidad " +
+                            "(${error.javaClass.simpleName})"
+                    )
                 }
-                AppLog.w(TAG, "Las reglas de Firestore aún no permiten disabledReason; publica firestore.rules para guardar el motivo")
+            )
+            if (usedMode != AccountStateWriteMode.ATOMIC_WITH_LOCK) {
+                AppLog.w(TAG, "Inhabilitación aplicada en modo compatible ${usedMode.name}; publica firestore.rules actualizado para fijar el bloqueo")
             }
             // La auditoría es best-effort: si las reglas aún no incluyen creator_audit,
             // la inhabilitación ya quedó guardada y no se rompe el flujo del panel.
@@ -841,7 +907,7 @@ class AccountDirectoryRepository(
                     "Firestore no está habilitado o la API key no permite Cloud Firestore. Crea la base de datos en Firebase Console y revisa las restricciones de la API key en Google Cloud."
                 raw.contains("PERMISSION_DENIED", ignoreCase = true) ||
                     raw.contains("Missing or insufficient permissions", ignoreCase = true) ->
-                    "Firestore rechazó la operación. Publica las reglas actualizadas de firestore.rules."
+                    "Firestore rechazó la operación. Publica las reglas actualizadas de firestore.rules o vuelve a iniciar sesión como Creador Oficial."
                 raw.contains("UNAVAILABLE", ignoreCase = true) ||
                     raw.contains("offline", ignoreCase = true) ||
                     raw.contains("Failed to get document", ignoreCase = true) ||

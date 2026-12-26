@@ -149,6 +149,7 @@ fun CreatorPanelScreen(
     var togglingUid by remember { mutableStateOf<String?>(null) }
     var pendingDisable by remember { mutableStateOf<AccountSummary?>(null) }
     var disableReason by remember { mutableStateOf("") }
+    var accountActionError by remember { mutableStateOf<String?>(null) }
     var hasMoreAccounts by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
     var loadedExtraPages by remember { mutableStateOf(false) }
@@ -207,6 +208,7 @@ fun CreatorPanelScreen(
     fun updateAccountDisabled(target: AccountSummary, disable: Boolean, reason: String = "") {
         if (togglingUid != null) return
         togglingUid = target.uid
+        accountActionError = null
         scope.launch {
             val result = accountDirectory.setDisabled(target.uid, disable, user.uid, reason)
             togglingUid = null
@@ -222,9 +224,12 @@ fun CreatorPanelScreen(
                     }
                 }
                 accountsError = null
+                accountActionError = null
                 auditRefreshKey++
-            }.onFailure {
-                accountsError = it.localizedMessage ?: "No se pudo actualizar el usuario"
+            }.onFailure { error ->
+                val message = error.localizedMessage ?: "No se pudo actualizar el usuario"
+                accountsError = message
+                accountActionError = message
             }
         }
     }
@@ -1292,6 +1297,27 @@ fun CreatorPanelScreen(
                 modifier = Modifier.padding(bottom = 20.dp)
             )
         }
+    }
+
+    accountActionError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { accountActionError = null },
+            containerColor = Color(0xFF111111),
+            titleContentColor = Color(0xFFE8E0CF),
+            textContentColor = Color(0xFFCBD5E1),
+            title = { Text("No se pudo actualizar la cuenta") },
+            text = {
+                Text(
+                    text = "$message\n\nSi el problema continúa, publica las reglas actuales de Firestore " +
+                        "y vuelve a iniciar sesión con la cuenta del Creador Oficial."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { accountActionError = null }) {
+                    Text("Entendido", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
+                }
+            }
+        )
     }
 
     pendingDisable?.let { target ->
