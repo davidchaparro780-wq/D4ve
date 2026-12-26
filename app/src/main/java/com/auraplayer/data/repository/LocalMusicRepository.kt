@@ -27,7 +27,9 @@ data class LocalTrackInfo(
     val dateAddedSec: Long = 0L,
     val format: String = "mp3",
     val artworkUriString: String? = null,
-    val fromSaf: Boolean = false
+    val fromSaf: Boolean = false,
+    /** Nombre original del archivo (sobre todo para pistas SAF, que no tienen ruta física). */
+    val displayName: String = "",
 )
 
 /**
@@ -253,6 +255,14 @@ class LocalMusicRepository(private val context: Context) {
         }
     }
 
+    private fun sizeFor(uri: Uri): Long =
+        runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
+                val idx = c.getColumnIndex(OpenableColumns.SIZE)
+                if (idx >= 0 && c.moveToFirst() && !c.isNull(idx)) c.getLong(idx) else 0L
+            } ?: 0L
+        }.getOrDefault(0L)
+
     fun readSafTrack(uriString: String): LocalTrackInfo? {
         val uri = Uri.parse(uriString)
         val displayName = displayNameFor(uri)
@@ -280,11 +290,12 @@ class LocalMusicRepository(private val context: Context) {
                 durationMs = duration.coerceAtLeast(0L),
                 uriString = uriString,
                 path = uriString,
-                size = 0L,
+                size = sizeFor(uri),
                 dateAddedSec = System.currentTimeMillis() / 1000L,
                 format = ext,
                 artworkUriString = artUri?.toString(),
-                fromSaf = true
+                fromSaf = true,
+                displayName = displayName,
             )
         } finally {
             try { retriever.release() } catch (_: Exception) {}

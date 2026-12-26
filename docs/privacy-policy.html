@@ -50,7 +50,7 @@
       <li>Favoritos, playlists, historial de escucha y ajustes de la app (tema, ecualizador, modo L y preferencias similares).</li>
       <li>Nombre o apodo, avatar, estado de verificación, tipo de cuenta (registrada o invitado), marca y modelo del teléfono, y última actividad (<code>lastSeenAt</code>).</li>
       <li>Los invitados anónimos no sincronizan su biblioteca ni ajustes en la nube; solo registran su perfil y presencia en el directorio de cuentas.</li>
-      <li>Si inicias sesión en el reproductor web con tu cuenta, se guarda en tu documento <code>users/{uid}</code> (campo <code>webLibrary</code>) la lista de canciones de tu biblioteca: nombre de archivo, título, artista, álbum, duración, tamaño, fecha de modificación y fecha de alta. Los archivos de audio nunca se suben a la nube.</li>
+      <li>Si inicias sesión con tu cuenta, se guarda en tu documento <code>users/{uid}</code> (campo <code>webLibrary</code>) la lista de canciones de tu biblioteca: nombre de archivo, título, artista, álbum, duración, tamaño, fecha de modificación y fecha de alta. La app Android publica esa lista con la música local del teléfono y el reproductor web la comparte con lo añadido en otros equipos para recuperarla al iniciar sesión. Los archivos de audio nunca se suben a la nube.</li>
     </ul>
 
     <h3>c) Diagnóstico y analítica (Firebase Crashlytics y Firebase Analytics)</h3>
