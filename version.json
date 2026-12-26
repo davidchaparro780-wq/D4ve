@@ -3,6 +3,6 @@
     "versionName": "8.1.0",
     "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v8.1.0/app-release.apk",
     "changelog": "v8.1.0:\n- Novedades por versión con historial plegable y tarjeta unificada de actualizaciones en Ajustes\n- Búsqueda agrupada con historial y sugerencias, command palette global y vistas guardadas de filtros\n- Ajustes con buscador, secciones pegajosas, modo simple/avanzado, acento HUD limitado y alto contraste\n- Ecualizador con curva interactiva, comparación A/B y medidores en vivo\n- Cola con arrastre, deslizar para quitar con deshacer, reproducir siguiente y selección múltiple\n- Playlists con collage, contador y duración, reordenado y hoja para añadir con búsqueda y creación rápida\n- Descargas agrupadas por estado, tarjetas de estado global y skeletons HUD con movimiento reducido\n- Reproductor con gestos configurables, ayuda inicial y modo enfoque configurable\n- Biblioteca con densidad compacta y cuadrícula de álbumes; layout adaptable de dos paneles en tablet y plegable\n- Widget configurable con vista previa y tarjetas de error HUD con Reintentar",
-    "fileSizeMb": 0.0,
-    "sha256": ""
+    "fileSizeMb": 10.6,
+    "sha256": "4421dee04c1982096fa8d366a85024f819eecfcd695366c6d87a3b151a442abc"
 }
