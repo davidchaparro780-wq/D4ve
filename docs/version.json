@@ -3,6 +3,6 @@
     "versionName": "7.7.0",
     "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v7.7.0/app-release.apk",
     "changelog": "v7.7.0:\n- Menos deuda de Lint: guardas SDK obsoletas, setReadable, traducciones y recursos de launcher\n- Traducciones y plurales completos en español e inglés\n- Pruebas de comportamiento para descargas, parsers, Hub y temporizador de sueño\n- CI y release: verificación 16 KB, Dependabot y changelog curado\n- Detekt enfocado y manifest/PiP endurecidos",
-    "fileSizeMb": 10.6,
-    "sha256": ""
+    "fileSizeMb": 10.5,
+    "sha256": "98aace55418edbc3d1ab859b3a098640cefbdcef2527c659fb7e9ab4ef818984"
 }
