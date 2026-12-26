@@ -13,9 +13,12 @@ import com.auraplayer.data.repository.CloudSyncCoordinator
 import com.auraplayer.data.repository.CloudSyncResult
 import com.auraplayer.data.repository.FavoritesManager
 import com.auraplayer.data.repository.FirestoreCloudSyncRemote
+import com.auraplayer.data.repository.FirestoreWebLibraryUploader
 import com.auraplayer.data.repository.ListeningHistoryManager
 import com.auraplayer.data.repository.LocalAccountDataVault
 import com.auraplayer.data.repository.LocalCloudSyncStore
+import com.auraplayer.data.repository.LocalMusicRepository
+import com.auraplayer.data.repository.MediaRepository
 import com.auraplayer.data.repository.PlaylistManager
 import com.auraplayer.data.repository.SettingsManager
 import com.auraplayer.util.AppLog
@@ -50,9 +53,8 @@ class CloudSyncWorker(
             EqualizerManager.instance.initPrefs(app)
             val history = ListeningHistoryManager(app)
             // Metadatos de pistas para no perder títulos/artistas de playlists al fusionar.
-            val songsById = runCatching {
-                com.auraplayer.data.repository.MediaRepository(app).loadAudioFiles().associateBy { it.id }
-            }.getOrDefault(emptyMap())
+            val audioFiles = runCatching { MediaRepository(app).loadAudioFiles() }.getOrDefault(emptyList())
+            val songsById = audioFiles.associateBy { it.id }
             val localStore = LocalCloudSyncStore(
                 favoritesManager = favorites,
                 playlistManager = playlists,
@@ -75,7 +77,10 @@ class CloudSyncWorker(
             val vault = LocalAccountDataVault(app, localStore)
             vault.switchTo(scope)
             val coordinator = CloudSyncCoordinator(FirestoreCloudSyncRemote(), localStore)
-            when (val result = coordinator.sync(user.uid, isGuest = false)) {
+            val result = coordinator.sync(user.uid, isGuest = false)
+            // La lista de música local también se publica para el reproductor web de PC.
+            FirestoreWebLibraryUploader().syncLocalLibrary(user.uid, audioFiles, LocalMusicRepository(app))
+            when (result) {
                 is CloudSyncResult.Synced -> Result.success()
                 is CloudSyncResult.GuestLocalOnly -> Result.success()
                 is CloudSyncResult.OfflineFallback -> {

@@ -1485,6 +1485,28 @@ fun AuraApp(
         }
     }
 
+    // Biblioteca web (reproductor de PC): publica la lista de la música local del teléfono en
+    // users/{uid}.webLibrary para que el reproductor web ya tenga las canciones al iniciar sesión.
+    val webLibraryUploader = remember { com.auraplayer.data.repository.FirestoreWebLibraryUploader() }
+    val webLibrarySongsKey = remember(songs) { songs.size to songs.hashCode() }
+    LaunchedEffect(webLibrarySongsKey, cloudSyncRequest, readyScope, currentScope, lockedAccount?.uid) {
+        if (lockedAccount != null) return@LaunchedEffect
+        val profile = userManager.currentUser ?: return@LaunchedEffect
+        if (profile.isGuest || profile.uid.isBlank()) return@LaunchedEffect
+        val profileScope = com.auraplayer.data.repository.LocalAccountDataVault.scopeKey(profile.uid, profile.isGuest)
+        if (readyScope != profileScope || currentScope != profileScope) return@LaunchedEffect
+        val songsSnapshot = songs
+        if (songsSnapshot.isEmpty()) return@LaunchedEffect
+        delay(1200)
+        val uploaded =
+            withContext(Dispatchers.IO) {
+                webLibraryUploader.syncLocalLibrary(profile.uid, songsSnapshot, localMusicRepository)
+            }
+        if (uploaded) {
+            AppLog.d(TAG, "Biblioteca web actualizada en la cuenta (${songsSnapshot.size} pistas locales)")
+        }
+    }
+
     // Historial por pista (fuente, playedAt, listenedMs) para Firestore y la partida Kira vs L.
     LaunchedEffect(currentMedia, isPlaying) {
         if (lockedAccount != null) return@LaunchedEffect
