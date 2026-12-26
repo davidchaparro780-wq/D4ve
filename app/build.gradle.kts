@@ -104,11 +104,12 @@ android {
         baseline = file("lint-baseline.xml")
         // Las versiones se actualizan por grupos controlados tras validar compileSdk 36
         // en release/v8.0.0; Dependabot no aplica saltos mayores automáticos.
+        disable += setOf("GradleDependency")
         // UseKtx es una sugerencia de modernización de AndroidX KTX introducida en
         // Lint 8.13; aplicarla tocaría cientos de llamadas y áreas protegidas sin
         // beneficio funcional. Se revisa en un PR dedicado junto a la actualización
         // controlada de dependencias.
-        disable += setOf("GradleDependency", "UseKtx")
+        disable += setOf("UseKtx")
         xmlReport = true
         htmlReport = true
         textReport = true

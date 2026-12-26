@@ -20,8 +20,7 @@ class V800ReleaseTest {
 
     private fun rootFile(rel: String): File = File(baseDir(), rel)
 
-    private fun mainSource(rel: String): String =
-        File(baseDir(), "app/src/main/java/$rel").readText()
+    private fun mainSource(rel: String): String = File(baseDir(), "app/src/main/java/$rel").readText()
 
     @Test
     fun `novedades y version 8_0_0 configuradas`() {
@@ -83,22 +82,22 @@ class V800ReleaseTest {
     fun `actualizador solo acepta https en hosts oficiales del proyecto`() {
         assertTrue(
             isSafeUpdateDownloadUrl(
-                "https://github.com/davidchaparro780-wq/D4ve/releases/download/v8.0.0/app-release.apk"
-            )
+                "https://github.com/davidchaparro780-wq/D4ve/releases/download/v8.0.0/app-release.apk",
+            ),
         )
         assertTrue(isTrustedUpdateHost("https://objects.githubusercontent.com/github-production-release-asset/1"))
         assertTrue(isTrustedUpdateHost("https://davidchaparro780-wq.github.io/D4ve/version.json"))
         assertFalse(
             isSafeUpdateDownloadUrl(
-                "http://github.com/davidchaparro780-wq/D4ve/releases/download/v8.0.0/app-release.apk"
-            )
+                "http://github.com/davidchaparro780-wq/D4ve/releases/download/v8.0.0/app-release.apk",
+            ),
         )
         assertFalse(isSafeUpdateDownloadUrl("https://evil.example/app-release.apk"))
         assertFalse(isSafeUpdateDownloadUrl("https://github.com.evil.example/app-release.apk"))
         assertFalse(
             isSafeUpdateDownloadUrl(
-                "https://github.com/davidchaparro780-wq/D4ve/releases/download/v8.0.0/app-debug.apk"
-            )
+                "https://github.com/davidchaparro780-wq/D4ve/releases/download/v8.0.0/app-debug.apk",
+            ),
         )
         assertFalse(isTrustedUpdateHost("https://user@github.com/x"))
         assertFalse(isTrustedUpdateHost("https://github.com:8443/x"))

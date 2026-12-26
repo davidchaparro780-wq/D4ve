@@ -19,20 +19,19 @@ import java.io.File
  * APKs antiguos y parseo de rangos para descargas reanudables.
  */
 class UpdaterHardeningTest {
-
     @Test
     fun `accepts apk signed with pinned key and matching installed signature`() {
         assertTrue(
             isTrustedUpdateApkSignature(
                 setOf(RELEASE_SIGNING_CERT_SHA256),
-                setOf(RELEASE_SIGNING_CERT_SHA256)
-            )
+                setOf(RELEASE_SIGNING_CERT_SHA256),
+            ),
         )
         assertTrue(
             isTrustedUpdateApkSignature(
                 setOf(RELEASE_SIGNING_CERT_SHA256.uppercase()),
-                setOf(RELEASE_SIGNING_CERT_SHA256)
-            )
+                setOf(RELEASE_SIGNING_CERT_SHA256),
+            ),
         )
     }
 
@@ -51,18 +50,19 @@ class UpdaterHardeningTest {
         assertFalse(
             isTrustedUpdateApkSignature(
                 setOf(RELEASE_SIGNING_CERT_SHA256),
-                setOf(RELEASE_SIGNING_CERT_SHA256, other)
-            )
+                setOf(RELEASE_SIGNING_CERT_SHA256, other),
+            ),
         )
     }
 
     @Test
     fun `old update cleanup deletes only stale apks and tmp files while keeping current ones`() {
-        val dir = File.createTempFile("dave-updates-", "").let { file ->
-            file.delete()
-            file.mkdirs()
-            file
-        }
+        val dir =
+            File.createTempFile("dave-updates-", "").let { file ->
+                file.delete()
+                file.mkdirs()
+                file
+            }
         try {
             val oldApk = File(dir, "DaVE-update-v6.6.1.apk").apply { writeText("old") }
             val oldTmp = File(dir, "DaVE-update-v7.0.0.apk.tmp").apply { writeText("tmp") }
@@ -70,10 +70,11 @@ class UpdaterHardeningTest {
             val currentTmp = File(dir, "DaVE-update-v7.1.9.apk.tmp").apply { writeText("new-tmp") }
             val unrelated = File(dir, "backup.json").apply { writeText("{}") }
 
-            val toDelete = oldUpdateFilesToDelete(
-                files = dir.listFiles()!!.toList(),
-                keepFiles = setOf(current, currentTmp)
-            )
+            val toDelete =
+                oldUpdateFilesToDelete(
+                    files = dir.listFiles()!!.toList(),
+                    keepFiles = setOf(current, currentTmp),
+                )
 
             assertEquals(setOf(oldApk.name, oldTmp.name), toDelete.map { it.name }.toSet())
             assertFalse(toDelete.any { it.name == unrelated.name })
@@ -84,24 +85,28 @@ class UpdaterHardeningTest {
 
     @Test
     fun `newest update pair is kept while stale versions are removed`() {
-        val dir = File.createTempFile("dave-updates-", "").let { file ->
-            file.delete()
-            file.mkdirs()
-            file
-        }
+        val dir =
+            File.createTempFile("dave-updates-", "").let { file ->
+                file.delete()
+                file.mkdirs()
+                file
+            }
         try {
-            val oldApk = File(dir, "DaVE-update-v6.6.1.apk").apply {
-                writeText("old")
-                setLastModified(1_700_000_000_000L)
-            }
-            val newerApk = File(dir, "DaVE-update-v7.1.9.apk").apply {
-                writeText("new")
-                setLastModified(1_700_000_200_000L)
-            }
-            val newerTmp = File(dir, "DaVE-update-v7.1.9.apk.tmp").apply {
-                writeText("partial")
-                setLastModified(1_700_000_300_000L)
-            }
+            val oldApk =
+                File(dir, "DaVE-update-v6.6.1.apk").apply {
+                    writeText("old")
+                    setLastModified(1_700_000_000_000L)
+                }
+            val newerApk =
+                File(dir, "DaVE-update-v7.1.9.apk").apply {
+                    writeText("new")
+                    setLastModified(1_700_000_200_000L)
+                }
+            val newerTmp =
+                File(dir, "DaVE-update-v7.1.9.apk.tmp").apply {
+                    writeText("partial")
+                    setLastModified(1_700_000_300_000L)
+                }
             val unrelated = File(dir, "notes.txt").apply { writeText("x") }
 
             val files = dir.listFiles()!!.toList()
@@ -120,21 +125,21 @@ class UpdaterHardeningTest {
     fun `download URLs require https github or pages hosts and a release apk`() {
         assertTrue(
             isSafeUpdateDownloadUrl(
-                "https://github.com/davidchaparro780-wq/D4ve/releases/download/v8.0.0/app-release.apk"
-            )
+                "https://github.com/davidchaparro780-wq/D4ve/releases/download/v8.0.0/app-release.apk",
+            ),
         )
         assertTrue(
             isSafeUpdateDownloadUrl(
-                "https://objects.githubusercontent.com/github-production-release-asset/1/app-release.apk"
-            )
+                "https://objects.githubusercontent.com/github-production-release-asset/1/app-release.apk",
+            ),
         )
         assertTrue(isTrustedUpdateHost("https://raw.githubusercontent.com/davidchaparro780-wq/D4ve/main/version.json"))
         assertTrue(isTrustedUpdateHost("https://davidchaparro780-wq.github.io/D4ve/version.json"))
 
         assertFalse(
             isSafeUpdateDownloadUrl(
-                "http://github.com/davidchaparro780-wq/D4ve/releases/download/v8.0.0/app-release.apk"
-            )
+                "http://github.com/davidchaparro780-wq/D4ve/releases/download/v8.0.0/app-release.apk",
+            ),
         )
         assertFalse(isSafeUpdateDownloadUrl("https://evil.example/app-release.apk"))
         assertFalse(isSafeUpdateDownloadUrl("https://github.com.evil.example/app-release.apk"))

@@ -1,6 +1,6 @@
 <?xml version="1.0" ?>
 <SmellBaseline>
-  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <ManuallySuppressedIssues/>
   <CurrentIssues>
     <ID>ComplexCondition:AccountDirectory.kt$word.length &gt; 1 &amp;&amp; (word.all { it.isUpperCase() || it.isDigit() } || word.all { it.isLowerCase() || it.isDigit() })</ID>
     <ID>ComplexCondition:AudioTagWriter.kt$AudioTagWriter$read == 10 &amp;&amp; header[0] == 'I'.code.toByte() &amp;&amp; header[1] == 'D'.code.toByte() &amp;&amp; header[2] == '3'.code.toByte()</ID>
@@ -318,10 +318,10 @@
     <ID>CyclomaticComplexMethod:TrackMetadata.kt$fun normalizeRealSourceName(source: String, audioUrl: String = ""): String</ID>
     <ID>CyclomaticComplexMethod:TubeAmpManager.kt$TubeAmpManager$fun detectAndApplyAutoEq(title: String, artist: String, album: String): String</ID>
     <ID>CyclomaticComplexMethod:UpdateAvailableDialog.kt$@Composable fun UpdateAvailableDialog( updateManager: UpdateManager, updateInfo: UpdateInfo, onDismiss: () -&gt; Unit )</ID>
-    <ID>CyclomaticComplexMethod:UpdateManager.kt$UpdateManager$fun isApkValidAndNewer( apkFile: File, expectedVersionCode: Long = 0L, expectedSha256: String = "" ): Boolean</ID>
-    <ID>CyclomaticComplexMethod:UpdateManager.kt$UpdateManager$private suspend fun downloadAttempt( updateInfo: UpdateInfo, tempFile: File, onProgress: (Int) -&gt; Unit, onStats: (UpdateDownloadStats) -&gt; Unit = {} )</ID>
+    <ID>CyclomaticComplexMethod:UpdateManager.kt$UpdateManager$fun isApkValidAndNewer( apkFile: File, expectedVersionCode: Long = 0L, expectedSha256: String = "", ): Boolean</ID>
+    <ID>CyclomaticComplexMethod:UpdateManager.kt$UpdateManager$private suspend fun downloadAttempt( updateInfo: UpdateInfo, tempFile: File, onProgress: (Int) -&gt; Unit, onStats: (UpdateDownloadStats) -&gt; Unit = {}, )</ID>
     <ID>CyclomaticComplexMethod:UpdateManager.kt$UpdateManager$suspend fun checkForUpdate(): UpdateInfo?</ID>
-    <ID>CyclomaticComplexMethod:UpdateManager.kt$UpdateManager$suspend fun downloadAndInstall( updateInfo: UpdateInfo, onProgress: (Int) -&gt; Unit, onSuccess: () -&gt; Unit = {}, onError: (String) -&gt; Unit, onStats: (UpdateDownloadStats) -&gt; Unit = {} )</ID>
+    <ID>CyclomaticComplexMethod:UpdateManager.kt$UpdateManager$suspend fun downloadAndInstall( updateInfo: UpdateInfo, onProgress: (Int) -&gt; Unit, onSuccess: () -&gt; Unit = {}, onError: (String) -&gt; Unit, onStats: (UpdateDownloadStats) -&gt; Unit = {}, )</ID>
     <ID>CyclomaticComplexMethod:UpdateManager.kt$internal fun extractApkSignerCertDigests(apkFile: File): Set&lt;String&gt;</ID>
     <ID>CyclomaticComplexMethod:UserManager.kt$UserManager$private fun applyAuthUser(authUser: AuthUser?)</ID>
     <ID>CyclomaticComplexMethod:UserManager.kt$UserManager.Companion$fun friendlyAuthError(error: Throwable): String</ID>
@@ -689,9 +689,9 @@
     <ID>LongMethod:TimeCapsuleDialog.kt$@Composable fun TimeCapsuleDialog( songs: List&lt;MediaModel&gt;, onDismiss: () -&gt; Unit )</ID>
     <ID>LongMethod:UiReadabilityScreenshotTest.kt$UiReadabilityScreenshotTest$@Test fun hub_components_xlarge_on_narrow_screen_screenshot()</ID>
     <ID>LongMethod:UpdateAvailableDialog.kt$@Composable fun UpdateAvailableDialog( updateManager: UpdateManager, updateInfo: UpdateInfo, onDismiss: () -&gt; Unit )</ID>
-    <ID>LongMethod:UpdateManager.kt$UpdateManager$private suspend fun downloadAttempt( updateInfo: UpdateInfo, tempFile: File, onProgress: (Int) -&gt; Unit, onStats: (UpdateDownloadStats) -&gt; Unit = {} )</ID>
+    <ID>LongMethod:UpdateManager.kt$UpdateManager$private suspend fun downloadAttempt( updateInfo: UpdateInfo, tempFile: File, onProgress: (Int) -&gt; Unit, onStats: (UpdateDownloadStats) -&gt; Unit = {}, )</ID>
     <ID>LongMethod:UpdateManager.kt$UpdateManager$suspend fun checkForUpdate(): UpdateInfo?</ID>
-    <ID>LongMethod:UpdateManager.kt$UpdateManager$suspend fun downloadAndInstall( updateInfo: UpdateInfo, onProgress: (Int) -&gt; Unit, onSuccess: () -&gt; Unit = {}, onError: (String) -&gt; Unit, onStats: (UpdateDownloadStats) -&gt; Unit = {} )</ID>
+    <ID>LongMethod:UpdateManager.kt$UpdateManager$suspend fun downloadAndInstall( updateInfo: UpdateInfo, onProgress: (Int) -&gt; Unit, onSuccess: () -&gt; Unit = {}, onError: (String) -&gt; Unit, onStats: (UpdateDownloadStats) -&gt; Unit = {}, )</ID>
     <ID>LongMethod:UpdateManager.kt$internal fun extractApkSignerCertDigests(apkFile: File): Set&lt;String&gt;</ID>
     <ID>LongMethod:UserProfileDialog.kt$@Composable fun UserProfileDialog( userManager: UserManager, favoritesManager: FavoritesManager, playlistManager: PlaylistManager, totalPlaysCount: Int = 0, onOpenCreatorPanel: (() -&gt; Unit)? = null, onSyncNow: (suspend () -&gt; com.auraplayer.data.repository.CloudSyncResult)? = null, onDeleteAccount: (suspend (String) -&gt; Result&lt;Unit&gt;)? = null, onDismiss: () -&gt; Unit )</ID>
     <ID>LongMethod:V74FeaturesTest.kt$V74FeaturesTest$@Test fun enrichmentLogicProvidersScoringAndCache()</ID>
@@ -739,7 +739,7 @@
     <ID>LongMethod:YouTubeMusicRepository.kt$YouTubeMusicRepository$suspend fun resolveVideoStreamWithAgent(videoId: String, muxedOnly: Boolean = false): Pair&lt;String, String&gt;?</ID>
     <ID>LongMethod:ZapDialog.kt$@Composable fun ZapDialog( zapManager: ZapPreviewManager, isCurrentlyActive: Boolean, onStartZap: (Int) -&gt; Unit, onStopZap: () -&gt; Unit, onDismiss: () -&gt; Unit )</ID>
     <ID>LongParameterList:AccountDirectory.kt$( profileDisabled: Boolean, profileFromCache: Boolean, profileError: Boolean, lockExists: Boolean, lockFromCache: Boolean, lockError: Boolean )</ID>
-    <ID>LongParameterList:AccountDirectoryTest.kt$FakeAccountRemote$( var registerResult: AccountGateResult = AccountGateResult.ALLOWED, var statusResult: AccountGateResult = AccountGateResult.ALLOWED, var accounts: MutableList&lt;AccountSummary&gt; = mutableListOf(), var failList: Exception? = null, var failSet: Exception? = null, var observedEvents: List&lt;AccountListEvent&gt; = emptyList(), var touchError: Exception? = null, var auditEntries: MutableList&lt;CreatorAuditEntry&gt; = mutableListOf(), var failAudit: Exception? = null, var deleteFailure: Exception? = null )</ID>
+    <ID>LongParameterList:AccountDirectoryTest.kt$FakeAccountRemote$( var registerResult: AccountGateResult = AccountGateResult.ALLOWED, var statusResult: AccountGateResult = AccountGateResult.ALLOWED, var accounts: MutableList&lt;AccountSummary&gt; = mutableListOf(), var failList: Exception? = null, var failSet: Exception? = null, var observedEvents: List&lt;AccountListEvent&gt; = emptyList(), var touchError: Exception? = null, var auditEntries: MutableList&lt;CreatorAuditEntry&gt; = mutableListOf(), var failAudit: Exception? = null, var deleteFailure: Exception? = null, )</ID>
     <ID>LongParameterList:AudioTagWriter.kt$AudioTagWriter$( context: Context, songId: Long, filePath: String, title: String, artist: String, album: String, coverUri: Uri? = null, genre: String = "", year: String = "" )</ID>
     <ID>LongParameterList:AudioTagWriter.kt$AudioTagWriter$( context: Context, songId: Long, title: String, artist: String, album: String, year: String = "" )</ID>
     <ID>LongParameterList:AudioTagWriter.kt$AudioTagWriter$( file: File, title: String, artist: String, album: String, genre: String, year: String, coverBytes: ByteArray? )</ID>
@@ -3580,7 +3580,7 @@
     <ID>NestedBlockDepth:TikTokDownloader.kt$TikTokDownloader$fun getShareableUri(context: Context, uri: Uri, isVideo: Boolean): Uri</ID>
     <ID>NestedBlockDepth:TikTokDownloader.kt$TikTokDownloader$fun shareMedia(context: Context, uri: Uri, isVideo: Boolean, specificPackage: String? = null)</ID>
     <ID>NestedBlockDepth:UpdateManager.kt$UpdateManager$private fun isDownloadUrlReachable(url: String): Boolean</ID>
-    <ID>NestedBlockDepth:UpdateManager.kt$UpdateManager$private suspend fun downloadAttempt( updateInfo: UpdateInfo, tempFile: File, onProgress: (Int) -&gt; Unit, onStats: (UpdateDownloadStats) -&gt; Unit = {} )</ID>
+    <ID>NestedBlockDepth:UpdateManager.kt$UpdateManager$private suspend fun downloadAttempt( updateInfo: UpdateInfo, tempFile: File, onProgress: (Int) -&gt; Unit, onStats: (UpdateDownloadStats) -&gt; Unit = {}, )</ID>
     <ID>NestedBlockDepth:UpdateManager.kt$fun sha256FileHex(file: File): String?</ID>
     <ID>NestedBlockDepth:UpdateManager.kt$internal fun extractApkSignerCertDigests(apkFile: File): Set&lt;String&gt;</ID>
     <ID>NestedBlockDepth:V75Features.kt$PlaybackExtras$fun currentOutputKey(context: Context): String</ID>
@@ -3780,15 +3780,15 @@
     <ID>ReturnCount:TrackMatchPolicy.kt$TrackMatchPolicy$private fun tokenEquivalent(a: String, b: String): Boolean</ID>
     <ID>ReturnCount:UiReadabilityScreenshotTest.kt$UiReadabilityScreenshotTest$private fun TextLayoutResult.isCut(): Boolean</ID>
     <ID>ReturnCount:UpdateManager.kt$UpdateManager$@Suppress("DEPRECATION") private fun signerDigests(info: PackageInfo?): Set&lt;String&gt;</ID>
-    <ID>ReturnCount:UpdateManager.kt$UpdateManager$fun isApkValidAndNewer( apkFile: File, expectedVersionCode: Long = 0L, expectedSha256: String = "" ): Boolean</ID>
+    <ID>ReturnCount:UpdateManager.kt$UpdateManager$fun isApkValidAndNewer( apkFile: File, expectedVersionCode: Long = 0L, expectedSha256: String = "", ): Boolean</ID>
     <ID>ReturnCount:UpdateManager.kt$UpdateManager$private fun launchSystemInstaller(apkFile: File): Boolean</ID>
     <ID>ReturnCount:UpdateManager.kt$fun isReleaseApkUrl(url: String): Boolean</ID>
     <ID>ReturnCount:UpdateManager.kt$fun isTrustedUpdateHost(url: String): Boolean</ID>
-    <ID>ReturnCount:UpdateManager.kt$fun isVersionNewer(remote: String, current: String): Boolean</ID>
+    <ID>ReturnCount:UpdateManager.kt$fun isVersionNewer( remote: String, current: String, ): Boolean</ID>
     <ID>ReturnCount:UpdateManager.kt$fun parseVersionJsonPayload(raw: String?): VersionJsonPayload?</ID>
     <ID>ReturnCount:UpdateManager.kt$internal fun parseContentRange(header: String?): ContentRangeInfo?</ID>
-    <ID>ReturnCount:UpdateManager.kt$private fun firstCertificateDigest(bytes: ByteArray, dataStart: Int, dataEnd: Int): String?</ID>
-    <ID>ReturnCount:UpdateManager.kt$private fun parseSignerDigestsFromSchemeBlock( bytes: ByteArray, blockStart: Int, blockLength: Int ): Set&lt;String&gt;</ID>
+    <ID>ReturnCount:UpdateManager.kt$private fun firstCertificateDigest( bytes: ByteArray, dataStart: Int, dataEnd: Int, ): String?</ID>
+    <ID>ReturnCount:UpdateManager.kt$private fun parseSignerDigestsFromSchemeBlock( bytes: ByteArray, blockStart: Int, blockLength: Int, ): Set&lt;String&gt;</ID>
     <ID>ReturnCount:UpdateNotificationHelper.kt$UpdateNotificationHelper$fun consumePendingUpdate(context: Context): UpdateInfo?</ID>
     <ID>ReturnCount:UserManager.kt$UserManager$fun verificationResendRemainingMs(nowMs: Long = System.currentTimeMillis()): Long</ID>
     <ID>ReturnCount:UserManager.kt$UserManager$suspend fun applyEmailVerificationCode(code: String): Result&lt;UserProfile?&gt;</ID>
@@ -3885,7 +3885,7 @@
     <ID>ThrowsCount:DownloadFallbackResolver.kt$DownloadFallbackResolver$suspend fun resolve(artist: String, title: String): FallbackAudio?</ID>
     <ID>ThrowsCount:MainActivity.kt$@OptIn(UnstableApi::class) @Composable fun AuraApp( playlistManager: PlaylistManager, currentAccent: String, onAccentChange: (String) -&gt; Unit, onAccentRestored: (String) -&gt; Unit = onAccentChange )</ID>
     <ID>ThrowsCount:MusicScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun MusicScreen( songs: List&lt;MediaModel&gt;, isLoading: Boolean, currentMedia: MediaModel?, modifier: Modifier = Modifier, isPlaying: Boolean = true, favoritesManager: FavoritesManager, playlistManager: PlaylistManager, onSongClick: (MediaModel) -&gt; Unit, onPlayNext: (MediaModel) -&gt; Unit, onAddToQueue: (MediaModel) -&gt; Unit, onSaveTags: (song: MediaModel, title: String, artist: String, album: String, genre: String, year: String, coverUri: android.net.Uri?) -&gt; Unit, onDeleteSong: (MediaModel) -&gt; Unit, onFetchCover: (MediaModel) -&gt; Unit, onOpenSleepTimer: () -&gt; Unit, onCheckUpdates: () -&gt; Unit = {}, onOpenRoulette: () -&gt; Unit = {}, onOpenDiagnostic: () -&gt; Unit = {}, onOpenTournament: () -&gt; Unit = {}, onOpenJukebox: () -&gt; Unit = {}, onOpenOracle: () -&gt; Unit = {}, onOpenAlarm: () -&gt; Unit = {}, onToggleWifiServer: () -&gt; Unit = {}, isWifiServerRunning: Boolean = false, onOpenQuiz: () -&gt; Unit = {}, onOpenAchievements: () -&gt; Unit = {}, onOpenBpmWorkout: () -&gt; Unit = {}, onOpenBinaural: () -&gt; Unit = {}, onOpenTimeCapsule: () -&gt; Unit = {}, onOpenBatchCleaner: () -&gt; Unit = {}, onToggleAirGestures: () -&gt; Unit = {}, isAirGesturesActive: Boolean = false, onToggleShake: () -&gt; Unit = {}, isShakeActive: Boolean = false, onToggleFlashlight: () -&gt; Unit = {}, isFlashlightActive: Boolean = false, onToggleVirtualDj: () -&gt; Unit = {}, isVirtualDjActive: Boolean = false, onToggleBubble: () -&gt; Unit = {}, isBubbleActive: Boolean = false, onOpenHeadphones: () -&gt; Unit = {}, onOpenSettings: () -&gt; Unit = {}, onOpenAiPlaylist: () -&gt; Unit = {}, onOpenDuplicateCleaner: () -&gt; Unit = {}, onOpenBackupRestore: () -&gt; Unit = {}, onOpenFolderShield: () -&gt; Unit = {}, onOpenInsights: () -&gt; Unit = {}, onOpenBatchCovers: () -&gt; Unit = {}, onOpenKaraokeDj: () -&gt; Unit = {}, onOpenCarMode: () -&gt; Unit = {}, onOpenZap: () -&gt; Unit = {}, onOpenMoodWheel: () -&gt; Unit = {}, onOpenVideoExtractor: () -&gt; Unit = {}, onOpenPartyLink: () -&gt; Unit = {}, userManager: com.auraplayer.data.repository.UserManager, onOpenAuth: () -&gt; Unit = {}, onOpenProfile: () -&gt; Unit = {}, onRefreshLibrary: () -&gt; Unit = {}, onImportLocalMusic: () -&gt; Unit = {}, onShuffleAll: (List&lt;MediaModel&gt;) -&gt; Unit = {}, onSearchOnline: (String) -&gt; Unit = {}, cuadernoInput: com.auraplayer.data.repository.CuadernoReglasInput = com.auraplayer.data.repository.CuadernoReglasInput(), remoteNotebookRules: List&lt;String&gt; = emptyList(), onPlayQueue: (List&lt;MediaModel&gt;, Boolean) -&gt; Unit = { _, _ -&gt; }, onFavoritesChanged: () -&gt; Unit = {}, onFavoriteToggled: (MediaModel, Boolean) -&gt; Unit = { _, _ -&gt; }, currentAccent: String = "MYSTIC_OBSIDIAN", onAccentChange: (String) -&gt; Unit = {}, onContinueContext: (List&lt;MediaModel&gt;, Int, Long) -&gt; Unit = { _, _, _ -&gt; }, searchFocusRequest: Int = 0, isRestricted: Boolean = false, onPlayPauseClick: () -&gt; Unit = { toggleActivePlayback() }, onNextClick: () -&gt; Unit = { skipActiveNext() }, onPreviousClick: () -&gt; Unit = { skipActivePrevious() }, onAudioFxChange: (speed: Float, pitch: Float) -&gt; Unit = { speed, pitch -&gt; applyActiveAudioFx(speed, pitch) } )</ID>
-    <ID>ThrowsCount:UpdateManager.kt$UpdateManager$private suspend fun downloadAttempt( updateInfo: UpdateInfo, tempFile: File, onProgress: (Int) -&gt; Unit, onStats: (UpdateDownloadStats) -&gt; Unit = {} )</ID>
+    <ID>ThrowsCount:UpdateManager.kt$UpdateManager$private suspend fun downloadAttempt( updateInfo: UpdateInfo, tempFile: File, onProgress: (Int) -&gt; Unit, onStats: (UpdateDownloadStats) -&gt; Unit = {}, )</ID>
     <ID>TooGenericExceptionCaught:AccountDirectory.kt$AccountDirectoryRepository$e: Exception</ID>
     <ID>TooGenericExceptionCaught:AccountDirectory.kt$FirestoreAccountDeletionGateway$e: Exception</ID>
     <ID>TooGenericExceptionCaught:AccountDirectory.kt$FirestoreAccountDirectoryRemote$e: Exception</ID>

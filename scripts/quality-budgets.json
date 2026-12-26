@@ -3,8 +3,8 @@
         "maxIssues": 16
     },
     "ktlint": {
-        "maxFiles": 453,
-        "maxIssues": 33973
+        "maxFiles": 451,
+        "maxIssues": 33687
     },
     "detekt": {
         "maxIssues": 4327
