@@ -22,8 +22,10 @@ import com.auraplayer.data.repository.filterAndSortAccounts
 import com.auraplayer.data.repository.isAccountOnline
 import com.auraplayer.data.repository.isFirestorePermissionDenied
 import com.auraplayer.data.repository.presenceLabel
+import com.auraplayer.data.repository.readAccountLockOrDefault
 import com.auraplayer.data.repository.resolveAccountLock
 import com.auraplayer.data.repository.runAccountStateWritePlan
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
@@ -942,6 +944,43 @@ class AccountDirectoryTest {
         assertTrue(isFirestorePermissionDenied(IllegalStateException("Missing or insufficient permissions.")))
         assertFalse(isFirestorePermissionDenied(IllegalStateException("UNAVAILABLE: offline")))
     }
+
+    @Test
+    fun lockReadFallbackToleratesPermissionDeniedButPropagatesOtherErrors() =
+        runTest {
+            var tolerated = false
+            val fallback =
+                readAccountLockOrDefault(
+                    fallback = false,
+                    read = { throw IllegalStateException("PERMISSION_DENIED: Missing or insufficient permissions.") },
+                    onPermissionDenied = { tolerated = true },
+                )
+            assertFalse(fallback)
+            assertTrue(tolerated)
+
+            val available = readAccountLockOrDefault(fallback = false, read = { true })
+            assertTrue(available)
+
+            val failure =
+                runCatching {
+                    readAccountLockOrDefault(
+                        fallback = false,
+                        read = { throw IllegalStateException("UNAVAILABLE: backend offline") },
+                    )
+                }
+            assertTrue(failure.isFailure)
+            assertTrue(failure.exceptionOrNull()?.message.orEmpty().contains("UNAVAILABLE"))
+
+            val cancelled =
+                runCatching {
+                    readAccountLockOrDefault(
+                        fallback = false,
+                        read = { throw CancellationException("cancelado") },
+                    )
+                }
+            assertTrue(cancelled.isFailure)
+            assertTrue(cancelled.exceptionOrNull() is CancellationException)
+        }
 
     @Test
     fun deletionGatewayDelegatesAndMapsFirestoreErrors() =

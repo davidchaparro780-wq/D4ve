@@ -1,25 +1,24 @@
 #!/usr/bin/env bash
-set -e
+set -euo pipefail
 
-# 1. If gradle command is already available, use it directly
-if command -v gradle >/dev/null 2>&1; then
-    GRADLE_VER=$(gradle -v | grep 'Gradle ' | awk '{print $2}')
-    if [[ "$GRADLE_VER" == 8.* ]]; then
-        echo "Using system Gradle $GRADLE_VER"
-        exec gradle "$@"
-    fi
-fi
-
-# 2. Resilient download and extract of Gradle 8.13 with retries, mirror fallback
-# and SHA-256 verification (same digest as gradle-wrapper.properties).
+# Gradle 8.13 fijado y verificado por SHA-256. No se reutiliza un Gradle del
+# sistema ni una extracción cacheada sin verificar: cada ejecución extrae el
+# binario desde el zip íntegro verificado.
 GRADLE_VERSION="8.13"
 GRADLE_SHA256="20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78"
-GRADLE_HOME="/tmp/gradle/gradle-${GRADLE_VERSION}"
-GRADLE_ZIP="/tmp/gradle/gradle-${GRADLE_VERSION}-bin.zip"
-if [ ! -x "$GRADLE_HOME/bin/gradle" ]; then
-    echo "Downloading Gradle ${GRADLE_VERSION} with retry and fallback mirrors..."
-    mkdir -p /tmp/gradle
+GRADLE_DIR="/tmp/gradle"
+GRADLE_HOME="${GRADLE_DIR}/gradle-${GRADLE_VERSION}"
+GRADLE_ZIP="${GRADLE_DIR}/gradle-${GRADLE_VERSION}-bin.zip"
 
+mkdir -p "$GRADLE_DIR"
+
+if [ -f "$GRADLE_ZIP" ] && ! echo "${GRADLE_SHA256}  ${GRADLE_ZIP}" | sha256sum -c - >/dev/null 2>&1; then
+    echo "El Gradle cacheado no coincide con el SHA-256 esperado; se descarta." >&2
+    rm -f "$GRADLE_ZIP"
+fi
+
+if [ ! -f "$GRADLE_ZIP" ]; then
+    echo "Downloading Gradle ${GRADLE_VERSION} with retry and fallback mirrors..."
     DOWNLOAD_SUCCESS=0
     for URL in \
         "https://mirrors.cloud.tencent.com/gradle/gradle-${GRADLE_VERSION}-bin.zip" \
@@ -42,11 +41,19 @@ if [ ! -x "$GRADLE_HOME/bin/gradle" ]; then
         echo "Failed to download Gradle ${GRADLE_VERSION} from all mirrors."
         exit 1
     fi
-
-    echo "Extracting Gradle ${GRADLE_VERSION}..."
-    unzip -q -o "$GRADLE_ZIP" -d /tmp/gradle
-    chmod +x "$GRADLE_HOME/bin/gradle"
 fi
+
+# Verificación explícita antes de extraer (cubre también zips traídos de caché).
+if ! echo "${GRADLE_SHA256}  ${GRADLE_ZIP}" | sha256sum -c - >/dev/null 2>&1; then
+    echo "SHA-256 inválido para ${GRADLE_ZIP}; se descarta el archivo." >&2
+    rm -f "$GRADLE_ZIP"
+    exit 1
+fi
+
+echo "Extracting Gradle ${GRADLE_VERSION}..."
+rm -rf "$GRADLE_HOME"
+unzip -q "$GRADLE_ZIP" -d "$GRADLE_DIR"
+chmod +x "$GRADLE_HOME/bin/gradle"
 
 echo "Executing Gradle ${GRADLE_VERSION}..."
 exec "$GRADLE_HOME/bin/gradle" "$@"

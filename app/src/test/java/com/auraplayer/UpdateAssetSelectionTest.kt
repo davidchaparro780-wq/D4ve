@@ -55,6 +55,8 @@ class UpdateAssetSelectionTest {
         assertTrue(isReleaseApkUrl("https://example.com/dave-universal-release.apk"))
         assertFalse(isReleaseApkUrl("https://github.com/u/r/releases/download/v7.1/app-debug.apk"))
         assertFalse(isReleaseApkUrl("https://example.com/app-debug.apk"))
+        assertFalse(isReleaseApkUrl("https://example.com/app-release-old.apk"))
+        assertFalse(isReleaseApkUrl("https://example.com/release-candidate.apk"))
         assertFalse(isReleaseApkUrl("https://example.com/app-release.aab"))
         assertFalse(isReleaseApkUrl(""))
     }

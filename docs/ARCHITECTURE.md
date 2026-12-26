@@ -28,8 +28,10 @@ parte del build Gradle.
    `PERMISSION_DENIED` se degrada a perfil con `disabledReason` + lock opcional (reglas v7.2–v7.3)
    y luego a perfil legacy (reglas previas a v7.2). Otros errores se propagan y la UI los muestra en
    un diálogo visible. La auditoría `creator_audit` es best-effort después de guardar el estado.
-4. La cuenta afectada escucha su documento, guarda el bloqueo en `AccountLockStore` y muestra la
-   pantalla no descartable; se libera cuando el servidor confirma `disabled == false`.
+4. La cuenta afectada escucha su documento (`users/{uid}`) y `account_locks/{uid}` (si las reglas
+   aún no permiten leer/observar `account_locks`, se usa solo el perfil), guarda el bloqueo en
+   `AccountLockStore` y muestra la pantalla no descartable; se libera cuando el servidor confirma
+   `disabled == false`.
 5. Detalles operativos y publicación de reglas: [../FIREBASE_SETUP.md](../FIREBASE_SETUP.md).
 
 ### Actualizador

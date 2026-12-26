@@ -7,8 +7,10 @@ import com.auraplayer.data.repository.isTrustedUpdateHost
 import com.auraplayer.data.repository.keepFilesForNewestUpdate
 import com.auraplayer.data.repository.oldUpdateFilesToDelete
 import com.auraplayer.data.repository.parseContentRange
+import com.auraplayer.data.repository.parseVersionJsonPayload
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -166,5 +168,34 @@ class UpdaterHardeningTest {
         assertNull(parseContentRange("bytes */500"))
         assertNull(parseContentRange("bytes 200-100/500"))
         assertNull(parseContentRange("bytes 0-100/100"))
+    }
+
+    @Test
+    fun `version json rejects malformed sha256 but accepts absent or prefixed digest`() {
+        val base =
+            "{\"versionCode\":311,\"versionName\":\"8.0.0\"," +
+                "\"downloadUrl\":\"https://github.com/davidchaparro780-wq/D4ve/releases/download/v8.0.0/app-release.apk\"," +
+                "\"changelog\":\"Notas\",\"fileSizeMb\":10.5"
+        assertNull(parseVersionJsonPayload("$base,\"sha256\":\"not-a-hash\"}"))
+        assertNull(parseVersionJsonPayload("$base,\"sha256\":\"abc\"}"))
+
+        val absent = parseVersionJsonPayload("$base}")
+        assertNotNull(absent)
+        assertEquals("", absent!!.sha256)
+
+        val prefixed = parseVersionJsonPayload("$base,\"sha256\":\"sha256:${"A".repeat(64)}\"}")
+        assertNotNull(prefixed)
+        assertEquals("a".repeat(64), prefixed!!.sha256)
+    }
+
+    @Test
+    fun `version json normalizes literal escaped newlines in changelog`() {
+        val payload =
+            parseVersionJsonPayload(
+                """{"versionCode":311,"versionName":"8.0.0","changelog":"v8.0.0:\\n- Uno\\n- Dos"}""",
+            )
+        assertNotNull(payload)
+        assertEquals("v8.0.0:\n- Uno\n- Dos", payload!!.changelog)
+        assertFalse(payload.changelog.contains("\\n"))
     }
 }
