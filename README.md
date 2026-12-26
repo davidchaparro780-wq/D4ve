@@ -4,11 +4,11 @@
 [![Release](https://github.com/davidchaparro780-wq/D4ve/actions/workflows/release.yml/badge.svg)](https://github.com/davidchaparro780-wq/D4ve/actions/workflows/release.yml)
 [![Platform](https://img.shields.io/badge/Platform-Android_8.0%2B%20(API%2026--36)-3DDC84.svg?logo=android&logoColor=white)](https://developer.android.com)
 [![Ads](https://img.shields.io/badge/Ads-0%20(Sin%20Anuncios)-brightgreen.svg)]()
-[![Version](https://img.shields.io/badge/Versi%C3%B3n-8.0.1-8B5CF6.svg)](https://github.com/davidchaparro780-wq/D4ve/releases/latest)
+[![Version](https://img.shields.io/badge/Versi%C3%B3n-8.1.0-8B5CF6.svg)](https://github.com/davidchaparro780-wq/D4ve/releases/latest)
 
 > **DaVE Player** es un reproductor de música y video para Android con una suite visual arcano-misteriosa completa, motor de audio de estudio, descargas online y biblioteca offline — 100 % libre de anuncios.
 
-**Versión actual:** `8.0.1` (`versionCode 312`) · **SDK:** compileSdk/targetSdk 36, minSdk 26 · **Firma release:** SHA-256 `110cd41e39fd3e3c66f225e8896a335c8945caacc021f14001bc21d4b5018634`.
+**Versión actual:** `8.1.0` (`versionCode 313`) · **SDK:** compileSdk/targetSdk 36, minSdk 26 · **Firma release:** SHA-256 `110cd41e39fd3e3c66f225e8896a335c8945caacc021f14001bc21d4b5018634`.
 
 ---
 
@@ -33,7 +33,7 @@ El código vive en `docs/reproductor.html`, `docs/reproductor.css`, `docs/reprod
 ## Lo que hace DaVE Player
 
 ### Audio de estudio
-- **Ecualizador de 10 bandas** con presets, Refuerzo de Graves, Espacial 8D, Crossfeed, Normalización de Volumen (ReplayGain) y Realismo de Válvulas.
+- **Ecualizador de 10 bandas** con curva interactiva, comparación A/B, medidores en vivo, presets, Refuerzo de Graves, Espacial 8D, Crossfeed, Normalización de Volumen (ReplayGain) y Realismo de Válvulas.
 - **Loop A-B de estudio**, recorte de silencios, crossfade DJ inteligente, BPM workout y mezclador de stems con IA.
 - **Modo ZAP DJ**, scrubbing de vinilo, speed/pitch independientes y Consola de Resonancia Arcana (frecuencias Solfeggio con fase lunar real).
 
@@ -52,7 +52,8 @@ El código vive en `docs/reproductor.html`, `docs/reproductor.css`, `docs/reprod
 - **Servidor WiFi** con código de invocación de 4 dígitos: controla tu música desde la PC y descarga tu biblioteca de forma segura.
 - Party Link (discoteca silenciosa), Karaoke DJ, quiz musical, ruleta, torneo de canciones, Wrapped e Insights.
 - Widget de escritorio, Quick Tile, modos Auto y Sueño Etéreo con despedida de niebla.
-- Biblioteca con 4 pestañas HUD (Canciones, Álbumes, Playlists y Favoritos), filtros bajo demanda y accesos compactos a Carpetas y Artistas.
+- Biblioteca con 4 pestañas HUD (Canciones, Álbumes, Playlists y Favoritos), filtros bajo demanda con vistas guardadas, búsqueda agrupada, command palette global y accesos compactos a Carpetas y Artistas.
+- Ajustes con buscador, secciones pegajosas, modo simple/avanzado, alto contraste/reducir transparencias, acento HUD limitado y widget configurable con vista previa.
 
 ### Cuenta y Panel del Creador
 - Inicio de sesión con Firebase Auth (registrado o invitado anónimo), sincronización en la nube y eliminación de cuenta desde la app.

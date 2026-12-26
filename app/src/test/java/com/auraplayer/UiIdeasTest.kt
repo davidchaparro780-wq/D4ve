@@ -53,18 +53,18 @@ class UiIdeasTest {
 
     @Test
     fun `novedades muestra solo la version actual con historial anterior`() {
-        val current = WhatsNew.currentHighlights("8.0.1")
+        val current = WhatsNew.currentHighlights("8.1.0")
         assertTrue(current.isNotEmpty())
-        assertEquals(current, WhatsNew.currentHighlights("v8.0.1"))
-        assertEquals(current, WhatsNew.currentHighlights("V8.0.1"))
-        val history = WhatsNew.historyFor("8.0.1")
+        assertEquals(current, WhatsNew.currentHighlights("v8.1.0"))
+        assertEquals(current, WhatsNew.currentHighlights("V8.1.0"))
+        val history = WhatsNew.historyFor("8.1.0")
         assertTrue(history.isNotEmpty())
-        assertEquals("8.0.0", history.first().versionName)
+        assertEquals("8.0.1", history.first().versionName)
         assertTrue(history.any { it.versionName == "7.5.x y anteriores" })
-        assertFalse(history.any { it.versionName == "8.0.1" })
-        assertEquals("7.7.0", WhatsNew.historyFor("8.0.0").first().versionName)
-        assertEquals(history.size - 1, WhatsNew.historyFor("8.0.0").size)
-        assertEquals(WhatsNew.currentHighlights("9.9.9"), WhatsNew.currentHighlights("8.0.1"))
+        assertFalse(history.any { it.versionName == "8.1.0" })
+        assertEquals("8.0.0", WhatsNew.historyFor("8.0.1").first().versionName)
+        assertEquals(history.size - 1, WhatsNew.historyFor("8.0.1").size)
+        assertEquals(WhatsNew.currentHighlights("9.9.9"), WhatsNew.currentHighlights("8.1.0"))
         assertTrue(WhatsNew.historyFor("9.9.9").isNotEmpty())
     }
 

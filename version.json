@@ -1,8 +1,8 @@
 {
-    "versionCode": 312,
-    "versionName": "8.0.1",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v8.0.1/app-release.apk",
-    "changelog": "v8.0.1:\n- Lectura de bloqueos compatible con reglas antiguas: account_locks tolera PERMISSION_DENIED y usa solo el perfil; otros errores siguen fallando cerrado\n- Habilitar cuentas comprueba el lock y propaga fallos al borrarlo en modos compatibles\n- Reglas Firestore endurecidas en account_locks: sin auto-bloqueo del Creador, disabledBy autenticado y motivo de 3 a 200 caracteres\n- Actualizador más estricto: rechaza sha256 inválido, normaliza saltos de línea en changelogs y solo acepta URLs app-release.apk o *-release.apk\n- gradlew verifica siempre el SHA-256 de Gradle 8.13 y hace extracción limpia sin usar Gradle del sistema\n- CI: release.yml valida la versión del tag contra main y normaliza el changelog; pr-check.yml compila APK y AAB release\n- Tests de regresión para fallback de locks, parseo de version.json, URLs de release, workflows y reglas",
-    "fileSizeMb": 10.5,
-    "sha256": "064d3450e06946fd2c7107d7bbb346986e7bbe28275fd2ed6b7ea89558ebbf83"
+    "versionCode": 313,
+    "versionName": "8.1.0",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v8.1.0/app-release.apk",
+    "changelog": "v8.1.0:\n- Novedades por versión con historial plegable y tarjeta unificada de actualizaciones en Ajustes\n- Búsqueda agrupada con historial y sugerencias, command palette global y vistas guardadas de filtros\n- Ajustes con buscador, secciones pegajosas, modo simple/avanzado, acento HUD limitado y alto contraste\n- Ecualizador con curva interactiva, comparación A/B y medidores en vivo\n- Cola con arrastre, deslizar para quitar con deshacer, reproducir siguiente y selección múltiple\n- Playlists con collage, contador y duración, reordenado y hoja para añadir con búsqueda y creación rápida\n- Descargas agrupadas por estado, tarjetas de estado global y skeletons HUD con movimiento reducido\n- Reproductor con gestos configurables, ayuda inicial y modo enfoque configurable\n- Biblioteca con densidad compacta y cuadrícula de álbumes; layout adaptable de dos paneles en tablet y plegable\n- Widget configurable con vista previa y tarjetas de error HUD con Reintentar",
+    "fileSizeMb": 0.0,
+    "sha256": ""
 }

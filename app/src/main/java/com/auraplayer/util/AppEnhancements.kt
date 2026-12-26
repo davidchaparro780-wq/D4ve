@@ -316,6 +316,24 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Novedades y Ajustes HUD" to "La pantalla de novedades muestra solo la versión actual con " +
+            "historial plegable; Ajustes estrena buscador, secciones pegajosas, modo simple/avanzado y " +
+            "tarjeta unificada de actualizaciones.",
+        "Búsqueda y filtros inteligentes" to "Búsqueda agrupada por álbumes, artistas y playlists con " +
+            "historial y sugerencias; command palette global; vistas guardadas en la hoja de filtros con " +
+            "contador y limpiar.",
+        "Ecualizador A/B y medidores" to "Curva interactiva por nodos, comparación A/B de ajustes y " +
+            "medidores en vivo que respetan MotionGate.",
+        "Reproductor y cola" to "Cola con asa de arrastre, deslizar para quitar con deshacer, reproducir " +
+            "siguiente y selección múltiple; gestos configurables con ayuda inicial y modo enfoque.",
+        "Playlists y biblioteca" to "Portada collage, contador y duración, reordenar con asa y hoja para " +
+            "añadir con búsqueda y creación rápida; densidad compacta y cuadrícula de álbumes.",
+        "Descargas y estado global" to "Descargas y almacenamiento agrupados por estado con reintentos; " +
+            "tarjetas de estado global que se ocultan cuando todo está bien.",
+        "Accesibilidad y temas" to "Skeletons HUD sin animación con movimiento reducido, alto contraste y " +
+            "reducir transparencias, acento HUD limitado y controles de 48 dp con TalkBack.",
+        "Tablet y widget" to "Diseño adaptable de dos paneles en tablet y plegable; widget configurable con " +
+            "vista previa; tarjetas de error con Reintentar y diálogos HUD unificados.",
         "Actualizador más estricto" to "version.json rechaza hashes SHA-256 malformados, normaliza los " +
             "saltos de línea del changelog y solo acepta APKs app-release.apk o *-release.apk.",
         "Compilación Gradle verificada" to "gradlew valida siempre el SHA-256 de Gradle 8.13 y hace una " +
@@ -509,6 +527,10 @@ object WhatsNew {
 
     /** Novedades agrupadas por versión; la primera entrada es la versión actual. */
     val releaseNotes: List<ReleaseNotes> = listOf(
+        ReleaseNotes(
+            "8.1.0",
+            highlightsBetween("Novedades y Ajustes HUD", "Actualizador más estricto")
+        ),
         ReleaseNotes(
             "8.0.1",
             highlightsBetween("Actualizador más estricto", "Inhabilitar cuentas corregido")

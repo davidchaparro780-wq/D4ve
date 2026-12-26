@@ -1,4 +1,4 @@
-# Arquitectura de DaVE Player (v8.0.1)
+# Arquitectura de DaVE Player (v8.1.0)
 
 DaVE Player es una app Android monolítica (módulo `:app`) escrita en Kotlin + Jetpack Compose, con
 un módulo `:benchmark` para Macrobenchmark y un `desktop/` Electron independiente que no forma
@@ -43,8 +43,15 @@ permanente (`110cd41e...`), `versionCode` creciente y paquete; luego lanza el in
 
 ### Descargas y reproducción offline
 `DownloadEngine` mantiene colas durables en disco, reanuda por HTTP Range, reintenta con backoff y
-verifica integridad. La reproducción usa Media3 sin cambios de comportamiento en v8.0.1; las
+verifica integridad. La reproducción usa Media3 sin cambios de comportamiento en v8.1.0; las
 descargas, letras LRC y el temporizador de sueño están cubiertos por tests unitarios.
+
+### UI HUD 8.1.0
+`WhatsNew`, `SavedFilterViews`, `LibrarySearchGroups`, `CommandPaletteLogic`, `DownloadGroups`,
+`GlobalStatusLogic`, `EqualizerAbLogic`, `PlaylistSummaryLogic` y `SettingsSearchIndex` concentran
+lógica pura probable con tests. Las pantallas HUD nuevas (`CommandPaletteDialog`, `WideNowPlayingPane`,
+`WidgetConfigDialog`, `GlobalStatusCards`, `AddToPlaylistSheet`, `PlayerOverlayComponents` y
+`MusicSearchSections`) respetan MotionGate, TalkBack y los objetivos táctiles de 48 dp.
 
 ## Calidad y CI
 
@@ -66,7 +73,7 @@ No se modifican sin revisión explícita: `app/google-services.json`, `app/dave.
 sleep timer, panel creador (salvo el hotfix aprobado de inhabilitación), `firestore.rules` v7.4.0,
 HUD de Descubrir/MiniPlayer y Cuaderno de Reglas.
 
-## Deuda técnica conocida (post v8.0.1)
+## Deuda técnica conocida (post v8.1.0)
 
 - Archivos grandes pendientes de división gradual: `PlayerScreen.kt`, `MainActivity.kt`,
   `MusicScreen.kt`, `DownloadEngine.kt`, `YouTubeMusicRepository.kt`.
