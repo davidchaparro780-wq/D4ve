@@ -34,6 +34,15 @@ jobs:
         with:
           cache-read-only: false
 
+      - name: Cache artefactos Robolectric
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-android-all-instrumented-14-15-i7
+
+      - name: Predescargar Robolectric
+        run: bash scripts/prefetch-robolectric.sh
+
       - name: Resolve release tag
         id: tag
         env:

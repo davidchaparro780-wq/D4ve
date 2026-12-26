@@ -1,0 +1,83 @@
+name: Pull Request Checks
+
+on:
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Calidad
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./gradlew
+
+      - name: Android Lint, ktlint y detekt
+        run: bash scripts/gradle-with-retry.sh ./gradlew lintDebug ktlintCheck detekt --no-daemon --stacktrace
+
+      - name: Comprobar presupuesto de calidad
+        run: python3 scripts/check-quality-budgets.py --show
+
+  tests-build:
+    name: Tests y build debug
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
+
+      - name: Cache artefactos Robolectric
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-android-all-instrumented-14-15-i7
+
+      - name: Predescargar Robolectric
+        run: bash scripts/prefetch-robolectric.sh
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./gradlew
+
+      - name: Unit tests y build debug
+        run: bash scripts/gradle-with-retry.sh ./gradlew testDebugUnitTest testReleaseUnitTest assembleDebug compileDebugAndroidTestKotlin --no-daemon --stacktrace
+
+      - name: Publicar capturas UI
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pr-hub-ui-screenshots
+          path: app/build/reports/hub-ui/
+          if-no-files-found: warn

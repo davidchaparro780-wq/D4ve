@@ -18,7 +18,7 @@ jobs:
     name: Compile APK
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
 
     steps:
       - name: Checkout Code
@@ -34,6 +34,15 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: false
+
+      - name: Cache artefactos Robolectric
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-android-all-instrumented-14-15-i7
+
+      - name: Predescargar Robolectric
+        run: bash scripts/prefetch-robolectric.sh
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
