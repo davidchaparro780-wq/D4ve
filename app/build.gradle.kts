@@ -110,6 +110,10 @@ android {
         // beneficio funcional. Se revisa en un PR dedicado junto a la actualización
         // controlada de dependencias.
         disable += setOf("UseKtx")
+        // targetSdk 36 (Android 16) es la base aprobada de v8.0.0. En runners con
+        // plataformas más recientes Lint sugiere subir otra vez; se revisará en un
+        // PR de migración posterior.
+        disable += setOf("OldTargetApi")
         xmlReport = true
         htmlReport = true
         textReport = true
