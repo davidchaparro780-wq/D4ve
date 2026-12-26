@@ -12,12 +12,12 @@ plugins {
 
 android {
     namespace = "com.auraplayer"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.auraplayer"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 310
         versionName = "7.7.0"
 
@@ -102,8 +102,8 @@ android {
         checkReleaseBuilds = true
         warningsAsErrors = true
         baseline = file("lint-baseline.xml")
-        // Las versiones están fijadas a compileSdk 35; las actualizaciones se validan
-        // de forma coordinada en la rama chore/sdk-36 para no mezclar saltos de SDK.
+        // Las versiones se actualizan por grupos controlados tras validar compileSdk 36
+        // en release/v8.0.0; Dependabot no aplica saltos mayores automáticos.
         disable += setOf("GradleDependency")
         xmlReport = true
         htmlReport = true
