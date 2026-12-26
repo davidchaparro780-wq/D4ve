@@ -6,6 +6,8 @@ import com.auraplayer.util.AppLog
 import com.google.android.gms.tasks.Task
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -235,6 +237,26 @@ internal fun isFirestorePermissionDenied(error: Throwable): Boolean {
     return message.contains("PERMISSION_DENIED", ignoreCase = true) ||
         message.contains("Missing or insufficient permissions", ignoreCase = true)
 }
+
+/**
+ * Ejecuta una lectura de `account_locks` tolerando únicamente `PERMISSION_DENIED`
+ * (reglas anteriores a v7.4.0 que aún no conocen la colección): en ese caso se usa
+ * [fallback]. Cualquier otro error (red, backend) o cancelación se propaga.
+ */
+internal suspend fun <T> readAccountLockOrDefault(
+    fallback: T,
+    read: suspend () -> T,
+    onPermissionDenied: (Exception) -> Unit = {},
+): T =
+    try {
+        read()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        if (!isFirestorePermissionDenied(e)) throw e
+        onPermissionDenied(e)
+        fallback
+    }
 
 /**
  * Ejecuta los modos de escritura en orden. Solo reintenta cuando el fallo es de
@@ -483,13 +505,27 @@ class FirestoreAccountDirectoryRemote(
     private fun lockDocument(uid: String) =
         firestoreProvider().collection(LOCK_COLLECTION).document(uid)
 
+    /**
+     * Indica si existe un bloqueo persistente. Con reglas anteriores a v7.4.0 la
+     * colección `account_locks` no existe para las reglas y la lectura se deniega:
+     * en ese caso se degrada al estado del perfil `users/{uid}` en lugar de dejar
+     * la app inutilizable. Otros errores (red, permisos del propio perfil) se propagan.
+     */
+    private suspend fun hasAccountLock(uid: String): Boolean =
+        readAccountLockOrDefault(
+            fallback = false,
+            read = { lockDocument(uid).get(Source.SERVER).awaitResult().exists() },
+            onPermissionDenied = {
+                AppLog.w(TAG, "Las reglas aún no permiten leer account_locks; se usará solo el perfil para el gate")
+            },
+        )
+
     override suspend fun registerAndCheck(profile: AccountProfile): AccountGateResult {
         try {
             val docRef = document(profile.uid)
             // El registro de bloqueos es independiente del perfil: sobrevive aunque el
             // usuario borre y recree `users/{uid}`.
-            val lockSnapshot = lockDocument(profile.uid).get(Source.SERVER).awaitResult()
-            if (lockSnapshot.exists()) return AccountGateResult.DISABLED
+            if (hasAccountLock(profile.uid)) return AccountGateResult.DISABLED
             // Source.SERVER: evita leer el estado desde caché offline y expone el error real.
             val snapshot = docRef.get(Source.SERVER).awaitResult()
             if (snapshot.data?.get("disabled") == true) return AccountGateResult.DISABLED
@@ -523,8 +559,7 @@ class FirestoreAccountDirectoryRemote(
 
     override suspend fun status(uid: String): AccountGateResult {
         return try {
-            val lockSnapshot = lockDocument(uid).get(Source.SERVER).awaitResult()
-            if (lockSnapshot.exists()) return AccountGateResult.DISABLED
+            if (hasAccountLock(uid)) return AccountGateResult.DISABLED
             val snapshot = document(uid).get(Source.SERVER).awaitResult()
             if (snapshot.data?.get("disabled") == true) AccountGateResult.DISABLED else AccountGateResult.ALLOWED
         } catch (e: CancellationException) {
@@ -571,9 +606,17 @@ class FirestoreAccountDirectoryRemote(
         }
         val lockRegistration = lockDocument(uid).addSnapshotListener { snapshot, error ->
             if (error != null) {
-                // Si el registro de bloqueo no se puede observar, falla cerrado hasta que se recupere.
-                lockError = true
-                AppLog.w(TAG, "No se pudo observar el bloqueo de la cuenta (${error.javaClass.simpleName}: ${error.message})")
+                if (!isFirestorePermissionDenied(error)) {
+                    // Si el registro de bloqueo no se puede observar, falla cerrado hasta que se recupere.
+                    lockError = true
+                    AppLog.w(TAG, "No se pudo observar el bloqueo de la cuenta (${error.javaClass.simpleName}: ${error.message})")
+                } else {
+                    // Reglas anteriores a v7.4.0: sin acceso a account_locks se usa solo users/{uid}.
+                    lockError = false
+                    lockExists = false
+                    lockFromCache = false
+                    AppLog.w(TAG, "Las reglas aún no permiten observar account_locks; el gate usará solo el perfil")
+                }
                 emitStatus()
                 return@addSnapshotListener
             }
@@ -706,20 +749,35 @@ class FirestoreAccountDirectoryRemote(
     }
 
     private suspend fun writeLockBestEffort(
-        lockRef: com.google.firebase.firestore.DocumentReference,
+        lockRef: DocumentReference,
         lockData: Map<String, Any>,
-        disabled: Boolean
     ) {
         try {
-            if (disabled) {
-                lockRef.set(lockData, SetOptions.merge()).awaitResult()
-            } else {
-                lockRef.delete().awaitResult()
-            }
+            lockRef.set(lockData, SetOptions.merge()).awaitResult()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             AppLog.w(TAG, "Las reglas aún no permiten account_locks; publica firestore.rules para fijar el bloqueo")
+        }
+    }
+
+    /**
+     * Al habilitar en modo compatible no se puede ignorar un fallo al borrar el lock:
+     * si el lock existe y no se borra, el gate seguiría bloqueando la cuenta aunque
+     * el panel la muestre habilitada. Se tolera únicamente que las reglas antiguas
+     * no permitan leer `account_locks` (en ese caso la colección tampoco es escribible).
+     */
+    private suspend fun clearLockAfterProfileEnable(lockRef: DocumentReference) {
+        val lockSnapshot =
+            readAccountLockOrDefault<DocumentSnapshot?>(
+                fallback = null,
+                read = { lockRef.get(Source.SERVER).awaitResult() },
+                onPermissionDenied = {
+                    AppLog.w(TAG, "Reglas sin account_locks; no hay lock que borrar tras habilitar")
+                },
+            ) ?: return
+        if (lockSnapshot.exists()) {
+            lockRef.delete().awaitResult()
         }
     }
 
@@ -773,11 +831,19 @@ class FirestoreAccountDirectoryRemote(
                         }
                         AccountStateWriteMode.PROFILE_WITH_REASON -> {
                             docRef.set(data, SetOptions.merge()).awaitResult()
-                            writeLockBestEffort(lockRef, lockData, disabled)
+                            if (disabled) {
+                                writeLockBestEffort(lockRef, lockData)
+                            } else {
+                                clearLockAfterProfileEnable(lockRef)
+                            }
                         }
                         AccountStateWriteMode.LEGACY_PROFILE -> {
                             docRef.set(legacyData, SetOptions.merge()).awaitResult()
-                            writeLockBestEffort(lockRef, lockData, disabled)
+                            if (disabled) {
+                                writeLockBestEffort(lockRef, lockData)
+                            } else {
+                                clearLockAfterProfileEnable(lockRef)
+                            }
                         }
                     }
                 },
@@ -790,7 +856,7 @@ class FirestoreAccountDirectoryRemote(
                 }
             )
             if (usedMode != AccountStateWriteMode.ATOMIC_WITH_LOCK) {
-                AppLog.w(TAG, "Inhabilitación aplicada en modo compatible ${usedMode.name}; publica firestore.rules actualizado para fijar el bloqueo")
+                AppLog.w(TAG, "Cambio aplicado en modo compatible ${usedMode.name}; publica firestore.rules actualizado para fijar el bloqueo")
             }
             // La auditoría es best-effort: si las reglas aún no incluyen creator_audit,
             // la inhabilitación ya quedó guardada y no se rompe el flujo del panel.

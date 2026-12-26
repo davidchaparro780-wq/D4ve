@@ -22,12 +22,28 @@ class V800ReleaseTest {
 
     private fun mainSource(rel: String): String = File(baseDir(), "app/src/main/java/$rel").readText()
 
+    private fun versionAtLeast(
+        actual: String,
+        minimum: String,
+    ): Boolean {
+        val a = actual.split(".").map { it.toIntOrNull() ?: 0 }
+        val b = minimum.split(".").map { it.toIntOrNull() ?: 0 }
+        for (index in 0 until maxOf(a.size, b.size)) {
+            val left = a.getOrElse(index) { 0 }
+            val right = b.getOrElse(index) { 0 }
+            if (left != right) return left > right
+        }
+        return true
+    }
+
     @Test
     fun `novedades y version 8_0_0 configuradas`() {
         val gradle = rootFile("app/build.gradle.kts").readText()
         val version = TestVersion.parse(gradle)
         assertTrue("El versionCode debe avanzar a 311", version.code >= 311)
-        assertTrue("La versión debe ser 8.0.0 o superior", version.name.compareTo("8.0.0") >= 0)
+        assertTrue("La versión debe ser 8.0.0 o superior", versionAtLeast(version.name, "8.0.0"))
+        assertTrue("La comparación de versiones debe soportar 10.x", versionAtLeast("10.0.0", "8.0.0"))
+        assertFalse("La comparación de versiones no debe aceptar 7.9.9", versionAtLeast("7.9.9", "8.0.0"))
 
         val enhancements = mainSource("com/auraplayer/util/AppEnhancements.kt")
         listOf(
@@ -50,10 +66,13 @@ class V800ReleaseTest {
             "https://github.com/davidchaparro780-wq/D4ve/releases/" +
                 "download/v${version.name}/app-release.apk"
         assertEquals(expectedUrl, payload.getString("downloadUrl"))
+        val changelog = payload.getString("changelog")
         assertTrue(
             "El changelog curado debe empezar por v${version.name}:",
-            payload.getString("changelog").startsWith("v${version.name}:"),
+            changelog.startsWith("v${version.name}:"),
         )
+        assertFalse("El changelog no debe contener '\\n' literales", changelog.contains("\\n"))
+        assertTrue("El changelog debe tener saltos de línea reales", changelog.contains("\n"))
     }
 
     @Test
@@ -76,6 +95,12 @@ class V800ReleaseTest {
         val gradlew = rootFile("gradlew").readText()
         assertTrue(gradlew.contains("20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78"))
         assertTrue(gradlew.contains("sha256sum -c"))
+        assertFalse("gradlew no debe usar un Gradle del sistema", gradlew.contains("command -v gradle"))
+        assertTrue(
+            "gradlew debe verificar el zip antes de extraer",
+            gradlew.contains("Verificación explícita antes de extraer"),
+        )
+        assertTrue("gradlew debe extraer limpio el Gradle verificado", gradlew.contains("rm -rf \"\$GRADLE_HOME\""))
     }
 
     @Test
@@ -113,6 +138,7 @@ class V800ReleaseTest {
             "lintDebug ktlintCheck detekt",
             "check-quality-budgets.py",
             "testDebugUnitTest testReleaseUnitTest",
+            "assembleRelease bundleRelease",
             "prefetch-robolectric.sh",
             "actions/cache@v6",
             "contents: read",
@@ -130,6 +156,9 @@ class V800ReleaseTest {
         val release = rootFile(".github/workflows/release.yml").readText()
         assertTrue(release.contains("gh release edit"))
         assertTrue(release.contains("changelog curado"))
+        assertTrue("release.yml debe normalizar saltos de línea", release.contains("""replace("\\n", "\n")"""))
+        assertTrue("release.yml debe validar el tag contra main", release.contains(":app/build.gradle.kts"))
+        assertTrue(release.contains("ref: main"))
         val dependabot = rootFile(".github/dependabot.yml").readText()
         assertTrue(dependabot.contains("groups:"))
         assertTrue(dependabot.contains("version-update:semver-major"))
@@ -143,6 +172,18 @@ class V800ReleaseTest {
         assertTrue(rules.contains("v7.4.0"))
         assertTrue(rules.contains("account_locks"))
         assertTrue(rules.contains("creator_audit"))
+        assertTrue(
+            "account_locks no debe permitir auto-bloqueo del Creador",
+            rules.contains("request.auth.uid != uid"),
+        )
+        assertTrue(
+            "account_locks debe exigir disabledBy igual al Creador autenticado",
+            rules.contains("request.resource.data.get('disabledBy', '') == request.auth.uid"),
+        )
+        assertTrue(
+            "account_locks debe exigir un motivo de al menos 3 caracteres",
+            rules.contains("request.resource.data.get('disabledReason', '').size() >= 3"),
+        )
 
         val network = rootFile("app/src/main/res/xml/network_security_config.xml").readText()
         val doc =

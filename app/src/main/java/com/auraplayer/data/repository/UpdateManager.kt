@@ -60,8 +60,7 @@ fun isReleaseApkUrl(url: String): Boolean {
     if (!fileName.endsWith(".apk", ignoreCase = true)) return false
     if (fileName.contains("debug", ignoreCase = true)) return false
     return fileName.equals("app-release.apk", ignoreCase = true) ||
-        fileName.endsWith("-release.apk", ignoreCase = true) ||
-        fileName.contains("release", ignoreCase = true)
+        fileName.endsWith("-release.apk", ignoreCase = true)
 }
 
 /** Hosts HTTPS oficiales desde los que el actualizador puede descargar APKs. */
@@ -136,13 +135,18 @@ fun parseVersionJsonPayload(raw: String?): VersionJsonPayload? {
         val root = JSONObject(raw)
         val versionName = root.optString("versionName", "").removePrefix("v").trim()
         if (versionName.isBlank()) return null
+        val rawSha = root.optString("sha256", "").trim()
+        val sha256 = if (rawSha.isEmpty()) "" else (normalizeSha256(rawSha) ?: return null)
+        val changelog =
+            root.optString("changelog", "Nueva versión de DaVE disponible con mejoras y optimizaciones.")
+                .replace("\\n", "\n")
         VersionJsonPayload(
             versionName = versionName,
             versionCode = root.optLong("versionCode", 0L),
-            changelog = root.optString("changelog", "Nueva versión de DaVE disponible con mejoras y optimizaciones."),
+            changelog = changelog,
             downloadUrl = root.optString("downloadUrl", "").trim(),
             fileSizeMb = root.optDouble("fileSizeMb", 24.5),
-            sha256 = normalizeSha256(root.optString("sha256", "")).orEmpty(),
+            sha256 = sha256,
         )
     } catch (_: Exception) {
         null
@@ -563,7 +567,8 @@ class UpdateManager(private val context: Context) {
             val triedMirrors = mutableSetOf<String>()
 
             // 1. Consulta directa a version.json (raw GitHub, mirror GitHub Pages, asset del release y repo legado)
-            for (jsonUrl in jsonUrls) {
+            while (true) {
+                val jsonUrl = nextUntriedMirror(jsonUrls, triedMirrors) ?: break
                 triedMirrors += jsonUrl
                 val info = fetchVersionJsonUpdate(jsonUrl, currentVersion)
                 if (info != null) {
@@ -572,8 +577,6 @@ class UpdateManager(private val context: Context) {
                     return@withContext info
                 }
             }
-
-            var apiRateLimited = false
 
             // 2. Fallback a GitHub Releases API
             try {
@@ -589,14 +592,15 @@ class UpdateManager(private val context: Context) {
 
                 val apiCode = conn.responseCode
                 if (isGitHubRateLimited(apiCode, conn.getHeaderField("X-RateLimit-Remaining"), conn.getHeaderField("Retry-After"))) {
-                    apiRateLimited = true
-                    AppLog.w(tag, "GitHub API limitó la petición (HTTP $apiCode); se usarán los mirrors de version.json")
+                    AppLog.w(tag, "GitHub API limitó la petición (HTTP $apiCode)")
                 } else if (apiCode == 200) {
                     val jsonStr = conn.inputStream.bufferedReader().use { it.readText() }
                     val root = JSONObject(jsonStr)
                     val rawTagName = root.optString("tag_name", "")
                     val remoteVersion = rawTagName.removePrefix("v").trim()
-                    val body = root.optString("body", "Mejoras de rendimiento y nuevas funciones.")
+                    val body =
+                        root.optString("body", "Mejoras de rendimiento y nuevas funciones.")
+                            .replace("\\n", "\n")
 
                     if (isVersionNewer(remoteVersion, currentVersion)) {
                         val assets = root.optJSONArray("assets")
@@ -646,20 +650,6 @@ class UpdateManager(private val context: Context) {
                 }
             } catch (e: Exception) {
                 AppLog.e(tag, "Error al comprobar en GitHub Releases: ${e.message}", e)
-            }
-
-            // 3. Si la API limitó o falló, reintentar los mirrors de version.json aún no consultados.
-            if (apiRateLimited || triedMirrors.size < jsonUrls.size) {
-                while (true) {
-                    val nextUrl = nextUntriedMirror(jsonUrls, triedMirrors) ?: break
-                    triedMirrors += nextUrl
-                    val info = fetchVersionJsonUpdate(nextUrl, currentVersion)
-                    if (info != null) {
-                        cleanupOldUpdateApks(updateFilesToKeep(info))
-                        com.auraplayer.notification.UpdateNotificationHelper.showUpdateNotification(context, info)
-                        return@withContext info
-                    }
-                }
             }
 
             null

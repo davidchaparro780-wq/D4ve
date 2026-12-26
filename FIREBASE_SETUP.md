@@ -67,8 +67,10 @@ Pasos para corregirlo (con la cuenta propietaria del proyecto):
 - El creador puede listar todos los `users/{uid}` y alternar únicamente los campos
   `disabled`, `disabledAt`, `disabledBy` y `disabledReason` (reglas en `firestore.rules`).
   Inhabilitar exige un motivo de 3 a 200 caracteres y el Creador no puede inhabilitar
-  su propia cuenta. Antes de escribir, la app refresca el ID token de Firebase Auth
-  para que el claim `email_verified` de las reglas esté actualizado.
+  su propia cuenta; `account_locks/{uid}` aplica las mismas condiciones (`disabledBy`
+  debe ser el Creador autenticado y el motivo de 3 a 200 caracteres). Antes de escribir,
+  la app refresca el ID token de Firebase Auth para que el claim `email_verified` de las
+  reglas esté actualizado.
 - Compatibilidad de reglas (desde v7.7.1 / v8.0.0): la escritura se intenta en tres
   niveles y solo se reintenta cuando Firestore responde `PERMISSION_DENIED`:
   1. Batch atómico `users/{uid}` + `account_locks/{uid}` (reglas v7.4.0 actuales).
@@ -78,6 +80,12 @@ Pasos para corregirlo (con la cuenta propietaria del proyecto):
   Cualquier otro error (red, backend no disponible, etc.) se propaga y el Panel del
   Creador lo muestra en un diálogo visible además del aviso de la lista. Publica
   `firestore.rules` v7.4.0 para guardar siempre motivo, lock y auditoría.
+- La lectura del gate también tolera reglas antiguas: si leer u observar
+  `account_locks/{uid}` devuelve `PERMISSION_DENIED` (reglas previas a v7.4.0), la app
+  usa solo `users/{uid}` en lugar de quedar atrapada en verificación. Los errores de
+  red o backend siguen fallando cerrado (`UNAVAILABLE`) hasta recuperar conexión.
+  Al habilitar en modo compatible, si existe un lock y no se puede borrar, el error se
+  propaga en vez de mostrar la cuenta como habilitada.
 - Cuando una cuenta está inhabilitada:
   - La app lee `disabled == true` al iniciar sesión, al arrancar y al volver a primer
     plano, y sustituye toda la interfaz por una pantalla de bloqueo no descartable

@@ -161,11 +161,13 @@ service cloud.firestore {
     match /account_locks/{uid} {
       allow read: if isOwner(uid) || isCreator();
       allow create, update: if isCreator()
+        && request.auth.uid != uid
         && request.resource.data.get('disabled', false) == true
-        && request.resource.data.get('disabledBy', '') is string
+        && request.resource.data.get('disabledBy', '') == request.auth.uid
         && request.resource.data.get('disabledReason', '') is string
+        && request.resource.data.get('disabledReason', '').size() >= 3
         && request.resource.data.get('disabledReason', '').size() <= 200;
-      allow delete: if isCreator();
+      allow delete: if isCreator() && request.auth.uid != uid;
     }
 
     // Auditoría del Creador: cada inhabilitación/habilitación queda registrada con

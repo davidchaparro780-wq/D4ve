@@ -189,19 +189,30 @@ jobs:
           tag, sha256, size_bytes, prev_tag, repo = sys.argv[1:6]
           version_name = tag[1:] if tag.startswith("v") else tag
 
-          gradle_text = Path("app/build.gradle.kts").read_text(encoding="utf-8")
-          code_match = re.search(r"versionCode\s*=\s*(\d+)", gradle_text)
-          name_match = re.search(r'versionName\s*=\s*"([^"]+)"', gradle_text)
-          if not code_match or not name_match:
-              sys.exit("No se encontró versionCode/versionName en app/build.gradle.kts")
-          version_code = int(code_match.group(1))
-          gradle_name = name_match.group(1)
-          if gradle_name != version_name:
-              sys.exit(f"versionName de main ({gradle_name}) no coincide con el tag {tag}")
+          def parse_version(gradle_text, label):
+              code_match = re.search(r"versionCode\s*=\s*(\d+)", gradle_text)
+              name_match = re.search(r'versionName\s*=\s*"([^"]+)"', gradle_text)
+              if not code_match or not name_match:
+                  sys.exit(f"No se encontró versionCode/versionName en app/build.gradle.kts ({label})")
+              return int(code_match.group(1)), name_match.group(1)
+
+          main_gradle_text = Path("app/build.gradle.kts").read_text(encoding="utf-8")
+          tag_gradle_text = subprocess.check_output(
+              ["git", "show", f"{tag}:app/build.gradle.kts"], text=True
+          )
+          main_code, main_name = parse_version(main_gradle_text, "main")
+          tag_code, tag_name = parse_version(tag_gradle_text, f"tag {tag}")
+          if tag_name != version_name:
+              sys.exit(f"versionName del tag ({tag_name}) no coincide con el tag {tag}")
+          if main_name != version_name:
+              sys.exit(f"versionName de main ({main_name}) no coincide con el tag {tag}")
+          if main_code != tag_code:
+              sys.exit(f"versionCode de main ({main_code}) no coincide con el del tag {tag} ({tag_code})")
+          version_code = tag_code
 
           path = Path("version.json")
           data = json.loads(path.read_text(encoding="utf-8"))
-          curated = str(data.get("changelog", "")).strip()
+          curated = str(data.get("changelog", "")).strip().replace("\\n", "\n")
           if data.get("versionName") == version_name and curated.startswith(f"v{version_name}:"):
               changelog = curated
           else:
