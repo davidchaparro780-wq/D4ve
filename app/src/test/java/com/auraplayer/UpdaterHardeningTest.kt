@@ -1,7 +1,9 @@
 package com.auraplayer
 
 import com.auraplayer.data.repository.RELEASE_SIGNING_CERT_SHA256
+import com.auraplayer.data.repository.isSafeUpdateDownloadUrl
 import com.auraplayer.data.repository.isTrustedUpdateApkSignature
+import com.auraplayer.data.repository.isTrustedUpdateHost
 import com.auraplayer.data.repository.keepFilesForNewestUpdate
 import com.auraplayer.data.repository.oldUpdateFilesToDelete
 import com.auraplayer.data.repository.parseContentRange
@@ -112,6 +114,36 @@ class UpdaterHardeningTest {
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `download URLs require https github or pages hosts and a release apk`() {
+        assertTrue(
+            isSafeUpdateDownloadUrl(
+                "https://github.com/davidchaparro780-wq/D4ve/releases/download/v8.0.0/app-release.apk"
+            )
+        )
+        assertTrue(
+            isSafeUpdateDownloadUrl(
+                "https://objects.githubusercontent.com/github-production-release-asset/1/app-release.apk"
+            )
+        )
+        assertTrue(isTrustedUpdateHost("https://raw.githubusercontent.com/davidchaparro780-wq/D4ve/main/version.json"))
+        assertTrue(isTrustedUpdateHost("https://davidchaparro780-wq.github.io/D4ve/version.json"))
+
+        assertFalse(
+            isSafeUpdateDownloadUrl(
+                "http://github.com/davidchaparro780-wq/D4ve/releases/download/v8.0.0/app-release.apk"
+            )
+        )
+        assertFalse(isSafeUpdateDownloadUrl("https://evil.example/app-release.apk"))
+        assertFalse(isSafeUpdateDownloadUrl("https://github.com.evil.example/app-release.apk"))
+        assertFalse(isSafeUpdateDownloadUrl("https://github.com/../app-debug.apk"))
+        assertFalse(isTrustedUpdateHost("https://github.com@evil.example/app-release.apk"))
+        assertFalse(isTrustedUpdateHost("https://github.com:8443/app-release.apk"))
+        assertFalse(isTrustedUpdateHost("ftp://github.com/app-release.apk"))
+        assertFalse(isTrustedUpdateHost(""))
+        assertFalse(isTrustedUpdateHost("not-a-url"))
     }
 
     @Test

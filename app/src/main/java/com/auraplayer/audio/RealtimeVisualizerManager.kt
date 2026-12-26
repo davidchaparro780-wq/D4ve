@@ -107,7 +107,7 @@ class RealtimeVisualizerManager private constructor() {
     // 32 frequency bands (0.0f .. 1.0f) representing Sub-bass, Bass, Mids, Highs
     private val bandEnergies = FloatArray(NUM_BANDS) { 0.05f }
     // 64 raw waveform points (-1.0f .. 1.0f)
-    private val wavePoints = FloatArray(WAVEFORM_POINTS) { 0.0f }
+    private val wavePoints = FloatArray(WAVEFORM_POINTS)
 
     private var bassEnergy: Float = 0.08f
     private var trebleEnergy: Float = 0.06f

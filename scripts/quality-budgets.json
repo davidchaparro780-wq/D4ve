@@ -1,13 +1,13 @@
 {
     "lint": {
-        "maxIssues": 20
+        "maxIssues": 16
     },
     "ktlint": {
         "maxFiles": 453,
         "maxIssues": 33973
     },
     "detekt": {
-        "maxIssues": 5926
+        "maxIssues": 4327
     },
     "forbiddenLintIds": [
         "AppLinkUrlError",

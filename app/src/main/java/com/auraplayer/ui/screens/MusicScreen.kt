@@ -2666,11 +2666,11 @@ fun HighlightedText(
     query: String,
     style: TextStyle,
     color: Color,
+    modifier: Modifier = Modifier,
     highlightColor: Color = com.auraplayer.ui.theme.CursedNotebookColors.Bone,
     highlightBg: Color = com.auraplayer.ui.theme.CursedNotebookColors.Crimson.copy(alpha = 0.42f),
     maxLines: Int = 1,
-    overflow: TextOverflow = TextOverflow.Ellipsis,
-    modifier: Modifier = Modifier
+    overflow: TextOverflow = TextOverflow.Ellipsis
 ) {
     if (query.isBlank()) {
         Text(

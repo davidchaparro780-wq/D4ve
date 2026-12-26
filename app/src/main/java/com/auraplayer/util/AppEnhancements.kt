@@ -312,6 +312,20 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Inhabilitar cuentas corregido" to "El Panel del Creador aplica el cambio con un plan compatible " +
+            "con reglas actuales (users y account_locks), intermedias (motivo sin lock) y anteriores; refresca " +
+            "el token de Firebase antes de escribir y muestra cualquier error en un diálogo visible.",
+        "Android 16 y SDK 36" to "La app compila y apunta a Android 16 (compileSdk/targetSdk 36) con AGP 8.13.2 " +
+            "y Gradle 8.13 verificado por SHA-256, manteniendo compatibilidad desde Android 8.0.",
+        "Actualizador más seguro" to "Las descargas de actualizaciones solo aceptan HTTPS en hosts oficiales " +
+            "de GitHub y páginas del proyecto; cada redirección se valida antes de seguirla y se mantienen " +
+            "la verificación de SHA-256, firma y versión.",
+        "CI en pull requests" to "Las solicitudes de cambio ejecutan Lint, ktlint, detekt, presupuesto de " +
+            "calidad, tests debug/release y compilación; Robolectric se predescarga y cachea para evitar fallos de red.",
+        "Documentación y operación" to "README, arquitectura, checklist de release, matriz de QA, plantillas " +
+            "de issue/PR y un smoke test ADB best-effort que nunca borra datos ni desinstala.",
+        "Calidad enfocada" to "detekt deja de duplicar la longitud de línea que ya controla ktlint, se eliminan " +
+            "sugerencias redundantes de Lint y los presupuestos de calidad bajan.",
         "Menos deuda de Lint" to "Se eliminan guardas de SDK obsoletas, usos innecesarios de File.setReadable, " +
             "cadenas sin traducir y recursos de launcher heredados; la línea base de Lint se reduce " +
             "de forma significativa sin tocar las áreas protegidas.",

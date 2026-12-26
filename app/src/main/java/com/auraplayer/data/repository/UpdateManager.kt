@@ -63,6 +63,31 @@ fun isReleaseApkUrl(url: String): Boolean {
         fileName.contains("release", ignoreCase = true)
 }
 
+/** Hosts HTTPS oficiales desde los que el actualizador puede descargar APKs. */
+private val TRUSTED_UPDATE_HOSTS = setOf(
+    "github.com",
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com",
+    "raw.githubusercontent.com",
+    "davidchaparro780-wq.github.io"
+)
+
+/**
+ * True si la URL usa HTTPS en un host confiable del proyecto, sin credenciales
+ * embebidas ni puerto no estándar. Se aplica a la URL inicial y a cada redirección.
+ */
+fun isTrustedUpdateHost(url: String): Boolean {
+    val parsed = runCatching { URL(url) }.getOrNull() ?: return false
+    if (!parsed.protocol.equals("https", ignoreCase = true)) return false
+    if (!parsed.userInfo.isNullOrEmpty()) return false
+    if (parsed.port != -1 && parsed.port != 443) return false
+    return parsed.host?.lowercase() in TRUSTED_UPDATE_HOSTS
+}
+
+/** URL de descarga segura: APK de release + HTTPS + host confiable del proyecto. */
+fun isSafeUpdateDownloadUrl(url: String): Boolean =
+    isReleaseApkUrl(url) && isTrustedUpdateHost(url)
+
 const val RAW_GITHUB_VERSION_JSON = "https://raw.githubusercontent.com/davidchaparro780-wq/D4ve/main/version.json"
 const val GITHUB_PAGES_VERSION_JSON = "https://davidchaparro780-wq.github.io/D4ve/version.json"
 const val RELEASE_VERSION_JSON = "https://github.com/davidchaparro780-wq/D4ve/releases/latest/download/version.json"
@@ -413,8 +438,8 @@ class UpdateManager(private val context: Context) {
                 if (payload != null) {
                     AppLog.d(tag, "version.json: Remota ${payload.versionName} (cód. ${payload.versionCode}) vs Actual $currentVersion (cód. $currentVersionCode)")
                     val isNewer = isVersionJsonNewer(payload, currentVersion, currentVersionCode)
-                    if (isNewer && payload.downloadUrl.isNotBlank() && !isReleaseApkUrl(payload.downloadUrl)) {
-                        AppLog.w(tag, "version.json apunta a un APK que no es de release; se ignora por seguridad")
+                    if (isNewer && payload.downloadUrl.isNotBlank() && !isSafeUpdateDownloadUrl(payload.downloadUrl)) {
+                        AppLog.w(tag, "version.json apunta a un APK que no es de release o usa un host no confiable; se ignora por seguridad")
                     } else if (isNewer && payload.downloadUrl.isNotBlank()) {
                         if (isDownloadUrlReachable(payload.downloadUrl)) {
                             return@withContext UpdateInfo(
@@ -540,7 +565,7 @@ class UpdateManager(private val context: Context) {
                     }
                     val apkUrl = selectReleaseApkAsset(candidates)?.second.orEmpty()
 
-                    if (apkUrl.isNotBlank()) {
+                    if (apkUrl.isNotBlank() && isSafeUpdateDownloadUrl(apkUrl)) {
                         val info = UpdateInfo(
                             versionName = rawTagName,
                             changelog = body,
@@ -741,6 +766,9 @@ class UpdateManager(private val context: Context) {
         onStats: (UpdateDownloadStats) -> Unit = {}
     ) {
         var currentUrl = updateInfo.downloadUrl
+        if (!isTrustedUpdateHost(currentUrl)) {
+            throw IOException("URL de actualización no confiable: solo se permite HTTPS en hosts oficiales")
+        }
         var redirects = 0
         val rangeStart = if (tempFile.exists()) tempFile.length() else 0L
         if (rangeStart == 0L && tempFile.exists()) tempFile.delete()
@@ -763,7 +791,11 @@ class UpdateManager(private val context: Context) {
                 if (loc.isNullOrBlank() || redirects >= 8) {
                     throw DownloadHttpException(code, "Redirección inválida del servidor")
                 }
-                currentUrl = URL(URL(currentUrl), loc).toString()
+                val nextUrl = URL(URL(currentUrl), loc).toString()
+                if (!isTrustedUpdateHost(nextUrl)) {
+                    throw IOException("Redirección a un dominio no confiable: $nextUrl")
+                }
+                currentUrl = nextUrl
                 redirects++
                 continue
             }
@@ -1092,6 +1124,7 @@ class UpdateManager(private val context: Context) {
      * ofrecer la actualización, para no avisar de versiones cuyo archivo aún no existe.
      */
     private fun isDownloadUrlReachable(url: String): Boolean {
+        if (!isTrustedUpdateHost(url)) return false
         return try {
             var currentUrl = url
             var attempts = 0
@@ -1102,7 +1135,7 @@ class UpdateManager(private val context: Context) {
                     requestMethod = "GET"
                     connectTimeout = 8000
                     readTimeout = 8000
-                    instanceFollowRedirects = true
+                    instanceFollowRedirects = false
                     setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) DaVE-Updater")
                     setRequestProperty("Range", "bytes=0-0")
                 }
@@ -1114,7 +1147,9 @@ class UpdateManager(private val context: Context) {
                     break
                 }
                 if (!location.isNullOrBlank()) {
-                    currentUrl = location
+                    val nextUrl = URL(URL(currentUrl), location).toString()
+                    if (!isTrustedUpdateHost(nextUrl)) break
+                    currentUrl = nextUrl
                     continue
                 }
                 break

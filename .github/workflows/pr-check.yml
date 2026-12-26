@@ -31,6 +31,14 @@ jobs:
         with:
           cache-read-only: false
 
+      - name: Asegurar Android SDK 36
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+            "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" >/dev/null 2>&1 || true
+          fi
+
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
 
@@ -67,6 +75,14 @@ jobs:
 
       - name: Predescargar Robolectric
         run: bash scripts/prefetch-robolectric.sh
+
+      - name: Asegurar Android SDK 36
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+            "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" >/dev/null 2>&1 || true
+          fi
 
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew

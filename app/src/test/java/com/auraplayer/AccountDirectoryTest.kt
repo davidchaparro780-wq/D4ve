@@ -314,6 +314,74 @@ class AccountDirectoryTest {
     }
 
     @Test
+    fun setDisabledRejectsDisablingCreatorOwnAccount() = runTest {
+        val remote = FakeAccountRemote()
+        val repo = AccountDirectoryRepository(remote)
+
+        val result = repo.setDisabled("creator-uid", true, "creator-uid", "Motivo valido")
+
+        assertTrue(result.isFailure)
+        assertTrue(
+            result.exceptionOrNull()?.message.orEmpty()
+                .contains("no puede inhabilitar su propia cuenta", ignoreCase = true)
+        )
+        assertNull(remote.lastDisabledCall)
+    }
+
+    @Test
+    fun setDisabledRequiresReasonOfAtLeastThreeCharacters() = runTest {
+        val remote = FakeAccountRemote()
+        val repo = AccountDirectoryRepository(remote)
+
+        val result = repo.setDisabled("u1", true, "creator-uid", "  ab  ")
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("al menos 3 caracteres"))
+        assertNull(remote.lastDisabledCall)
+    }
+
+    @Test
+    fun setDisabledWithReasonTrimsAndTruncatesReasonAndAllowsEnableWithoutReason() = runTest {
+        val remote = FakeAccountRemote(
+            accounts = mutableListOf(
+                AccountSummary("u1", "b@example.com", "B", true, false, false, 0L, 100L)
+            )
+        )
+        val repo = AccountDirectoryRepository(remote)
+        val longReason = "x".repeat(250)
+
+        val disable = repo.setDisabled("u1", true, "creator-uid", "  $longReason  ")
+        assertTrue(disable.isSuccess)
+        assertEquals(200, remote.lastDisabledReason?.length)
+        assertEquals("u1", remote.lastDisabledCall?.first)
+        assertTrue(remote.accounts.single().disabled)
+
+        val enable = repo.setDisabled("u1", false, "creator-uid", "")
+        assertTrue(enable.isSuccess)
+        assertEquals("", remote.lastDisabledReason)
+        assertFalse(remote.accounts.single().disabled)
+    }
+
+    @Test
+    fun enabledAccountWriteSurvivesPermissionDeniedFallbackPlan() = runTest {
+        val attempts = mutableListOf<AccountStateWriteMode>()
+        val used = runAccountStateWritePlan(
+            attempt = { mode ->
+                attempts += mode
+                when (mode) {
+                    AccountStateWriteMode.ATOMIC_WITH_LOCK ->
+                        throw IllegalStateException("PERMISSION_DENIED")
+                    AccountStateWriteMode.PROFILE_WITH_REASON ->
+                        throw IllegalStateException("Missing or insufficient permissions.")
+                    AccountStateWriteMode.LEGACY_PROFILE -> Unit
+                }
+            }
+        )
+        assertEquals(AccountStateWriteMode.LEGACY_PROFILE, used)
+        assertEquals(AccountStateWriteMode.entries.toList(), attempts)
+    }
+
+    @Test
     fun resolveAccountLockLocksOnDisabledEvenFromCache() {
         val profile = AccountProfile("u1", "a@b.com", "A", true, false)
 

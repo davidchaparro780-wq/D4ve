@@ -31,10 +31,12 @@ Pasos para corregirlo (con la cuenta propietaria del proyecto):
 3. **Publicar las reglas de Firestore**
    - Opción consola: Firestore Database → **Reglas** → pegar el contenido de
      `firestore.rules` → **Publicar**.
-   - Las reglas v7.2.0 añaden `creator_audit` (auditoría del Creador) y la
-     eliminación de la propia cuenta por el dueño (`users/{uid}` y subcolecciones).
-     Sin publicarlas, el Panel del Creador no podrá cargar la auditoría y la app no
-     podrá borrar cuentas en Firestore.
+   - Las reglas v7.4.0 (cabecera de `firestore.rules`) incluyen `creator_audit`
+     (auditoría del Creador), `account_locks/{uid}` (bloqueo atómico junto al perfil
+     inhabilitado), `app_config` (configuración remota) y la eliminación de la propia
+     cuenta por el dueño (`users/{uid}` y subcolecciones). Sin publicarlas, el Panel
+     del Creador no podrá cargar la auditoría, la inhabilitación quedará en modo
+     degradado sin `account_locks` y la app no podrá borrar cuentas en Firestore.
    - Opción CLI (con `firebase-tools` instalado y sesión iniciada):
      ```bash
      firebase deploy --only firestore:rules
@@ -65,8 +67,17 @@ Pasos para corregirlo (con la cuenta propietaria del proyecto):
 - El creador puede listar todos los `users/{uid}` y alternar únicamente los campos
   `disabled`, `disabledAt`, `disabledBy` y `disabledReason` (reglas en `firestore.rules`).
   Inhabilitar exige un motivo de 3 a 200 caracteres y el Creador no puede inhabilitar
-  su propia cuenta. Publica las reglas actualizadas para guardar el motivo; con reglas
-  anteriores la app sigue funcionando y guarda el estado sin el motivo.
+  su propia cuenta. Antes de escribir, la app refresca el ID token de Firebase Auth
+  para que el claim `email_verified` de las reglas esté actualizado.
+- Compatibilidad de reglas (desde v7.7.1 / v8.0.0): la escritura se intenta en tres
+  niveles y solo se reintenta cuando Firestore responde `PERMISSION_DENIED`:
+  1. Batch atómico `users/{uid}` + `account_locks/{uid}` (reglas v7.4.0 actuales).
+  2. Perfil con `disabledReason` y lock opcional por separado (reglas v7.2.0–v7.3.x
+     que aún no permitían `account_locks`).
+  3. Perfil legacy sin `disabledReason` (reglas anteriores a v7.2.0).
+  Cualquier otro error (red, backend no disponible, etc.) se propaga y el Panel del
+  Creador lo muestra en un diálogo visible además del aviso de la lista. Publica
+  `firestore.rules` v7.4.0 para guardar siempre motivo, lock y auditoría.
 - Cuando una cuenta está inhabilitada:
   - La app lee `disabled == true` al iniciar sesión, al arrancar y al volver a primer
     plano, y sustituye toda la interfaz por una pantalla de bloqueo no descartable
@@ -265,7 +276,7 @@ borrar definitivamente su cuenta:
   Authentication (`delete()`), y finalmente limpia metadatos locales y el snapshot
   del ámbito en `LocalAccountDataVault`. El Creador Oficial no puede eliminar su
   cuenta desde la app.
-- Requiere publicar las reglas de `firestore.rules` v7.2.0: el dueño tiene
+- Requiere publicar las reglas de `firestore.rules` v7.4.0: el dueño tiene
   `allow delete` sobre `users/{uid}` y sus subcolecciones (aunque estuviera
   inhabilitado). Si las reglas antiguas siguen publicadas, la app muestra
   «Firestore rechazó la operación. Publica las reglas actualizadas de
@@ -305,3 +316,33 @@ registra una entrada inmutable en la colección `creator_audit/{id}`:
 - La escritura de la auditoría es *best-effort*: si las reglas aún no incluyen
   `creator_audit`, la inhabilitación se guarda igualmente y el panel muestra el error
   de la auditoría hasta publicar `firestore.rules`.
+
+## Publicar y verificar las reglas actuales (v7.4.0)
+
+Las reglas de `firestore.rules` **no se despliegan desde GitHub Actions** porque el
+repositorio no guarda credenciales de administrador de Firebase. Deben publicarse
+manualmente después de cada cambio en `firestore.rules`:
+
+1. Abre Firebase Console → proyecto `daveplayer-51e85` → **Firestore Database** →
+   **Reglas**, pega el contenido íntegro de `firestore.rules` y pulsa **Publicar**.
+   En la consola deben aparecer las colecciones `account_locks` y `creator_audit` en
+   las reglas publicadas y la fecha de publicación debe ser posterior a la del commit
+   que actualizó `firestore.rules`.
+2. O con la CLI (requiere `firebase-tools` y sesión con la cuenta propietaria):
+   ```bash
+   firebase login
+   firebase deploy --only firestore:rules
+   ```
+3. Comprueba en la app con la cuenta del Creador Oficial:
+   - Panel del Creador → Usuarios: inhabilita una cuenta de prueba no creadora con un
+     motivo de al menos 3 caracteres; el interruptor debe cambiar y
+     `users/{uid}` debe mostrar `disabled=true`, `disabledBy` y `disabledReason`.
+   - En Firestore debe existir `account_locks/{uid}` con el mismo motivo y una nueva
+     entrada en `creator_audit`.
+   - Habilita de nuevo la cuenta: `disabled` debe desaparecer, `account_locks/{uid}`
+     debe borrarse y la auditoría debe registrar la acción `enable`.
+4. Si el Panel muestra el diálogo «No se pudo actualizar la cuenta», revisa en este
+   orden: reglas publicadas, sesión del Creador con correo verificado (vuelve a
+   iniciar sesión para refrescar el token) y conectividad con Firestore. Con reglas
+   v7.2.0–v7.3.x la app aplica el modo compatible con `disabledReason` pero sin
+   `account_locks`; con reglas pre-v7.2.0 aplica el modo legacy sin motivo.

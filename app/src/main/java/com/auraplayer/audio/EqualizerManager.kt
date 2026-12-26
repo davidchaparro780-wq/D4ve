@@ -63,7 +63,7 @@ class EqualizerManager private constructor() {
         private set
 
     // 10 virtual band levels in dB (-12 dB to +12 dB)
-val bandLevels = FloatArray(10) { 0f }
+val bandLevels = FloatArray(10)
 
     var currentPresetIndex: Int = 0
         private set

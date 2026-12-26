@@ -225,12 +225,12 @@ fun Modifier.notebookButtonScale(interactionSource: InteractionSource): Modifier
 @Composable
 fun InkTimeLabel(
     text: String,
+    modifier: Modifier = Modifier,
     color: Color = CursedNotebookColors.Bone,
     fontSize: TextUnit = 12.sp,
     fontWeight: FontWeight = FontWeight.Medium,
     fontFamily: FontFamily = CursedCondensedFamily,
-    letterSpacing: TextUnit = 0.8.sp,
-    modifier: Modifier = Modifier
+    letterSpacing: TextUnit = 0.8.sp
 ) {
     val reduced = rememberReducedMotion()
     AnimatedContent(

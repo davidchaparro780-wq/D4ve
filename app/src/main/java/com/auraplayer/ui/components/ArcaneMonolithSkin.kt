@@ -66,8 +66,8 @@ fun ArcaneMonolithSkin(
     secondaryColor: Color,
     onTap: () -> Unit,
     onDoubleTap: (Offset) -> Unit,
+    modifier: Modifier = Modifier,
     onLongPress: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
 ) {
     val view = LocalView.current
     val reducedMotion = rememberReducedMotion()

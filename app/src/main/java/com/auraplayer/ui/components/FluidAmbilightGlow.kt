@@ -13,9 +13,9 @@ import androidx.compose.ui.graphics.Color
 fun FluidAmbilightGlow(
     primaryColor: Color,
     secondaryColor: Color,
+    modifier: Modifier = Modifier,
     tertiaryColor: Color = Color(0xFF8B5CF6),
-    isPlaying: Boolean = false,
-    modifier: Modifier = Modifier
+    isPlaying: Boolean = false
 ) {
     AuraLiquidCanvas(
         primaryColor = primaryColor,

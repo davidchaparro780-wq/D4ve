@@ -84,6 +84,7 @@ fun SquareAlbumArtSkin(
     accentColor: Color,
     onTap: () -> Unit,
     onDoubleTap: (Offset) -> Unit,
+    modifier: Modifier = Modifier,
     onLongPress: (() -> Unit)? = null,
     onSwipeNext: (() -> Unit)? = null,
     onSwipePrevious: (() -> Unit)? = null,
@@ -97,7 +98,6 @@ fun SquareAlbumArtSkin(
     revealFractionState: State<Float>? = null,
     /** Modo L: monocromo alto contraste 1.3, acentos teal frío, sin rojo. */
     lMode: Boolean = false,
-    modifier: Modifier = Modifier,
     positionState: State<Long>? = null
 ) {
     val view = LocalView.current
