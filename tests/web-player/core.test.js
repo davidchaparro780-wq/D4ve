@@ -330,3 +330,148 @@ test('EQ presets cover the 10 standard bands', () => {
   }
   assert.equal(new Set(core.EQ_PRESETS.map((preset) => preset.id)).size, core.EQ_PRESETS.length);
 });
+
+test('normalizeEmail e isValidEmail validan direcciones de correo', () => {
+  assert.equal(core.normalizeEmail('  David.Chaparro@Example.COM '), 'david.chaparro@example.com');
+  assert.equal(core.normalizeEmail(null), '');
+  assert.equal(core.isValidEmail('david.chaparro780@gmail.com'), true);
+  assert.equal(core.isValidEmail('  usuario@dominio.co '), true);
+  assert.equal(core.isValidEmail(''), false);
+  assert.equal(core.isValidEmail('sin-arroba.example.com'), false);
+  assert.equal(core.isValidEmail('a@b'), false);
+  assert.equal(core.isValidEmail('a b@c.co'), false);
+  assert.equal(core.isValidEmail('a@b..co'), false);
+});
+
+test('authErrorMessage traduce códigos de Firebase y usa un mensaje de respaldo', () => {
+  assert.match(core.authErrorMessage('EMAIL_EXISTS'), /Ya existe una cuenta/);
+  assert.match(core.authErrorMessage('INVALID_LOGIN_CREDENTIALS'), /Correo o contraseña incorrectos/);
+  assert.match(core.authErrorMessage('WEAK_PASSWORD : Password should be at least 6 characters'), /al menos 6 caracteres/);
+  assert.match(core.authErrorMessage('USER_DISABLED'), /inhabilitada/);
+  assert.match(core.authErrorMessage('TOO_MANY_ATTEMPTS_TRY_LATER'), /Demasiados intentos/);
+  assert.match(core.authErrorMessage('NETWORK_ERROR'), /No se pudo conectar/);
+  assert.match(core.authErrorMessage('LIBRARY_TOO_LARGE'), /límite de la nube/);
+  assert.match(core.authErrorMessage('CODIGO_RARO'), /No se pudo completar/);
+  assert.equal(core.authErrorMessage('CODIGO_RARO', 'Respaldo'), 'Respaldo');
+});
+
+test('cloudKey normaliza nombre y tamaño para emparejar archivos', () => {
+  assert.equal(core.cloudKey('  Canción.MP3 ', 1234), 'canción.mp3|1234');
+  assert.equal(core.cloudKey('canción.mp3', 1234), 'canción.mp3|1234');
+  assert.equal(core.cloudKey('CANCION.mp3', 1234), 'cancion.mp3|1234');
+  assert.equal(core.cloudKey('a\u0301.mp3', 7), '\u00e1.mp3|7');
+  assert.equal(core.cloudKey('x.mp3', 'not-a-number'), 'x.mp3|0');
+  assert.equal(core.cloudKey('', 5), '|5');
+});
+
+test('cloudEntryFromTrack y serializeCloudLibrary generan la lista canónica', () => {
+  const entry = core.cloudEntryFromTrack({
+    fileName: '  Canción.mp3 ',
+    fileSize: 2048,
+    fileModified: 1700000000000,
+    title: '  Título   de prueba ',
+    artist: ' Artista ',
+    album: 'Álbum',
+    duration: 12.34567,
+    addedAt: 99.9
+  });
+  assert.deepEqual(entry, {
+    key: 'canción.mp3|2048',
+    name: 'Canción.mp3',
+    size: 2048,
+    lastModified: 1700000000000,
+    title: 'Título de prueba',
+    artist: 'Artista',
+    album: 'Álbum',
+    duration: 12.346,
+    addedAt: 99
+  });
+  const fallback = core.cloudEntryFromTrack({ fileName: 'otra-cosa.mp3', fileSize: 10, addedAt: 1 });
+  assert.equal(fallback.title, 'otra-cosa');
+  assert.equal(core.cloudEntryFromTrack({ fileName: 'sin-tamano.mp3', fileSize: 0 }), null);
+  assert.equal(core.cloudEntryFromTrack(null), null);
+
+  const json = core.serializeCloudLibrary([
+    { fileName: 'B.mp3', fileSize: 20, addedAt: 30, title: 'B' },
+    { fileName: 'a.mp3', fileSize: 10, addedAt: 10, title: 'A' },
+    { fileName: 'A.MP3', fileSize: 10, addedAt: 40, title: 'Duplicada' },
+    { fileName: '', fileSize: 5, addedAt: 1 },
+    { fileName: 'C.mp3', fileSize: 30, addedAt: 20, title: 'C' }
+  ], 1234);
+  const parsed = JSON.parse(json);
+  assert.equal(parsed.version, core.CLOUD_LIBRARY_VERSION);
+  assert.equal(parsed.updatedAt, 1234);
+  assert.deepEqual(parsed.tracks.map((t) => t.title), ['A', 'C', 'B']);
+  assert.equal(parsed.tracks[0].key, 'a.mp3|10');
+  assert.equal(core.serializeCloudLibrary([], 'no-number'), '{"version":1,"updatedAt":0,"tracks":[]}');
+});
+
+test('parseCloudLibrary tolera JSON corrupto, entradas inválidas y duplicados', () => {
+  const empty = { version: 1, updatedAt: 0, tracks: [] };
+  assert.deepEqual(core.parseCloudLibrary(null), empty);
+  assert.deepEqual(core.parseCloudLibrary('{roto'), empty);
+  assert.deepEqual(core.parseCloudLibrary({ version: 1, updatedAt: 5 }), empty);
+  assert.deepEqual(core.parseCloudLibrary('[1,2,3]'), empty);
+  assert.deepEqual(core.parseCloudLibrary('null'), empty);
+
+  const roundTrip = core.parseCloudLibrary(JSON.stringify({
+    version: 99,
+    updatedAt: 777,
+    tracks: [
+      { name: 'b.mp3', size: 20, lastModified: 2, title: 'B', addedAt: 20 },
+      { name: 'A.mp3', size: 10, lastModified: 1, title: 'A', addedAt: 10 },
+      { name: 'a.mp3', size: 10, title: 'Duplicada', addedAt: 30 },
+      { name: 'invalida.mp3', size: 0, title: 'X' },
+      null
+    ]
+  }));
+  assert.equal(roundTrip.version, core.CLOUD_LIBRARY_VERSION);
+  assert.equal(roundTrip.updatedAt, 777);
+  assert.deepEqual(roundTrip.tracks.map((t) => t.title), ['A', 'B']);
+  assert.equal(roundTrip.tracks[0].key, 'a.mp3|10');
+  assert.equal(roundTrip.tracks[0].artist, '');
+  assert.equal(roundTrip.tracks[1].addedAt, 20);
+});
+
+test('planLibraryMerge empareja por clave, prefiere misma fecha y conserva addedAt de la nube', () => {
+  const localA = { id: 'local-a', fileName: 'A.MP3', fileSize: 100, fileModified: 111, title: 'A local', addedAt: 10 };
+  const localB = { id: 'local-b', fileName: 'b.mp3', fileSize: 200, fileModified: 222, title: 'B local', addedAt: 20 };
+  const localC = { id: 'local-c', fileName: 'solo-local.mp3', fileSize: 400, title: 'Local', addedAt: 30 };
+  const cloudA = core.cloudEntryFromTrack({ fileName: 'a.mp3', fileSize: 100, fileModified: 111, title: 'A nube', artist: 'Intérprete', addedAt: 5 });
+  const cloudD = core.cloudEntryFromTrack({ fileName: 'd.mp3', fileSize: 500, title: 'D nube', addedAt: 7 });
+  const plan = core.planLibraryMerge([localA, localB, localC], [cloudA, cloudD]);
+  assert.deepEqual(plan.map((item) => item.kind), ['local', 'cloud', 'local', 'local']);
+  assert.equal(plan[0].localId, 'local-a');
+  assert.equal(plan[0].entry.addedAt, 5);
+  assert.equal(plan[0].entry.title, 'A local');
+  assert.equal(plan[0].entry.artist, '');
+  assert.equal(plan[0].entry.name, 'A.MP3');
+  assert.equal(plan[1].entry.key, 'd.mp3|500');
+  assert.equal(plan[1].entry.title, 'D nube');
+  assert.equal(plan[2].localId, 'local-b');
+  assert.equal(plan[2].entry.addedAt, 20);
+  assert.equal(plan[3].localId, 'local-c');
+
+  // Con dos locales con el mismo nombre y tamaño, empareja el de igual lastModified.
+  const dup1 = { id: 'x', fileName: 'dup.mp3', fileSize: 50, fileModified: 1, title: 'X', addedAt: 100 };
+  const dup2 = { id: 'y', fileName: 'dup.mp3', fileSize: 50, fileModified: 2, title: 'Y', addedAt: 200 };
+  const cloudDup = core.cloudEntryFromTrack({ fileName: 'dup.mp3', fileSize: 50, fileModified: 2, title: 'Y nube', addedAt: 5 });
+  const planDup = core.planLibraryMerge([dup1, dup2], [cloudDup]);
+  assert.equal(planDup.length, 2);
+  assert.equal(planDup[0].kind, 'local');
+  assert.equal(planDup[0].localId, 'y');
+  assert.equal(planDup[0].entry.addedAt, 5);
+  assert.equal(planDup[1].localId, 'x');
+  assert.equal(planDup[1].entry.addedAt, 100);
+});
+
+test('utf8ByteLength mide bytes UTF-8 y el límite de nube está definido', () => {
+  assert.equal(core.utf8ByteLength('abc'), 3);
+  assert.equal(core.utf8ByteLength('canción'), 8);
+  assert.equal(core.utf8ByteLength('ñ'), 2);
+  assert.equal(core.utf8ByteLength('🎵'), 4);
+  assert.equal(core.utf8ByteLength(''), 0);
+  assert.equal(core.utf8ByteLength(null), 0);
+  assert.equal(core.CLOUD_LIBRARY_MAX_BYTES, 800000);
+  assert.equal(core.CLOUD_LIBRARY_VERSION, 1);
+});

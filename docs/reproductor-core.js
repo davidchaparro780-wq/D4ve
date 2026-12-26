@@ -628,10 +628,257 @@
     return result;
   }
 
+  // ---------------------------------------------------------------------------
+  // Cuenta y biblioteca en la nube (funciones puras)
+  // ---------------------------------------------------------------------------
+
+  var CLOUD_LIBRARY_VERSION = 1;
+  // Firestore limita cada documento a 1 MiB; dejamos margen para el resto del perfil.
+  var CLOUD_LIBRARY_MAX_BYTES = 800000;
+
+  function normalizeEmail(value) {
+    return String(value == null ? '' : value).trim().toLowerCase();
+  }
+
+  function isValidEmail(value) {
+    var email = normalizeEmail(value);
+    return email.length > 3 && email.length <= 254 && /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email);
+  }
+
+  var AUTH_ERROR_MESSAGES = {
+    EMAIL_EXISTS: 'Ya existe una cuenta con ese correo. Inicia sesión.',
+    EMAIL_NOT_FOUND: 'No existe una cuenta con ese correo.',
+    INVALID_PASSWORD: 'Correo o contraseña incorrectos.',
+    INVALID_LOGIN_CREDENTIALS: 'Correo o contraseña incorrectos.',
+    INVALID_EMAIL: 'Escribe un correo electrónico válido.',
+    MISSING_EMAIL: 'Escribe tu correo electrónico.',
+    MISSING_PASSWORD: 'Escribe tu contraseña.',
+    WEAK_PASSWORD: 'La contraseña debe tener al menos 6 caracteres.',
+    USER_DISABLED: 'Esta cuenta está inhabilitada.',
+    TOO_MANY_ATTEMPTS_TRY_LATER: 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.',
+    OPERATION_NOT_ALLOWED: 'El inicio de sesión con correo no está disponible ahora mismo.',
+    PASSWORD_LOGIN_DISABLED: 'El inicio de sesión con correo no está disponible ahora mismo.',
+    API_KEY_HTTP_REFERRER_BLOCKED: 'El servicio de cuentas rechazó este sitio. Avisa al desarrollador.',
+    API_KEY_INVALID: 'La configuración de cuentas no es válida.',
+    UNAUTHORIZED_DOMAIN: 'Este dominio no está autorizado para las cuentas.',
+    QUOTA_EXCEEDED: 'Se alcanzó el límite de correos. Inténtalo más tarde.',
+    RESET_PASSWORD_EXCEED_LIMIT: 'Se alcanzó el límite de correos. Inténtalo más tarde.',
+    TOKEN_EXPIRED: 'Tu sesión expiró. Vuelve a iniciar sesión.',
+    INVALID_REFRESH_TOKEN: 'Tu sesión expiró. Vuelve a iniciar sesión.',
+    USER_NOT_FOUND: 'La cuenta ya no existe.',
+    ACCOUNT_DISABLED: 'Esta cuenta está inhabilitada. Contacta con el creador si crees que es un error.',
+    NETWORK_ERROR: 'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.',
+    PERMISSION_DENIED: 'La cuenta no tiene permiso para guardar datos en la nube.',
+    LIBRARY_TOO_LARGE: 'La biblioteca supera el límite de la nube. Quita algunas canciones para poder sincronizarla.',
+    AUTH_REQUIRED: 'Tu sesión expiró. Vuelve a iniciar sesión.'
+  };
+
+  /** Traduce un código de error de Firebase/red a un mensaje en español. */
+  function authErrorMessage(code, fallback) {
+    var raw = String(code == null ? '' : code).trim();
+    var token = raw.split(/[\s:]+/)[0].toUpperCase();
+    if (token && AUTH_ERROR_MESSAGES[token]) return AUTH_ERROR_MESSAGES[token];
+    if (raw && AUTH_ERROR_MESSAGES[raw]) return AUTH_ERROR_MESSAGES[raw];
+    return fallback || 'No se pudo completar la operación. Inténtalo de nuevo.';
+  }
+
+  /** Clave estable de una canción en la nube: nombre (sin distinguir mayúsculas) + tamaño. */
+  function cloudKey(name, size) {
+    var clean = String(name == null ? '' : name).trim();
+    try { clean = clean.normalize('NFC'); } catch (err) { /* nada */ }
+    var bytes = Number(size);
+    return clean.toLowerCase() + '|' + (isFinite(bytes) && bytes > 0 ? Math.floor(bytes) : 0);
+  }
+
+  function cleanCloudText(value, max) {
+    return String(value == null ? '' : value).replace(/\s+/g, ' ').trim().slice(0, max);
+  }
+
+  function buildCloudEntry(name, size, lastModified, title, artist, album, duration, addedAt) {
+    var cleanName = String(name == null ? '' : name).trim();
+    var bytes = Number(size);
+    if (!cleanName || !isFinite(bytes) || bytes <= 0) return null;
+    var modified = Number(lastModified);
+    if (!isFinite(modified) || modified < 0) modified = 0;
+    var parsedTitle = parseFileName(cleanName).title || cleanName;
+    var cleanTitle = cleanCloudText(title, 200) || cleanCloudText(parsedTitle, 200);
+    var seconds = Number(duration);
+    if (!isFinite(seconds) || seconds < 0) seconds = 0;
+    var added = Number(addedAt);
+    if (!isFinite(added) || added < 0) added = 0;
+    return {
+      key: cloudKey(cleanName, bytes),
+      name: cleanName,
+      size: Math.floor(bytes),
+      lastModified: Math.floor(modified),
+      title: cleanTitle,
+      artist: cleanCloudText(artist, 200),
+      album: cleanCloudText(album, 200),
+      duration: Math.round(seconds * 1000) / 1000,
+      addedAt: Math.floor(added)
+    };
+  }
+
+  /** Convierte una pista local (con archivo o con metadatos de nube) en entrada serializable. */
+  function cloudEntryFromTrack(track) {
+    if (!track || typeof track !== 'object') return null;
+    var file = track.file || null;
+    var name = track.fileName || (file && file.name) || '';
+    var size = track.fileSize != null ? track.fileSize : (file && file.size);
+    var modified = track.fileModified != null ? track.fileModified : (file && file.lastModified);
+    return buildCloudEntry(name, size, modified, track.title, track.artist, track.album, track.duration, track.addedAt);
+  }
+
+  function normalizeCloudEntry(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    return buildCloudEntry(raw.name, raw.size, raw.lastModified, raw.title, raw.artist, raw.album, raw.duration, raw.addedAt);
+  }
+
+  function withCloudAddedAt(entry, addedAt) {
+    var stamp = Number(addedAt);
+    return {
+      key: entry.key,
+      name: entry.name,
+      size: entry.size,
+      lastModified: entry.lastModified,
+      title: entry.title,
+      artist: entry.artist,
+      album: entry.album,
+      duration: entry.duration,
+      addedAt: isFinite(stamp) && stamp > 0 ? Math.floor(stamp) : entry.addedAt
+    };
+  }
+
+  function sortCloudEntries(entries) {
+    entries.sort(function (a, b) {
+      var byAdded = (a.addedAt || 0) - (b.addedAt || 0);
+      if (byAdded) return byAdded;
+      var an = a.name.toLowerCase();
+      var bn = b.name.toLowerCase();
+      if (an < bn) return -1;
+      if (an > bn) return 1;
+      return 0;
+    });
+    return entries;
+  }
+
+  /** Serializa la biblioteca para guardarla en `users/{uid}.webLibrary`. */
+  function serializeCloudLibrary(tracks, updatedAt) {
+    var entries = [];
+    var seen = {};
+    var list = Array.isArray(tracks) ? tracks : [];
+    for (var i = 0; i < list.length; i++) {
+      var entry = cloudEntryFromTrack(list[i]);
+      if (!entry || seen[entry.key]) continue;
+      seen[entry.key] = true;
+      entries.push(entry);
+    }
+    sortCloudEntries(entries);
+    var stamp = Number(updatedAt);
+    if (!isFinite(stamp) || stamp < 0) stamp = 0;
+    return JSON.stringify({
+      version: CLOUD_LIBRARY_VERSION,
+      updatedAt: Math.floor(stamp),
+      tracks: entries
+    });
+  }
+
+  /** Lee el JSON de la nube con tolerancia a datos corruptos o de versiones futuras. */
+  function parseCloudLibrary(raw) {
+    var empty = { version: CLOUD_LIBRARY_VERSION, updatedAt: 0, tracks: [] };
+    var data = raw;
+    if (typeof raw === 'string') {
+      try { data = JSON.parse(raw); } catch (err) { return empty; }
+    }
+    if (!data || typeof data !== 'object' || !Array.isArray(data.tracks)) return empty;
+    var tracks = [];
+    var seen = {};
+    for (var i = 0; i < data.tracks.length; i++) {
+      var entry = normalizeCloudEntry(data.tracks[i]);
+      if (!entry || seen[entry.key]) continue;
+      seen[entry.key] = true;
+      tracks.push(entry);
+    }
+    sortCloudEntries(tracks);
+    var stamp = Number(data.updatedAt);
+    if (!isFinite(stamp) || stamp < 0) stamp = 0;
+    return { version: CLOUD_LIBRARY_VERSION, updatedAt: Math.floor(stamp), tracks: tracks };
+  }
+
+  /**
+   * Empareja la biblioteca local con la nube por nombre+tamaño.
+   * - Las pistas locales emparejadas conservan su archivo y metadatos, con el `addedAt` canónico de la nube.
+   * - Las entradas de la nube sin archivo local se devuelven como `kind: 'cloud'`.
+   * - Las pistas locales sin entrada en la nube se devuelven como `kind: 'local'`.
+   */
+  function planLibraryMerge(localTracks, cloudTracks) {
+    var locals = [];
+    var list = Array.isArray(localTracks) ? localTracks : [];
+    for (var i = 0; i < list.length; i++) {
+      var track = list[i];
+      if (!track || typeof track !== 'object') continue;
+      var entry = cloudEntryFromTrack(track);
+      if (!entry) continue;
+      locals.push({ localId: track.id, entry: entry, used: false });
+    }
+    var byKey = {};
+    for (var j = 0; j < locals.length; j++) {
+      var local = locals[j];
+      (byKey[local.entry.key] = byKey[local.entry.key] || []).push(local);
+    }
+    var result = [];
+    var clouds = Array.isArray(cloudTracks) ? cloudTracks : [];
+    for (var k = 0; k < clouds.length; k++) {
+      var cloud = normalizeCloudEntry(clouds[k]);
+      if (!cloud) continue;
+      var candidates = byKey[cloud.key] || [];
+      var chosen = null;
+      for (var m = 0; m < candidates.length; m++) {
+        if (!candidates[m].used && candidates[m].entry.lastModified === cloud.lastModified) { chosen = candidates[m]; break; }
+      }
+      if (!chosen) {
+        for (var n = 0; n < candidates.length; n++) {
+          if (!candidates[n].used) { chosen = candidates[n]; break; }
+        }
+      }
+      if (chosen) {
+        chosen.used = true;
+        result.push({ kind: 'local', localId: chosen.localId, entry: withCloudAddedAt(chosen.entry, cloud.addedAt) });
+      } else {
+        result.push({ kind: 'cloud', entry: cloud });
+      }
+    }
+    for (var p = 0; p < locals.length; p++) {
+      if (!locals[p].used) result.push({ kind: 'local', localId: locals[p].localId, entry: locals[p].entry });
+    }
+    result.sort(function (a, b) {
+      var byAdded = (a.entry.addedAt || 0) - (b.entry.addedAt || 0);
+      if (byAdded) return byAdded;
+      var at = a.entry.title.toLowerCase();
+      var bt = b.entry.title.toLowerCase();
+      if (at < bt) return -1;
+      if (at > bt) return 1;
+      var ak = a.kind + ':' + (a.localId || '');
+      var bk = b.kind + ':' + (b.localId || '');
+      return ak < bk ? -1 : ak > bk ? 1 : 0;
+    });
+    return result;
+  }
+
+  function utf8ByteLength(text) {
+    var str = String(text == null ? '' : text);
+    if (typeof TextEncoder === 'function') {
+      try { return new TextEncoder().encode(str).length; } catch (err) { /* fallback */ }
+    }
+    try { return unescape(encodeURIComponent(str)).length; } catch (err) { return str.length; }
+  }
+
   return {
     AUDIO_EXTENSIONS: AUDIO_EXTENSIONS,
     EQ_FREQUENCIES: EQ_FREQUENCIES,
     EQ_PRESETS: EQ_PRESETS,
+    CLOUD_LIBRARY_VERSION: CLOUD_LIBRARY_VERSION,
+    CLOUD_LIBRARY_MAX_BYTES: CLOUD_LIBRARY_MAX_BYTES,
     clamp: clamp,
     formatTime: formatTime,
     formatDurationLong: formatDurationLong,
@@ -639,6 +886,15 @@
     isAudioFile: isAudioFile,
     parseFileName: parseFileName,
     normalizePhoneAddress: normalizePhoneAddress,
+    normalizeEmail: normalizeEmail,
+    isValidEmail: isValidEmail,
+    authErrorMessage: authErrorMessage,
+    cloudKey: cloudKey,
+    cloudEntryFromTrack: cloudEntryFromTrack,
+    serializeCloudLibrary: serializeCloudLibrary,
+    parseCloudLibrary: parseCloudLibrary,
+    planLibraryMerge: planLibraryMerge,
+    utf8ByteLength: utf8ByteLength,
     buildPlayOrder: buildPlayOrder,
     asciiAt: asciiAt,
     readUint16BE: readUint16BE,

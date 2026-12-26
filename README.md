@@ -22,9 +22,11 @@
 
 ## Reproductor web (PC)
 
-También puedes escuchar tu música en el PC sin instalar la app: abre **[davidchaparro780-wq.github.io/D4ve/reproductor.html](https://davidchaparro780-wq.github.io/D4ve/reproductor.html)**, añade canciones o carpetas locales (MP3, FLAC, WAV, M4A, OGG u OPUS) y usa ecualizador, aleatorio, repetición y visualizador. La biblioteca se guarda solo en el navegador (IndexedDB) y la página también abre la consola WiFi del celular.
+También puedes escuchar tu música en el PC sin instalar la app: abre **[davidchaparro780-wq.github.io/D4ve/reproductor.html](https://davidchaparro780-wq.github.io/D4ve/reproductor.html)**, añade canciones o carpetas locales (MP3, FLAC, WAV, M4A, OGG u OPUS) y usa ecualizador, aleatorio, repetición y visualizador. La página también abre la consola WiFi del celular.
 
-El código vive en `docs/reproductor.html`, `docs/reproductor.css`, `docs/reproductor.js` y `docs/reproductor-core.js`; las pruebas del núcleo están en `tests/web-player/core.test.js` (`node --test tests/web-player/core.test.js`). Se publica con GitHub Pages al subir `docs/` a `main`.
+Si inicias sesión con tu misma cuenta DaVE Player (correo y contraseña de la app Android), la **lista** de tu biblioteca (nombre de archivo, título, artista, álbum, duración, tamaño y fechas) se guarda en tu cuenta y se recupera en cualquier PC como filas «Solo en la nube». Los archivos de audio **nunca se suben**: siguen en el almacenamiento del navegador (IndexedDB) de cada equipo y se vinculan automáticamente con su entrada de la cuenta cuando vuelves a añadirlos. El estado de sincronización y el cerrar sesión están en el botón de cuenta del reproductor.
+
+El código vive en `docs/reproductor.html`, `docs/reproductor.css`, `docs/reproductor.js`, `docs/reproductor-core.js` y `docs/reproductor-cloud.js` (cliente REST de Firebase Auth y Firestore, sin SDKs ni CDN externos); las pruebas del núcleo están en `tests/web-player/core.test.js` (`node --test tests/web-player/core.test.js`). Se publica con GitHub Pages al subir `docs/` a `main`.
 
 ---
 

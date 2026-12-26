@@ -30,9 +30,9 @@
     <a class="back-link" href="index.html">← Volver al inicio</a>
     <p class="eyebrow">Documento legal</p>
     <h1>Política de privacidad</h1>
-    <p><strong>Última actualización:</strong> 21 de diciembre de 2026</p>
+    <p><strong>Última actualización:</strong> 26 de diciembre de 2026</p>
 
-    <p>Esta política explica qué datos personales utiliza <strong>DaVE Player</strong> (paquete Android <code>com.auraplayer</code>), cómo se usan, con quién se comparten y cómo puedes eliminarlos. DaVE Player se distribuye gratuitamente mediante GitHub Releases y su actualizador integrado, sin Google Play.</p>
+    <p>Esta política explica qué datos personales utiliza <strong>DaVE Player</strong> (paquete Android <code>com.auraplayer</code> y reproductor web oficial), cómo se usan, con quién se comparten y cómo puedes eliminarlos. DaVE Player se distribuye gratuitamente mediante GitHub Releases y su actualizador integrado, sin Google Play.</p>
 
     <h2>1. Responsable y contacto</h2>
     <p>El responsable de la aplicación y del tratamiento de los datos es <strong>David Chaparro</strong>. Para cualquier consulta, solicitud o reclamación relacionada con la privacidad puedes escribir a <a href="mailto:davidchaparro780@gmail.com">davidchaparro780@gmail.com</a>.</p>
@@ -50,6 +50,7 @@
       <li>Favoritos, playlists, historial de escucha y ajustes de la app (tema, ecualizador, modo L y preferencias similares).</li>
       <li>Nombre o apodo, avatar, estado de verificación, tipo de cuenta (registrada o invitado), marca y modelo del teléfono, y última actividad (<code>lastSeenAt</code>).</li>
       <li>Los invitados anónimos no sincronizan su biblioteca ni ajustes en la nube; solo registran su perfil y presencia en el directorio de cuentas.</li>
+      <li>Si inicias sesión en el reproductor web con tu cuenta, se guarda en tu documento <code>users/{uid}</code> (campo <code>webLibrary</code>) la lista de canciones de tu biblioteca: nombre de archivo, título, artista, álbum, duración, tamaño, fecha de modificación y fecha de alta. Los archivos de audio nunca se suben a la nube.</li>
     </ul>
 
     <h3>c) Diagnóstico y analítica (Firebase Crashlytics y Firebase Analytics)</h3>
@@ -69,6 +70,7 @@
     <ul>
       <li>Biblioteca de música y video del dispositivo, carátulas, caché, ajustes y una copia local por cuenta de tus favoritos, playlists e historial.</li>
       <li>Estos datos se guardan en el almacenamiento de la app y no se comparten salvo la sincronización opcional con Firestore descrita arriba.</li>
+      <li>En el reproductor web, los archivos de audio que añades, sus carátulas y la biblioteca local se guardan en el almacenamiento del navegador (IndexedDB) de ese equipo. La sesión se mantiene con un token de Firebase Authentication guardado en <code>localStorage</code> y se borra al cerrar sesión.</li>
     </ul>
 
     <h3>f) Actualizaciones y distribución</h3>
@@ -90,6 +92,7 @@
     <ul>
       <li>Los datos de la cuenta se conservan mientras la cuenta esté activa.</li>
       <li>Puedes eliminar tu cuenta desde la propia app en <strong>Perfil → Eliminar cuenta</strong>. El proceso borra tu perfil y subcolecciones en Firestore, tu usuario en Firebase Authentication y los datos locales de esa cuenta. Consulta el detalle en <a href="account-deletion.html">Eliminar cuenta</a>.</li>
+      <li>En el reproductor web puedes cerrar sesión en cualquier momento (se borra el token del navegador y las canciones sin archivo local); la lista guardada en <code>webLibrary</code> se elimina junto con tu perfil al eliminar la cuenta.</li>
       <li>Si no puedes acceder a la app (por ejemplo, una cuenta inhabilitada), puedes solicitar la eliminación escribiendo a <a href="mailto:davidchaparro780@gmail.com">davidchaparro780@gmail.com</a>.</li>
       <li>Los registros de auditoría del Creador (<code>creator_audit</code>) se conservan para fines de moderación, seguridad y trazabilidad. Incluyen identificador, correo y nombre del usuario afectado, acción (inhabilitar/habilitar), motivo, identificador y correo del Creador y fecha. No contienen contraseñas ni tokens. Puedes solicitar su revisión o eliminación por correo.</li>
       <li>Los registros técnicos de Crashlytics y Analytics pueden conservarse según los plazos de retención de Google Firebase.</li>

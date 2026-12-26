@@ -133,6 +133,118 @@ button.btn {
   font-size: 12.5px;
 }
 
+/* Chip de cuenta ------------------------------------------------------------ */
+
+.account-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(340px, 100%);
+  margin-top: 2px;
+  padding: 9px 12px;
+  background: linear-gradient(180deg, #111111 0%, #0a0a0a 100%);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--accent);
+  border-radius: 0;
+  color: var(--paper);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, transform 140ms ease, background-color 140ms ease;
+}
+
+.account-chip:hover {
+  border-color: var(--line-strong);
+  border-left-color: var(--accent-bright);
+  transform: translateY(-1px);
+}
+
+.account-chip:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+
+.account-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  background: var(--accent-soft);
+  border: 1px solid rgba(179, 18, 23, 0.55);
+  color: var(--paper);
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.account-avatar .icon {
+  width: 17px;
+  height: 17px;
+  color: var(--accent-bright);
+}
+
+.account-chip.is-signed-in .account-avatar {
+  background: var(--accent);
+  border-color: var(--accent-bright);
+  color: #fff;
+}
+
+.account-copy {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.account-copy strong {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--paper);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-copy small {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #6f6a62;
+}
+
+.account-chip.is-signed-in .account-dot {
+  background: #7dbb7a;
+  box-shadow: 0 0 0 3px rgba(125, 187, 122, 0.14);
+}
+
+.account-chip.is-syncing .account-dot {
+  background: #d9b25f;
+  box-shadow: 0 0 0 3px rgba(217, 178, 95, 0.16);
+  animation: account-pulse 1.1s ease-in-out infinite;
+}
+
+.account-chip.is-error .account-dot {
+  background: var(--accent-bright);
+  box-shadow: 0 0 0 3px rgba(224, 69, 74, 0.18);
+  animation: none;
+}
+
+@keyframes account-pulse {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+
 /* --------------------------------------------------------------------------
    Estudio: biblioteca + panel "Sonando ahora"
    -------------------------------------------------------------------------- */
@@ -650,6 +762,46 @@ button.btn {
   color: var(--accent-bright);
 }
 
+/* Pistas guardadas en la cuenta pero sin archivo en este dispositivo */
+
+.track-row.is-cloud .track-cover {
+  background: #0d0d0d;
+  border-style: dashed;
+}
+
+.track-row.is-cloud .cover-fallback {
+  background: linear-gradient(135deg, rgba(230, 223, 211, 0.09), #0c0c0c 75%);
+  color: #b9b2a6;
+}
+
+.track-row.is-cloud .track-title {
+  color: #c9c2b6;
+}
+
+.track-index.is-cloud {
+  color: rgba(230, 223, 211, 0.45);
+}
+
+.track-index.is-cloud .icon {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.6;
+}
+
+.track-cloud-badge {
+  align-self: flex-start;
+  max-width: 100%;
+  margin-top: 3px;
+  color: #c8a56a;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.07em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 /* Panel "Sonando ahora" ----------------------------------------------------- */
 
 .now-panel {
@@ -970,6 +1122,356 @@ kbd {
   font-family: var(--mono);
   font-size: 10.5px;
   line-height: 1;
+}
+
+/* --------------------------------------------------------------------------
+   Cuenta: diálogo de inicio de sesión y estado de sincronización
+   -------------------------------------------------------------------------- */
+
+.account-dialog {
+  width: min(470px, calc(100vw - 28px));
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  background: linear-gradient(180deg, #111111 0%, #090909 100%);
+  border: 1px solid var(--line-strong);
+  border-top: 2px solid var(--accent);
+  border-radius: 0;
+  color: var(--paper);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.75);
+}
+
+.account-dialog::backdrop {
+  background: rgba(3, 3, 3, 0.76);
+}
+
+.account-dialog-inner {
+  padding: 22px 22px 20px;
+}
+
+.account-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.account-dialog-head .eyebrow {
+  margin-bottom: 4px;
+}
+
+.account-dialog-head h2 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.2;
+}
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.icon-btn:hover {
+  border-color: var(--line-strong);
+  color: var(--paper);
+}
+
+.account-intro {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.auth-mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+}
+
+.auth-tab {
+  padding: 9px 10px;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.auth-tab + .auth-tab {
+  border-left: 1px solid var(--line);
+}
+
+.auth-tab:hover {
+  color: var(--paper);
+}
+
+.auth-tab.is-active {
+  border-bottom-color: var(--accent-bright);
+  background: rgba(179, 18, 23, 0.12);
+  color: var(--paper);
+}
+
+.auth-tab:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field > span {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.field input {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  background: #060606;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--paper);
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.field input:focus {
+  border-color: var(--accent-bright);
+}
+
+.field input:disabled {
+  opacity: 0.55;
+}
+
+.auth-message {
+  margin: 0;
+  padding: 9px 11px;
+  background: rgba(230, 223, 211, 0.04);
+  border: 1px solid var(--line);
+  color: var(--paper);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.account-dialog .auth-message {
+  margin-bottom: 12px;
+}
+
+.auth-message.is-error {
+  background: rgba(179, 18, 23, 0.14);
+  border-color: rgba(224, 69, 74, 0.55);
+  color: #ffb4b6;
+}
+
+.auth-message.is-ok {
+  background: rgba(125, 187, 122, 0.1);
+  border-color: rgba(125, 187, 122, 0.45);
+  color: #cfe7cd;
+}
+
+.auth-message.is-info {
+  color: var(--muted);
+}
+
+.account-dialog .btn {
+  width: auto;
+}
+
+.account-dialog .auth-submit {
+  width: 100%;
+  justify-content: center;
+  margin-top: 2px;
+}
+
+.auth-submit.is-loading {
+  opacity: 0.75;
+  cursor: progress;
+}
+
+.auth-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.auth-links a {
+  color: var(--muted);
+}
+
+.link-btn {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  color: var(--accent-bright);
+  font-family: inherit;
+  font-size: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  color: var(--paper);
+}
+
+.link-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.account-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 14px;
+}
+
+.account-avatar-lg {
+  width: 44px;
+  height: 44px;
+  background: var(--accent);
+  border-color: var(--accent-bright);
+  color: #fff;
+  font-size: 21px;
+}
+
+.account-profile-copy {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.account-profile-copy strong {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-profile-copy span {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.account-badge {
+  flex: none;
+  padding: 4px 8px;
+  border: 1px solid rgba(125, 187, 122, 0.5);
+  color: #cfe7cd;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.account-badge.is-unverified {
+  border-color: rgba(217, 178, 95, 0.55);
+  color: #e6cc94;
+}
+
+.verify-notice {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid rgba(217, 178, 95, 0.4);
+  background: rgba(217, 178, 95, 0.07);
+  color: #d9cba8;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.verify-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 4px;
+}
+
+.account-sync-card {
+  padding: 12px 13px;
+  background: rgba(230, 223, 211, 0.03);
+  border: 1px solid var(--line);
+}
+
+.account-sync-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.account-sync-row span {
+  color: var(--muted);
+}
+
+.account-sync-row strong {
+  font-weight: 650;
+  text-align: right;
+}
+
+.account-sync-card p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.account-sync-card .btn {
+  margin-top: 10px;
+}
+
+.account-note {
+  margin: 12px 0 0;
+  color: #938d84;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.account-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
 }
 
 /* --------------------------------------------------------------------------
@@ -1418,6 +1920,10 @@ body.is-dragging .drop-overlay {
     align-items: stretch;
   }
 
+  .account-chip {
+    width: 100%;
+  }
+
   .head-buttons {
     width: 100%;
     flex-direction: column;
@@ -1517,6 +2023,14 @@ body.is-dragging .drop-overlay {
   .now-art-wrap {
     width: min(170px, 62%);
   }
+
+  .account-dialog-inner {
+    padding: 18px 16px 16px;
+  }
+
+  .account-dialog-head h2 {
+    font-size: 23px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1539,7 +2053,12 @@ body.is-dragging .drop-overlay {
   .chip,
   .btn,
   .dock-btn,
-  .track-remove {
+  .track-remove,
+  .account-chip {
     transition: none;
+  }
+
+  .account-chip.is-syncing .account-dot {
+    animation: none;
   }
 }

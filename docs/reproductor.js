@@ -1,10 +1,11 @@
 /*
  * DaVE Player — Reproductor web para PC.
  *
- * Todo ocurre en el navegador: los archivos locales se leen con File API, la
- * biblioteca se guarda en IndexedDB y el audio se reproduce con <audio> +
- * Web Audio API (ecualizador de 10 bandas y visualizador). No se envía nada a
- * ningún servidor.
+ * Los archivos locales se leen con File API y se reproducen con <audio> +
+ * Web Audio API (ecualizador de 10 bandas y visualizador). La biblioteca se
+ * guarda en IndexedDB de este navegador. Si el usuario inicia sesión con su
+ * cuenta DaVE Player, la lista de canciones (solo metadatos, nunca el audio)
+ * se sincroniza con Firestore a través de `reproductor-cloud.js`.
  */
 (function () {
   'use strict';
@@ -14,6 +15,7 @@
     if (window.console) console.error('DaVE Player: no se cargó reproductor-core.js');
     return;
   }
+  var cloud = window.DaveCloud && typeof window.DaveCloud.create === 'function' ? window.DaveCloud.create() : null;
 
   // ---------------------------------------------------------------------------
   // Constantes
@@ -28,6 +30,8 @@
   var MAX_COVER_BYTES = 12 * 1024 * 1024;
   var ADD_BATCH_SIZE = 4;
   var IDLE_VIZ_BARS = 36;
+  var CLOUD_SYNC_DELAY = 450;
+  var VERIFY_RESEND_COOLDOWN_MS = 30000;
 
   // ---------------------------------------------------------------------------
   // Estado
@@ -50,7 +54,14 @@
     loaded: false,
     busy: false,
     persistDisabled: false,
-    pendingResume: null
+    pendingResume: null,
+    // Cuenta y nube
+    authReady: false,
+    authOffline: false,
+    cloudStatus: 'signed-out', // signed-out | syncing | synced | error
+    cloudError: '',
+    cloudRetryable: false,
+    cloudLastSyncAt: 0
   };
 
   var els = {};
@@ -74,6 +85,21 @@
   var seeking = false;
   var searchTimer = 0;
   var dragDepth = 0;
+
+  // Cuenta y sincronización
+  var authMode = 'signin';
+  var authBusy = false;
+  var authRestoreInFlight = false;
+  var verifyCooldownTimer = 0;
+  var verifyCooldownUntil = 0;
+  var cloudSyncTimer = 0;
+  var cloudSyncInFlight = false;
+  var cloudSyncPending = false;
+  var cloudSyncPromise = null;
+  var cloudSyncAttempt = 0;
+  var cloudLastSavedSignature = null;
+  var cloudSyncKeepalive = false;
+  var lastCloudToastCode = '';
 
   var collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
 
@@ -260,6 +286,9 @@
     return {
       id: track.id,
       file: track.file,
+      fileName: track.fileName || (track.file && track.file.name) || '',
+      fileSize: track.fileSize != null ? track.fileSize : (track.file ? track.file.size : 0),
+      fileModified: track.fileModified != null ? track.fileModified : (track.file ? track.file.lastModified : 0),
       title: track.title,
       artist: track.artist,
       album: track.album,
@@ -276,9 +305,15 @@
   function trackFromRecord(record) {
     if (!record || !record.id || !(record.file instanceof Blob)) return null;
     var coverBlob = record.cover instanceof Blob ? record.cover : null;
+    var fileName = record.fileName || record.file.name || '';
+    var fileSize = typeof record.fileSize === 'number' && isFinite(record.fileSize) ? record.fileSize : record.file.size;
+    var fileModified = typeof record.fileModified === 'number' && isFinite(record.fileModified) ? record.fileModified : (record.file.lastModified || 0);
     return {
       id: record.id,
       file: record.file,
+      fileName: fileName,
+      fileSize: fileSize,
+      fileModified: fileModified,
       url: URL.createObjectURL(record.file),
       coverBlob: coverBlob,
       coverUrl: coverBlob ? URL.createObjectURL(coverBlob) : null,
@@ -428,7 +463,11 @@
       return durationPromise.then(function (resolvedDuration) {
         var track = {
           id: id,
+          cloudOnly: false,
           file: file,
+          fileName: file.name,
+          fileSize: file.size,
+          fileModified: file.lastModified || 0,
           url: URL.createObjectURL(file),
           coverBlob: coverBlob,
           coverUrl: coverBlob ? URL.createObjectURL(coverBlob) : null,
@@ -484,7 +523,7 @@
     if (query) {
       var terms = query.split(/\s+/).filter(Boolean);
       list = state.tracks.filter(function (track) {
-        var haystack = normalizeSearch(track.title + ' ' + track.artist + ' ' + track.album + ' ' + (track.file ? track.file.name : ''));
+        var haystack = normalizeSearch(track.title + ' ' + track.artist + ' ' + track.album + ' ' + (track.fileName || (track.file ? track.file.name : '')));
         return terms.every(function (term) { return haystack.indexOf(term) !== -1; });
       });
     }
@@ -502,7 +541,12 @@
     }
     if (total > 0) {
       var totalDuration = 0;
-      for (var i = 0; i < state.tracks.length; i++) totalDuration += state.tracks[i].duration || 0;
+      var cloudOnlyCount = 0;
+      for (var i = 0; i < state.tracks.length; i++) {
+        totalDuration += state.tracks[i].duration || 0;
+        if (state.tracks[i].cloudOnly) cloudOnlyCount += 1;
+      }
+      if (cloudOnlyCount > 0) label += ' · ' + cloudOnlyCount + ' sin archivo';
       var long = Core.formatDurationLong(totalDuration);
       if (long) label += ' · ' + long;
     }
@@ -524,20 +568,30 @@
   function trackRowHtml(track, index) {
     var current = track.id === state.currentId;
     var playing = current && state.isPlaying;
-    var classes = 'track-row' + (current ? ' is-current' : '') + (playing ? ' is-playing' : '');
+    var cloudOnly = !!track.cloudOnly;
+    var classes = 'track-row' + (current ? ' is-current' : '') + (playing ? ' is-playing' : '') + (cloudOnly ? ' is-cloud' : '');
     var title = escapeHtml(track.title);
     var artist = escapeHtml(track.artist || 'Artista desconocido');
     var album = escapeHtml(track.album || '—');
-    var cover = track.coverUrl
-      ? '<img src="' + track.coverUrl + '" alt="" loading="lazy" draggable="false">'
-      : '<span class="cover-fallback" aria-hidden="true"><svg class="icon"><use href="#i-music"></use></svg></span>';
-    var action = playing ? 'Pausar' : 'Reproducir';
+    var cover;
+    if (track.coverUrl) {
+      cover = '<img src="' + track.coverUrl + '" alt="" loading="lazy" draggable="false">';
+    } else if (cloudOnly) {
+      cover = '<span class="cover-fallback" aria-hidden="true"><svg class="icon"><use href="#i-cloud"></use></svg></span>';
+    } else {
+      cover = '<span class="cover-fallback" aria-hidden="true"><svg class="icon"><use href="#i-music"></use></svg></span>';
+    }
+    var indexHtml = cloudOnly
+      ? '<span class="track-index is-cloud" aria-hidden="true"><svg class="icon"><use href="#i-cloud"></use></svg></span>'
+      : '<span class="track-index" aria-hidden="true"><span class="track-num">' + (index + 1) + '</span><span class="playing-bars"><i></i><i></i><i></i></span></span>';
+    var action = cloudOnly ? 'Sin archivo en este dispositivo' : (playing ? 'Pausar' : 'Reproducir');
+    var badge = cloudOnly ? '<span class="track-cloud-badge">Solo en la nube · añade el archivo</span>' : '';
     return '<li class="' + classes + '" data-id="' + track.id + '">' +
       '<button type="button" class="track-hit"' + (current ? ' aria-current="true"' : '') + '>' +
       '<span class="sr-only track-action">' + action + '</span>' +
-      '<span class="track-index" aria-hidden="true"><span class="track-num">' + (index + 1) + '</span><span class="playing-bars"><i></i><i></i><i></i></span></span>' +
+      indexHtml +
       '<span class="track-cover">' + cover + '</span>' +
-      '<span class="track-main"><span class="track-title">' + title + '</span><span class="track-artist">' + artist + '</span></span>' +
+      '<span class="track-main"><span class="track-title">' + title + '</span><span class="track-artist">' + artist + '</span>' + badge + '</span>' +
       '<span class="track-album" title="' + album + '"' + (track.album ? '' : ' aria-hidden="true"') + '>' + album + '</span>' +
       '<span class="track-duration">' + (track.duration ? Core.formatTime(track.duration) : '--:--') + '</span>' +
       '</button>' +
@@ -606,33 +660,81 @@
 
   function runAddFiles(files) {
     var existing = {};
-    state.tracks.forEach(function (track) { existing[track.id] = true; });
+    var cloudByKey = {};
+    state.tracks.forEach(function (track) {
+      if (track.cloudOnly) {
+        var key = Core.cloudKey(track.fileName || '', track.fileSize || 0);
+        (cloudByKey[key] = cloudByKey[key] || []).push(track);
+      } else {
+        existing[track.id] = true;
+      }
+    });
     var seen = {};
-    var fresh = [];
+    var work = [];
+    var relinkTaken = [];
     files.forEach(function (file) {
       var id = makeTrackId(file);
       if (existing[id] || seen[id]) return;
       seen[id] = true;
-      fresh.push({ id: id, file: file });
+      var candidates = cloudByKey[Core.cloudKey(file.name, file.size)] || [];
+      var match = null;
+      for (var i = 0; i < candidates.length; i++) {
+        if (relinkTaken.indexOf(candidates[i]) !== -1) continue;
+        if (!match || candidates[i].fileModified === (file.lastModified || 0)) {
+          match = candidates[i];
+          if (candidates[i].fileModified === (file.lastModified || 0)) break;
+        }
+      }
+      if (match) {
+        relinkTaken.push(match);
+        work.push({ id: id, file: file, relink: match });
+      } else if (candidates.length > 0) {
+        // Misma canción que ya está en la nube dentro de esta tanda: duplicada.
+        return;
+      } else {
+        work.push({ id: id, file: file, relink: null });
+      }
     });
-    var skipped = files.length - fresh.length;
-    if (!fresh.length) {
+    var skipped = files.length - work.length;
+    if (!work.length) {
       showToast('Esas canciones ya están en tu biblioteca.', 'info');
       return Promise.resolve();
     }
     state.busy = true;
     updateLibraryControls();
     var added = 0;
+    var relinked = 0;
     var persistFailed = false;
     // Conserva el orden de selección aunque los metadatos terminen a distinto ritmo.
     var addedBase = Math.max(Date.now(), lastAddedAt + 1);
     var addedSeq = 0;
-    var total = fresh.length;
+    var total = work.length;
     setLibraryStatus('Leyendo ' + total + (total === 1 ? ' canción' : ' canciones') + '… 0/' + total);
+
+    function replaceCloudTrack(cloudTrack, localTrack) {
+      for (var i = 0; i < state.tracks.length; i++) {
+        if (state.tracks[i] === cloudTrack) {
+          state.tracks[i] = localTrack;
+          return;
+        }
+      }
+      state.tracks.push(localTrack);
+    }
+
+    function addToChain(track, chain) {
+      if (state.persistDisabled) return chain;
+      return chain.then(function () {
+        return idbPut(recordFromTrack(track)).catch(function (err) {
+          console.warn('DaVE Player: IndexedDB rechazó la pista', err);
+          state.persistDisabled = true;
+          persistFailed = true;
+        });
+      });
+    }
 
     function nextBatch(start) {
       if (start >= total) return Promise.resolve();
-      var batch = fresh.slice(start, start + ADD_BATCH_SIZE);
+      var batch = work.slice(start, start + ADD_BATCH_SIZE);
       return Promise.all(batch.map(function (item) {
         return buildTrack(item.id, item.file).catch(function (err) {
           console.warn('DaVE Player: no se pudo añadir ' + item.file.name, err);
@@ -640,21 +742,24 @@
         });
       })).then(function (built) {
         var chain = Promise.resolve();
-        built.forEach(function (track) {
+        built.forEach(function (track, index) {
           if (!track) return;
+          var item = batch[index];
+          if (item.relink) {
+            // El archivo local recupera su sitio en la biblioteca de la cuenta.
+            var cloudTrack = item.relink;
+            track.addedAt = cloudTrack.addedAt || Date.now();
+            replaceCloudTrack(cloudTrack, track);
+            relinked += 1;
+            chain = addToChain(track, chain);
+            return;
+          }
           track.addedAt = addedBase + addedSeq;
           addedSeq += 1;
           lastAddedAt = track.addedAt;
           state.tracks.push(track);
-          added++;
-          if (state.persistDisabled) return;
-          chain = chain.then(function () {
-            return idbPut(recordFromTrack(track)).catch(function (err) {
-              console.warn('DaVE Player: IndexedDB rechazó la pista', err);
-              state.persistDisabled = true;
-              persistFailed = true;
-            });
-          });
+          added += 1;
+          chain = addToChain(track, chain);
         });
         return chain.then(function () {
           var done = Math.min(start + ADD_BATCH_SIZE, total);
@@ -667,27 +772,30 @@
     return nextBatch(0).then(function () {
       state.busy = false;
       setLibraryStatus(null);
-      if (added === 0) {
+      if (added === 0 && relinked === 0) {
         updateLibraryControls();
         showToast('No se pudo leer ninguna de las canciones seleccionadas.', 'error');
         return;
       }
       renderLibrary();
       if (!state.currentId) {
-        var visible = getVisibleTracks();
+        var visible = getVisibleTracks().filter(function (track) { return !track.cloudOnly; });
         if (visible.length) {
           startQueue(visible.map(function (track) { return track.id; }), visible[0].id);
           setCurrent(visible[0].id, { autoplay: false });
         }
       }
-      var message = 'Se añadieron ' + added + (added === 1 ? ' canción' : ' canciones');
-      if (skipped > 0) message += ' · ' + skipped + (skipped === 1 ? ' duplicada omitida' : ' duplicadas omitidas');
-      showToast(message, 'success');
+      var parts = [];
+      if (added > 0) parts.push('Se añadieron ' + added + (added === 1 ? ' canción' : ' canciones'));
+      if (relinked > 0) parts.push((added > 0 ? 'se vincularon ' : 'Se vincularon ') + relinked + (relinked === 1 ? ' canción' : ' canciones') + ' de tu cuenta');
+      if (skipped > 0) parts.push(skipped + (skipped === 1 ? ' duplicada omitida' : ' duplicadas omitidas'));
+      showToast(parts.join(' · '), 'success');
       if (persistFailed) {
         showToast('La biblioteca supera el espacio del navegador: estas canciones solo estarán disponibles durante esta sesión.', 'warn');
       } else {
         requestPersistentStorage();
       }
+      if (isSignedIn()) scheduleCloudSync(250);
     }, function (err) {
       state.busy = false;
       setLibraryStatus(null);
@@ -743,17 +851,21 @@
       state.search = '';
       els.searchInput.value = '';
     }
-    var removal = state.persistDisabled ? Promise.resolve() : idbDelete(id).catch(function (err) {
+    var removal = (track.cloudOnly || state.persistDisabled) ? Promise.resolve() : idbDelete(id).catch(function (err) {
       console.warn('DaVE Player: no se pudo borrar la pista de IndexedDB', err);
     });
     return removal.then(function () {
       renderLibrary();
+      if (isSignedIn()) scheduleCloudSync(250);
     });
   }
 
   function clearLibrary() {
     if (!state.tracks.length) return Promise.resolve();
-    var confirmed = window.confirm('¿Vaciar la biblioteca? Se quitarán todas las canciones guardadas en este navegador.');
+    var message = isSignedIn()
+      ? '¿Vaciar la biblioteca? Se quitarán todas las canciones de este navegador y de tu cuenta.'
+      : '¿Vaciar la biblioteca? Se quitarán todas las canciones guardadas en este navegador.';
+    var confirmed = window.confirm(message);
     if (!confirmed) return Promise.resolve();
     stopPlayback();
     var tracks = state.tracks.slice();
@@ -767,6 +879,7 @@
     return clearing.then(function () {
       renderLibrary();
       showToast('Biblioteca vaciada.', 'info');
+      if (isSignedIn()) scheduleCloudSync(0);
     });
   }
 
@@ -1062,10 +1175,24 @@
   // Reproducción y cola
   // ---------------------------------------------------------------------------
 
+  function isPlayable(track) {
+    return !!(track && !track.cloudOnly && track.file);
+  }
+
   function startQueue(listIds, startId) {
-    var ids = listIds.slice();
-    if (ids.indexOf(startId) === -1) ids = state.tracks.map(function (track) { return track.id; });
-    var startIndex = ids.indexOf(startId);
+    var ids = (listIds || []).filter(function (id) {
+      var track = getTrack(id);
+      return isPlayable(track);
+    });
+    var allPlayable = state.tracks.filter(isPlayable).map(function (track) { return track.id; });
+    if (ids.indexOf(startId) === -1) ids = allPlayable;
+    if (!ids.length) {
+      state.queue = [];
+      state.order = [];
+      state.orderPos = 0;
+      return;
+    }
+    var startIndex = Math.max(0, ids.indexOf(startId));
     state.queue = ids;
     state.order = Core.buildPlayOrder(ids.length, startIndex, state.shuffle, Math.random);
     state.orderPos = state.shuffle ? 0 : startIndex;
@@ -1073,7 +1200,7 @@
 
   function setCurrent(id, options) {
     var track = getTrack(id);
-    if (!track) return;
+    if (!isPlayable(track)) return;
     options = options || {};
     var autoplay = !!options.autoplay;
     var startAt = typeof options.startAt === 'number' && options.startAt > 0 ? options.startAt : 0;
@@ -1113,15 +1240,16 @@
   }
 
   function playFromList(list, id) {
-    startQueue(list.map(function (track) { return track.id; }), id);
-    setCurrent(id, { autoplay: true });
+    var ids = (list || []).filter(isPlayable).map(function (track) { return track.id; });
+    startQueue(ids, id);
+    if (getTrack(id) && isPlayable(getTrack(id))) setCurrent(id, { autoplay: true });
   }
 
   function playOrderPos(pos) {
     var id = null;
     for (var i = pos; i < state.order.length; i++) {
       var candidate = state.queue[state.order[i]];
-      if (candidate && getTrack(candidate)) {
+      if (isPlayable(getTrack(candidate))) {
         id = candidate;
         state.orderPos = i;
         break;
@@ -1130,7 +1258,7 @@
     if (!id) {
       for (var j = 0; j < state.order.length; j++) {
         var fallback = state.queue[state.order[j]];
-        if (fallback && getTrack(fallback)) {
+        if (isPlayable(getTrack(fallback))) {
           id = fallback;
           state.orderPos = j;
           break;
@@ -1146,10 +1274,16 @@
 
   function playCurrent() {
     if (!state.currentId) {
-      var list = getVisibleTracks();
-      var first = list[0] || state.tracks[0];
-      if (first) playFromList(list.length ? list : state.tracks, first.id);
-      else els.fileInput.click();
+      var list = getVisibleTracks().filter(isPlayable);
+      var allPlayable = state.tracks.filter(isPlayable);
+      var first = list[0] || allPlayable[0];
+      if (first) {
+        playFromList(list.length ? list : allPlayable, first.id);
+      } else if (state.tracks.length > 0) {
+        showToast('Estas canciones están en tu cuenta, pero sus archivos no están en este dispositivo. Añade la carpeta donde las tienes para escucharlas.', 'info');
+      } else {
+        els.fileInput.click();
+      }
       return;
     }
     resumeAudioContext();
@@ -1343,8 +1477,11 @@
         track.duration = duration;
         updateRowDuration(track);
         updateCounts(getVisibleTracks().length);
-        if (!state.persistDisabled) {
-          idbPut(recordFromTrack(track)).catch(function () {});
+        if (!track.cloudOnly) {
+          if (!state.persistDisabled) {
+            idbPut(recordFromTrack(track)).catch(function () {});
+          }
+          if (isSignedIn()) scheduleCloudSync(1200);
         }
       }
     }
@@ -1412,7 +1549,10 @@
       var hit = row.querySelector('.track-hit');
       if (hit) {
         var actionLabel = hit.querySelector('.track-action');
-        if (actionLabel) actionLabel.textContent = isCurrent && playing ? 'Pausar' : 'Reproducir';
+        if (actionLabel) {
+          if (row.classList.contains('is-cloud')) actionLabel.textContent = 'Sin archivo en este dispositivo';
+          else actionLabel.textContent = isCurrent && playing ? 'Pausar' : 'Reproducir';
+        }
         if (isCurrent) hit.setAttribute('aria-current', 'true');
         else hit.removeAttribute('aria-current');
       }
@@ -1533,6 +1673,7 @@
 
   function onKeyDown(event) {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (els.accountDialog && els.accountDialog.open) return;
     var target = event.target;
     if (isTypingTarget(target)) return;
     var onControl = !!(target && target.closest && target.closest('button, a, [role="button"]'));
@@ -1584,7 +1725,12 @@
   // ---------------------------------------------------------------------------
 
   function handleRowActivate(id) {
-    if (!getTrack(id)) return;
+    var track = getTrack(id);
+    if (!track) return;
+    if (track.cloudOnly) {
+      showToast('«' + track.title + '» está guardada en tu cuenta, pero su archivo no está en este dispositivo. Añade la carpeta o los archivos para escucharla.', 'info');
+      return;
+    }
     if (state.currentId === id) {
       togglePlay();
       return;
@@ -1675,6 +1821,784 @@
       console.warn('DaVE Player: no se pudieron leer los archivos arrastrados', err);
       showToast('No se pudieron leer los archivos arrastrados.', 'error');
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Cuenta DaVE Player y biblioteca en la nube
+  // ---------------------------------------------------------------------------
+
+  function isSignedIn() {
+    return !!(cloud && cloud.isSignedIn());
+  }
+
+  function cloudOnlyTrack(entry) {
+    if (!entry) return null;
+    var name = entry.name || '';
+    return {
+      id: 'cloud-' + hashString(entry.key),
+      cloudOnly: true,
+      file: null,
+      fileName: name,
+      fileSize: entry.size || 0,
+      fileModified: entry.lastModified || 0,
+      url: null,
+      coverBlob: null,
+      coverUrl: null,
+      title: entry.title || Core.parseFileName(name).title || name,
+      artist: entry.artist || '',
+      album: entry.album || '',
+      albumArtist: '',
+      genre: '',
+      year: '',
+      track: '',
+      duration: entry.duration || 0,
+      addedAt: entry.addedAt || 0,
+      ext: Core.extensionOf(name)
+    };
+  }
+
+  function cloudLibrarySignature() {
+    return Core.serializeCloudLibrary(state.tracks, 0);
+  }
+
+  function cloudEntriesSignature(entries) {
+    return JSON.stringify({ version: Core.CLOUD_LIBRARY_VERSION, updatedAt: 0, tracks: entries });
+  }
+
+  function removeCloudOnlyTracks() {
+    var hasCloudOnly = state.tracks.some(function (track) { return !!track.cloudOnly; });
+    if (!hasCloudOnly) return 0;
+    var removed = {};
+    var kept = [];
+    state.tracks.forEach(function (track) {
+      if (track.cloudOnly) removed[track.id] = true;
+      else kept.push(track);
+    });
+    state.tracks = kept;
+    if (state.currentId && removed[state.currentId]) stopPlayback();
+    return Object.keys(removed).length;
+  }
+
+  /** Mezcla la biblioteca de la cuenta con la local y devuelve el resultado del plan. */
+  function mergeCloudLibraryIntoState(libraryRaw) {
+    var cloudLib = Core.parseCloudLibrary(libraryRaw);
+    var localTracks = state.tracks.filter(function (track) { return !track.cloudOnly; });
+    var localsById = {};
+    localTracks.forEach(function (track) { localsById[track.id] = track; });
+    var plan = Core.planLibraryMerge(localTracks, cloudLib.tracks);
+    var next = [];
+    var cloudOnlyCount = 0;
+    plan.forEach(function (item) {
+      if (item.kind === 'cloud') {
+        var cloudTrack = cloudOnlyTrack(item.entry);
+        if (cloudTrack) {
+          next.push(cloudTrack);
+          cloudOnlyCount += 1;
+        }
+        return;
+      }
+      var local = localsById[item.localId];
+      if (!local) return;
+      var canonical = item.entry.addedAt;
+      if (typeof canonical === 'number' && isFinite(canonical) && canonical > 0 && local.addedAt !== canonical) {
+        local.addedAt = canonical;
+      }
+      next.push(local);
+    });
+    var present = {};
+    next.forEach(function (track) { present[track.id] = true; });
+    localTracks.forEach(function (track) {
+      if (!present[track.id]) {
+        next.push(track);
+        present[track.id] = true;
+      }
+    });
+    state.tracks = next;
+    if (state.currentId) {
+      var current = getTrack(state.currentId);
+      if (!current || current.cloudOnly) stopPlayback();
+    }
+    var mergedSig = cloudLibrarySignature();
+    var cloudSig = cloudEntriesSignature(cloudLib.tracks);
+    return {
+      cloudTracks: cloudLib.tracks.length,
+      cloudOnly: cloudOnlyCount,
+      local: next.length - cloudOnlyCount,
+      needsPush: mergedSig !== cloudSig,
+      mergedSig: mergedSig,
+      updatedAt: cloudLib.updatedAt || 0
+    };
+  }
+
+  function ensurePlaybackSelection() {
+    if (!state.currentId) {
+      var playable = getVisibleTracks().filter(function (track) { return !track.cloudOnly; });
+      if (!playable.length) playable = state.tracks.filter(function (track) { return !track.cloudOnly; });
+      if (!playable.length) return;
+      startQueue(playable.map(function (track) { return track.id; }), playable[0].id);
+      setCurrent(playable[0].id, { autoplay: false });
+      return;
+    }
+    var current = getTrack(state.currentId);
+    if (current && current.cloudOnly) {
+      stopPlayback();
+      ensurePlaybackSelection();
+    }
+  }
+
+  function setAuthMessage(text, kind) {
+    if (!els.authMessage) return;
+    els.authMessage.hidden = !text;
+    els.authMessage.className = 'auth-message' + (kind ? ' is-' + kind : '');
+    els.authMessage.textContent = text || '';
+  }
+
+  function setAccountMessage(text, kind) {
+    if (!els.accountMessage) return;
+    els.accountMessage.hidden = !text;
+    els.accountMessage.className = 'auth-message' + (kind ? ' is-' + kind : '');
+    els.accountMessage.textContent = text || '';
+  }
+
+  function setCloudStatus(status, message, retryable) {
+    state.cloudStatus = status;
+    state.cloudError = message || '';
+    state.cloudRetryable = !!retryable;
+    updateAccountUI();
+  }
+
+  function formatClock(timestamp) {
+    try {
+      return new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-digit' }).format(new Date(timestamp));
+    } catch (err) {
+      var date = new Date(timestamp);
+      return ('0' + date.getHours()).slice(-2) + ':' + ('0' + date.getMinutes()).slice(-2);
+    }
+  }
+
+  function setAvatar(el, text, iconId) {
+    if (!el) return;
+    if (text) {
+      el.textContent = text;
+    } else {
+      el.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#' + iconId + '"></use></svg>';
+    }
+  }
+
+  function updateAccountUI() {
+    if (!els.btnAccount) return;
+    var user = isSignedIn() && cloud ? cloud.currentUser() : null;
+    var signedIn = !!user;
+    var offlineAccount = !signedIn && state.authOffline && cloud && cloud.hasStoredSession() ? cloud.storedAccount() : null;
+    var status = state.cloudStatus;
+    els.btnAccount.classList.toggle('is-signed-in', signedIn);
+    els.btnAccount.classList.toggle('is-syncing', signedIn && status === 'syncing');
+    els.btnAccount.classList.toggle('is-error', (signedIn && status === 'error') || !!offlineAccount);
+    if (signedIn) {
+      var email = user.email || '';
+      els.accountLabel.textContent = email || 'Cuenta DaVE Player';
+      els.accountSub.textContent = status === 'syncing'
+        ? 'Sincronizando biblioteca…'
+        : status === 'error' ? 'Error al sincronizar' : 'Biblioteca sincronizada';
+      els.accountDot.hidden = false;
+      setAvatar(els.accountAvatar, email.charAt(0).toUpperCase(), 'i-user');
+    } else if (offlineAccount) {
+      els.accountLabel.textContent = offlineAccount.email || 'Cuenta guardada';
+      els.accountSub.textContent = 'Sin conexión · se reintentará';
+      els.accountDot.hidden = false;
+      setAvatar(els.accountAvatar, (offlineAccount.email || '').charAt(0).toUpperCase(), 'i-user');
+    } else {
+      els.accountLabel.textContent = 'Iniciar sesión';
+      els.accountSub.textContent = 'Guarda tu biblioteca en tu cuenta';
+      els.accountDot.hidden = true;
+      setAvatar(els.accountAvatar, '', 'i-user');
+    }
+
+    if (els.authSignedOut) els.authSignedOut.hidden = signedIn;
+    if (els.authSignedIn) els.authSignedIn.hidden = !signedIn;
+
+    if (signedIn) {
+      if (els.accountDialogTitle) els.accountDialogTitle.textContent = 'Tu cuenta';
+      var verified = user.emailVerified === true;
+      els.profileEmail.textContent = user.email || 'Cuenta DaVE Player';
+      els.profileName.textContent = user.isCreator ? 'Creador · DaVE Player' : 'Cuenta DaVE Player';
+      els.profileBadge.textContent = verified ? 'Verificada' : 'Sin verificar';
+      els.profileBadge.classList.toggle('is-unverified', !verified);
+      els.verifyNotice.hidden = verified;
+      setAvatar(els.profileAvatar, (user.email || '').charAt(0).toUpperCase(), 'i-user');
+
+      var total = state.tracks.length;
+      var cloudOnlyCount = 0;
+      for (var i = 0; i < state.tracks.length; i++) {
+        if (state.tracks[i].cloudOnly) cloudOnlyCount += 1;
+      }
+      var localCount = total - cloudOnlyCount;
+      if (status === 'syncing') {
+        els.syncStatusLabel.textContent = 'Sincronizando…';
+        els.syncStatusDetail.textContent = 'Guardando la lista de canciones en tu cuenta.';
+      } else if (status === 'error') {
+        els.syncStatusLabel.textContent = 'Error';
+        els.syncStatusDetail.textContent = state.cloudError || 'No se pudo guardar la biblioteca en tu cuenta.';
+      } else {
+        els.syncStatusLabel.textContent = total > 0 ? 'Al día' : 'Sin canciones';
+        if (total === 0) {
+          els.syncStatusDetail.textContent = 'Aún no hay canciones en tu biblioteca.';
+        } else {
+          var bits = [];
+          if (localCount > 0) bits.push(localCount + (localCount === 1 ? ' con archivo aquí' : ' con archivos aquí'));
+          if (cloudOnlyCount > 0) bits.push(cloudOnlyCount + ' sin archivo en este equipo');
+          var detail = total + (total === 1 ? ' canción' : ' canciones') + ' en tu cuenta · ' + bits.join(' · ');
+          if (state.cloudLastSyncAt) detail += ' · ' + formatClock(state.cloudLastSyncAt);
+          els.syncStatusDetail.textContent = detail;
+        }
+      }
+      els.btnSyncNow.hidden = status !== 'error' || !state.cloudRetryable;
+      els.btnSyncNow.disabled = status === 'syncing';
+    }
+
+    if (els.emptyNote) {
+      els.emptyNote.textContent = signedIn
+        ? 'Tu biblioteca se guarda en tu cuenta y en este navegador. Añade canciones para empezar.'
+        : 'La biblioteca queda guardada en este navegador; inicia sesión para guardarla en tu cuenta.';
+    }
+  }
+
+  function applyAuthModeUI() {
+    var signup = authMode === 'signup';
+    if (els.tabSignIn && els.tabSignUp) {
+      els.tabSignIn.classList.toggle('is-active', !signup);
+      els.tabSignUp.classList.toggle('is-active', signup);
+      els.tabSignIn.setAttribute('aria-pressed', signup ? 'false' : 'true');
+      els.tabSignUp.setAttribute('aria-pressed', signup ? 'true' : 'false');
+      els.tabSignIn.disabled = authBusy;
+      els.tabSignUp.disabled = authBusy;
+    }
+    if (els.authConfirmField) {
+      els.authConfirmField.hidden = !signup;
+      if (els.authConfirm) els.authConfirm.disabled = !signup || authBusy;
+    }
+    if (els.authPassword) els.authPassword.autocomplete = signup ? 'new-password' : 'current-password';
+    if (els.accountDialogTitle) els.accountDialogTitle.textContent = signup ? 'Crea tu cuenta' : 'Inicia sesión';
+    if (els.btnAuthSubmit) {
+      els.btnAuthSubmit.classList.toggle('is-loading', authBusy);
+      els.btnAuthSubmit.textContent = authBusy
+        ? (signup ? 'Creando cuenta…' : 'Entrando…')
+        : (signup ? 'Crear cuenta' : 'Entrar');
+    }
+  }
+
+  function setAuthBusy(busy) {
+    authBusy = !!busy;
+    if (els.authEmail) els.authEmail.disabled = authBusy;
+    if (els.authPassword) els.authPassword.disabled = authBusy;
+    if (els.btnAuthSubmit) els.btnAuthSubmit.disabled = authBusy;
+    if (els.btnForgotPassword) els.btnForgotPassword.disabled = authBusy;
+    applyAuthModeUI();
+  }
+
+  function setAuthMode(mode) {
+    if (authBusy) return;
+    var next = mode === 'signup' ? 'signup' : 'signin';
+    authMode = next;
+    if (els.authConfirm) els.authConfirm.value = '';
+    setAuthMessage('', '');
+    applyAuthModeUI();
+  }
+
+  function resetVerifyCooldown() {
+    if (verifyCooldownTimer) {
+      window.clearInterval(verifyCooldownTimer);
+      verifyCooldownTimer = 0;
+    }
+    verifyCooldownUntil = 0;
+    if (els.btnResendVerify) {
+      els.btnResendVerify.disabled = false;
+      els.btnResendVerify.textContent = 'Reenviar correo';
+    }
+  }
+
+  function updateVerifyButton() {
+    if (!els.btnResendVerify) return;
+    var remain = Math.ceil((verifyCooldownUntil - Date.now()) / 1000);
+    if (remain > 0) {
+      els.btnResendVerify.disabled = true;
+      els.btnResendVerify.textContent = 'Reenviar en ' + remain + ' s';
+      return;
+    }
+    resetVerifyCooldown();
+  }
+
+  function startVerifyCooldown() {
+    verifyCooldownUntil = Date.now() + VERIFY_RESEND_COOLDOWN_MS;
+    updateVerifyButton();
+    if (verifyCooldownTimer) window.clearInterval(verifyCooldownTimer);
+    verifyCooldownTimer = window.setInterval(updateVerifyButton, 500);
+  }
+
+  function showCloudErrorToast(message, code) {
+    if (code && code === lastCloudToastCode) return;
+    lastCloudToastCode = code || '';
+    showToast(message, 'error');
+  }
+
+  function scheduleCloudSync(delay) {
+    if (!isSignedIn() || !cloud) return;
+    cloudSyncPending = true;
+    if (cloudSyncInFlight) return;
+    if (cloudSyncTimer) window.clearTimeout(cloudSyncTimer);
+    var wait = typeof delay === 'number' && delay >= 0 ? delay : CLOUD_SYNC_DELAY;
+    cloudSyncTimer = window.setTimeout(function () {
+      cloudSyncTimer = 0;
+      flushCloudSync(false);
+    }, wait);
+  }
+
+  function flushCloudSync(force, keepalive) {
+    if (!isSignedIn() || !cloud) return Promise.resolve();
+    if (keepalive === true) cloudSyncKeepalive = true;
+    if (cloudSyncTimer) {
+      window.clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = 0;
+    }
+    if (cloudSyncInFlight) return cloudSyncPromise || Promise.resolve();
+
+    var signature = cloudLibrarySignature();
+    if (!force && signature === cloudLastSavedSignature) {
+      cloudSyncPending = false;
+      cloudSyncKeepalive = false;
+      setCloudStatus('synced');
+      return Promise.resolve();
+    }
+    cloudSyncPending = false;
+
+    var json = Core.serializeCloudLibrary(state.tracks, Date.now());
+    if (Core.utf8ByteLength(json) > Core.CLOUD_LIBRARY_MAX_BYTES) {
+      var sizeMessage = Core.authErrorMessage('LIBRARY_TOO_LARGE');
+      cloudSyncPending = true;
+      cloudSyncKeepalive = false;
+      setCloudStatus('error', sizeMessage, false);
+      showCloudErrorToast(sizeMessage, 'LIBRARY_TOO_LARGE');
+      return Promise.resolve();
+    }
+
+    var attempt = ++cloudSyncAttempt;
+    var sendKeepalive = cloudSyncKeepalive === true;
+    cloudSyncKeepalive = false;
+    cloudSyncInFlight = true;
+    setCloudStatus('syncing');
+
+    var request = cloud.saveWebLibrary(json, sendKeepalive).then(function () {
+      if (attempt !== cloudSyncAttempt) return;
+      cloudSyncInFlight = false;
+      cloudSyncPromise = null;
+      cloudLastSavedSignature = signature;
+      state.cloudLastSyncAt = Date.now();
+      lastCloudToastCode = '';
+      cloudSyncPending = cloudLibrarySignature() !== signature;
+      if (cloudSyncPending && isSignedIn()) {
+        var nextKeepalive = cloudSyncKeepalive === true;
+        return flushCloudSync(false, nextKeepalive);
+      }
+      cloudSyncKeepalive = false;
+      setCloudStatus('synced');
+    }, function (err) {
+      if (attempt !== cloudSyncAttempt) return;
+      cloudSyncInFlight = false;
+      cloudSyncPromise = null;
+      cloudSyncKeepalive = false;
+      var code = err && err.code ? err.code : '';
+      cloudSyncPending = cloudLibrarySignature() !== cloudLastSavedSignature;
+
+      if (!cloud.isSignedIn() || code === 'ACCOUNT_DISABLED' || code === 'USER_DISABLED') {
+        handleAuthLost(code === 'USER_DISABLED' ? 'ACCOUNT_DISABLED' : (code || 'AUTH_REQUIRED'));
+        return;
+      }
+      if (code === 'PERMISSION_DENIED' && typeof cloud.reloadAccount === 'function') {
+        cloud.reloadAccount().then(function () {
+          if (attempt !== cloudSyncAttempt) return;
+          var denied = Core.authErrorMessage('PERMISSION_DENIED');
+          cloudSyncPending = true;
+          setCloudStatus('error', denied, false);
+          showCloudErrorToast('No se pudo sincronizar la biblioteca: ' + denied, 'PERMISSION_DENIED');
+        }, function (verifyErr) {
+          if (attempt !== cloudSyncAttempt) return;
+          var vcode = verifyErr && verifyErr.code ? verifyErr.code : '';
+          if (vcode === 'ACCOUNT_DISABLED' || vcode === 'USER_DISABLED') {
+            handleAuthLost('ACCOUNT_DISABLED');
+            return;
+          }
+          if (!cloud.isSignedIn() || vcode === 'AUTH_REQUIRED' || vcode === 'TOKEN_EXPIRED' || vcode === 'INVALID_REFRESH_TOKEN' || vcode === 'USER_NOT_FOUND') {
+            handleAuthLost(vcode || 'AUTH_REQUIRED');
+            return;
+          }
+          if (vcode === 'NETWORK_ERROR' || vcode === 'SERVER_ERROR' || /^HTTP_5/.test(vcode)) {
+            var net = Core.authErrorMessage('NETWORK_ERROR');
+            cloudSyncPending = true;
+            setCloudStatus('error', net, true);
+            showCloudErrorToast('No se pudo sincronizar la biblioteca: ' + net, vcode || 'NETWORK_ERROR');
+            return;
+          }
+          var stillDenied = Core.authErrorMessage('PERMISSION_DENIED');
+          cloudSyncPending = true;
+          setCloudStatus('error', stillDenied, false);
+          showCloudErrorToast('No se pudo sincronizar la biblioteca: ' + stillDenied, 'PERMISSION_DENIED');
+        });
+        return;
+      }
+      var retryable = code === 'NETWORK_ERROR' || code === 'SERVER_ERROR' || /^HTTP_5/.test(code) || code === 'TOO_MANY_ATTEMPTS_TRY_LATER' || code === 'CLOUD_ERROR' || code === 'AUTH_REQUIRED';
+      var message = Core.authErrorMessage(code);
+      setCloudStatus('error', message, retryable);
+      showCloudErrorToast('No se pudo sincronizar la biblioteca: ' + message, code || 'CLOUD_ERROR');
+    });
+    cloudSyncPromise = request;
+    return request;
+  }
+
+  function handleAuthLost(code) {
+    var normalized = code === 'USER_DISABLED' ? 'ACCOUNT_DISABLED' : (code || 'AUTH_REQUIRED');
+    var email = '';
+    if (cloud && cloud.currentUser()) email = cloud.currentUser().email || '';
+    else if (cloud && cloud.hasStoredSession() && cloud.storedAccount()) email = cloud.storedAccount().email || '';
+    cloudSyncAttempt += 1;
+    if (cloudSyncTimer) {
+      window.clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = 0;
+    }
+    cloudSyncInFlight = false;
+    cloudSyncPromise = null;
+    cloudSyncPending = false;
+    cloudSyncKeepalive = false;
+    cloudLastSavedSignature = null;
+    lastCloudToastCode = '';
+    if (cloud) cloud.signOut();
+    state.authOffline = false;
+    state.cloudStatus = 'signed-out';
+    state.cloudError = '';
+    state.cloudRetryable = false;
+    state.cloudLastSyncAt = 0;
+    removeCloudOnlyTracks();
+    authMode = 'signin';
+    setAuthBusy(false);
+    resetVerifyCooldown();
+    applyAuthModeUI();
+    if (els.authEmail) els.authEmail.value = email;
+    if (els.authPassword) els.authPassword.value = '';
+    if (els.authConfirm) els.authConfirm.value = '';
+    var message = Core.authErrorMessage(normalized);
+    setAccountMessage('', '');
+    setAuthMessage(message, 'error');
+    renderLibrary();
+    updateAccountUI();
+    showToast('Se cerró la sesión: ' + message, 'error');
+  }
+
+  function adoptAccountLibrary(result) {
+    lastCloudToastCode = '';
+    cloudSyncPending = false;
+    var merge = mergeCloudLibraryIntoState(result ? result.libraryRaw : null);
+    state.authOffline = false;
+    state.cloudLastSyncAt = merge.updatedAt || 0;
+    ensurePlaybackSelection();
+    renderLibrary();
+    cloudLastSavedSignature = merge.cloudSig;
+    if (merge.needsPush) {
+      cloudSyncPending = true;
+      flushCloudSync(false);
+    } else {
+      setCloudStatus('synced');
+    }
+    return merge;
+  }
+
+  function finishSignIn(result, opts) {
+    opts = opts || {};
+    state.authOffline = false;
+    cloudLastSavedSignature = null;
+    lastCloudToastCode = '';
+    var merge = adoptAccountLibrary(result);
+    setAuthMessage('', '');
+    if (opts.isNew) {
+      var verifySent = !!(result && result.verificationSent);
+      setAccountMessage(verifySent
+        ? 'Cuenta creada. Te enviamos un correo para verificar tu dirección; revisa tu bandeja de entrada o spam.'
+        : 'Cuenta creada, pero no se pudo enviar el correo de verificación. Usa «Reenviar correo» para intentarlo de nuevo.',
+      verifySent ? 'ok' : 'info');
+      if (verifySent) startVerifyCooldown();
+    } else {
+      setAccountMessage('Sesión iniciada. Tu biblioteca se guarda en tu cuenta.', 'ok');
+    }
+    renderLibrary();
+    updateAccountUI();
+    if (merge.cloudOnly > 0) {
+      showToast('Se recuperaron ' + merge.cloudOnly + (merge.cloudOnly === 1 ? ' canción' : ' canciones') + ' de tu cuenta. Añade sus archivos a este equipo para escucharlas.', 'info');
+    } else {
+      showToast(opts.isNew ? 'Cuenta creada. Tu biblioteca se sincroniza con tu cuenta.' : 'Sesión iniciada. Tu biblioteca se sincroniza con tu cuenta.', 'success');
+    }
+  }
+
+  function restoreAuth() {
+    var hadStored = !!(cloud && cloud.hasStoredSession());
+    if (!cloud || !hadStored) {
+      state.authOffline = false;
+      state.cloudStatus = 'signed-out';
+      setAuthMessage('', '');
+      updateAccountUI();
+      return Promise.resolve();
+    }
+    authRestoreInFlight = true;
+    return cloud.restore().then(function (result) {
+      authRestoreInFlight = false;
+      if (!result) {
+        state.authOffline = false;
+        state.cloudStatus = 'signed-out';
+        setAuthMessage('Tu sesión guardada expiró. Inicia sesión de nuevo.', 'info');
+        updateAccountUI();
+        return;
+      }
+      var merge = adoptAccountLibrary(result);
+      setAccountMessage('', '');
+      updateAccountUI();
+      if (merge.cloudOnly > 0) {
+        showToast('Se recuperaron ' + merge.cloudOnly + (merge.cloudOnly === 1 ? ' canción' : ' canciones') + ' de tu cuenta. Añade sus archivos a este equipo para escucharlas.', 'info');
+      }
+    }, function (err) {
+      authRestoreInFlight = false;
+      var code = err && err.code ? err.code : '';
+      var stored = cloud.storedAccount ? cloud.storedAccount() : null;
+      if (code === 'ACCOUNT_DISABLED') {
+        cloud.signOut();
+        state.authOffline = false;
+        state.cloudStatus = 'signed-out';
+        if (els.authEmail && stored && stored.email) els.authEmail.value = stored.email;
+        var disabledMessage = Core.authErrorMessage('ACCOUNT_DISABLED');
+        setAuthMessage(disabledMessage, 'error');
+        updateAccountUI();
+        showToast(disabledMessage, 'error');
+        return;
+      }
+      if (code === 'NETWORK_ERROR' || code === 'SERVER_ERROR' || /^HTTP_5/.test(code)) {
+        state.authOffline = true;
+        state.cloudStatus = 'signed-out';
+        updateAccountUI();
+        return;
+      }
+      cloud.signOut();
+      state.authOffline = false;
+      state.cloudStatus = 'signed-out';
+      if (els.authEmail && stored && stored.email) els.authEmail.value = stored.email;
+      setAuthMessage(Core.authErrorMessage(code, 'No se pudo restaurar tu sesión. Inicia sesión de nuevo.'), 'info');
+      updateAccountUI();
+    });
+  }
+
+  function retryRestoreAuth() {
+    if (!cloud || authRestoreInFlight) return;
+    if (!state.authOffline || cloud.isSignedIn() || !cloud.hasStoredSession()) return;
+    restoreAuth().then(function () {
+      if (cloud.isSignedIn()) {
+        showToast('Cuenta reconectada. Tu biblioteca vuelve a sincronizarse.', 'success');
+      }
+    });
+  }
+
+  function onBrowserOnline() {
+    if (!cloud) return;
+    if (cloud.isSignedIn()) {
+      if ((state.cloudStatus === 'error' && state.cloudRetryable) || (cloudSyncPending && !cloudSyncTimer && !cloudSyncInFlight)) {
+        flushCloudSync(true);
+      }
+      return;
+    }
+    retryRestoreAuth();
+  }
+
+  function flushCloudOnUnload() {
+    if (!isSignedIn() || !cloud) return;
+    if (!cloudSyncPending && !cloudSyncTimer) return;
+    flushCloudSync(false, true);
+  }
+
+  function openAccountDialog() {
+    if (!els.accountDialog) return;
+    if (els.accountDialog.open) return;
+    if (!isSignedIn() && state.authOffline) {
+      setAuthMessage('No hay conexión con el servicio de cuentas. Revisa tu internet; la sesión guardada se reintentará automáticamente.', 'info');
+    }
+    updateAccountUI();
+    if (typeof els.accountDialog.showModal === 'function') {
+      try { els.accountDialog.showModal(); } catch (err) { els.accountDialog.setAttribute('open', ''); }
+    } else {
+      els.accountDialog.setAttribute('open', '');
+    }
+    if (!isSignedIn() && els.authEmail && !els.authEmail.disabled) {
+      window.setTimeout(function () {
+        try { els.authEmail.focus(); } catch (err) { /* nada */ }
+      }, 30);
+    }
+  }
+
+  function onAuthSubmit(event) {
+    event.preventDefault();
+    if (!cloud || authBusy) return;
+    if (authRestoreInFlight) {
+      setAuthMessage('Estamos comprobando tu sesión guardada. Inténtalo de nuevo en un momento.', 'info');
+      return;
+    }
+    var email = Core.normalizeEmail(els.authEmail.value);
+    var password = els.authPassword.value || '';
+    var signup = authMode === 'signup';
+    if (!Core.isValidEmail(email)) {
+      setAuthMessage(Core.authErrorMessage(email ? 'INVALID_EMAIL' : 'MISSING_EMAIL'), 'error');
+      els.authEmail.focus();
+      return;
+    }
+    if (!password) {
+      setAuthMessage(Core.authErrorMessage('MISSING_PASSWORD'), 'error');
+      els.authPassword.focus();
+      return;
+    }
+    if (signup && password.length < 6) {
+      setAuthMessage(Core.authErrorMessage('WEAK_PASSWORD'), 'error');
+      els.authPassword.focus();
+      return;
+    }
+    if (signup && password !== (els.authConfirm.value || '')) {
+      setAuthMessage('Las contraseñas no coinciden. Escríbelas de nuevo.', 'error');
+      els.authConfirm.focus();
+      return;
+    }
+    if (state.busy) {
+      setAuthMessage('Espera a que termine de leerse la biblioteca e inténtalo de nuevo.', 'info');
+      return;
+    }
+    setAuthMessage('', '');
+    setAuthBusy(true);
+    var waiting = state.loaded ? Promise.resolve() : (restorePromise || Promise.resolve());
+    waiting.then(function () {
+      return signup ? cloud.signUp(email, password) : cloud.signIn(email, password);
+    }).then(function (result) {
+      setAuthBusy(false);
+      els.authEmail.value = '';
+      els.authPassword.value = '';
+      if (els.authConfirm) els.authConfirm.value = '';
+      finishSignIn(result, { isNew: signup });
+    }, function (err) {
+      setAuthBusy(false);
+      var code = err && err.code ? err.code : '';
+      setAuthMessage(Core.authErrorMessage(code), 'error');
+    });
+  }
+
+  function onForgotPassword() {
+    if (!cloud || authBusy) return;
+    var email = Core.normalizeEmail(els.authEmail.value);
+    if (!Core.isValidEmail(email)) {
+      setAuthMessage('Escribe tu correo electrónico arriba y vuelve a pulsar «¿Olvidaste tu contraseña?».', 'error');
+      els.authEmail.focus();
+      return;
+    }
+    setAuthMessage('Enviando correo para restablecer la contraseña…', 'info');
+    els.btnForgotPassword.disabled = true;
+    cloud.sendPasswordReset(email).then(function () {
+      els.btnForgotPassword.disabled = false;
+      setAuthMessage('Te enviamos un correo a ' + email + ' para restablecer tu contraseña. Revisa también la carpeta de spam.', 'ok');
+    }, function (err) {
+      els.btnForgotPassword.disabled = false;
+      var code = err && err.code ? err.code : '';
+      if (code === 'EMAIL_NOT_FOUND') {
+        setAuthMessage('No existe una cuenta con ese correo. Revisa la dirección o crea una cuenta nueva.', 'error');
+      } else {
+        setAuthMessage(Core.authErrorMessage(code), 'error');
+      }
+    });
+  }
+
+  function onResendVerification() {
+    if (!cloud || !isSignedIn()) return;
+    if (els.btnResendVerify.disabled) return;
+    var startUser = cloud.currentUser();
+    var startUid = startUser ? startUser.uid : '';
+    els.btnResendVerify.disabled = true;
+    els.btnResendVerify.textContent = 'Enviando…';
+    cloud.sendVerificationEmail().then(function () {
+      if (!cloud.isSignedIn() || !cloud.currentUser() || cloud.currentUser().uid !== startUid) return;
+      setAccountMessage('Te reenviamos el correo de verificación. Revisa tu bandeja de entrada o spam.', 'ok');
+      startVerifyCooldown();
+    }, function (err) {
+      if (!cloud.isSignedIn() || !cloud.currentUser() || cloud.currentUser().uid !== startUid) return;
+      var code = err && err.code ? err.code : '';
+      if (code === 'USER_DISABLED' || code === 'USER_NOT_FOUND' || code === 'TOKEN_EXPIRED' || code === 'INVALID_REFRESH_TOKEN') {
+        handleAuthLost(code === 'USER_DISABLED' ? 'ACCOUNT_DISABLED' : code);
+        return;
+      }
+      resetVerifyCooldown();
+      setAccountMessage(Core.authErrorMessage(code), 'error');
+    });
+  }
+
+  function onCheckVerification() {
+    if (!cloud || !isSignedIn()) return;
+    if (els.btnCheckVerify.disabled) return;
+    var startUser = cloud.currentUser();
+    var startUid = startUser ? startUser.uid : '';
+    els.btnCheckVerify.disabled = true;
+    els.btnCheckVerify.textContent = 'Comprobando…';
+    cloud.refreshSession().then(function (user) {
+      if (!cloud.isSignedIn() || !cloud.currentUser() || cloud.currentUser().uid !== startUid) return;
+      els.btnCheckVerify.disabled = false;
+      els.btnCheckVerify.textContent = 'Ya verifiqué mi correo';
+      if (user && user.emailVerified) {
+        setAccountMessage('¡Correo verificado! Ya puedes recuperar tu cuenta si olvidas la contraseña.', 'ok');
+        updateAccountUI();
+        if (state.cloudStatus === 'error' || cloudSyncPending) scheduleCloudSync(0);
+      } else {
+        setAccountMessage('Tu correo aún no aparece como verificado. Abre el enlace del correo y vuelve a intentarlo en unos segundos.', 'info');
+      }
+    }, function (err) {
+      if (!cloud.isSignedIn() || !cloud.currentUser() || cloud.currentUser().uid !== startUid) return;
+      els.btnCheckVerify.disabled = false;
+      els.btnCheckVerify.textContent = 'Ya verifiqué mi correo';
+      var code = err && err.code ? err.code : '';
+      if (code === 'USER_DISABLED' || code === 'USER_NOT_FOUND' || code === 'TOKEN_EXPIRED' || code === 'INVALID_REFRESH_TOKEN') {
+        handleAuthLost(code === 'USER_DISABLED' ? 'ACCOUNT_DISABLED' : code);
+        return;
+      }
+      setAccountMessage(Core.authErrorMessage(code), 'error');
+    });
+  }
+
+  function onSignOutClick() {
+    if (!cloud) return;
+    cloudSyncAttempt += 1;
+    if (cloudSyncTimer) {
+      window.clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = 0;
+    }
+    cloudSyncInFlight = false;
+    cloudSyncPromise = null;
+    cloudSyncPending = false;
+    cloudSyncKeepalive = false;
+    cloudLastSavedSignature = null;
+    lastCloudToastCode = '';
+    cloud.signOut();
+    state.authOffline = false;
+    state.cloudStatus = 'signed-out';
+    state.cloudError = '';
+    state.cloudRetryable = false;
+    state.cloudLastSyncAt = 0;
+    removeCloudOnlyTracks();
+    authMode = 'signin';
+    setAuthBusy(false);
+    resetVerifyCooldown();
+    applyAuthModeUI();
+    els.authEmail.value = '';
+    els.authPassword.value = '';
+    if (els.authConfirm) els.authConfirm.value = '';
+    setAccountMessage('', '');
+    setAuthMessage('Sesión cerrada. Tus canciones locales siguen en este navegador.', 'info');
+    renderLibrary();
+    updateAccountUI();
+    showToast('Sesión cerrada. Tus canciones locales siguen en este navegador.', 'info');
   }
 
   // ---------------------------------------------------------------------------
@@ -1789,6 +2713,32 @@
 
     els.phoneForm.addEventListener('submit', onPhoneSubmit);
 
+    if (els.btnAccount) els.btnAccount.addEventListener('click', openAccountDialog);
+    if (els.accountDialog) {
+      if (els.btnAccountClose) els.btnAccountClose.addEventListener('click', function () {
+        if (typeof els.accountDialog.close === 'function') els.accountDialog.close();
+        else els.accountDialog.removeAttribute('open');
+      });
+      els.accountDialog.addEventListener('click', function (event) {
+        if (event.target === els.accountDialog) {
+          if (typeof els.accountDialog.close === 'function') els.accountDialog.close();
+          else els.accountDialog.removeAttribute('open');
+        }
+      });
+      els.accountDialog.addEventListener('close', function () {
+        setAuthMessage('', '');
+        setAccountMessage('', '');
+      });
+    }
+    if (els.tabSignIn) els.tabSignIn.addEventListener('click', function () { setAuthMode('signin'); });
+    if (els.tabSignUp) els.tabSignUp.addEventListener('click', function () { setAuthMode('signup'); });
+    if (els.authForm) els.authForm.addEventListener('submit', onAuthSubmit);
+    if (els.btnForgotPassword) els.btnForgotPassword.addEventListener('click', onForgotPassword);
+    if (els.btnResendVerify) els.btnResendVerify.addEventListener('click', onResendVerification);
+    if (els.btnCheckVerify) els.btnCheckVerify.addEventListener('click', onCheckVerification);
+    if (els.btnSignOut) els.btnSignOut.addEventListener('click', onSignOutClick);
+    if (els.btnSyncNow) els.btnSyncNow.addEventListener('click', function () { flushCloudSync(true); });
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('dragenter', onDragEnter);
     window.addEventListener('dragover', onDragOver);
@@ -1798,11 +2748,19 @@
       dragDepth = 0;
       document.body.classList.remove('is-dragging');
     });
-    window.addEventListener('pagehide', function () { saveSettings(true); });
-    document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'hidden') saveSettings(true);
-      else if (state.isPlaying) resizeVisualizer();
+    window.addEventListener('pagehide', function () {
+      saveSettings(true);
+      flushCloudOnUnload();
     });
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') {
+        saveSettings(true);
+        flushCloudOnUnload();
+      } else if (state.isPlaying) {
+        resizeVisualizer();
+      }
+    });
+    window.addEventListener('online', onBrowserOnline);
     if (typeof ResizeObserver === 'function' && els.visualizer) {
       new ResizeObserver(resizeVisualizer).observe(els.visualizer);
     }
@@ -1842,7 +2800,13 @@
       'nowArtist', 'nowAlbum', 'visualizer', 'eqCurrent', 'eqChips', 'currentTime', 'totalTime', 'seekBar',
       'dockCover', 'dockCoverImg', 'dockCoverFallback', 'dockTitle', 'dockArtist', 'btnShuffle', 'btnPrev',
       'btnPlay', 'btnNext', 'btnRepeat', 'playIconUse', 'repeatBadge', 'btnMute', 'muteIconUse', 'volumeBar',
-      'volumeValue', 'dropOverlay', 'toastRegion', 'phoneForm', 'phoneAddress', 'phoneHint'
+      'volumeValue', 'dropOverlay', 'toastRegion', 'phoneForm', 'phoneAddress', 'phoneHint', 'emptyNote',
+      'btnAccount', 'accountAvatar', 'accountLabel', 'accountSub', 'accountDot', 'accountDialog',
+      'accountDialogTitle', 'btnAccountClose', 'authSignedOut', 'authSignedIn', 'tabSignIn', 'tabSignUp',
+      'authForm', 'authEmail', 'authPassword', 'authConfirmField', 'authConfirm', 'authMessage',
+      'btnAuthSubmit', 'btnForgotPassword', 'profileAvatar', 'profileEmail', 'profileName', 'profileBadge',
+      'verifyNotice', 'btnResendVerify', 'btnCheckVerify', 'accountMessage', 'syncStatusLabel',
+      'syncStatusDetail', 'btnSyncNow', 'btnSignOut'
     ].forEach(function (id) { els[id] = $(id); });
   }
 
@@ -1860,6 +2824,8 @@
     updateModeUI();
     updatePlayUI();
     setLibraryStatus(null);
+    applyAuthModeUI();
+    updateAccountUI();
 
     try {
       var savedPhone = window.localStorage.getItem(PHONE_KEY);
@@ -1871,7 +2837,15 @@
       state.loaded = true;
       els.libraryLoading.hidden = true;
       renderLibrary();
-    }).then(function () { restorePromise = null; });
+    }).then(function () {
+      return restoreAuth();
+    }).catch(function (err) {
+      console.warn('DaVE Player: no se pudo restaurar la sesión', err);
+      updateAccountUI();
+    }).then(function () {
+      document.documentElement.setAttribute('data-auth-ready', 'true');
+      restorePromise = null;
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

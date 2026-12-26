@@ -4,12 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Reproductor web — DaVE Player</title>
-  <meta name="description" content="Reproductor web de DaVE Player: añade canciones o carpetas de tu PC y escúchalas en el navegador, con ecualizador, aleatorio, repetición y conexión WiFi con tu celular Android.">
+  <meta name="description" content="Reproductor web de DaVE Player: añade canciones o carpetas de tu PC y escúchalas en el navegador, con ecualizador, aleatorio, repetición, conexión WiFi con tu Android e inicio de sesión para guardar tu biblioteca en tu cuenta.">
   <meta name="theme-color" content="#050505">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="reproductor.css">
-  <script src="reproductor-core.js" defer></script>
-  <script src="reproductor.js" defer></script>
+  <link rel="stylesheet" href="reproductor.css?v=20261226">
+  <script src="reproductor-core.js?v=20261226" defer></script>
+  <script src="reproductor-cloud.js?v=20261226" defer></script>
+  <script src="reproductor.js?v=20261226" defer></script>
 </head>
 <body class="player-body">
   <a class="skip-link" href="#biblioteca">Saltar a la biblioteca</a>
@@ -31,6 +32,8 @@
     <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
     <symbol id="i-disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.6"/><path d="M12 3a9 9 0 0 1 9 9"/><path d="M12 21a9 9 0 0 1-9-9"/></symbol>
     <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5a4.3 4.3 0 0 1-.6-8.55 6 6 0 0 1 11.6-.35A4.2 4.2 0 0 1 17.2 18.5H7z"/></symbol>
   </svg>
 
   <header class="site-header">
@@ -55,7 +58,7 @@
       <div class="player-head-copy">
         <p class="eyebrow">Reproductor web · Escucha en tu PC</p>
         <h1 id="playerTitle">Tu música, <span class="accent-text">en tu PC.</span></h1>
-        <p class="lead">Añade canciones o carpetas de tu computador y escúchalas al instante en el navegador. Sin instalar nada y sin subir tus archivos a ningún servidor.</p>
+        <p class="lead">Añade canciones o carpetas de tu computador y escúchalas al instante en el navegador. Tus archivos de audio no se suben; si inicias sesión, tu biblioteca se guarda en tu cuenta.</p>
       </div>
       <div class="player-head-actions">
         <div class="head-buttons">
@@ -67,6 +70,14 @@
           </button>
         </div>
         <p class="player-hint">MP3, FLAC, WAV, M4A, OGG u OPUS · También puedes arrastrar y soltar</p>
+        <button type="button" class="account-chip" id="btnAccount" aria-haspopup="dialog" aria-controls="accountDialog">
+          <span class="account-avatar" id="accountAvatar" aria-hidden="true"></span>
+          <span class="account-copy">
+            <strong id="accountLabel">Iniciar sesión</strong>
+            <small id="accountSub">Guarda tu biblioteca en tu cuenta</small>
+          </span>
+          <span class="account-dot" id="accountDot" aria-hidden="true" hidden></span>
+        </button>
       </div>
     </section>
 
@@ -120,7 +131,7 @@
               <button type="button" class="btn btn-primary btn-sm" id="btnEmptyFiles">Añadir archivos</button>
               <button type="button" class="btn btn-ghost btn-sm" id="btnEmptyFolder">Añadir carpeta</button>
             </div>
-            <p class="empty-note">La biblioteca queda guardada solo en este navegador para la próxima vez.</p>
+            <p class="empty-note" id="emptyNote">La biblioteca queda guardada en este navegador; inicia sesión para guardarla en tu cuenta.</p>
           </div>
 
           <div class="no-results" id="noResults" hidden></div>
@@ -156,7 +167,7 @@
       <article class="info-card">
         <p class="eyebrow">Privacidad</p>
         <h3>Tus archivos no salen de tu PC</h3>
-        <p>Las canciones se leen y reproducen directamente en tu navegador. Para que no tengas que añadirlas cada vez, la biblioteca se guarda en el almacenamiento local de este navegador; puedes borrarla cuando quieras con <strong>Vaciar</strong>.</p>
+        <p>Las canciones se leen y reproducen directamente en tu navegador y se guardan en el almacenamiento local de este equipo. Si inicias sesión, solo se sincroniza la lista de canciones (nombre, título, artista, álbum, duración, tamaño y fechas del archivo) con tu cuenta; el audio nunca se sube. Puedes vaciar la biblioteca cuando quieras con <strong>Vaciar</strong>.</p>
       </article>
 
       <article class="info-card">
@@ -187,7 +198,7 @@
 
   <footer class="site-footer">
     <div class="wrap footer-inner">
-      <p>DaVE Player · Reproductor web local, sin cuentas ni servidores.</p>
+      <p>DaVE Player · Reproductor web · Tus archivos de audio se quedan en tu PC.</p>
       <p class="footer-links">
         <a href="index.html">Inicio</a>
         <a href="reproductor.html">Reproductor</a>
@@ -250,6 +261,79 @@
       <span>MP3 · FLAC · WAV · M4A · OGG · OPUS</span>
     </div>
   </div>
+
+  <dialog class="account-dialog" id="accountDialog" aria-labelledby="accountDialogTitle">
+    <div class="account-dialog-inner">
+      <header class="account-dialog-head">
+        <div>
+          <p class="eyebrow">Cuenta DaVE Player</p>
+          <h2 id="accountDialogTitle">Inicia sesión</h2>
+        </div>
+        <button type="button" class="icon-btn" id="btnAccountClose" aria-label="Cerrar ventana de cuenta">
+          <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+        </button>
+      </header>
+
+      <div id="authSignedOut">
+        <p class="account-intro">Usa la misma cuenta que en la app Android. Tu biblioteca (nombres, títulos, artistas, álbumes y duración) se guarda en tu cuenta para recuperarla en cualquier PC; los archivos de audio siguen en cada equipo.</p>
+        <div class="auth-mode" role="group" aria-label="Acceso a la cuenta">
+          <button type="button" class="auth-tab is-active" id="tabSignIn" aria-pressed="true">Iniciar sesión</button>
+          <button type="button" class="auth-tab" id="tabSignUp" aria-pressed="false">Crear cuenta</button>
+        </div>
+        <form class="auth-form" id="authForm" novalidate>
+          <label class="field" for="authEmail">
+            <span>Correo electrónico</span>
+            <input id="authEmail" name="email" type="email" autocomplete="email" inputmode="email" spellcheck="false" autocapitalize="off" required>
+          </label>
+          <label class="field" for="authPassword">
+            <span>Contraseña</span>
+            <input id="authPassword" name="password" type="password" autocomplete="current-password" required minlength="6">
+          </label>
+          <label class="field" id="authConfirmField" for="authConfirm" hidden>
+            <span>Repite la contraseña</span>
+            <input id="authConfirm" name="confirm" type="password" autocomplete="new-password" disabled>
+          </label>
+          <p class="auth-message" id="authMessage" role="status" aria-live="polite" hidden></p>
+          <button type="submit" class="btn btn-primary auth-submit" id="btnAuthSubmit">Entrar</button>
+        </form>
+        <div class="auth-links">
+          <button type="button" class="link-btn" id="btnForgotPassword">¿Olvidaste tu contraseña?</button>
+          <a href="privacy-policy.html">Privacidad</a>
+        </div>
+      </div>
+
+      <div id="authSignedIn" hidden>
+        <div class="account-profile">
+          <span class="account-avatar account-avatar-lg" id="profileAvatar" aria-hidden="true"></span>
+          <div class="account-profile-copy">
+            <strong id="profileEmail"></strong>
+            <span id="profileName">Cuenta DaVE Player</span>
+          </div>
+          <span class="account-badge" id="profileBadge">Conectada</span>
+        </div>
+        <p class="verify-notice" id="verifyNotice" hidden>
+          Tu correo aún no está verificado. Puedes usar la biblioteca en la nube, pero te recomendamos verificarlo para proteger tu cuenta.
+          <span class="verify-actions">
+            <button type="button" class="link-btn" id="btnResendVerify">Reenviar correo</button>
+            <button type="button" class="link-btn" id="btnCheckVerify">Ya verifiqué mi correo</button>
+          </span>
+        </p>
+        <p class="auth-message" id="accountMessage" role="status" aria-live="polite" hidden></p>
+        <div class="account-sync-card">
+          <div class="account-sync-row">
+            <span>Biblioteca en la nube</span>
+            <strong id="syncStatusLabel">—</strong>
+          </div>
+          <p id="syncStatusDetail"></p>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnSyncNow" hidden>Reintentar sincronización</button>
+        </div>
+        <p class="account-note">En la nube solo se guardan los datos de tus canciones (nombre de archivo, título, artista, álbum, duración, tamaño y fechas). Los archivos de audio no se suben: permanecen en cada PC y se vinculan cuando los añades.</p>
+        <div class="account-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnSignOut">Cerrar sesión</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
 
   <div class="toast-region" id="toastRegion" role="region" aria-live="polite" aria-label="Notificaciones"></div>
 
