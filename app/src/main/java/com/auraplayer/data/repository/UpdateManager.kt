@@ -33,7 +33,7 @@ data class UpdateInfo(
     val fileSizeMb: Double,
     val versionCode: Long = 0L,
     /** SHA-256 hex opcional publicado por version.json o el digest del release de GitHub. */
-    val sha256: String = ""
+    val sha256: String = "",
 )
 
 /**
@@ -42,6 +42,7 @@ data class UpdateInfo(
  */
 fun selectReleaseApkAsset(assets: List<Pair<String, String>>): Pair<String, String>? {
     if (assets.isEmpty()) return null
+
     fun isDebug(name: String) = name.contains("debug", ignoreCase = true)
     return assets.firstOrNull { (name, url) ->
         url.isNotBlank() && name.equals("app-release.apk", ignoreCase = true)
@@ -63,6 +64,31 @@ fun isReleaseApkUrl(url: String): Boolean {
         fileName.contains("release", ignoreCase = true)
 }
 
+/** Hosts HTTPS oficiales desde los que el actualizador puede descargar APKs. */
+private val TRUSTED_UPDATE_HOSTS =
+    setOf(
+        "github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com",
+        "raw.githubusercontent.com",
+        "davidchaparro780-wq.github.io",
+    )
+
+/**
+ * True si la URL usa HTTPS en un host confiable del proyecto, sin credenciales
+ * embebidas ni puerto no estándar. Se aplica a la URL inicial y a cada redirección.
+ */
+fun isTrustedUpdateHost(url: String): Boolean {
+    val parsed = runCatching { URL(url) }.getOrNull() ?: return false
+    if (!parsed.protocol.equals("https", ignoreCase = true)) return false
+    if (!parsed.userInfo.isNullOrEmpty()) return false
+    if (parsed.port != -1 && parsed.port != 443) return false
+    return parsed.host?.lowercase() in TRUSTED_UPDATE_HOSTS
+}
+
+/** URL de descarga segura: APK de release + HTTPS + host confiable del proyecto. */
+fun isSafeUpdateDownloadUrl(url: String): Boolean = isReleaseApkUrl(url) && isTrustedUpdateHost(url)
+
 const val RAW_GITHUB_VERSION_JSON = "https://raw.githubusercontent.com/davidchaparro780-wq/D4ve/main/version.json"
 const val GITHUB_PAGES_VERSION_JSON = "https://davidchaparro780-wq.github.io/D4ve/version.json"
 const val RELEASE_VERSION_JSON = "https://github.com/davidchaparro780-wq/D4ve/releases/latest/download/version.json"
@@ -73,19 +99,26 @@ fun updaterVersionJsonUrls(
     rawUrl: String = RAW_GITHUB_VERSION_JSON,
     pagesUrl: String = GITHUB_PAGES_VERSION_JSON,
     releaseAssetUrl: String = RELEASE_VERSION_JSON,
-    legacyRawUrl: String = LEGACY_RAW_VERSION_JSON
-): List<String> = listOf(rawUrl, pagesUrl, releaseAssetUrl, legacyRawUrl)
-    .filter { it.isNotBlank() }
-    .distinct()
+    legacyRawUrl: String = LEGACY_RAW_VERSION_JSON,
+): List<String> =
+    listOf(rawUrl, pagesUrl, releaseAssetUrl, legacyRawUrl)
+        .filter { it.isNotBlank() }
+        .distinct()
 
 /** Detecta rate-limit de la API de GitHub (HTTP 403 con remaining=0 / Retry-After, o HTTP 429). */
-fun isGitHubRateLimited(statusCode: Int, remaining: String?, retryAfter: String?): Boolean =
+fun isGitHubRateLimited(
+    statusCode: Int,
+    remaining: String?,
+    retryAfter: String?,
+): Boolean =
     statusCode == 429 ||
         (statusCode == 403 && (remaining?.trim() == "0" || !retryAfter.isNullOrBlank()))
 
 /** Siguiente mirror no intentado (para reintentar version.json tras un rate-limit de la API). */
-fun nextUntriedMirror(mirrors: List<String>, attempted: Set<String>): String? =
-    mirrors.firstOrNull { it.isNotBlank() && it !in attempted }
+fun nextUntriedMirror(
+    mirrors: List<String>,
+    attempted: Set<String>,
+): String? = mirrors.firstOrNull { it.isNotBlank() && it !in attempted }
 
 data class VersionJsonPayload(
     val versionName: String,
@@ -93,7 +126,7 @@ data class VersionJsonPayload(
     val changelog: String,
     val downloadUrl: String,
     val fileSizeMb: Double,
-    val sha256: String
+    val sha256: String,
 )
 
 /** Parsea version.json de forma pura; devuelve null si no es JSON válido o no trae versión. */
@@ -109,7 +142,7 @@ fun parseVersionJsonPayload(raw: String?): VersionJsonPayload? {
             changelog = root.optString("changelog", "Nueva versión de DaVE disponible con mejoras y optimizaciones."),
             downloadUrl = root.optString("downloadUrl", "").trim(),
             fileSizeMb = root.optDouble("fileSizeMb", 24.5),
-            sha256 = normalizeSha256(root.optString("sha256", "")).orEmpty()
+            sha256 = normalizeSha256(root.optString("sha256", "")).orEmpty(),
         )
     } catch (_: Exception) {
         null
@@ -117,14 +150,19 @@ fun parseVersionJsonPayload(raw: String?): VersionJsonPayload? {
 }
 
 /** True si el payload de version.json anuncia una versión más reciente que la instalada. */
-fun isVersionJsonNewer(payload: VersionJsonPayload, currentVersionName: String, currentVersionCode: Long): Boolean =
+fun isVersionJsonNewer(
+    payload: VersionJsonPayload,
+    currentVersionName: String,
+    currentVersionCode: Long,
+): Boolean =
     (payload.versionCode > 0L && payload.versionCode > currentVersionCode) ||
         isVersionNewer(payload.versionName, currentVersionName.removePrefix("v").trim())
 
 /** Normaliza un digest "sha256:<hex>" o hex puro a 64 caracteres en minúsculas. */
 fun normalizeSha256(raw: String?): String? {
-    val value = raw?.trim()?.removePrefix("sha256:")?.removePrefix("SHA256:")?.trim()
-        ?.lowercase() ?: return null
+    val value =
+        raw?.trim()?.removePrefix("sha256:")?.removePrefix("SHA256:")?.trim()
+            ?.lowercase() ?: return null
     return value.takeIf { it.length == 64 && it.all { ch -> ch in '0'..'9' || ch in 'a'..'f' } }
 }
 
@@ -145,7 +183,7 @@ internal const val DOWNLOAD_MAX_ATTEMPTS = 3
 internal fun isTrustedUpdateApkSignature(
     apkSigners: Set<String>,
     installedSigners: Set<String>,
-    pinnedSha256: String = RELEASE_SIGNING_CERT_SHA256
+    pinnedSha256: String = RELEASE_SIGNING_CERT_SHA256,
 ): Boolean {
     if (apkSigners.isEmpty() || installedSigners.isEmpty()) return false
     val normalizedApk = apkSigners.map { it.lowercase() }.toSet()
@@ -157,7 +195,10 @@ internal fun isTrustedUpdateApkSignature(
  * Archivos de actualizaciones anteriores que se pueden borrar sin tocar el APK
  * objetivo ni su descarga temporal en curso.
  */
-internal fun oldUpdateFilesToDelete(files: List<File>, keepFiles: Set<File>): List<File> {
+internal fun oldUpdateFilesToDelete(
+    files: List<File>,
+    keepFiles: Set<File>,
+): List<File> {
     val keepPaths = keepFiles.map { it.absolutePath }.toSet()
     return files.filter { file ->
         file.isFile &&
@@ -183,8 +224,9 @@ internal data class ContentRangeInfo(val start: Long, val end: Long, val total: 
 
 /** Parsea `Content-Range: bytes inicio-fin/total` (total puede ser `*`). */
 internal fun parseContentRange(header: String?): ContentRangeInfo? {
-    val match = Regex("""bytes\s+(\d+)-(\d+)/(\d+|\*)""", RegexOption.IGNORE_CASE)
-        .find(header?.trim().orEmpty()) ?: return null
+    val match =
+        Regex("""bytes\s+(\d+)-(\d+)/(\d+|\*)""", RegexOption.IGNORE_CASE)
+            .find(header?.trim().orEmpty()) ?: return null
     val start = match.groupValues[1].toLongOrNull() ?: return null
     val end = match.groupValues[2].toLongOrNull() ?: return null
     if (end < start) return null
@@ -195,29 +237,29 @@ internal fun parseContentRange(header: String?): ContentRangeInfo? {
 
 private class DownloadHttpException(
     val statusCode: Int,
-    message: String
+    message: String,
 ) : IOException(message) {
     val retryable: Boolean
         get() = statusCode == 408 || statusCode == 429 || statusCode >= 500
 }
 
-fun sha256BytesHex(bytes: ByteArray): String =
-    MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+fun sha256BytesHex(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
-fun sha256FileHex(file: File): String? = try {
-    val digest = MessageDigest.getInstance("SHA-256")
-    file.inputStream().use { input ->
-        val buffer = ByteArray(64 * 1024)
-        while (true) {
-            val read = input.read(buffer)
-            if (read <= 0) break
-            digest.update(buffer, 0, read)
+fun sha256FileHex(file: File): String? =
+    try {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                digest.update(buffer, 0, read)
+            }
         }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    } catch (_: Exception) {
+        null
     }
-    digest.digest().joinToString("") { "%02x".format(it) }
-} catch (_: Exception) {
-    null
-}
 
 private const val APK_SIG_BLOCK_MAGIC = "APK Sig Block 42"
 private const val APK_SIG_SCHEME_V2_ID = 0x7109871aL
@@ -227,17 +269,25 @@ private const val ZIP_EOCD_SIGNATURE = 0x06054b50L
 private const val ZIP_EOCD_MIN_SIZE = 22
 private const val ZIP_EOCD_MAX_SEARCH = 65_535 + ZIP_EOCD_MIN_SIZE
 
-private fun readU16LE(bytes: ByteArray, offset: Int): Int =
-    (bytes[offset].toInt() and 0xff) or ((bytes[offset + 1].toInt() and 0xff) shl 8)
+private fun readU16LE(
+    bytes: ByteArray,
+    offset: Int,
+): Int = (bytes[offset].toInt() and 0xff) or ((bytes[offset + 1].toInt() and 0xff) shl 8)
 
-private fun readU32LE(bytes: ByteArray, offset: Int): Long =
+private fun readU32LE(
+    bytes: ByteArray,
+    offset: Int,
+): Long =
     (bytes[offset].toLong() and 0xff) or
         ((bytes[offset + 1].toLong() and 0xff) shl 8) or
         ((bytes[offset + 2].toLong() and 0xff) shl 16) or
         ((bytes[offset + 3].toLong() and 0xff) shl 24)
 
 /** Lee un uint64 LE. Devuelve -1 si excede Long.MAX_VALUE. */
-private fun readU64LE(bytes: ByteArray, offset: Int): Long {
+private fun readU64LE(
+    bytes: ByteArray,
+    offset: Int,
+): Long {
     val low = readU32LE(bytes, offset)
     val high = readU32LE(bytes, offset + 4)
     if (high > 0x7fffffffL) return -1L
@@ -245,7 +295,11 @@ private fun readU64LE(bytes: ByteArray, offset: Int): Long {
 }
 
 /** Devuelve el SHA-256 del primer certificado X.509 del signedData de un firmante. */
-private fun firstCertificateDigest(bytes: ByteArray, dataStart: Int, dataEnd: Int): String? {
+private fun firstCertificateDigest(
+    bytes: ByteArray,
+    dataStart: Int,
+    dataEnd: Int,
+): String? {
     var pos = dataStart
     if (pos + 4 > dataEnd) return null
     val digestsLen = readU32LE(bytes, pos)
@@ -271,7 +325,7 @@ private fun firstCertificateDigest(bytes: ByteArray, dataStart: Int, dataEnd: In
 private fun parseSignerDigestsFromSchemeBlock(
     bytes: ByteArray,
     blockStart: Int,
-    blockLength: Int
+    blockLength: Int,
 ): Set<String> {
     val blockEnd = blockStart + blockLength
     if (blockStart < 0 || blockLength < 4 || blockEnd > bytes.size) return emptySet()
@@ -297,78 +351,92 @@ private fun parseSignerDigestsFromSchemeBlock(
 }
 
 /** SHA-256 de los certificados firmantes leídos directamente del APK Signing Block. */
-internal fun extractApkSignerCertDigests(apkFile: File): Set<String> = try {
-    RandomAccessFile(apkFile, "r").use { raf ->
-        val fileLength = raf.length()
-        if (fileLength < 32L) emptySet() else {
-            val searchLen = minOf(fileLength, ZIP_EOCD_MAX_SEARCH.toLong()).toInt()
-            val tail = ByteArray(searchLen)
-            raf.seek(fileLength - searchLen)
-            raf.readFully(tail)
-            var eocd = -1
-            var i = searchLen - ZIP_EOCD_MIN_SIZE
-            while (i >= 0) {
-                if (readU32LE(tail, i) == ZIP_EOCD_SIGNATURE) {
-                    val commentLen = readU16LE(tail, i + 20)
-                    if (i + ZIP_EOCD_MIN_SIZE + commentLen == searchLen) {
-                        eocd = i
-                        break
+internal fun extractApkSignerCertDigests(apkFile: File): Set<String> =
+    try {
+        RandomAccessFile(apkFile, "r").use { raf ->
+            val fileLength = raf.length()
+            if (fileLength < 32L) {
+                emptySet()
+            } else {
+                val searchLen = minOf(fileLength, ZIP_EOCD_MAX_SEARCH.toLong()).toInt()
+                val tail = ByteArray(searchLen)
+                raf.seek(fileLength - searchLen)
+                raf.readFully(tail)
+                var eocd = -1
+                var i = searchLen - ZIP_EOCD_MIN_SIZE
+                while (i >= 0) {
+                    if (readU32LE(tail, i) == ZIP_EOCD_SIGNATURE) {
+                        val commentLen = readU16LE(tail, i + 20)
+                        if (i + ZIP_EOCD_MIN_SIZE + commentLen == searchLen) {
+                            eocd = i
+                            break
+                        }
                     }
+                    i--
                 }
-                i--
-            }
-            if (eocd < 0) emptySet() else {
-                val cdOffset = readU32LE(tail, eocd + 16)
-                if (cdOffset < 32L || cdOffset > fileLength) emptySet() else {
-                    val footer = ByteArray(24)
-                    raf.seek(cdOffset - 24)
-                    raf.readFully(footer)
-                    val magic = String(footer, 8, 16, Charsets.US_ASCII)
-                    val footerSize = readU64LE(footer, 0)
-                    if (magic != APK_SIG_BLOCK_MAGIC || footerSize < 24L || footerSize > cdOffset - 8L) {
+                if (eocd < 0) {
+                    emptySet()
+                } else {
+                    val cdOffset = readU32LE(tail, eocd + 16)
+                    if (cdOffset < 32L || cdOffset > fileLength) {
                         emptySet()
                     } else {
-                        val totalSize = footerSize + 8L
-                        val blockStart = cdOffset - totalSize
-                        val header = ByteArray(8)
-                        raf.seek(blockStart)
-                        raf.readFully(header)
-                        if (readU64LE(header, 0) != footerSize) emptySet() else {
-                            val pairsLen = (totalSize - 32L).toInt()
-                            if (pairsLen < 12 || pairsLen > 64 * 1024 * 1024) emptySet() else {
-                                val pairs = ByteArray(pairsLen)
-                                raf.seek(blockStart + 8)
-                                raf.readFully(pairs)
-                                var pos = 0
-                                val digests = mutableSetOf<String>()
-                                while (pos + 12 <= pairs.size) {
-                                    val pairSize = readU64LE(pairs, pos)
-                                    if (pairSize < 4L || pairSize > (pairs.size - pos - 8).toLong()) break
-                                    val id = readU32LE(pairs, pos + 8)
-                                    val valueStart = pos + 12
-                                    val valueLen = (pairSize - 4L).toInt()
-                                    if (id == APK_SIG_SCHEME_V2_ID || id == APK_SIG_SCHEME_V3_ID || id == APK_SIG_SCHEME_V31_ID) {
-                                        digests += parseSignerDigestsFromSchemeBlock(pairs, valueStart, valueLen)
+                        val footer = ByteArray(24)
+                        raf.seek(cdOffset - 24)
+                        raf.readFully(footer)
+                        val magic = String(footer, 8, 16, Charsets.US_ASCII)
+                        val footerSize = readU64LE(footer, 0)
+                        if (magic != APK_SIG_BLOCK_MAGIC || footerSize < 24L || footerSize > cdOffset - 8L) {
+                            emptySet()
+                        } else {
+                            val totalSize = footerSize + 8L
+                            val blockStart = cdOffset - totalSize
+                            val header = ByteArray(8)
+                            raf.seek(blockStart)
+                            raf.readFully(header)
+                            if (readU64LE(header, 0) != footerSize) {
+                                emptySet()
+                            } else {
+                                val pairsLen = (totalSize - 32L).toInt()
+                                if (pairsLen < 12 || pairsLen > 64 * 1024 * 1024) {
+                                    emptySet()
+                                } else {
+                                    val pairs = ByteArray(pairsLen)
+                                    raf.seek(blockStart + 8)
+                                    raf.readFully(pairs)
+                                    var pos = 0
+                                    val digests = mutableSetOf<String>()
+                                    while (pos + 12 <= pairs.size) {
+                                        val pairSize = readU64LE(pairs, pos)
+                                        if (pairSize < 4L || pairSize > (pairs.size - pos - 8).toLong()) break
+                                        val id = readU32LE(pairs, pos + 8)
+                                        val valueStart = pos + 12
+                                        val valueLen = (pairSize - 4L).toInt()
+                                        if (id == APK_SIG_SCHEME_V2_ID || id == APK_SIG_SCHEME_V3_ID || id == APK_SIG_SCHEME_V31_ID) {
+                                            digests += parseSignerDigestsFromSchemeBlock(pairs, valueStart, valueLen)
+                                        }
+                                        pos = valueStart + valueLen
                                     }
-                                    pos = valueStart + valueLen
+                                    digests
                                 }
-                                digests
                             }
                         }
                     }
                 }
             }
         }
+    } catch (_: Exception) {
+        emptySet()
     }
-} catch (_: Exception) {
-    emptySet()
-}
 
 /**
  * Comparación semántica de versiones "X.Y.Z" (ignora prefijo 'v' y sufijos no numéricos).
  * Función de nivel superior para poder testearla sin un Context de Android.
  */
-fun isVersionNewer(remote: String, current: String): Boolean {
+fun isVersionNewer(
+    remote: String,
+    current: String,
+): Boolean {
     if (remote.isBlank() || current.isBlank()) return false
     // Trunca sufijos de pre-release ("-beta", "-rc2") para que "4.9.66-beta" compare como "4.9.66"
     val cleanRemote = remote.removePrefix("v").trim().substringBefore("-")
@@ -387,203 +455,222 @@ fun isVersionNewer(remote: String, current: String): Boolean {
 }
 
 class UpdateManager(private val context: Context) {
-
     private val rawVersionJson = RAW_GITHUB_VERSION_JSON
     private val rawVersionJsonFallback = LEGACY_RAW_VERSION_JSON
+
     /** Mirror GitHub Pages (docs/version.json en rama main). */
     private val pagesVersionJson = GITHUB_PAGES_VERSION_JSON
+
     /** Copia de version.json adjunta a cada GitHub Release (respaldo para sideload). */
     private val releaseVersionJson = RELEASE_VERSION_JSON
     private val repoReleasesApi = "https://api.github.com/repos/davidchaparro780-wq/D4ve/releases/latest"
     private val tag = "UpdateManager"
 
     /** Consulta un mirror de version.json y devuelve UpdateInfo si anuncia una versión más nueva y publicada. */
-    private suspend fun fetchVersionJsonUpdate(jsonUrl: String, currentVersion: String): UpdateInfo? = withContext(Dispatchers.IO) {
-        try {
-            val conn = (URL(jsonUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 8000
-                readTimeout = 8000
-                requestMethod = "GET"
-                setRequestProperty("User-Agent", "DaVE-App/$currentVersionName")
-            }
-            val code = conn.responseCode
-            if (code == 200) {
-                val jsonStr = conn.inputStream.bufferedReader().use { it.readText() }
-                val payload = parseVersionJsonPayload(jsonStr)
-                if (payload != null) {
-                    AppLog.d(tag, "version.json: Remota ${payload.versionName} (cód. ${payload.versionCode}) vs Actual $currentVersion (cód. $currentVersionCode)")
-                    val isNewer = isVersionJsonNewer(payload, currentVersion, currentVersionCode)
-                    if (isNewer && payload.downloadUrl.isNotBlank() && !isReleaseApkUrl(payload.downloadUrl)) {
-                        AppLog.w(tag, "version.json apunta a un APK que no es de release; se ignora por seguridad")
-                    } else if (isNewer && payload.downloadUrl.isNotBlank()) {
-                        if (isDownloadUrlReachable(payload.downloadUrl)) {
-                            return@withContext UpdateInfo(
-                                versionName = "v${payload.versionName}",
-                                changelog = payload.changelog,
-                                downloadUrl = payload.downloadUrl,
-                                fileSizeMb = payload.fileSizeMb,
-                                versionCode = payload.versionCode,
-                                sha256 = payload.sha256
+    private suspend fun fetchVersionJsonUpdate(
+        jsonUrl: String,
+        currentVersion: String,
+    ): UpdateInfo? =
+        withContext(Dispatchers.IO) {
+            try {
+                val conn =
+                    (URL(jsonUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 8000
+                        readTimeout = 8000
+                        requestMethod = "GET"
+                        setRequestProperty("User-Agent", "DaVE-App/$currentVersionName")
+                    }
+                val code = conn.responseCode
+                if (code == 200) {
+                    val jsonStr = conn.inputStream.bufferedReader().use { it.readText() }
+                    val payload = parseVersionJsonPayload(jsonStr)
+                    if (payload != null) {
+                        AppLog.d(
+                            tag,
+                            "version.json: Remota ${payload.versionName} (cód. ${payload.versionCode}) vs Actual $currentVersion (cód. $currentVersionCode)",
+                        )
+                        val isNewer = isVersionJsonNewer(payload, currentVersion, currentVersionCode)
+                        if (isNewer && payload.downloadUrl.isNotBlank() && !isSafeUpdateDownloadUrl(payload.downloadUrl)) {
+                            AppLog.w(
+                                tag,
+                                "version.json apunta a un APK que no es de release o usa un host no confiable; se ignora por seguridad",
+                            )
+                        } else if (isNewer && payload.downloadUrl.isNotBlank()) {
+                            if (isDownloadUrlReachable(payload.downloadUrl)) {
+                                return@withContext UpdateInfo(
+                                    versionName = "v${payload.versionName}",
+                                    changelog = payload.changelog,
+                                    downloadUrl = payload.downloadUrl,
+                                    fileSizeMb = payload.fileSizeMb,
+                                    versionCode = payload.versionCode,
+                                    sha256 = payload.sha256,
+                                )
+                            }
+                            AppLog.w(
+                                tag,
+                                "version.json anuncia v${payload.versionName} pero el APK no está publicado todavía; se omite la actualización",
                             )
                         }
-                        AppLog.w(tag, "version.json anuncia v${payload.versionName} pero el APK no está publicado todavía; se omite la actualización")
                     }
+                } else {
+                    AppLog.w(tag, "version.json respondió HTTP $code en $jsonUrl")
                 }
-            } else {
-                AppLog.w(tag, "version.json respondió HTTP $code en $jsonUrl")
+            } catch (e: Exception) {
+                AppLog.w(tag, "Fallo al comprobar $jsonUrl: ${e.message}")
             }
-        } catch (e: Exception) {
-            AppLog.w(tag, "Fallo al comprobar $jsonUrl: ${e.message}")
+            null
         }
-        null
-    }
 
     val currentVersionCode: Long
-        get() = try {
-            val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                pInfo.longVersionCode
-            } else {
-                @Suppress("DEPRECATION")
-                pInfo.versionCode.toLong()
+        get() =
+            try {
+                val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    pInfo.longVersionCode
+                } else {
+                    @Suppress("DEPRECATION")
+                    pInfo.versionCode.toLong()
+                }
+            } catch (_: Exception) {
+                86L
             }
-        } catch (_: Exception) {
-            86L
-        }
 
     val currentVersionName: String
-        get() = try {
-            val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-            pInfo.versionName ?: "4.0.0"
-        } catch (_: Exception) {
-            "4.0.0"
-        }
+        get() =
+            try {
+                val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+                pInfo.versionName ?: "4.0.0"
+            } catch (_: Exception) {
+                "4.0.0"
+            }
 
     /**
      * Comprueba si hay una nueva versión disponible.
      * Consulta version.json (en D4ve o AuraPlayer) y como fallback la API de GitHub Releases.
      */
-    suspend fun checkForUpdate(): UpdateInfo? = withContext(Dispatchers.IO) {
-        // Limpia versiones antiguas aunque la app ya esté al día, conservando la más reciente.
-        cleanupStaleUpdateApksKeepingLatest()
-        val currentVersion = currentVersionName.removePrefix("v").trim()
-        val jsonUrls = updaterVersionJsonUrls(
-            rawUrl = rawVersionJson,
-            pagesUrl = pagesVersionJson,
-            releaseAssetUrl = releaseVersionJson,
-            legacyRawUrl = rawVersionJsonFallback
-        )
-        val triedMirrors = mutableSetOf<String>()
+    suspend fun checkForUpdate(): UpdateInfo? =
+        withContext(Dispatchers.IO) {
+            // Limpia versiones antiguas aunque la app ya esté al día, conservando la más reciente.
+            cleanupStaleUpdateApksKeepingLatest()
+            val currentVersion = currentVersionName.removePrefix("v").trim()
+            val jsonUrls =
+                updaterVersionJsonUrls(
+                    rawUrl = rawVersionJson,
+                    pagesUrl = pagesVersionJson,
+                    releaseAssetUrl = releaseVersionJson,
+                    legacyRawUrl = rawVersionJsonFallback,
+                )
+            val triedMirrors = mutableSetOf<String>()
 
-        // 1. Consulta directa a version.json (raw GitHub, mirror GitHub Pages, asset del release y repo legado)
-        for (jsonUrl in jsonUrls) {
-            triedMirrors += jsonUrl
-            val info = fetchVersionJsonUpdate(jsonUrl, currentVersion)
-            if (info != null) {
-                cleanupOldUpdateApks(updateFilesToKeep(info))
-                com.auraplayer.notification.UpdateNotificationHelper.showUpdateNotification(context, info)
-                return@withContext info
-            }
-        }
-
-        var apiRateLimited = false
-
-        // 2. Fallback a GitHub Releases API
-        try {
-            val url = URL(repoReleasesApi)
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                connectTimeout = 10000
-                readTimeout = 10000
-                requestMethod = "GET"
-                setRequestProperty("User-Agent", "DaVE-App/$currentVersionName")
-                setRequestProperty("Accept", "application/vnd.github.v3+json")
-            }
-
-            val apiCode = conn.responseCode
-            if (isGitHubRateLimited(apiCode, conn.getHeaderField("X-RateLimit-Remaining"), conn.getHeaderField("Retry-After"))) {
-                apiRateLimited = true
-                AppLog.w(tag, "GitHub API limitó la petición (HTTP $apiCode); se usarán los mirrors de version.json")
-            } else if (apiCode == 200) {
-                val jsonStr = conn.inputStream.bufferedReader().use { it.readText() }
-                val root = JSONObject(jsonStr)
-                val rawTagName = root.optString("tag_name", "")
-                val remoteVersion = rawTagName.removePrefix("v").trim()
-                val body = root.optString("body", "Mejoras de rendimiento y nuevas funciones.")
-
-                if (isVersionNewer(remoteVersion, currentVersion)) {
-                    val assets = root.optJSONArray("assets")
-                    val candidates = mutableListOf<Pair<String, String>>()
-                    var apkSize = 0L
-                    var apkSha = ""
-
-                    if (assets != null) {
-                        for (i in 0 until assets.length()) {
-                            val asset = assets.getJSONObject(i)
-                            val name = asset.optString("name", "")
-                            val url = asset.optString("browser_download_url", "")
-                            if (name.endsWith(".apk", ignoreCase = true) && url.isNotBlank()) {
-                                candidates += name to url
-                            }
-                        }
-                        // Elige solo app-release.apk; nunca app-debug.apk.
-                        val chosen = selectReleaseApkAsset(candidates)
-                        if (chosen != null) {
-                            for (i in 0 until assets.length()) {
-                                val asset = assets.getJSONObject(i)
-                                if (asset.optString("browser_download_url", "") == chosen.second) {
-                                    apkSize = asset.optLong("size", 0L)
-                                    apkSha = normalizeSha256(asset.optString("digest", "")).orEmpty()
-                                    break
-                                }
-                            }
-                        }
-                    }
-                    val apkUrl = selectReleaseApkAsset(candidates)?.second.orEmpty()
-
-                    if (apkUrl.isNotBlank()) {
-                        val info = UpdateInfo(
-                            versionName = rawTagName,
-                            changelog = body,
-                            downloadUrl = apkUrl,
-                            // Cálculo aritmético directo: sin formateo de texto no hay riesgo de locale con coma decimal
-                            fileSizeMb = Math.round(apkSize / (1024.0 * 1024.0) * 10.0) / 10.0,
-                            sha256 = apkSha
-                        )
-                        cleanupOldUpdateApks(updateFilesToKeep(info))
-                        com.auraplayer.notification.UpdateNotificationHelper.showUpdateNotification(context, info)
-                        return@withContext info
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            AppLog.e(tag, "Error al comprobar en GitHub Releases: ${e.message}", e)
-        }
-
-        // 3. Si la API limitó o falló, reintentar los mirrors de version.json aún no consultados.
-        if (apiRateLimited || triedMirrors.size < jsonUrls.size) {
-            while (true) {
-                val nextUrl = nextUntriedMirror(jsonUrls, triedMirrors) ?: break
-                triedMirrors += nextUrl
-                val info = fetchVersionJsonUpdate(nextUrl, currentVersion)
+            // 1. Consulta directa a version.json (raw GitHub, mirror GitHub Pages, asset del release y repo legado)
+            for (jsonUrl in jsonUrls) {
+                triedMirrors += jsonUrl
+                val info = fetchVersionJsonUpdate(jsonUrl, currentVersion)
                 if (info != null) {
                     cleanupOldUpdateApks(updateFilesToKeep(info))
                     com.auraplayer.notification.UpdateNotificationHelper.showUpdateNotification(context, info)
                     return@withContext info
                 }
             }
+
+            var apiRateLimited = false
+
+            // 2. Fallback a GitHub Releases API
+            try {
+                val url = URL(repoReleasesApi)
+                val conn =
+                    (url.openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 10000
+                        readTimeout = 10000
+                        requestMethod = "GET"
+                        setRequestProperty("User-Agent", "DaVE-App/$currentVersionName")
+                        setRequestProperty("Accept", "application/vnd.github.v3+json")
+                    }
+
+                val apiCode = conn.responseCode
+                if (isGitHubRateLimited(apiCode, conn.getHeaderField("X-RateLimit-Remaining"), conn.getHeaderField("Retry-After"))) {
+                    apiRateLimited = true
+                    AppLog.w(tag, "GitHub API limitó la petición (HTTP $apiCode); se usarán los mirrors de version.json")
+                } else if (apiCode == 200) {
+                    val jsonStr = conn.inputStream.bufferedReader().use { it.readText() }
+                    val root = JSONObject(jsonStr)
+                    val rawTagName = root.optString("tag_name", "")
+                    val remoteVersion = rawTagName.removePrefix("v").trim()
+                    val body = root.optString("body", "Mejoras de rendimiento y nuevas funciones.")
+
+                    if (isVersionNewer(remoteVersion, currentVersion)) {
+                        val assets = root.optJSONArray("assets")
+                        val candidates = mutableListOf<Pair<String, String>>()
+                        var apkSize = 0L
+                        var apkSha = ""
+
+                        if (assets != null) {
+                            for (i in 0 until assets.length()) {
+                                val asset = assets.getJSONObject(i)
+                                val name = asset.optString("name", "")
+                                val url = asset.optString("browser_download_url", "")
+                                if (name.endsWith(".apk", ignoreCase = true) && url.isNotBlank()) {
+                                    candidates += name to url
+                                }
+                            }
+                            // Elige solo app-release.apk; nunca app-debug.apk.
+                            val chosen = selectReleaseApkAsset(candidates)
+                            if (chosen != null) {
+                                for (i in 0 until assets.length()) {
+                                    val asset = assets.getJSONObject(i)
+                                    if (asset.optString("browser_download_url", "") == chosen.second) {
+                                        apkSize = asset.optLong("size", 0L)
+                                        apkSha = normalizeSha256(asset.optString("digest", "")).orEmpty()
+                                        break
+                                    }
+                                }
+                            }
+                        }
+                        val apkUrl = selectReleaseApkAsset(candidates)?.second.orEmpty()
+
+                        if (apkUrl.isNotBlank() && isSafeUpdateDownloadUrl(apkUrl)) {
+                            val info =
+                                UpdateInfo(
+                                    versionName = rawTagName,
+                                    changelog = body,
+                                    downloadUrl = apkUrl,
+                                    // Cálculo aritmético directo: sin formateo de texto no hay riesgo de locale con coma decimal
+                                    fileSizeMb = Math.round(apkSize / (1024.0 * 1024.0) * 10.0) / 10.0,
+                                    sha256 = apkSha,
+                                )
+                            cleanupOldUpdateApks(updateFilesToKeep(info))
+                            com.auraplayer.notification.UpdateNotificationHelper.showUpdateNotification(context, info)
+                            return@withContext info
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                AppLog.e(tag, "Error al comprobar en GitHub Releases: ${e.message}", e)
+            }
+
+            // 3. Si la API limitó o falló, reintentar los mirrors de version.json aún no consultados.
+            if (apiRateLimited || triedMirrors.size < jsonUrls.size) {
+                while (true) {
+                    val nextUrl = nextUntriedMirror(jsonUrls, triedMirrors) ?: break
+                    triedMirrors += nextUrl
+                    val info = fetchVersionJsonUpdate(nextUrl, currentVersion)
+                    if (info != null) {
+                        cleanupOldUpdateApks(updateFilesToKeep(info))
+                        com.auraplayer.notification.UpdateNotificationHelper.showUpdateNotification(context, info)
+                        return@withContext info
+                    }
+                }
+            }
+
+            null
         }
 
-        null
-    }
-
-    private fun updateDownloadDir(): File =
-        context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.cacheDir
+    private fun updateDownloadDir(): File = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.cacheDir
 
     /**
      * Retorna la ruta al archivo APK descargado para la versión dada.
      */
-    fun getDownloadedApkFile(updateInfo: UpdateInfo): File =
-        File(updateDownloadDir(), "DaVE-update-${updateInfo.versionName}.apk")
+    fun getDownloadedApkFile(updateInfo: UpdateInfo): File = File(updateDownloadDir(), "DaVE-update-${updateInfo.versionName}.apk")
 
     private fun updateFilesToKeep(updateInfo: UpdateInfo): Set<File> {
         val target = getDownloadedApkFile(updateInfo)
@@ -618,11 +705,12 @@ class UpdateManager(private val context: Context) {
     private fun archivePackageInfo(apkFile: File): PackageInfo? {
         // Pedimos ambos flags: en algunos Android getPackageArchiveInfo solo rellena
         // signatures (legacy) y deja signingInfo en null.
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
-        } else {
-            PackageManager.GET_SIGNATURES
-        }
+        val flags =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+            } else {
+                PackageManager.GET_SIGNATURES
+            }
         return try {
             context.packageManager.getPackageArchiveInfo(apkFile.absolutePath, flags)
         } catch (e: Exception) {
@@ -637,9 +725,10 @@ class UpdateManager(private val context: Context) {
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 val signers = info.signingInfo?.apkContentsSigners
-                val digests = signers?.mapNotNull { sig ->
-                    sig?.toByteArray()?.let { sha256BytesHex(it) }
-                }?.toSet().orEmpty()
+                val digests =
+                    signers?.mapNotNull { sig ->
+                        sig?.toByteArray()?.let { sha256BytesHex(it) }
+                    }?.toSet().orEmpty()
                 if (digests.isNotEmpty()) return digests
             }
             // Respaldo legacy: también cubre APKs donde signingInfo viene null.
@@ -651,7 +740,10 @@ class UpdateManager(private val context: Context) {
         }
     }
 
-    private fun apkSignerDigests(apkFile: File, info: PackageInfo?): Set<String> {
+    private fun apkSignerDigests(
+        apkFile: File,
+        info: PackageInfo?,
+    ): Set<String> {
         val fromPackageManager = signerDigests(info)
         if (fromPackageManager.isNotEmpty()) return fromPackageManager
         // Último respaldo: leer el APK Signing Block (v2/v3) directamente.
@@ -659,17 +751,19 @@ class UpdateManager(private val context: Context) {
     }
 
     @Suppress("DEPRECATION")
-    private fun installedPackageInfo(): PackageInfo? = try {
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
-        } else {
-            @Suppress("DEPRECATION")
-            PackageManager.GET_SIGNATURES
+    private fun installedPackageInfo(): PackageInfo? =
+        try {
+            val flags =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+                } else {
+                    @Suppress("DEPRECATION")
+                    PackageManager.GET_SIGNATURES
+                }
+            context.packageManager.getPackageInfo(context.packageName, flags)
+        } catch (_: Exception) {
+            null
         }
-        context.packageManager.getPackageInfo(context.packageName, flags)
-    } catch (_: Exception) {
-        null
-    }
 
     /**
      * Verifica integralidad, package, versionCode, firma (igual a la app instalada) y
@@ -679,7 +773,7 @@ class UpdateManager(private val context: Context) {
     fun isApkValidAndNewer(
         apkFile: File,
         expectedVersionCode: Long = 0L,
-        expectedSha256: String = ""
+        expectedSha256: String = "",
     ): Boolean {
         if (!apkFile.exists() || apkFile.length() < 5_000_000L) return false
         return try {
@@ -700,12 +794,13 @@ class UpdateManager(private val context: Context) {
                 AppLog.w(tag, "APK de actualización rechazado: paquete ${pInfo.packageName}")
                 return false
             }
-            val apkVerCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                pInfo.longVersionCode
-            } else {
-                @Suppress("DEPRECATION")
-                pInfo.versionCode.toLong()
-            }
+            val apkVerCode =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    pInfo.longVersionCode
+                } else {
+                    @Suppress("DEPRECATION")
+                    pInfo.versionCode.toLong()
+                }
             if (expectedVersionCode > 0L && apkVerCode != expectedVersionCode) {
                 AppLog.w(tag, "APK de actualización rechazado: versión $apkVerCode != $expectedVersionCode")
                 return false
@@ -718,13 +813,14 @@ class UpdateManager(private val context: Context) {
             val installedSigners = signerDigests(installedPackageInfo())
             val signatureOk = isTrustedUpdateApkSignature(apkSigners, installedSigners)
             if (!signatureOk) {
-                val reason = when {
-                    apkSigners.isEmpty() -> "no se pudo leer la firma del APK"
-                    installedSigners.isEmpty() -> "no se pudo leer la firma de la app instalada"
-                    apkSigners.none { it.equals(RELEASE_SIGNING_CERT_SHA256, ignoreCase = true) } ->
-                        "el APK no está firmado con la clave oficial permanente de DaVE"
-                    else -> "la firma no coincide con DaVE instalada"
-                }
+                val reason =
+                    when {
+                        apkSigners.isEmpty() -> "no se pudo leer la firma del APK"
+                        installedSigners.isEmpty() -> "no se pudo leer la firma de la app instalada"
+                        apkSigners.none { it.equals(RELEASE_SIGNING_CERT_SHA256, ignoreCase = true) } ->
+                            "el APK no está firmado con la clave oficial permanente de DaVE"
+                        else -> "la firma no coincide con DaVE instalada"
+                    }
                 AppLog.w(tag, "APK de actualización rechazado: $reason")
             }
             signatureOk
@@ -738,24 +834,28 @@ class UpdateManager(private val context: Context) {
         updateInfo: UpdateInfo,
         tempFile: File,
         onProgress: (Int) -> Unit,
-        onStats: (UpdateDownloadStats) -> Unit = {}
+        onStats: (UpdateDownloadStats) -> Unit = {},
     ) {
         var currentUrl = updateInfo.downloadUrl
+        if (!isTrustedUpdateHost(currentUrl)) {
+            throw IOException("URL de actualización no confiable: solo se permite HTTPS en hosts oficiales")
+        }
         var redirects = 0
         val rangeStart = if (tempFile.exists()) tempFile.length() else 0L
         if (rangeStart == 0L && tempFile.exists()) tempFile.delete()
 
         var conn: HttpURLConnection? = null
         while (true) {
-            val connection = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 25000
-                readTimeout = 45000
-                requestMethod = "GET"
-                instanceFollowRedirects = false
-                setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) DaVE-Updater")
-                setRequestProperty("Accept-Encoding", "identity")
-                if (rangeStart > 0L) setRequestProperty("Range", "bytes=$rangeStart-")
-            }
+            val connection =
+                (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 25000
+                    readTimeout = 45000
+                    requestMethod = "GET"
+                    instanceFollowRedirects = false
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) DaVE-Updater")
+                    setRequestProperty("Accept-Encoding", "identity")
+                    if (rangeStart > 0L) setRequestProperty("Range", "bytes=$rangeStart-")
+                }
             val code = connection.responseCode
             if (code in 301..308) {
                 val loc = connection.getHeaderField("Location")
@@ -763,7 +863,11 @@ class UpdateManager(private val context: Context) {
                 if (loc.isNullOrBlank() || redirects >= 8) {
                     throw DownloadHttpException(code, "Redirección inválida del servidor")
                 }
-                currentUrl = URL(URL(currentUrl), loc).toString()
+                val nextUrl = URL(URL(currentUrl), loc).toString()
+                if (!isTrustedUpdateHost(nextUrl)) {
+                    throw IOException("Redirección a un dominio no confiable: $nextUrl")
+                }
+                currentUrl = nextUrl
                 redirects++
                 continue
             }
@@ -789,16 +893,18 @@ class UpdateManager(private val context: Context) {
                 tempFile.delete()
                 throw IOException("El servidor devolvió un rango inesperado; se reiniciará la descarga")
             }
-            val expectedTotal = when {
-                append && contentRange?.total != null -> contentRange.total
-                append && activeConn.contentLengthLong > 0L -> rangeStart + activeConn.contentLengthLong
-                !append && activeConn.contentLengthLong > 0L -> activeConn.contentLengthLong
-                else -> 0L
-            }
+            val expectedTotal =
+                when {
+                    append && contentRange?.total != null -> contentRange.total
+                    append && activeConn.contentLengthLong > 0L -> rangeStart + activeConn.contentLengthLong
+                    !append && activeConn.contentLengthLong > 0L -> activeConn.contentLengthLong
+                    else -> 0L
+                }
             val startOffset = if (append) rangeStart else 0L
-            val speedMeter = DownloadSpeedMeter().apply {
-                reset(initialBytes = startOffset, nowMs = System.currentTimeMillis())
-            }
+            val speedMeter =
+                DownloadSpeedMeter().apply {
+                    reset(initialBytes = startOffset, nowMs = System.currentTimeMillis())
+                }
             var lastStatsMs = 0L
 
             activeConn.inputStream.use { input ->
@@ -824,11 +930,12 @@ class UpdateManager(private val context: Context) {
                                 }
                                 if (progressChanged || nowMs - lastStatsMs >= 600L) {
                                     lastStatsMs = nowMs
-                                    val stats = UpdateDownloadStats(
-                                        downloadedBytes = totalDownloaded,
-                                        totalBytes = expectedTotal,
-                                        speedBytesPerSec = speed
-                                    )
+                                    val stats =
+                                        UpdateDownloadStats(
+                                            downloadedBytes = totalDownloaded,
+                                            totalBytes = expectedTotal,
+                                            speedBytesPerSec = speed,
+                                        )
                                     withContext(Dispatchers.Main) { onStats(stats) }
                                 }
                             }
@@ -856,7 +963,7 @@ class UpdateManager(private val context: Context) {
         onProgress: (Int) -> Unit,
         onSuccess: () -> Unit = {},
         onError: (String) -> Unit,
-        onStats: (UpdateDownloadStats) -> Unit = {}
+        onStats: (UpdateDownloadStats) -> Unit = {},
     ) = withContext(Dispatchers.IO) {
         val targetFile = getDownloadedApkFile(updateInfo)
         val tempFile = File(targetFile.parentFile, "${targetFile.name}.tmp")
@@ -868,7 +975,9 @@ class UpdateManager(private val context: Context) {
                 if (launched) {
                     onSuccess()
                 } else {
-                    onError("APK descargado y verificado. Si el instalador no se abrió, activa 'Permitir desde esta fuente' y pulsa de nuevo 'Instalar APK'.")
+                    onError(
+                        "APK descargado y verificado. Si el instalador no se abrió, activa 'Permitir desde esta fuente' y pulsa de nuevo 'Instalar APK'.",
+                    )
                 }
             }
         }
@@ -909,7 +1018,9 @@ class UpdateManager(private val context: Context) {
                             continue
                         }
                         withContext(Dispatchers.Main) {
-                            onError("El archivo de actualización no superó la verificación de seguridad (paquete, versión, firma o hash). Descárgalo manualmente desde el navegador.")
+                            onError(
+                                "El archivo de actualización no superó la verificación de seguridad (paquete, versión, firma o hash). Descárgalo manualmente desde el navegador.",
+                            )
                         }
                         return@withContext
                     }
@@ -945,11 +1056,12 @@ class UpdateManager(private val context: Context) {
             }
 
             val code = (lastError as? DownloadHttpException)?.statusCode
-            val message = if (code != null) {
-                "El servidor respondió con error $code. Intenta descargar desde el navegador."
-            } else {
-                "Error de conexión al descargar: ${lastError?.localizedMessage ?: "desconocido"}. Usa el botón 'Navegador' para descargarla directamente."
-            }
+            val message =
+                if (code != null) {
+                    "El servidor respondió con error $code. Intenta descargar desde el navegador."
+                } else {
+                    "Error de conexión al descargar: ${lastError?.localizedMessage ?: "desconocido"}. Usa el botón 'Navegador' para descargarla directamente."
+                }
             withContext(Dispatchers.Main) { onError(message) }
         } catch (e: CancellationException) {
             // Se conserva el .tmp parcial para reanudar en el próximo intento.
@@ -974,7 +1086,7 @@ class UpdateManager(private val context: Context) {
                     Toast.makeText(
                         context,
                         "El archivo de actualización no es válido o no coincide con la firma de DaVE",
-                        Toast.LENGTH_LONG
+                        Toast.LENGTH_LONG,
                     ).show()
                 }
                 return false
@@ -986,7 +1098,7 @@ class UpdateManager(private val context: Context) {
                 Toast.makeText(
                     context,
                     "No se pudo abrir el instalador del sistema: ${e.localizedMessage}",
-                    Toast.LENGTH_LONG
+                    Toast.LENGTH_LONG,
                 ).show()
                 openBrowserFallback()
             }
@@ -995,8 +1107,7 @@ class UpdateManager(private val context: Context) {
     }
 
     /** Indica si Android ya permite a DaVE instalar APKs desde esta fuente. */
-    fun canInstallPackages(): Boolean =
-        context.packageManager.canRequestPackageInstalls()
+    fun canInstallPackages(): Boolean = context.packageManager.canRequestPackageInstalls()
 
     /**
      * Abre los ajustes del sistema para activar "Permitir apps desconocidas" de DaVE.
@@ -1004,10 +1115,11 @@ class UpdateManager(private val context: Context) {
      */
     fun openInstallPermissionSettings(): Boolean {
         return try {
-            val manageIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
-                data = Uri.parse("package:${context.packageName}")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
+            val manageIntent =
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
             context.startActivity(manageIntent)
             true
         } catch (e: Exception) {
@@ -1024,37 +1136,40 @@ class UpdateManager(private val context: Context) {
                 Toast.makeText(
                     context,
                     "Por favor activa 'Permitir desde esta fuente' para instalar la actualización de DaVE",
-                    Toast.LENGTH_LONG
+                    Toast.LENGTH_LONG,
                 ).show()
                 openInstallPermissionSettings()
                 return false
             }
 
-            val apkUri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                apkFile
-            )
+            val apkUri =
+                FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    apkFile,
+                )
 
-            val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(apkUri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
+            val installIntent =
+                Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(apkUri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
 
             // Conceder permisos explícitos al instalador de paquetes
-            val resInfoList = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.packageManager.queryIntentActivities(
-                    installIntent,
-                    PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong())
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                context.packageManager.queryIntentActivities(
-                    installIntent,
-                    PackageManager.MATCH_DEFAULT_ONLY
-                )
-            }
+            val resInfoList =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    context.packageManager.queryIntentActivities(
+                        installIntent,
+                        PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()),
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    context.packageManager.queryIntentActivities(
+                        installIntent,
+                        PackageManager.MATCH_DEFAULT_ONLY,
+                    )
+                }
 
             for (resolveInfo in resInfoList) {
                 val pkgName = resolveInfo.activityInfo.packageName
@@ -1072,7 +1187,7 @@ class UpdateManager(private val context: Context) {
             Toast.makeText(
                 context,
                 "No se pudo abrir el instalador del sistema: ${e.localizedMessage}",
-                Toast.LENGTH_LONG
+                Toast.LENGTH_LONG,
             ).show()
             openBrowserFallback()
             return false
@@ -1084,7 +1199,8 @@ class UpdateManager(private val context: Context) {
             val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/davidchaparro780-wq/D4ve/releases/latest"))
             browserIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(browserIntent)
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
     }
 
     /**
@@ -1092,20 +1208,22 @@ class UpdateManager(private val context: Context) {
      * ofrecer la actualización, para no avisar de versiones cuyo archivo aún no existe.
      */
     private fun isDownloadUrlReachable(url: String): Boolean {
+        if (!isTrustedUpdateHost(url)) return false
         return try {
             var currentUrl = url
             var attempts = 0
             var reachable = false
             while (attempts < 6) {
                 attempts++
-                val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 8000
-                    readTimeout = 8000
-                    instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) DaVE-Updater")
-                    setRequestProperty("Range", "bytes=0-0")
-                }
+                val conn =
+                    (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 8000
+                        readTimeout = 8000
+                        instanceFollowRedirects = false
+                        setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) DaVE-Updater")
+                        setRequestProperty("Range", "bytes=0-0")
+                    }
                 val code = conn.responseCode
                 val location = if (code in 301..308) conn.getHeaderField("Location") else null
                 conn.disconnect()
@@ -1114,7 +1232,9 @@ class UpdateManager(private val context: Context) {
                     break
                 }
                 if (!location.isNullOrBlank()) {
-                    currentUrl = location
+                    val nextUrl = URL(URL(currentUrl), location).toString()
+                    if (!isTrustedUpdateHost(nextUrl)) break
+                    currentUrl = nextUrl
                     continue
                 }
                 break

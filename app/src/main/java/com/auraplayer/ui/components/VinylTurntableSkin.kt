@@ -62,9 +62,9 @@ fun VinylTurntableSkin(
     accentColor: Color,
     onTap: () -> Unit,
     onDoubleTap: (Offset) -> Unit,
+    modifier: Modifier = Modifier,
     onLongPress: (() -> Unit)? = null,
-    onSeekRelative: ((Long) -> Unit)? = null,
-    modifier: Modifier = Modifier
+    onSeekRelative: ((Long) -> Unit)? = null
 ) {
     val view = LocalView.current
     var dragAccX by remember { mutableFloatStateOf(0f) }

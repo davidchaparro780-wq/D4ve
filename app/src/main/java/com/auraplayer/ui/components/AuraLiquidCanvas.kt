@@ -36,9 +36,9 @@ import kotlin.math.sin
 fun AuraLiquidCanvas(
     primaryColor: Color,
     secondaryColor: Color,
+    modifier: Modifier = Modifier,
     tertiaryColor: Color = Color(0xFF8B5CF6),
-    isPlaying: Boolean = false,
-    modifier: Modifier = Modifier
+    isPlaying: Boolean = false
 ) {
     val reducedMotion = rememberReducedMotion()
     val inForeground = rememberIsAppInForeground()

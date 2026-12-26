@@ -34,6 +34,15 @@ jobs:
         with:
           cache-read-only: false
 
+      - name: Cache artefactos Robolectric
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-android-all-instrumented-14-15-i7
+
+      - name: Predescargar Robolectric
+        run: bash scripts/prefetch-robolectric.sh
+
       - name: Resolve release tag
         id: tag
         env:
@@ -70,6 +79,14 @@ jobs:
       - name: Accept Android SDK licenses
         if: steps.reuse.outputs.reused != 'true'
         run: yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
+
+      - name: Asegurar Android SDK 36
+        if: steps.reuse.outputs.reused != 'true'
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" >/dev/null 2>&1 || true
+          fi
 
       - name: Preparar firma permanente (app/dave.keystore)
         run: |

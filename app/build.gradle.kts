@@ -12,14 +12,14 @@ plugins {
 
 android {
     namespace = "com.auraplayer"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.auraplayer"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 310
-        versionName = "7.7.0"
+        targetSdk = 36
+        versionCode = 311
+        versionName = "8.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -102,9 +102,18 @@ android {
         checkReleaseBuilds = true
         warningsAsErrors = true
         baseline = file("lint-baseline.xml")
-        // Las versiones están fijadas a compileSdk 35; las actualizaciones se validan
-        // de forma coordinada en la rama chore/sdk-36 para no mezclar saltos de SDK.
+        // Las versiones se actualizan por grupos controlados tras validar compileSdk 36
+        // en release/v8.0.0; Dependabot no aplica saltos mayores automáticos.
         disable += setOf("GradleDependency")
+        // UseKtx es una sugerencia de modernización de AndroidX KTX introducida en
+        // Lint 8.13; aplicarla tocaría cientos de llamadas y áreas protegidas sin
+        // beneficio funcional. Se revisa en un PR dedicado junto a la actualización
+        // controlada de dependencias.
+        disable += setOf("UseKtx")
+        // targetSdk 36 (Android 16) es la base aprobada de v8.0.0. En runners con
+        // plataformas más recientes Lint sugiere subir otra vez; se revisará en un
+        // PR de migración posterior.
+        disable += setOf("OldTargetApi")
         xmlReport = true
         htmlReport = true
         textReport = true

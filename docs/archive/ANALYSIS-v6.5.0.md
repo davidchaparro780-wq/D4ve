@@ -1,3 +1,7 @@
+> **Documento histórico (v6.5.0).** Se conserva solo como referencia de la evolución del proyecto.
+> Para el estado actual consulta [../ARCHITECTURE.md](../ARCHITECTURE.md); datos como SDK, versiones,
+> número de archivos y CI de este análisis están desactualizados.
+
 # ANALYSIS — DaVE Player (D4ve)
 
 Repo: `/var/home/zirakitop/Documents/proyects/D4ve` · HEAD `fb46276 feat: add Audius and Internet Archive open sources and rate-limit cooldown` · versionName `6.5.0`, versionCode `251`.

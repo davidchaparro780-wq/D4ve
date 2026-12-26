@@ -13,6 +13,9 @@ style:
     ignoreNamedArgument: true
     ignoreEnums: true
     ignoreRanges: true
+  MaxLineLength:
+    # ktlint ya controla la longitud de línea; se evita duplicar incidencias en la línea base.
+    active: false
 naming:
   FunctionNaming:
     active: true
