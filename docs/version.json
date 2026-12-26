@@ -1,8 +1,8 @@
 {
-    "versionCode": 311,
-    "versionName": "8.0.0",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v8.0.0/app-release.apk",
-    "changelog": "v8.0.0:\n- Inhabilitar cuentas corregido: fallback compatible con reglas v7.2+, refresco de token y error visible en el Panel del Creador\n- Android 16 (SDK 36) con AGP 8.13.2 y Gradle 8.13 verificado por SHA-256\n- Actualizador restringido a HTTPS en hosts oficiales de GitHub con redirecciones validadas\n- CI en pull requests con Lint, ktlint, detekt, presupuesto, tests debug/release y Robolectric cacheado\n- Calidad enfocada: Lint y detekt sin duplicar reglas, presupuestos reducidos y más pruebas de regresión\n- Documentación actualizada: arquitectura, checklist de release, matriz QA, plantillas y smoke test ADB",
-    "fileSizeMb": 10.5,
-    "sha256": "9621a82254de77c9a51472df2e801cc5c6b8cd84afa9c6d6527ab68adccfbc82"
+    "versionCode": 312,
+    "versionName": "8.0.1",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v8.0.1/app-release.apk",
+    "changelog": "v8.0.1:\n- Lectura de bloqueos compatible con reglas antiguas: account_locks tolera PERMISSION_DENIED y usa solo el perfil; otros errores siguen fallando cerrado\n- Habilitar cuentas comprueba el lock y propaga fallos al borrarlo en modos compatibles\n- Reglas Firestore endurecidas en account_locks: sin auto-bloqueo del Creador, disabledBy autenticado y motivo de 3 a 200 caracteres\n- Actualizador más estricto: rechaza sha256 inválido, normaliza saltos de línea en changelogs y solo acepta URLs app-release.apk o *-release.apk\n- gradlew verifica siempre el SHA-256 de Gradle 8.13 y hace extracción limpia sin usar Gradle del sistema\n- CI: release.yml valida la versión del tag contra main y normaliza el changelog; pr-check.yml compila APK y AAB release\n- Tests de regresión para fallback de locks, parseo de version.json, URLs de release, workflows y reglas",
+    "fileSizeMb": 0.0,
+    "sha256": ""
 }

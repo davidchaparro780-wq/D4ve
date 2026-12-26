@@ -37,15 +37,24 @@ class V800ReleaseTest {
     }
 
     @Test
-    fun `novedades y version 8_0_0 configuradas`() {
+    fun `novedades y version 8_0_1 configuradas`() {
         val gradle = rootFile("app/build.gradle.kts").readText()
         val version = TestVersion.parse(gradle)
-        assertTrue("El versionCode debe avanzar a 311", version.code >= 311)
-        assertTrue("La versión debe ser 8.0.0 o superior", versionAtLeast(version.name, "8.0.0"))
-        assertTrue("La comparación de versiones debe soportar 10.x", versionAtLeast("10.0.0", "8.0.0"))
-        assertFalse("La comparación de versiones no debe aceptar 7.9.9", versionAtLeast("7.9.9", "8.0.0"))
+        assertTrue("El versionCode debe avanzar a 312", version.code >= 312)
+        assertTrue("La versión debe ser 8.0.1 o superior", versionAtLeast(version.name, "8.0.1"))
+        assertTrue("La comparación de versiones debe soportar 10.x", versionAtLeast("10.0.0", "8.0.1"))
+        assertFalse("La comparación de versiones no debe aceptar 7.9.9", versionAtLeast("7.9.9", "8.0.1"))
 
         val enhancements = mainSource("com/auraplayer/util/AppEnhancements.kt")
+        listOf(
+            "\"Actualizador más estricto\" to",
+            "\"Compilación Gradle verificada\" to",
+            "\"Reglas de cuentas endurecidas\" to",
+            "\"Cuentas compatibles con reglas antiguas\" to",
+            "\"CI y pruebas de regresión\" to",
+        ).forEach { token ->
+            assertTrue("Falta novedad 8.0.1: $token", enhancements.contains(token))
+        }
         listOf(
             "\"Inhabilitar cuentas corregido\" to",
             "\"Android 16 y SDK 36\" to",
@@ -223,7 +232,8 @@ class V800ReleaseTest {
     @Test
     fun `documentacion operativa y script adb sin borrado`() {
         val readme = rootFile("README.md").readText()
-        assertTrue(readme.contains("8.0.0"))
+        val version = TestVersion.parse(rootFile("app/build.gradle.kts").readText())
+        assertTrue("README debe anunciar ${version.name}", readme.contains(version.name))
         assertFalse("README no debe conservar el badge 4.9.x", readme.contains("4.9.x"))
         assertTrue(readme.contains("docs/ARCHITECTURE.md"))
         listOf(
