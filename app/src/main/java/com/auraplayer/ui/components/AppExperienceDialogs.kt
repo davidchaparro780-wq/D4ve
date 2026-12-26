@@ -33,6 +33,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,12 +48,15 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.auraplayer.util.WhatsNew
 
-/** Diálogo "Novedades de la versión" mostrado una vez tras actualizar. */
+/** Diálogo "Novedades de la versión": solo la versión actual e historial plegable. */
 @Composable
 fun WhatsNewDialog(
     versionName: String,
     onDismiss: () -> Unit
 ) {
+    val currentHighlights = remember(versionName) { WhatsNew.currentHighlights(versionName) }
+    val history = remember(versionName) { WhatsNew.historyFor(versionName) }
+    var showHistory by remember { mutableStateOf(false) }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -104,37 +108,44 @@ fun WhatsNewDialog(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    WhatsNew.highlights.forEach { (title, description) ->
-                        Row(
+                    currentHighlights.forEach { (title, description) ->
+                        WhatsNewHighlightRow(title, description)
+                    }
+
+                    if (history.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        TextButton(
+                            onClick = { showHistory = !showHistory },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                                    RoundedCornerShape(14.dp)
-                                )
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.Top
+                                .height(48.dp),
+                            shape = RoundedCornerShape(12.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .padding(top = 5.dp)
-                                    .size(6.dp)
-                                    .background(MaterialTheme.colorScheme.primary, CircleShape)
+                            Text(
+                                text = if (showHistory) "Ocultar historial de versiones" else "Ver historial de versiones (${history.size})",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
+                        }
+                    }
+
+                    if (showHistory) {
+                        history.forEach { release ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 Text(
-                                    text = title,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = description,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    text = "VERSIÓN ${release.versionName}",
+                                    color = MaterialTheme.colorScheme.secondary,
                                     fontSize = 12.sp,
-                                    lineHeight = 16.sp
+                                    fontWeight = FontWeight.Bold
                                 )
+                                release.highlights.forEach { (title, description) ->
+                                    WhatsNewHighlightRow(title, description)
+                                }
                             }
                         }
                     }
@@ -144,12 +155,50 @@ fun WhatsNewDialog(
 
                 Button(
                     onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Text("Entendido", fontWeight = FontWeight.Bold)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun WhatsNewHighlightRow(title: String, description: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                RoundedCornerShape(14.dp)
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(top = 5.dp)
+                .size(6.dp)
+                .background(MaterialTheme.colorScheme.primary, CircleShape)
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Column {
+            Text(
+                text = title,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = description,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp,
+                lineHeight = 16.sp
+            )
         }
     }
 }

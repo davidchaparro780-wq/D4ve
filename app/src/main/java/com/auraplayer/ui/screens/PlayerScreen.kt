@@ -232,6 +232,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
@@ -342,6 +343,9 @@ import kotlinx.coroutines.isActive
 import java.io.File
 import kotlin.math.sin
 import java.util.Locale
+
+private const val QUEUE_SWIPE_MAX_PX = 420f
+private const val QUEUE_SWIPE_DISMISS_PX = 140f
 
 private const val TAG = "PlayerScreen"
 
@@ -588,7 +592,6 @@ fun PlayerScreen(
     val isMysteriousTheme = com.auraplayer.ui.theme.isMysteriousAccent(currentThemeAccentState)
     val isLModeActive = com.auraplayer.data.repository.SettingsManager.getInstance(context).lModeEnabled
     val lunarPhase = remember { LunarPhaseManager.getCurrentPhase() }
-
 
     // v7.5.0: retardo de letras sincronizadas (±0.5 s) persistido por canción
     val lyricsOffsetStore = remember { com.auraplayer.util.LyricsOffsetStore(context) }
@@ -930,7 +933,6 @@ fun PlayerScreen(
         label = "artPlayingScale"
     )
 
-
     // Hardware-accelerated continuous vinyl rotation (RenderThread / GPU execution with zero Compose recomposition)
     val vinylRotation = remember { Animatable(0f) }
 
@@ -1006,6 +1008,18 @@ fun PlayerScreen(
     }
 
     val playerGesturesEnabled = deathNoteSettings.playerGesturesEnabled
+    val gestureVolumeEnabled = deathNoteSettings.gestureVolumeEnabled
+    val gestureBrightnessEnabled = deathNoteSettings.gestureBrightnessEnabled
+    val gestureDoubleTapEnabled = deathNoteSettings.gestureDoubleTapEnabled
+    val gestureSwipeTrackEnabled = deathNoteSettings.gestureSwipeTrackEnabled
+    val focusModeEnabled = deathNoteSettings.focusModeEnabled
+    val focusHideArtwork = focusModeEnabled && deathNoteSettings.focusHideArtwork
+    val focusHideLyrics = focusModeEnabled && deathNoteSettings.focusHideLyrics
+    val focusHideSecondaryControls = focusModeEnabled && deathNoteSettings.focusHideSecondaryControls
+    val gestureHelpPrefs = remember { context.getSharedPreferences("dave_player_gesture_help_prefs", Context.MODE_PRIVATE) }
+    var showGestureHelp by remember {
+        mutableStateOf(playerGesturesEnabled && !gestureHelpPrefs.getBoolean("seen", false))
+    }
     val latestSpeedForGestures by androidx.compose.runtime.rememberUpdatedState(playbackSpeed)
     val latestPitchForGestures by androidx.compose.runtime.rememberUpdatedState(playbackPitch)
 
@@ -1019,6 +1033,7 @@ fun PlayerScreen(
                         if (localUi.isPocketLocked) return@detectVerticalDragGestures
                         val isLeftSide = change.position.x < size.width / 2f
                         if (isLeftSide) {
+                            if (!deathNoteSettings.gestureBrightnessEnabled) return@detectVerticalDragGestures
                             // Brightness Gesture (Left side)
                             val activity = context.findActivity()
                             activity?.let { act ->
@@ -1040,6 +1055,7 @@ fun PlayerScreen(
                                 localUi.isHudVisible = true
                             }
                         } else {
+                            if (!deathNoteSettings.gestureVolumeEnabled) return@detectVerticalDragGestures
                             // Volume Gesture (Right side)
                             val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
                             val currentVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
@@ -1067,7 +1083,8 @@ fun PlayerScreen(
                 var preBoostSpeed = 1.0f
                 var preBoostPitch = 1.0f
                 detectTapGestures(
-                    onDoubleTap = { offset ->
+                    onDoubleTap = doubleTap@{ offset ->
+                        if (!deathNoteSettings.gestureDoubleTapEnabled) return@doubleTap
                         val seekBack = offset.x < size.width / 2f
                         onSeekRelative(if (seekBack) -10000L else 10000L)
                         localUi.hudIcon = if (seekBack) Icons.Default.FastRewind else Icons.Default.FastForward
@@ -1112,10 +1129,15 @@ fun PlayerScreen(
                 detectHorizontalDragGestures(
                     onDragStart = { totalDrag = 0f },
                     onHorizontalDrag = { change, dragAmount ->
+                        if (!deathNoteSettings.gestureSwipeTrackEnabled) return@detectHorizontalDragGestures
                         change.consume()
                         totalDrag += dragAmount
                     },
                     onDragEnd = {
+                        if (!deathNoteSettings.gestureSwipeTrackEnabled) {
+                            totalDrag = 0f
+                            return@detectHorizontalDragGestures
+                        }
                         if (kotlin.math.abs(totalDrag) > 140f) {
                             val nextTrack = totalDrag < 0f
                             if (nextTrack) onNextClick() else onPreviousClick()
@@ -1532,7 +1554,7 @@ fun PlayerScreen(
                             )
                         }
 
-                        AnimatedVisibility(visible = !localUi.isZenMode) {
+                        AnimatedVisibility(visible = !localUi.isZenMode && !focusHideSecondaryControls) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -1716,6 +1738,7 @@ fun PlayerScreen(
 
                 // v7.5.1: modos deslizables del reproductor (Portada / Letras / Visualizador)
                 var modeSwipeAccum by remember { mutableFloatStateOf(0f) }
+                if (!focusHideSecondaryControls) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1733,10 +1756,15 @@ fun PlayerScreen(
                                 detectHorizontalDragGestures(
                                     onDragStart = { modeSwipeAccum = 0f },
                                     onHorizontalDrag = { change, dragAmount ->
+                                        if (!deathNoteSettings.gestureSwipeTrackEnabled) return@detectHorizontalDragGestures
                                         change.consume()
                                         modeSwipeAccum += dragAmount
                                     },
                                     onDragEnd = {
+                                        if (!deathNoteSettings.gestureSwipeTrackEnabled) {
+                                            modeSwipeAccum = 0f
+                                            return@detectHorizontalDragGestures
+                                        }
                                         val modes = PlayerCenterMode.entries
                                         val currentIdx = modes.indexOf(playerCenterMode)
                                         if (modeSwipeAccum < -48f) {
@@ -1804,6 +1832,7 @@ fun PlayerScreen(
                     }
                 }
                 }
+                }
 
                 // Center Display: Hero Album Art / Vinyl / CD / Retro Skin (Physics Deck Swipe)
                 BoxWithConstraints(
@@ -1822,7 +1851,9 @@ fun PlayerScreen(
                             if (localUi.isPocketLocked || !playerGesturesEnabled) return@pointerInput
                             detectHorizontalDragGestures(
                                 onDragEnd = {
-                                    if (localUi.isPocketLocked) return@detectHorizontalDragGestures
+                                    if (localUi.isPocketLocked || !deathNoteSettings.gestureSwipeTrackEnabled) {
+                                        return@detectHorizontalDragGestures
+                                    }
                                     val currentX = swipeOffsetX.value
                                     if (currentX < -80f) {
                                         AuraHaptic.heavy(view)
@@ -1847,7 +1878,9 @@ fun PlayerScreen(
                                     }
                                 },
                                 onHorizontalDrag = { change, dragAmount ->
-                                    if (localUi.isPocketLocked) return@detectHorizontalDragGestures
+                                    if (localUi.isPocketLocked || !deathNoteSettings.gestureSwipeTrackEnabled) {
+                                        return@detectHorizontalDragGestures
+                                    }
                                     change.consume()
                                     coroutineScope.launch {
                                         swipeOffsetX.snapTo(swipeOffsetX.value + dragAmount)
@@ -1976,7 +2009,7 @@ fun PlayerScreen(
                                 }
                             }
                         }
-                    } else if (!showLyricsView) {
+                    } else if (!showLyricsView && !focusHideArtwork) {
                         AnimatedContent(
                             targetState = currentMedia.id,
                             transitionSpec = {
@@ -2751,7 +2784,7 @@ fun PlayerScreen(
                             }
                         }
                     }
-                } else {
+                } else if (showLyricsView && !focusHideLyrics) {
                         // Apple Music-Style Frosted Glass Synchronized & Plain Lyrics View
                         Box(
                             modifier = Modifier
@@ -3181,6 +3214,17 @@ fun PlayerScreen(
                                 }
                             }
                         }
+                    } else {
+                        com.auraplayer.ui.components.FocusModeMinimalPanel(
+                            title = currentMedia.title,
+                            artist = currentMedia.artist,
+                            accent = activeAccent,
+                            modifier = Modifier.padding(24.dp),
+                            onExitFocus = {
+                                AuraHaptic.click(view)
+                                deathNoteSettings.updateFocusModeEnabled(false)
+                            }
+                        )
                     }
 
                     // Animated Neon Seek Badge Overlay (+10s / -10s)
@@ -3627,7 +3671,7 @@ fun PlayerScreen(
                 }
 
                 AnimatedVisibility(
-                    visible = !isComfortView && !localUi.isZenMode,
+                    visible = !isComfortView && !localUi.isZenMode && !focusHideSecondaryControls,
                     enter = expandVertically(animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)) + fadeIn(tween(250)),
                     exit = shrinkVertically(animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)) + fadeOut(tween(200))
                 ) {
@@ -5033,6 +5077,19 @@ fun PlayerScreen(
         }
     }
 
+    if (showGestureHelp) {
+        com.auraplayer.ui.components.PlayerGesturesHelpDialog(
+            enabledVolume = gestureVolumeEnabled,
+            enabledBrightness = gestureBrightnessEnabled,
+            enabledDoubleTap = gestureDoubleTapEnabled,
+            enabledSwipeTrack = gestureSwipeTrackEnabled,
+            onDismiss = {
+                gestureHelpPrefs.edit().putBoolean("seen", true).apply()
+                showGestureHelp = false
+            }
+        )
+    }
+
     // Audiophile Technical Spec Sheet & Bit-Perfect DAC Studio Dialog
     if (localUi.showAudioSpecSheet) {
         com.auraplayer.ui.components.AudiophileDacHudDialog(
@@ -6027,6 +6084,22 @@ private fun PlayerQueueSheet(
             )
         }
     }
+    fun removeQueueAt(index: Int, message: String) {
+        if (index !in queueDisplay.indices) return
+        captureQueueUndo()
+        val ctrl = MainActivity.activeController
+        if (ctrl != null) {
+            runCatching {
+                if (index in 0 until ctrl.mediaItemCount) ctrl.removeMediaItem(index)
+            }
+        }
+        queueDisplay = queueDisplay.filterIndexed { i, _ -> i != index }
+        queueSelectedIndices = queueSelectedIndices
+            .filter { it != index }
+            .map { if (it > index) it - 1 else it }
+            .toSet()
+        queueUndoMessage = message
+    }
     ModalBottomSheet(
         onDismissRequest = { onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -6395,14 +6468,41 @@ private fun PlayerQueueSheet(
                         val isSelectedForRemoval = index in queueSelectedIndices
                         val isDraggingThis = draggingIndex == index
                         val latestIndex = rememberUpdatedState(index)
+                        val rowKey = queueRowKeys.getOrElse(index) { "q_row_$index" }
+                        val swipeX = remember(rowKey) { Animatable(0f) }
+                        val swipeScope = rememberCoroutineScope()
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .graphicsLayer {
+                                    translationX = swipeX.value
                                     translationY = if (isDraggingThis) dragOffsetY else 0f
                                     scaleX = if (isDraggingThis) 1.02f else 1f
                                     scaleY = if (isDraggingThis) 1.02f else 1f
                                     alpha = if (isDraggingThis) 0.96f else 1f
+                                }
+                                .pointerInput(rowKey, queueSelectionMode) {
+                                    if (!queueSelectionMode) {
+                                        detectHorizontalDragGestures(
+                                            onHorizontalDrag = { change, dragAmount ->
+                                                change.consume()
+                                                swipeScope.launch {
+                                                    swipeX.snapTo((swipeX.value + dragAmount).coerceIn(-QUEUE_SWIPE_MAX_PX, 0f))
+                                                }
+                                            },
+                                            onDragEnd = {
+                                                if (swipeX.value < -QUEUE_SWIPE_DISMISS_PX) {
+                                                    AuraHaptic.heavy(view)
+                                                    removeQueueAt(latestIndex.value, "Canción deslizada fuera de la cola")
+                                                } else {
+                                                    swipeScope.launch { swipeX.animateTo(0f, tween(160)) }
+                                                }
+                                            },
+                                            onDragCancel = {
+                                                swipeScope.launch { swipeX.animateTo(0f, tween(160)) }
+                                            }
+                                        )
+                                    }
                                 }
                                 .shadow(
                                     elevation = if (isPlayingThis || isDraggingThis) 8.dp else 3.dp,
@@ -6567,6 +6667,37 @@ private fun PlayerQueueSheet(
                             }
 
                             if (!queueSelectionMode) {
+                                if (index != queueCurrentIndex) {
+                                    IconButton(
+                                        onClick = {
+                                            AuraHaptic.click(view)
+                                            val from = latestIndex.value
+                                            val list = latestQueueDisplay.value
+                                            val target = QueueHudLogic.playNextIndex(queueCurrentIndex, from, list.size)
+                                            if (target >= 0) {
+                                                captureQueueUndo()
+                                                MainActivity.activeController?.let { ctrl ->
+                                                    runCatching {
+                                                        if (from in 0 until ctrl.mediaItemCount && target in 0 until ctrl.mediaItemCount) {
+                                                            ctrl.moveMediaItem(from, target)
+                                                        }
+                                                    }
+                                                }
+                                                queueDisplay = QueueHudLogic.moveToPlayNext(list, queueCurrentIndex, from)
+                                                queueUndoMessage = "\"${song.title}\" se reproducirá a continuación"
+                                            }
+                                        },
+                                        modifier = Modifier.size(48.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.PlaylistPlay,
+                                            contentDescription = "Reproducir siguiente: ${song.title}",
+                                            tint = FuturisticHudColors.Cyan.copy(alpha = 0.85f),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+
                                 // Tirador futurista: arrastra verticalmente para reordenar
                                 Box(
                                     modifier = Modifier
@@ -6625,10 +6756,7 @@ private fun PlayerQueueSheet(
                                 IconButton(
                                     onClick = {
                                         AuraHaptic.click(view)
-                                        captureQueueUndo()
-                                        MainActivity.activeController?.removeMediaItem(index)
-                                        queueDisplay = queueDisplay.filterIndexed { i, _ -> i != index }
-                                        queueUndoMessage = "Canción eliminada de la cola"
+                                        removeQueueAt(latestIndex.value, "Canción eliminada de la cola")
                                     },
                                     modifier = Modifier.size(48.dp)
                                 ) {
@@ -6918,7 +7046,6 @@ private fun PositionAware(
 ) {
     content(positionState.value)
 }
-
 
 @Composable
 private fun PlayerSection(content: @Composable () -> Unit) {

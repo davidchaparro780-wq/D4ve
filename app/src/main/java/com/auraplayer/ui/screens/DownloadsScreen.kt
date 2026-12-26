@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -65,6 +66,7 @@ import com.auraplayer.data.repository.DownloadFormatPlanner
 import com.auraplayer.data.repository.DownloadQueueLogic
 import com.auraplayer.data.repository.DownloadStatus
 import com.auraplayer.data.repository.DownloadStorageGuard
+import com.auraplayer.util.DownloadGroups
 import com.auraplayer.ui.components.HudActionButton
 import com.auraplayer.ui.components.HudEmptyState
 import com.auraplayer.ui.components.HudNotice
@@ -116,6 +118,9 @@ fun DownloadsScreen(
         1 -> musicEntries
         2 -> videoEntries
         else -> visibleEntries
+    }
+    val groupedEntries = remember(currentFilteredEntries, states) {
+        DownloadGroups.group(currentFilteredEntries, states) { it.key }
     }
     val storageBytes = downloadEngine.offlineStorageUsageBytes().let { computed ->
         if (computed > 0L) computed else offlineRecords.values.sumOf { it.sizeBytes }
@@ -362,27 +367,51 @@ fun DownloadsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(top = 2.dp, bottom = 24.dp)
                 ) {
-                    items(currentFilteredEntries, key = { it.key }) { (downloadKey, track) ->
-                        val isVideo = downloadKey.startsWith("vid_")
-                        val status = states[downloadKey] ?: DownloadStatus.Idle
-                        val isLocal = !isVideo && (downloadKey in localTrackIds || offlineRecords.values.any { it.rawTrackId == track.rawTrackId })
-                        DownloadRow(
-                            track = track,
-                            isVideo = isVideo,
-                            isLocal = isLocal,
-                            status = status,
-                            onClick = {
-                                if (status is DownloadStatus.Completed) {
-                                    if (isVideo) onPlayVideo(track) else onPlayTrack(track)
+                    groupedEntries.forEach { (group, entries) ->
+                        item(key = "download_group_${group.name}", contentType = "download_group") {
+                            DownloadGroupHeader(
+                                label = group.label,
+                                count = entries.size,
+                                accent = when (group) {
+                                    DownloadGroups.Group.ERROR -> DeathNoteColors.BloodRed
+                                    DownloadGroups.Group.ACTIVE -> DeathNoteColors.ColdTeal
+                                    DownloadGroups.Group.COMPLETED -> DeathNoteColors.ColdTeal
+                                    else -> DeathNoteColors.Muted
+                                },
+                                actionLabel = if (group == DownloadGroups.Group.ERROR) "REINTENTAR" else null,
+                                onAction = if (group == DownloadGroups.Group.ERROR) {
+                                    { downloadEngine.retryAllFailed() }
+                                } else {
+                                    null
                                 }
-                            },
-                            onPause = { downloadEngine.pauseDownload(downloadKey) },
-                            // Audio y video comparten pausa/reanudación/reintento controlados por DownloadEngine.
-                            onResume = { downloadEngine.resumeDownload(track) },
-                            onCancel = { downloadEngine.cancelDownload(downloadKey) },
-                            onDelete = { downloadEngine.deleteOfflineDownload(downloadKey) },
-                            onRetry = { downloadEngine.retryDownload(track) }
-                        )
+                            )
+                        }
+                        items(entries, key = { it.key }, contentType = { "download_row" }) { entry ->
+                            val (downloadKey, track) = entry
+                            val isVideo = downloadKey.startsWith("vid_")
+                            val status = states[downloadKey] ?: DownloadStatus.Idle
+                            val isLocal = !isVideo && (
+                                downloadKey in localTrackIds ||
+                                    offlineRecords.values.any { it.rawTrackId == track.rawTrackId }
+                                )
+                            DownloadRow(
+                                track = track,
+                                isVideo = isVideo,
+                                isLocal = isLocal,
+                                status = status,
+                                onClick = {
+                                    if (status is DownloadStatus.Completed) {
+                                        if (isVideo) onPlayVideo(track) else onPlayTrack(track)
+                                    }
+                                },
+                                onPause = { downloadEngine.pauseDownload(downloadKey) },
+                                // Audio y video comparten pausa/reanudación/reintento controlados por DownloadEngine.
+                                onResume = { downloadEngine.resumeDownload(track) },
+                                onCancel = { downloadEngine.cancelDownload(downloadKey) },
+                                onDelete = { downloadEngine.deleteOfflineDownload(downloadKey) },
+                                onRetry = { downloadEngine.retryDownload(track) }
+                            )
+                        }
                     }
                 }
             }
@@ -450,6 +479,41 @@ fun DownloadsScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DownloadGroupHeader(
+    label: String,
+    count: Int,
+    accent: Color,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp)
+            .semantics { heading() },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = "// $label ($count)",
+            fontFamily = DeathNoteHudFamily,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp,
+            color = accent
+        )
+        if (actionLabel != null && onAction != null) {
+            HudActionButton(
+                label = actionLabel,
+                onClick = onAction,
+                accent = accent,
+                filled = true
+            )
         }
     }
 }

@@ -79,6 +79,7 @@ import coil.compose.AsyncImage
 import com.auraplayer.ui.components.bounceClick
 import com.auraplayer.audio.AuraHaptic
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.MusicNote
@@ -1201,6 +1202,7 @@ fun AuraApp(
     val vaultManager = remember { VaultManager(context) }
     val settingsManager = remember { SettingsManager.getInstance(context) }
     var showSettingsScreen by remember { mutableStateOf(false) }
+    var showCommandPalette by remember { mutableStateOf(false) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
 
     // v7: historial de escucha por pista + sincronización Firestore offline-first (invitado = solo local)
@@ -1469,6 +1471,7 @@ fun AuraApp(
         if (currentScope != profileScope) return@LaunchedEffect
         when (result) {
             is com.auraplayer.data.repository.CloudSyncResult.Synced -> {
+                com.auraplayer.data.repository.PendingSyncTracker.markSynced()
                 userManager.recordCloudSyncTime()
                 result.snapshot.settings?.theme?.takeIf {
                     it.isNotBlank() && it != currentAccent
@@ -3151,6 +3154,7 @@ fun AuraApp(
                         }
                         when (result) {
                             is com.auraplayer.data.repository.CloudSyncResult.Synced -> {
+                                com.auraplayer.data.repository.PendingSyncTracker.markSynced()
                                 userManager.recordCloudSyncTime()
                                 result.snapshot.settings?.theme?.takeIf {
                                     it.isNotBlank() && it != currentAccent
@@ -3436,6 +3440,7 @@ fun AuraApp(
 
     // v7.5.0: diseño adaptativo tablet / landscape ancho
     val isWideLayout = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 700
+    val showWideNowPlayingPane = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 880
 
     // Main Container with Animated Fullscreen Player & Update Dialog
     Box(modifier = Modifier.fillMaxSize()) {
@@ -4543,6 +4548,37 @@ fun AuraApp(
             )
         }
     }
+        if (showWideNowPlayingPane) {
+            com.auraplayer.ui.components.WideNowPlayingPane(
+                currentMedia = currentMedia,
+                isPlaying = isPlaying,
+                positionMs = positionState.longValue,
+                durationMs = durationMs,
+                isFavorite = currentMedia?.let { favoritesManager.isFavorite(it.id) } == true,
+                onPlayPause = {
+                    controller?.let { ctrl ->
+                        if (ctrl.isPlaying) ctrl.pause() else ctrl.play()
+                    }
+                },
+                onNext = { controller?.seekToNextMediaItem() },
+                onPrevious = { controller?.seekToPreviousMediaItem() },
+                onToggleFavorite = {
+                    currentMedia?.let { miniMedia ->
+                        val nowFavorite = favoritesManager.toggleFavorite(miniMedia.id)
+                        favoritesTrigger++
+                        maybeAutoDownloadFavorite(miniMedia, nowFavorite)
+                    }
+                },
+                onOpenQueue = {
+                    openQueueOnNextPlayer = true
+                    showPlayerScreen = true
+                },
+                onOpenPlayer = {
+                    openQueueOnNextPlayer = false
+                    showPlayerScreen = true
+                }
+            )
+        }
         }
     }
 
@@ -5298,6 +5334,92 @@ fun AuraApp(
             onDismiss = {
                 com.auraplayer.util.WhatsNew.markSeen(context, BuildConfig.VERSION_CODE)
                 showWhatsNew = false
+            }
+        )
+    }
+
+    // Botón flotante del buscador global HUD / command palette
+    val canShowGlobalSearch = !showPlayerScreen && !showSettingsScreen
+    val shouldShowGlobalSearch = canShowGlobalSearch && !showAppIntro && !isAppLocked
+    if (shouldShowGlobalSearch) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 16.dp, bottom = if (isWideLayout) 20.dp else 166.dp)
+        ) {
+            androidx.compose.material3.IconButton(
+                onClick = {
+                    AuraHaptic.click(view)
+                    showCommandPalette = true
+                },
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(com.auraplayer.ui.deathnote.DeathNoteColors.Panel)
+                    .border(
+                        1.dp,
+                        com.auraplayer.ui.theme.CursedNotebookColors.Crimson.copy(alpha = 0.7f),
+                        CircleShape
+                    )
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = "Abrir búsqueda global",
+                    tint = com.auraplayer.ui.deathnote.DeathNoteColors.Bone
+                )
+            }
+        }
+    }
+
+    if (showCommandPalette) {
+        com.auraplayer.ui.components.CommandPaletteDialog(
+            songs = songs,
+            onDismiss = { showCommandPalette = false },
+            onCommand = { command ->
+                showCommandPalette = false
+                when {
+                    command.tabIndex != null -> {
+                        if (com.auraplayer.util.AppLockLogic.isTabAllowed(command.tabIndex, isRestrictedMode)) {
+                            selectedNavTab = command.tabIndex
+                        }
+                    }
+                    command.id == "open_settings" -> showSettingsScreen = true
+                    command.id == "toggle_play" -> controller?.let { ctrl ->
+                        if (ctrl.isPlaying) ctrl.pause() else ctrl.play()
+                    }
+                    command.id == "next_track" -> controller?.seekToNextMediaItem()
+                    command.id == "prev_track" -> controller?.seekToPreviousMediaItem()
+                    command.id == "open_player" -> {
+                        if (currentMedia != null) showPlayerScreen = true
+                    }
+                    command.kind == com.auraplayer.util.PaletteCommandKind.SONG -> {
+                        val song = songs.firstOrNull { it.id == command.songId }
+                        if (song != null) {
+                            com.auraplayer.util.PlaybackContextStore.clear(context)
+                            currentMedia = song
+                            controller?.run {
+                                val songIndex = songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
+                                val mediaItemList = songs.map { s ->
+                                    MediaItem.Builder()
+                                        .setUri(s.uri)
+                                        .setMediaId(s.id.toString())
+                                        .setMediaMetadata(
+                                            MediaMetadata.Builder()
+                                                .setTitle(s.title)
+                                                .setArtist(s.artist)
+                                                .setAlbumTitle(s.album)
+                                                .setArtworkUri(s.artworkUri)
+                                                .build()
+                                        )
+                                        .build()
+                                }
+                                setMediaItems(mediaItemList, songIndex, 0L)
+                                prepare()
+                                play()
+                            }
+                        }
+                    }
+                }
             }
         )
     }

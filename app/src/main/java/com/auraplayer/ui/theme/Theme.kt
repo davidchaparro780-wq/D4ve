@@ -7,8 +7,12 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.auraplayer.data.repository.SettingsManager
 
 // Cyberpunk, VIP Luxury & Mysterious Enigmatic Palettes
 fun getAuraDarkPalette(accent: String): androidx.compose.material3.ColorScheme {
@@ -224,6 +228,24 @@ fun isMysteriousAccent(accent: String): Boolean {
     return key in MysteriousAccents || key == "L_MODE"
 }
 
+/** Preferencias visuales globales reactivas para componentes compartidos. */
+val LocalHighContrast = staticCompositionLocalOf { false }
+val LocalReduceTransparency = staticCompositionLocalOf { false }
+val LocalCompactDensity = staticCompositionLocalOf { false }
+val LocalLimitedHudAccent = staticCompositionLocalOf { false }
+
+private val OledSurfaceVariant = Color(0xFF0A0A0A)
+private val HighContrastOnSurfaceVariant = Color(0xFFF5F5F5)
+private val HighContrastOutline = Color(0xFFB8B8B8)
+private val HighContrastOutlineVariant = Color(0xFF8A8A8A)
+private val NeutralHudPrimary = Color(0xFFE6DFD3)
+private val NeutralHudOnPrimary = Color(0xFF141312)
+private val NeutralHudPrimaryContainer = Color(0xFF2A2824)
+private val NeutralHudSecondary = Color(0xFFA8A29A)
+private val NeutralHudSecondaryContainer = Color(0xFF24221F)
+private val NeutralHudTertiary = Color(0xFF8F8A82)
+private val NeutralHudTertiaryContainer = Color(0xFF1F1E1C)
+
 @Composable
 fun AuraTheme(
     accent: String = "MYSTIC_OBSIDIAN",
@@ -231,17 +253,57 @@ fun AuraTheme(
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
+    val context = LocalContext.current
+    val settings = remember(context) { SettingsManager.getInstance(context) }
+    var colorScheme = when {
         dynamicColor && accent.equals("DYNAMIC", ignoreCase = true) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
         else -> getAuraDarkPalette(accent)
     }
+    if (settings.oledPureBlack) {
+        colorScheme = colorScheme.copy(
+            background = Color.Black,
+            surface = Color.Black,
+            surfaceVariant = OledSurfaceVariant
+        )
+    }
+    if (settings.highContrastEnabled) {
+        colorScheme = colorScheme.copy(
+            onBackground = Color.White,
+            onSurface = Color.White,
+            onSurfaceVariant = HighContrastOnSurfaceVariant,
+            outline = HighContrastOutline,
+            outlineVariant = HighContrastOutlineVariant
+        )
+    }
+    if (settings.limitedHudAccentEnabled) {
+        colorScheme = colorScheme.copy(
+            primary = NeutralHudPrimary,
+            onPrimary = NeutralHudOnPrimary,
+            primaryContainer = NeutralHudPrimaryContainer,
+            onPrimaryContainer = NeutralHudPrimary,
+            secondary = NeutralHudSecondary,
+            onSecondary = NeutralHudOnPrimary,
+            secondaryContainer = NeutralHudSecondaryContainer,
+            onSecondaryContainer = NeutralHudPrimary,
+            tertiary = NeutralHudTertiary,
+            onTertiary = NeutralHudOnPrimary,
+            tertiaryContainer = NeutralHudTertiaryContainer,
+            onTertiaryContainer = NeutralHudPrimary
+        )
+    }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = CursedTypography,
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalHighContrast provides settings.highContrastEnabled,
+        LocalReduceTransparency provides settings.reduceTransparencyEnabled,
+        LocalCompactDensity provides settings.compactDensity,
+        LocalLimitedHudAccent provides settings.limitedHudAccentEnabled
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = CursedTypography,
+            content = content
+        )
+    }
 }

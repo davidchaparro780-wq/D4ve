@@ -10,8 +10,12 @@ import com.auraplayer.data.repository.BackupCodec
 import com.auraplayer.data.repository.BackupManager
 import java.io.File
 import java.text.SimpleDateFormat
+import java.util.Base64
 import java.util.Date
 import java.util.Locale
+
+private const val MAX_FALLBACK_HIGHLIGHTS = 5
+private const val SAVED_VIEW_FIELD_COUNT = 5
 
 /**
  * Modo incógnito: mientras esté activo no se guarda historial de escucha,
@@ -486,6 +490,65 @@ object WhatsNew {
         "Nube y reconocimiento" to "Copia automática en Google Drive vía SAF y reconoce la música que suena cerca.",
         "Accesibilidad" to "Texto grande opcional y descripciones accesibles en los controles principales."
     )
+
+    data class ReleaseNotes(
+        val versionName: String,
+        val highlights: List<Pair<String, String>>
+    )
+
+    private fun highlightsBetween(startTitle: String, endTitle: String?): List<Pair<String, String>> {
+        val from = highlights.indexOfFirst { it.first == startTitle }
+        if (from < 0) return emptyList()
+        val to = if (endTitle == null) {
+            highlights.size
+        } else {
+            highlights.indexOfFirst { it.first == endTitle }.let { if (it < 0) highlights.size else it }
+        }
+        return if (to > from) highlights.subList(from, to) else emptyList()
+    }
+
+    /** Novedades agrupadas por versión; la primera entrada es la versión actual. */
+    val releaseNotes: List<ReleaseNotes> = listOf(
+        ReleaseNotes(
+            "8.0.1",
+            highlightsBetween("Actualizador más estricto", "Inhabilitar cuentas corregido")
+        ),
+        ReleaseNotes(
+            "8.0.0",
+            highlightsBetween("Inhabilitar cuentas corregido", "Menos deuda de Lint")
+        ),
+        ReleaseNotes(
+            "7.7.0",
+            highlightsBetween("Menos deuda de Lint", "Manifest y PiP endurecidos")
+        ),
+        ReleaseNotes(
+            "7.6.0",
+            highlightsBetween("Manifest y PiP endurecidos", "Carpetas y Artistas bajo demanda")
+        ),
+        ReleaseNotes(
+            "7.5.x y anteriores",
+            highlightsBetween("Carpetas y Artistas bajo demanda", null)
+        )
+    ).filter { it.highlights.isNotEmpty() }
+
+    private fun normalizeVersion(versionName: String): String =
+        versionName.trim().removePrefix("v").removePrefix("V")
+
+    /** Solo las novedades de la versión indicada; si no hay coincidencia, las de la versión más reciente. */
+    fun currentHighlights(versionName: String): List<Pair<String, String>> {
+        val normalized = normalizeVersion(versionName)
+        return releaseNotes.firstOrNull { normalizeVersion(it.versionName) == normalized }?.highlights
+            ?: releaseNotes.firstOrNull()?.highlights
+            ?: highlights.take(MAX_FALLBACK_HIGHLIGHTS)
+    }
+
+    /** Historial anterior a la versión indicada, para mostrarlo plegado. */
+    fun historyFor(versionName: String): List<ReleaseNotes> {
+        val normalized = normalizeVersion(versionName)
+        val currentIndex = releaseNotes.indexOfFirst { normalizeVersion(it.versionName) == normalized }
+        return if (currentIndex >= 0) releaseNotes.drop(currentIndex + 1) else releaseNotes.drop(1)
+    }
+
 }
 
 /** Traduce errores técnicos a mensajes claros para el usuario. */
@@ -548,4 +611,93 @@ object DiagnosticReport {
             AppLog.w("DiagnosticReport", "No se pudo compartir el diagnóstico", e)
         }
     }
+}
+
+/**
+ * Vistas guardadas de filtros de la biblioteca: combinación de filtro rápido,
+ * artista, álbum y orden. Se serializa en texto plano codificado para poder
+ * probar la lógica sin depender de Android.
+ */
+object SavedFilterViews {
+    data class SavedFilterView(
+        val name: String,
+        val filterIndex: Int,
+        val artist: String?,
+        val album: String?,
+        val sortMode: Int
+    )
+
+    const val MAX_VIEWS = 8
+    private const val PREFS_NAME = "dave_app_prefs"
+    private const val KEY_VIEWS = "library_saved_filter_views_v1"
+
+    private fun encodeField(value: String?): String =
+        Base64.getUrlEncoder().withoutPadding().encodeToString((value ?: "").toByteArray(Charsets.UTF_8))
+
+    private fun decodeField(value: String): String? {
+        if (value.isEmpty()) return null
+        return try {
+            String(Base64.getUrlDecoder().decode(value), Charsets.UTF_8)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
+    fun encode(views: List<SavedFilterView>): String = views.take(MAX_VIEWS).joinToString("\n") { view ->
+        listOf(
+            encodeField(view.name),
+            encodeField(view.artist),
+            encodeField(view.album),
+            view.filterIndex.coerceAtLeast(0).toString(),
+            view.sortMode.coerceAtLeast(0).toString()
+        ).joinToString("|")
+    }
+
+    fun decode(raw: String?): List<SavedFilterView> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return raw.lineSequence().mapNotNull { line ->
+            val parts = line.split("|")
+            if (parts.size != SAVED_VIEW_FIELD_COUNT) return@mapNotNull null
+            val name = decodeField(parts[0])?.trim().orEmpty()
+            if (name.isEmpty()) return@mapNotNull null
+            val filterIndex = parts[3].toIntOrNull() ?: return@mapNotNull null
+            val sortMode = parts[4].toIntOrNull() ?: return@mapNotNull null
+            SavedFilterView(
+                name = name,
+                filterIndex = filterIndex.coerceAtLeast(0),
+                artist = decodeField(parts[1])?.takeIf { it.isNotBlank() },
+                album = decodeField(parts[2])?.takeIf { it.isNotBlank() },
+                sortMode = sortMode.coerceAtLeast(0)
+            )
+        }.take(MAX_VIEWS).toList()
+    }
+
+    private fun prefs(context: Context): SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun load(context: Context): List<SavedFilterView> =
+        decode(prefs(context).getString(KEY_VIEWS, null))
+
+    fun save(context: Context, views: List<SavedFilterView>) {
+        prefs(context).edit().putString(KEY_VIEWS, encode(views)).apply()
+    }
+
+    /** Añade o reemplaza una vista por nombre (sin distinguir mayúsculas) y conserva las más recientes. */
+    fun upsert(views: List<SavedFilterView>, view: SavedFilterView): List<SavedFilterView> {
+        val cleanName = view.name.trim()
+        if (cleanName.isEmpty()) return views.take(MAX_VIEWS)
+        val existingName = views.firstOrNull { it.name.equals(cleanName, ignoreCase = true) }?.name
+        val cleaned = view.copy(
+            name = (existingName ?: cleanName).take(40),
+            artist = view.artist?.takeIf { it.isNotBlank() },
+            album = view.album?.takeIf { it.isNotBlank() },
+            filterIndex = view.filterIndex.coerceAtLeast(0),
+            sortMode = view.sortMode.coerceAtLeast(0)
+        )
+        val remaining = views.filterNot { it.name.equals(cleaned.name, ignoreCase = true) }
+        return (listOf(cleaned) + remaining).take(MAX_VIEWS)
+    }
+
+    fun remove(views: List<SavedFilterView>, name: String): List<SavedFilterView> =
+        views.filterNot { it.name.equals(name, ignoreCase = true) }
 }

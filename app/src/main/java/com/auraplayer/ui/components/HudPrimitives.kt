@@ -43,6 +43,9 @@ import com.auraplayer.ui.deathnote.DeathNoteBodyFamily
 import com.auraplayer.ui.deathnote.DeathNoteColors
 import com.auraplayer.ui.deathnote.DeathNoteHudFamily
 import com.auraplayer.ui.deathnote.DeathNoteTitleFamily
+import com.auraplayer.ui.theme.LocalHighContrast
+import com.auraplayer.ui.theme.LocalLimitedHudAccent
+import com.auraplayer.ui.theme.LocalReduceTransparency
 import com.auraplayer.ui.deathnote.deathNoteChamferPanel
 import com.auraplayer.ui.deathnote.deathNoteCornerTicks
 
@@ -111,13 +114,17 @@ fun HudPanel(
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val tickColor = borderColor.copy(alpha = 0.55f)
+    val reduceTransparency = LocalReduceTransparency.current
+    val highContrast = LocalHighContrast.current
+    val resolvedBackground = if (reduceTransparency) background.copy(alpha = 1f) else background
+    val resolvedBorder = if (highContrast) DeathNoteColors.HoloWhite.copy(alpha = 0.75f) else borderColor
+    val tickColor = resolvedBorder.copy(alpha = if (highContrast) 0.95f else 0.55f)
     Column(
         modifier = modifier
             .deathNoteChamferPanel(
                 cut = cut,
-                background = background,
-                borderColor = borderColor,
+                background = resolvedBackground,
+                borderColor = resolvedBorder,
                 hardShadow = hardShadow
             )
             .deathNoteCornerTicks(color = tickColor, length = 5.dp)
@@ -137,6 +144,7 @@ fun HudChip(
     contentDescription: String? = null
 ) {
     val shape = ChamferShape(6.dp)
+    val limitedAccent = LocalLimitedHudAccent.current
     val stateText = if (selected) "Seleccionado" else "No seleccionado"
     Row(
         modifier = modifier
@@ -163,7 +171,11 @@ fun HudChip(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (selected) accent else DeathNoteColors.Highlight,
+                tint = when {
+                    selected -> accent
+                    limitedAccent -> DeathNoteColors.HoloWhite.copy(alpha = 0.75f)
+                    else -> DeathNoteColors.Highlight
+                },
                 modifier = Modifier.size(16.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
@@ -191,12 +203,14 @@ fun HudActionButton(
     icon: ImageVector? = null
 ) {
     val shape = ChamferShape(8.dp)
+    val limitedAccent = LocalLimitedHudAccent.current
+    val resolvedAccent = if (limitedAccent && !filled) DeathNoteColors.Bone.copy(alpha = 0.55f) else accent
     Row(
         modifier = modifier
             .heightIn(min = 48.dp)
             .clip(shape)
             .background(if (filled) accent.copy(alpha = 0.22f) else DeathNoteColors.PanelElevated)
-            .border(1.dp, accent.copy(alpha = if (enabled) 0.80f else 0.35f), shape)
+            .border(1.dp, resolvedAccent.copy(alpha = if (enabled) 0.80f else 0.35f), shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics {
                 if (!enabled) disabled()
@@ -209,7 +223,7 @@ fun HudActionButton(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (enabled) accent else DeathNoteColors.Muted,
+                tint = if (enabled) resolvedAccent else DeathNoteColors.Muted,
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))

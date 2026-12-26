@@ -1,6 +1,9 @@
 package com.auraplayer.data.repository
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -420,6 +423,20 @@ interface CloudSyncLocalStore {
  * Señal de cambios locales para write-through debounced.
  * Mientras se aplica una fusión remota se suprime la señal para evitar bucles.
  */
+/** Estado observable de cambios locales pendientes de subir a la nube. */
+object PendingSyncTracker {
+    private val _pending = MutableStateFlow(false)
+    val pending: StateFlow<Boolean> = _pending.asStateFlow()
+
+    fun markPending() {
+        _pending.value = true
+    }
+
+    fun markSynced() {
+        _pending.value = false
+    }
+}
+
 object CloudSyncEvents {
     /** Agrupa ráfagas de cambios locales (sliders, ajustes, playlists) antes de escribir en Firestore. */
     const val LOCAL_CHANGE_DEBOUNCE_MS = 1200L
@@ -432,7 +449,10 @@ object CloudSyncEvents {
 
     @Synchronized
     fun notifyChanged() {
-        if (suppressDepth == 0) onLocalChange?.invoke()
+        if (suppressDepth == 0) {
+            PendingSyncTracker.markPending()
+            onLocalChange?.invoke()
+        }
     }
 
     @Synchronized

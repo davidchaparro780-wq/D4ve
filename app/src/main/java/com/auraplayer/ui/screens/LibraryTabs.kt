@@ -84,6 +84,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -177,6 +180,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -209,6 +216,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.WorkspacePremium
 import com.auraplayer.data.model.MediaModel
 import com.auraplayer.data.repository.FavoritesManager
+import com.auraplayer.data.repository.SettingsManager
 import com.auraplayer.data.model.toTrackMetadata
 import com.auraplayer.ui.deathnote.ChamferShape
 import com.auraplayer.ui.deathnote.DeathNoteColors
@@ -224,6 +232,10 @@ import com.auraplayer.ui.components.DaveMagicHubSheet
 import com.auraplayer.ui.components.SongOptionsBottomSheet
 import com.auraplayer.ui.components.DaveSortBottomSheet
 import java.io.File
+
+private const val COMPACT_ALBUM_COLUMNS = 3
+private const val COMFORT_ALBUM_COLUMNS = 2
+private val AlbumGridPlaceholder = Color(0xFF1E2840)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -241,6 +253,9 @@ internal fun AlbumsTabContent(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
+    val albumSettings = remember(context) { SettingsManager.getInstance(context) }
+    val albumGridView = albumSettings.albumGridView
+    val compactDensity = albumSettings.compactDensity
                     val currentAlbumName = selectedAlbumForView
                     if (currentAlbumName != null) {
                         val albumSongs = remember(currentAlbumName, songs) {
@@ -388,6 +403,24 @@ internal fun AlbumsTabContent(
                                 }
                             }
                         }
+                    } else if (albumGridView) {
+                        AlbumsGridContent(
+                            songs = songs,
+                            compact = compactDensity,
+                            onOpenAlbum = { name -> onSelectAlbum(name) },
+                            onPlayAlbum = { name ->
+                                val albSongs = songs.filter { (it.album.ifBlank { "Álbum Desconocido" }) == name }
+                                if (albSongs.isNotEmpty()) {
+                                    com.auraplayer.util.PlaybackContextStore.set(
+                                        context,
+                                        com.auraplayer.util.PlaybackContextStore.TYPE_ALBUM,
+                                        name,
+                                        name
+                                    )
+                                    onContinueContext(albSongs, 0, 0L)
+                                }
+                            }
+                        )
                     } else {
                         CoverFlowAlbumsCarousel(
                             songs = songs,
@@ -412,6 +445,122 @@ internal fun AlbumsTabContent(
                         )
                     }
                 }
+
+private data class AlbumGridEntry(
+    val name: String,
+    val artist: String,
+    val songCount: Int,
+    val artworkUri: android.net.Uri?
+)
+
+@Suppress("LongMethod")
+@Composable
+private fun AlbumsGridContent(
+    songs: List<MediaModel>,
+    compact: Boolean,
+    onOpenAlbum: (String) -> Unit,
+    onPlayAlbum: (String) -> Unit
+) {
+    val entries = remember(songs) {
+        songs.groupBy { it.album.ifBlank { "Álbum Desconocido" } }
+            .map { (name, tracks) ->
+                AlbumGridEntry(
+                    name = name,
+                    artist = tracks.firstOrNull()?.artist?.ifBlank { "Varios Artistas" } ?: "Varios Artistas",
+                    songCount = tracks.size,
+                    artworkUri = tracks.firstOrNull { it.artworkUri != null }?.artworkUri
+                )
+            }
+            .sortedBy { it.name.lowercase() }
+    }
+    if (entries.isEmpty()) {
+        EmptyListMessage("Sin álbumes en tu biblioteca")
+        return
+    }
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(if (compact) COMPACT_ALBUM_COLUMNS else COMFORT_ALBUM_COLUMNS),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 140.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        gridItems(entries, key = { "album_grid_${it.name}" }) { album ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .semantics {
+                        contentDescription = "Álbum ${album.name}, ${album.songCount} canciones"
+                        role = Role.Button
+                    }
+                    .clickable { onOpenAlbum(album.name) }
+                    .padding(2.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(AlbumGridPlaceholder),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (album.artworkUri != null) {
+                        coil.compose.AsyncImage(
+                            model = album.artworkUri,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Album,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(6.dp)
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.62f))
+                            .clickable { onPlayAlbum(album.name) }
+                            .semantics {
+                                contentDescription = "Reproducir álbum ${album.name}"
+                                role = Role.Button
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
+                Text(
+                    text = album.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    maxLines = if (compact) 1 else 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${album.artist} • ${album.songCount}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFC5D2E0),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
