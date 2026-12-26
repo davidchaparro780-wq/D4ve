@@ -1,4 +1,4 @@
-# Arquitectura de DaVE Player (v8.1.0)
+# Arquitectura de DaVE Player (v8.1.1)
 
 DaVE Player es una app Android monolítica (módulo `:app`) escrita en Kotlin + Jetpack Compose, con
 un módulo `:benchmark` para Macrobenchmark y un `desktop/` Electron independiente que no forma
@@ -53,6 +53,13 @@ lógica pura probable con tests. Las pantallas HUD nuevas (`CommandPaletteDialog
 `WidgetConfigDialog`, `GlobalStatusCards`, `AddToPlaylistSheet`, `PlayerOverlayComponents` y
 `MusicSearchSections`) respetan MotionGate, TalkBack y los objetivos táctiles de 48 dp.
 
+### Biblioteca web 8.1.1
+`WebLibrarySync.kt` (`WebLibraryCodec`, `WebLibrarySource`, `FirestoreWebLibraryUploader`) publica solo
+metadatos de la música local (MediaStore y SAF) en `users/{uid}.webLibrary` con fusión aditiva y tope
+de tamaño. `MainActivity` lo lanza tras cargar la biblioteca y `CloudSyncWorker` lo respalda. El
+reproductor web usa el mismo `key` (nombre normalizado + tamaño) para vincular los archivos locales
+con las entradas de la cuenta sin subir audio.
+
 ## Calidad y CI
 
 - **Puertas locales:** `lintDebug`, `ktlintCheck`, `detekt`, `scripts/check-quality-budgets.py`,
@@ -73,7 +80,7 @@ No se modifican sin revisión explícita: `app/google-services.json`, `app/dave.
 sleep timer, panel creador (salvo el hotfix aprobado de inhabilitación), `firestore.rules` v7.4.0,
 HUD de Descubrir/MiniPlayer y Cuaderno de Reglas.
 
-## Deuda técnica conocida (post v8.1.0)
+## Deuda técnica conocida (post v8.1.1)
 
 - Archivos grandes pendientes de división gradual: `PlayerScreen.kt`, `MainActivity.kt`,
   `MusicScreen.kt`, `DownloadEngine.kt`, `YouTubeMusicRepository.kt`.
