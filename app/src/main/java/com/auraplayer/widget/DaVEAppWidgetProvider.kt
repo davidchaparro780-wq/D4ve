@@ -234,7 +234,10 @@ open class DaVEAppWidgetProvider : AppWidgetProvider() {
             isFavorite: Boolean = false
         ) {
             val views = RemoteViews(context.packageName, layoutRes)
-            val palette = WidgetStyleLogic.styleFor(SettingsManager.getInstance(context).widgetStyle)
+            val settings = SettingsManager.getInstance(context)
+            val palette = WidgetStyleLogic.styleFor(settings.widgetStyle)
+            val showArtwork = settings.widgetShowArtwork
+            val showSecondaryText = settings.widgetShowSecondaryText
             val bgRes = when (palette.key) {
                 "oled" -> R.drawable.widget_bg_oled
                 "crimson" -> R.drawable.widget_bg_crimson
@@ -260,6 +263,8 @@ open class DaVEAppWidgetProvider : AppWidgetProvider() {
 
             views.setTextViewText(R.id.widget_song_title, state.title)
             views.setTextViewText(R.id.widget_song_artist, state.artist)
+            views.setViewVisibility(R.id.widget_song_artist, if (showSecondaryText) View.VISIBLE else View.GONE)
+            views.setViewVisibility(R.id.widget_album_art, if (showArtwork) View.VISIBLE else View.GONE)
 
             if (state.showCountdown && state.countdownLabel != null) {
                 views.setViewVisibility(R.id.widget_sleep_countdown, View.VISIBLE)
@@ -275,19 +280,14 @@ open class DaVEAppWidgetProvider : AppWidgetProvider() {
 
             // Carátula con placeholder seguro (nunca lanza excepción hacia el launcher).
             val placeholder = R.drawable.ic_widget_music
-            if (song?.artworkUri != null && !state.isEmpty) {
-                try {
-                    val bmp = loadThumbnailBitmap(context, song.artworkUri)
-                    if (bmp != null) {
-                        views.setImageViewBitmap(R.id.widget_album_art, bmp)
-                    } else {
-                        views.setImageViewResource(R.id.widget_album_art, placeholder)
-                    }
-                } catch (_: Exception) {
+            if (showArtwork) {
+                val artworkUri = song?.artworkUri?.takeIf { !state.isEmpty }
+                val artwork = artworkUri?.let { uri -> runCatching { loadThumbnailBitmap(context, uri) }.getOrNull() }
+                if (artwork != null) {
+                    views.setImageViewBitmap(R.id.widget_album_art, artwork)
+                } else {
                     views.setImageViewResource(R.id.widget_album_art, placeholder)
                 }
-            } else {
-                views.setImageViewResource(R.id.widget_album_art, placeholder)
             }
 
             // Tap en el widget: abrir la app directamente en Now Playing.

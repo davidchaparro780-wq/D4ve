@@ -362,6 +362,143 @@ class SettingsManager private constructor(context: Context) {
         prefs.edit().putBoolean(KEY_AUTO_BACKUP, enabled).apply()
     }
 
+    // v8.1 UI: Ajustes simples, densidad, cuadrícula, enfoque, gestos, contraste y OLED.
+    var settingsSimpleMode by mutableStateOf(prefs.getBoolean(KEY_SETTINGS_SIMPLE_MODE, false))
+        private set
+
+    var compactDensity by mutableStateOf(prefs.getBoolean(KEY_COMPACT_DENSITY, false))
+        private set
+
+    var albumGridView by mutableStateOf(prefs.getBoolean(KEY_ALBUM_GRID_VIEW, false))
+        private set
+
+    var focusModeEnabled by mutableStateOf(prefs.getBoolean(KEY_FOCUS_MODE, false))
+        private set
+
+    var focusHideArtwork by mutableStateOf(prefs.getBoolean(KEY_FOCUS_HIDE_ART, true))
+        private set
+
+    var focusHideLyrics by mutableStateOf(prefs.getBoolean(KEY_FOCUS_HIDE_LYRICS, false))
+        private set
+
+    var focusHideSecondaryControls by mutableStateOf(prefs.getBoolean(KEY_FOCUS_HIDE_SECONDARY, true))
+        private set
+
+    var gestureVolumeEnabled by mutableStateOf(prefs.getBoolean(KEY_GESTURE_VOLUME, true))
+        private set
+
+    var gestureBrightnessEnabled by mutableStateOf(prefs.getBoolean(KEY_GESTURE_BRIGHTNESS, true))
+        private set
+
+    var gestureDoubleTapEnabled by mutableStateOf(prefs.getBoolean(KEY_GESTURE_DOUBLE_TAP, true))
+        private set
+
+    var gestureSwipeTrackEnabled by mutableStateOf(prefs.getBoolean(KEY_GESTURE_SWIPE_TRACK, true))
+        private set
+
+    var highContrastEnabled by mutableStateOf(prefs.getBoolean(KEY_HIGH_CONTRAST, false))
+        private set
+
+    var reduceTransparencyEnabled by mutableStateOf(prefs.getBoolean(KEY_REDUCE_TRANSPARENCY, false))
+        private set
+
+    var oledPureBlack by mutableStateOf(prefs.getBoolean(KEY_OLED_PURE_BLACK, false))
+        private set
+
+    var limitedHudAccentEnabled by mutableStateOf(prefs.getBoolean(KEY_LIMITED_HUD_ACCENT, false))
+        private set
+
+    var widgetShowArtwork by mutableStateOf(prefs.getBoolean(KEY_WIDGET_SHOW_ARTWORK, true))
+        private set
+
+    var widgetShowSecondaryText by mutableStateOf(prefs.getBoolean(KEY_WIDGET_SHOW_SECONDARY, true))
+        private set
+
+    fun updateSettingsSimpleMode(enabled: Boolean) {
+        settingsSimpleMode = enabled
+        prefs.edit().putBoolean(KEY_SETTINGS_SIMPLE_MODE, enabled).apply()
+    }
+
+    fun updateCompactDensity(enabled: Boolean) {
+        compactDensity = enabled
+        prefs.edit().putBoolean(KEY_COMPACT_DENSITY, enabled).apply()
+    }
+
+    fun updateAlbumGridView(enabled: Boolean) {
+        albumGridView = enabled
+        prefs.edit().putBoolean(KEY_ALBUM_GRID_VIEW, enabled).apply()
+    }
+
+    fun updateFocusModeEnabled(enabled: Boolean) {
+        focusModeEnabled = enabled
+        prefs.edit().putBoolean(KEY_FOCUS_MODE, enabled).apply()
+    }
+
+    fun updateFocusHideArtwork(enabled: Boolean) {
+        focusHideArtwork = enabled
+        prefs.edit().putBoolean(KEY_FOCUS_HIDE_ART, enabled).apply()
+    }
+
+    fun updateFocusHideLyrics(enabled: Boolean) {
+        focusHideLyrics = enabled
+        prefs.edit().putBoolean(KEY_FOCUS_HIDE_LYRICS, enabled).apply()
+    }
+
+    fun updateFocusHideSecondaryControls(enabled: Boolean) {
+        focusHideSecondaryControls = enabled
+        prefs.edit().putBoolean(KEY_FOCUS_HIDE_SECONDARY, enabled).apply()
+    }
+
+    fun updateGestureVolumeEnabled(enabled: Boolean) {
+        gestureVolumeEnabled = enabled
+        prefs.edit().putBoolean(KEY_GESTURE_VOLUME, enabled).apply()
+    }
+
+    fun updateGestureBrightnessEnabled(enabled: Boolean) {
+        gestureBrightnessEnabled = enabled
+        prefs.edit().putBoolean(KEY_GESTURE_BRIGHTNESS, enabled).apply()
+    }
+
+    fun updateGestureDoubleTapEnabled(enabled: Boolean) {
+        gestureDoubleTapEnabled = enabled
+        prefs.edit().putBoolean(KEY_GESTURE_DOUBLE_TAP, enabled).apply()
+    }
+
+    fun updateGestureSwipeTrackEnabled(enabled: Boolean) {
+        gestureSwipeTrackEnabled = enabled
+        prefs.edit().putBoolean(KEY_GESTURE_SWIPE_TRACK, enabled).apply()
+    }
+
+    fun updateHighContrastEnabled(enabled: Boolean) {
+        highContrastEnabled = enabled
+        prefs.edit().putBoolean(KEY_HIGH_CONTRAST, enabled).apply()
+    }
+
+    fun updateReduceTransparencyEnabled(enabled: Boolean) {
+        reduceTransparencyEnabled = enabled
+        prefs.edit().putBoolean(KEY_REDUCE_TRANSPARENCY, enabled).apply()
+    }
+
+    fun updateOledPureBlack(enabled: Boolean) {
+        oledPureBlack = enabled
+        prefs.edit().putBoolean(KEY_OLED_PURE_BLACK, enabled).apply()
+    }
+
+    fun updateLimitedHudAccentEnabled(enabled: Boolean) {
+        limitedHudAccentEnabled = enabled
+        prefs.edit().putBoolean(KEY_LIMITED_HUD_ACCENT, enabled).apply()
+    }
+
+    fun updateWidgetShowArtwork(enabled: Boolean) {
+        widgetShowArtwork = enabled
+        prefs.edit().putBoolean(KEY_WIDGET_SHOW_ARTWORK, enabled).apply()
+    }
+
+    fun updateWidgetShowSecondaryText(enabled: Boolean) {
+        widgetShowSecondaryText = enabled
+        prefs.edit().putBoolean(KEY_WIDGET_SHOW_SECONDARY, enabled).apply()
+    }
+
     companion object {
         private const val KEY_FADE_PLAYBACK = "fade_playback"
         private const val KEY_PAUSE_ON_HEADPHONES_DISCONNECT = "pause_on_headphones_disconnect"
@@ -400,6 +537,23 @@ class SettingsManager private constructor(context: Context) {
         private const val KEY_WIDGET_STYLE = "widget_style"
         private const val KEY_CLOUD_TREE_URI = "cloud_backup_tree_uri"
         private const val KEY_AUDD_TOKEN = "audd_api_token"
+        private const val KEY_SETTINGS_SIMPLE_MODE = "settings_simple_mode"
+        private const val KEY_COMPACT_DENSITY = "compact_density_enabled"
+        private const val KEY_ALBUM_GRID_VIEW = "album_grid_view_enabled"
+        private const val KEY_FOCUS_MODE = "focus_mode_enabled"
+        private const val KEY_FOCUS_HIDE_ART = "focus_hide_artwork"
+        private const val KEY_FOCUS_HIDE_LYRICS = "focus_hide_lyrics"
+        private const val KEY_FOCUS_HIDE_SECONDARY = "focus_hide_secondary_controls"
+        private const val KEY_GESTURE_VOLUME = "gesture_volume_enabled"
+        private const val KEY_GESTURE_BRIGHTNESS = "gesture_brightness_enabled"
+        private const val KEY_GESTURE_DOUBLE_TAP = "gesture_double_tap_enabled"
+        private const val KEY_GESTURE_SWIPE_TRACK = "gesture_swipe_track_enabled"
+        private const val KEY_HIGH_CONTRAST = "high_contrast_enabled"
+        private const val KEY_REDUCE_TRANSPARENCY = "reduce_transparency_enabled"
+        private const val KEY_OLED_PURE_BLACK = "oled_pure_black_enabled"
+        private const val KEY_LIMITED_HUD_ACCENT = "limited_hud_accent_enabled"
+        private const val KEY_WIDGET_SHOW_ARTWORK = "widget_show_artwork"
+        private const val KEY_WIDGET_SHOW_SECONDARY = "widget_show_secondary_text"
 
         @Volatile
         private var INSTANCE: SettingsManager? = null

@@ -1009,6 +1009,32 @@ object QueueHudLogic {
         return (oldIndex - removedBefore).coerceIn(0, newSize - 1)
     }
 
+    /**
+     * Índice destino para "Reproducir siguiente": coloca la pista justo después
+     * de la canción actual. Devuelve -1 si no aplica (sin cambio posible).
+     */
+    fun playNextIndex(currentIndex: Int, fromIndex: Int, itemCount: Int): Int {
+        val valid =
+            itemCount > 1 &&
+                currentIndex in 0 until itemCount &&
+                fromIndex in 0 until itemCount &&
+                fromIndex != currentIndex
+        return if (!valid) {
+            -1
+        } else if (fromIndex < currentIndex) {
+            currentIndex
+        } else {
+            currentIndex + 1
+        }
+    }
+
+    /** Mueve una pista para que suene justo después de la actual. */
+    fun <T> moveToPlayNext(items: List<T>, currentIndex: Int, fromIndex: Int): List<T> {
+        val target = playNextIndex(currentIndex, fromIndex, items.size)
+        if (target < 0 || target !in items.indices) return items
+        return moveItem(items, fromIndex, target)
+    }
+
     /** Ids guardables en playlists locales: solo pistas locales (id > 0), sin duplicados. */
     fun localSongIds(songs: List<MediaModel>): List<Long> =
         songs.map { it.id }.filter { it > 0L }.distinct()

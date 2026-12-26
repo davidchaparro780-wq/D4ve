@@ -87,6 +87,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.auraplayer.ui.deathnote.DeathNoteBodyFamily
 import com.auraplayer.util.LibraryFacetFilters
+import com.auraplayer.util.SavedFilterViews
+import com.auraplayer.util.LibrarySearchGroups
 import com.auraplayer.ui.theme.rememberReducedMotion
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -218,6 +220,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -376,8 +379,11 @@ fun MusicScreen(
     val songsListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     // Playlists reactivas: cualquier alta/baja/edición se refleja sin revisión manual.
     val playlists by playlistManager.playlistsFlow.collectAsStateWithLifecycle()
+    // Estado global delegado a un host propio para no engordar MusicScreen.
+    val statusSettings = remember(context) { com.auraplayer.data.repository.SettingsManager.getInstance(context) }
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    var isSearchFocused by remember { mutableStateOf(false) }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     // Pestañas principales de la biblioteca: solo las cuatro secciones HUD limpias.
     val tabs = listOf(
@@ -396,6 +402,7 @@ fun MusicScreen(
     var selectedArtistFacet by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedAlbumFacet by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedSortMode by rememberSaveable { mutableIntStateOf(0) } // 0: Recién Descargadas, 1: Título, 2: Artista, 3: Duración, 4: Más Escuchadas
+    var savedFilterViews by remember { mutableStateOf(SavedFilterViews.load(context)) }
     var showSortMenu by remember { mutableStateOf(false) }
     var showFilterMenu by remember { mutableStateOf(false) }
     var showToolsMenu by remember { mutableStateOf(false) }
@@ -675,6 +682,13 @@ fun MusicScreen(
     val favoriteSongs = remember(songs, favoritesManager, dnFavoritesRevision) {
         val favIds = favoritesManager.getFavoriteIds()
         songs.filter { favIds.contains(it.id) }
+    }
+
+    val groupedSearchResults = remember(songs, playlists, searchQuery) {
+        LibrarySearchGroups.search(songs, playlists, searchQuery)
+    }
+    val searchSuggestions = remember(songs, playlists, searchQuery) {
+        LibrarySearchGroups.suggestions(songs, playlists, searchQuery)
     }
 
     val totalDurationFormatted = remember(songs) {
@@ -1115,6 +1129,7 @@ fun MusicScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .focusRequester(searchFocusRequester)
+                                .onFocusChanged { isSearchFocused = it.isFocused }
                         )
                     }
 
@@ -1253,6 +1268,34 @@ fun MusicScreen(
                     selectedArtistFacet = null
                     selectedAlbumFacet = null
                 },
+                savedViews = savedFilterViews,
+                onSaveView = { name ->
+                    val updated = SavedFilterViews.upsert(
+                        savedFilterViews,
+                        SavedFilterViews.SavedFilterView(
+                            name = name,
+                            filterIndex = selectedFilterIndex,
+                            artist = selectedArtistFacet,
+                            album = selectedAlbumFacet,
+                            sortMode = selectedSortMode
+                        )
+                    )
+                    savedFilterViews = updated
+                    SavedFilterViews.save(context, updated)
+                    Toast.makeText(context, "Vista guardada", Toast.LENGTH_SHORT).show()
+                },
+                onApplyView = { view ->
+                    selectedFilterIndex = view.filterIndex
+                    selectedArtistFacet = view.artist
+                    selectedAlbumFacet = view.album
+                    selectedSortMode = view.sortMode
+                    showFilterMenu = false
+                },
+                onDeleteView = { name ->
+                    val updated = SavedFilterViews.remove(savedFilterViews, name)
+                    savedFilterViews = updated
+                    SavedFilterViews.save(context, updated)
+                },
                 onOpenFolders = {
                     showFilterMenu = false
                     selectedTab = 0
@@ -1365,6 +1408,21 @@ fun MusicScreen(
             }
         }
 
+        val hasSearchInput = isSearchFocused || searchQuery.isNotBlank()
+        val showSuggestions = hasSearchInput && searchSuggestions.isNotEmpty()
+        val isLibraryRoot = selectedTab == 0 && libraryExploreSection == null
+        if (showSuggestions && isLibraryRoot) {
+            SearchSuggestionsRow(
+                suggestions = searchSuggestions,
+                query = searchQuery,
+                onPick = { suggestion ->
+                    AuraHaptic.click(view)
+                    searchQuery = suggestion
+                    searchHistoryManager.addQuery(suggestion)
+                }
+            )
+        }
+
         // Pestañas HUD limpias: sin filas de chips secundarias debajo.
         LibraryTopTabs(
             tabs = tabs,
@@ -1378,6 +1436,11 @@ fun MusicScreen(
                 selectedArtistForView = null
                 libraryExploreSection = null
             }
+        )
+
+        com.auraplayer.ui.components.GlobalStatusCardsHost(
+            settings = statusSettings,
+            userManager = userManager
         )
 
         if (isLoading && songs.isEmpty()) {
@@ -1470,7 +1533,8 @@ fun MusicScreen(
             ) { currentTab ->
                 when (currentTab) {
                     0 -> { // Canciones
-                        if (filteredSongs.isEmpty()) {
+                        val hasGroupedSearchHits = searchQuery.isNotBlank() && !groupedSearchResults.isEmpty
+                        if (filteredSongs.isEmpty() && !hasGroupedSearchHits) {
                             val hasFacetFilter = facetSelection.isActive
                             val hasQuickFilter = selectedFilterIndex != 0
                             Box(
@@ -1842,6 +1906,15 @@ fun MusicScreen(
                                             }
                                         }
                                     }
+                                    if (searchQuery.isNotBlank() && filteredSongs.isNotEmpty()) {
+                                        item(key = "search_group_songs_header") {
+                                            SearchGroupHeader(
+                                                title = "CANCIONES",
+                                                count = filteredSongs.size,
+                                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp)
+                                            )
+                                        }
+                                    }
                                     itemsIndexed(filteredSongs, key = { _, song -> song.id }, contentType = { _, _ -> "song" }) { songIndex, song ->
                                         val isSelected = currentMedia?.id == song.id
                                         val isChecked = isSelectionMode && selectedSongIds.contains(song.id)
@@ -1882,6 +1955,34 @@ fun MusicScreen(
                                                 onOptionsClick = { selectedSongForMenu = song }
                                             )
                                         }
+                                    }
+                                    if (searchQuery.isNotBlank()) {
+                                        groupedSearchResultsSection(
+                                            searchResults = groupedSearchResults,
+                                            onOpenAlbum = { album ->
+                                                AuraHaptic.click(view)
+                                                searchHistoryManager.addQuery(searchQuery.trim())
+                                                searchQuery = ""
+                                                selectedAlbumForView = album
+                                                selectedTab = 1
+                                            },
+                                            onOpenArtist = { artist ->
+                                                AuraHaptic.click(view)
+                                                searchHistoryManager.addQuery(searchQuery.trim())
+                                                searchQuery = ""
+                                                selectedFolderForView = null
+                                                selectedArtistForView = artist
+                                                libraryExploreSection = "artists"
+                                                selectedTab = 0
+                                            },
+                                            onOpenPlaylist = { playlistId ->
+                                                AuraHaptic.click(view)
+                                                searchHistoryManager.addQuery(searchQuery.trim())
+                                                searchQuery = ""
+                                                selectedPlaylistId = playlistId
+                                                selectedTab = 2
+                                            }
+                                        )
                                     }
                                 }
 
@@ -2227,65 +2328,13 @@ fun MusicScreen(
         )
     }
 
-    // Add to Playlist Selection Dialog
-    if (songToAddToPlaylist != null) {
-        val song = songToAddToPlaylist!!
-        AlertDialog(
-            onDismissRequest = { songToAddToPlaylist = null },
-            title = { Text("Añadir a Playlist", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 340.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    if (playlists.isEmpty()) {
-                        Text("No tienes playlists aún. Crea una primero.")
-                    } else {
-                        playlists.forEach { pl ->
-                            TextButton(
-                                onClick = {
-                                    val added = playlistManager.addSongToPlaylist(pl.id, song.id)
-                                    if (added) {
-                                        Toast.makeText(context, "Añadida a '${pl.name}'", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        Toast.makeText(context, "Ya estaba en '${pl.name}'", Toast.LENGTH_SHORT).show()
-                                    }
-                                    songToAddToPlaylist = null
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.Folder,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(text = "${pl.name} (${pl.songIds.size} pistas)", color = Color.White)
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    songToAddToPlaylist = null
-                    showCreatePlaylistDialog = true
-                }) {
-                    Text("+ Crear Nueva", color = MaterialTheme.colorScheme.primary)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { songToAddToPlaylist = null }) {
-                    Text("Cerrar")
-                }
-            },
-            containerColor = Color(0xFF101422),
-            shape = RoundedCornerShape(20.dp)
+    // Hoja HUD "Añadir a playlist" con búsqueda y creación rápida
+    songToAddToPlaylist?.let { song ->
+        com.auraplayer.ui.components.AddToPlaylistHost(
+            song = song,
+            playlists = playlists,
+            playlistManager = playlistManager,
+            onFinished = { songToAddToPlaylist = null }
         )
     }
 
@@ -2803,6 +2852,7 @@ fun SongListItem(
 ) {
     val dnRowAccent = if (lMode) DeathNoteColors.ColdTeal else com.auraplayer.ui.theme.CursedNotebookColors.Crimson
     val dnRowDim = if (lMode) DeathNoteColors.ColdTeal else com.auraplayer.ui.theme.CursedNotebookColors.Ash
+    val compactRow = com.auraplayer.ui.theme.LocalCompactDensity.current
     val mystPrimary = MaterialTheme.colorScheme.primary
     val mystSecondary = MaterialTheme.colorScheme.secondary
     val mystSurface = MaterialTheme.colorScheme.surface
@@ -2890,7 +2940,7 @@ fun SongListItem(
                         )
                     }
                 }
-                .padding(horizontal = 14.dp, vertical = 9.dp),
+                .padding(horizontal = 14.dp, vertical = if (compactRow) 4.dp else 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Columna de código monospace (01, 02...) estilo Death Note
@@ -3370,9 +3420,14 @@ internal fun LibraryFilterSheetContent(
     onClear: () -> Unit,
     onOpenFolders: () -> Unit,
     onOpenArtists: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    savedViews: List<SavedFilterViews.SavedFilterView> = emptyList(),
+    onSaveView: (String) -> Unit = {},
+    onApplyView: (SavedFilterViews.SavedFilterView) -> Unit = {},
+    onDeleteView: (String) -> Unit = {}
 ) {
     val hasActiveFilters = selectedFilterIndex != 0 || selectedArtist != null || selectedAlbum != null
+    var savedViewName by rememberSaveable { mutableStateOf("") }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -3418,6 +3473,109 @@ internal fun LibraryFilterSheetContent(
                     )
                 }
             }
+        }
+
+        Text(
+            text = "VISTAS GUARDADAS",
+            fontFamily = DeathNoteHudFamily,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp,
+            color = DeathNoteColors.Muted
+        )
+        if (savedViews.isNotEmpty()) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                savedViews.forEach { savedView ->
+                    val savedShape = ChamferShape(8.dp)
+                    Row(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clip(savedShape)
+                            .background(DeathNoteColors.PanelElevated)
+                            .border(1.dp, DeathNoteColors.PanelBorder, savedShape),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clickable(role = Role.Button) { onApplyView(savedView) }
+                                .padding(start = 12.dp, end = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.FilterList,
+                                contentDescription = null,
+                                tint = DeathNoteColors.Highlight,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = savedView.name,
+                                fontFamily = DeathNoteBodyFamily,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DeathNoteColors.Bone,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 150.dp)
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clickable(role = Role.Button) { onDeleteView(savedView.name) }
+                                .semantics { contentDescription = "Eliminar vista ${savedView.name}" },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = null,
+                                tint = DeathNoteColors.Muted,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = savedViewName,
+                onValueChange = { if (it.length <= 40) savedViewName = it },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("Nombre de la vista", fontSize = 13.sp) },
+                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp),
+                shape = ChamferShape(8.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = DeathNoteColors.BloodRed,
+                    unfocusedBorderColor = DeathNoteColors.PanelBorder,
+                    focusedTextColor = DeathNoteColors.Bone,
+                    unfocusedTextColor = DeathNoteColors.Bone,
+                    cursorColor = DeathNoteColors.BloodRed
+                )
+            )
+            HudActionButton(
+                label = "GUARDAR",
+                onClick = {
+                    val name = savedViewName.trim()
+                    if (name.isNotEmpty()) {
+                        onSaveView(name)
+                        savedViewName = ""
+                    }
+                },
+                enabled = savedViewName.isNotBlank() && hasActiveFilters,
+                accent = DeathNoteColors.Highlight,
+                filled = true
+            )
         }
 
         Text(
@@ -3548,7 +3706,11 @@ internal fun LibraryFilterSheet(
     onClear: () -> Unit,
     onDismiss: () -> Unit,
     onOpenFolders: () -> Unit = {},
-    onOpenArtists: () -> Unit = {}
+    onOpenArtists: () -> Unit = {},
+    savedViews: List<SavedFilterViews.SavedFilterView> = emptyList(),
+    onSaveView: (String) -> Unit = {},
+    onApplyView: (SavedFilterViews.SavedFilterView) -> Unit = {},
+    onDeleteView: (String) -> Unit = {}
 ) {
     val reducedMotion = rememberReducedMotion()
     val animateSheet = MotionGate.isSheetAnimationEnabled(reducedMotion)
@@ -3584,7 +3746,11 @@ internal fun LibraryFilterSheet(
                     onToggleAlbum = onToggleAlbum,
                     onClear = onClear,
                     onOpenFolders = onOpenFolders,
-                    onOpenArtists = onOpenArtists
+                    onOpenArtists = onOpenArtists,
+                    savedViews = savedViews,
+                    onSaveView = onSaveView,
+                    onApplyView = onApplyView,
+                    onDeleteView = onDeleteView
                 )
         }
     } else {
@@ -3608,7 +3774,11 @@ internal fun LibraryFilterSheet(
                     onToggleAlbum = onToggleAlbum,
                     onClear = onClear,
                     onOpenFolders = onOpenFolders,
-                    onOpenArtists = onOpenArtists
+                    onOpenArtists = onOpenArtists,
+                    savedViews = savedViews,
+                    onSaveView = onSaveView,
+                    onApplyView = onApplyView,
+                    onDeleteView = onDeleteView
                 )
                 }
             }

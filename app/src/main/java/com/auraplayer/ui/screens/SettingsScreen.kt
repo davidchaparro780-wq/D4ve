@@ -9,6 +9,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,6 +45,8 @@ import androidx.compose.material.icons.filled.AutoDelete
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.ContentCut
@@ -59,6 +62,7 @@ import com.auraplayer.ui.components.SoulseekConfigDialog
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Lock
@@ -82,15 +86,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -123,8 +131,12 @@ import com.auraplayer.audio.AuraHaptic
 import com.auraplayer.audio.CrossfadeManager
 import com.auraplayer.data.repository.PlaylistManager
 import com.auraplayer.data.repository.SettingsManager
+import com.auraplayer.util.SettingsSearchIndex
 import com.auraplayer.data.repository.VaultManager
 
+private val LocalSettingsSearchQuery = compositionLocalOf { "" }
+
+@OptIn(ExperimentalFoundationApi::class)
 @androidx.media3.common.util.UnstableApi
 @Composable
 fun SettingsScreen(
@@ -171,6 +183,18 @@ fun SettingsScreen(
     }
     var autoBackupEnabled by remember { mutableStateOf(settings.autoBackupEnabled) }
     var showWhatsNewDialog by remember { mutableStateOf(false) }
+    var showWidgetConfigDialog by remember { mutableStateOf(false) }
+    var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
+    var simpleSettingsMode by remember { mutableStateOf(settings.settingsSimpleMode) }
+    val matchingSettingsSections = remember(settingsSearchQuery) {
+        com.auraplayer.util.SettingsSearchIndex.matchingSectionKeys(settingsSearchQuery)
+    }
+    val isSearchingSettings = settingsSearchQuery.isNotBlank()
+    fun isSettingsSectionVisible(key: String): Boolean = when {
+        isSearchingSettings -> key in matchingSettingsSections
+        simpleSettingsMode -> com.auraplayer.util.SettingsSearchIndex.isSimpleSection(key)
+        else -> true
+    }
     // v7.5.0: bloqueo de app, modo restringido, nube y reconocimiento musical
     val appLockStore = remember { com.auraplayer.util.AppLockStore(context) }
     var appLockConfig by remember { mutableStateOf(appLockStore.config()) }
@@ -288,15 +312,158 @@ fun SettingsScreen(
                 )
             }
 
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = horizontalScreenPadding, vertical = 4.dp)
+            ) {
+                OutlinedTextField(
+                    value = settingsSearchQuery,
+                    onValueChange = { settingsSearchQuery = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp),
+                    singleLine = true,
+                    placeholder = {
+                        Text(
+                            text = "Buscar ajustes...",
+                            color = Color(0xFFC5D2E0),
+                            fontSize = 14.sp
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
+                    trailingIcon = {
+                        if (settingsSearchQuery.isNotEmpty()) {
+                            IconButton(
+                                onClick = { settingsSearchQuery = "" },
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Clear,
+                                    contentDescription = "Limpiar búsqueda de ajustes",
+                                    tint = Color(0xFFC5D2E0),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = Color(0xFF1E293B),
+                        focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.75f),
+                        cursorColor = MaterialTheme.colorScheme.primary,
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White
+                    )
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(role = Role.Switch) {
+                            AuraHaptic.click(view)
+                            val next = !simpleSettingsMode
+                            simpleSettingsMode = next
+                            settings.updateSettingsSimpleMode(next)
+                        }
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                        .semantics {
+                            contentDescription = "Modo simple de ajustes"
+                            stateDescription = if (simpleSettingsMode) "Activado" else "Desactivado"
+                        },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (simpleSettingsMode) "Modo simple activado" else "Modo simple",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = if (isSearchingSettings) {
+                                "${matchingSettingsSections.size} secciones coinciden con la búsqueda"
+                            } else if (simpleSettingsMode) {
+                                "Solo ajustes esenciales; desactívalo para ver todas las secciones"
+                            } else {
+                                "Oculta secciones avanzadas para una configuración más despejada"
+                            },
+                            color = Color(0xFFC5D2E0),
+                            fontSize = 12.sp
+                        )
+                    }
+                    Switch(
+                        checked = simpleSettingsMode,
+                        onCheckedChange = { enabled ->
+                            AuraHaptic.click(view)
+                            simpleSettingsMode = enabled
+                            settings.updateSettingsSimpleMode(enabled)
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                            uncheckedThumbColor = Color(0xFFC5D2E0),
+                            uncheckedTrackColor = Color(0xFF1E293B)
+                        )
+                    )
+                }
+            }
+
+            CompositionLocalProvider(LocalSettingsSearchQuery provides settingsSearchQuery) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = horizontalScreenPadding, end = horizontalScreenPadding, top = 8.dp, bottom = 140.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                if (isSearchingSettings && matchingSettingsSections.isEmpty()) {
+                    item(key = "settings_search_empty") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "Sin resultados para \"$settingsSearchQuery\"",
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Prueba con otro término o limpia la búsqueda para ver todos los ajustes.",
+                                color = Color(0xFFC5D2E0),
+                                fontSize = 13.sp,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            TextButton(
+                                onClick = { settingsSearchQuery = "" },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text("Limpiar búsqueda", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
                 // Acceso rápido: lo que más se cambia en el día a día
-                item {
-                    SettingsSectionHeader(title = "ACCESO RÁPIDO", icon = Icons.Default.Troubleshoot)
-                    Spacer(modifier = Modifier.height(6.dp))
+                if (isSettingsSectionVisible("quick")) {
+                    stickyHeader(key = "settings_header_quick") {
+                        SettingsStickySectionHeader(title = "ACCESO RÁPIDO", icon = Icons.Default.Troubleshoot)
+                    }
+                    item(key = "settings_card_quick") {
                     SettingsGroupCard {
                         SettingsToggleRow(
                             title = "Modo incógnito",
@@ -346,13 +513,15 @@ fun SettingsScreen(
                             }
                         )
                     }
+                    }
                 }
 
                 // Intensidad de capas exclusivas del creador (solo visible para el creador)
-                if (isCreator) {
-                    item(key = "creator_motion_section") {
-                        SettingsSectionHeader(title = "EXPERIENCIA DE CREADOR", icon = Icons.Default.Visibility)
-                        Spacer(modifier = Modifier.height(6.dp))
+                if (isCreator && isSettingsSectionVisible("creator")) {
+                        stickyHeader(key = "settings_header_creator") {
+                            SettingsStickySectionHeader(title = "EXPERIENCIA DE CREADOR", icon = Icons.Default.Visibility)
+                        }
+                        item(key = "settings_card_creator") {
                         SettingsGroupCard {
                             Column(
                                 modifier = Modifier
@@ -411,13 +580,15 @@ fun SettingsScreen(
                                 }
                             }
                         }
+                        }
                     }
-                }
 
                 // Sección de mantenimiento y diagnóstico
-                item {
-                    SettingsSectionHeader(title = "MANTENIMIENTO & DATOS", icon = Icons.Default.CleaningServices)
-                    Spacer(modifier = Modifier.height(6.dp))
+                if (isSettingsSectionVisible("maintenance")) {
+                    stickyHeader(key = "settings_header_maintenance") {
+                        SettingsStickySectionHeader(title = "MANTENIMIENTO & DATOS", icon = Icons.Default.CleaningServices)
+                    }
+                    item(key = "settings_card_maintenance") {
                     SettingsGroupCard {
                         SettingsActionRow(
                             title = "Limpiar caché ahora",
@@ -472,12 +643,15 @@ fun SettingsScreen(
                             }
                         )
                     }
+                    }
                 }
 
                 // Section 1: Audio & Reproducción
-                item {
-                    SettingsSectionHeader(title = "AUDIO & REPRODUCCIÓN", icon = Icons.Default.Audiotrack)
-                    Spacer(modifier = Modifier.height(6.dp))
+                if (isSettingsSectionVisible("audio")) {
+                    stickyHeader(key = "settings_header_audio") {
+                        SettingsStickySectionHeader(title = "AUDIO & REPRODUCCIÓN", icon = Icons.Default.Audiotrack)
+                    }
+                    item(key = "settings_card_audio") {
                     SettingsGroupCard {
                         SettingsActionRow(
                             title = "Fundido Cruzado (Crossfade)",
@@ -632,13 +806,15 @@ fun SettingsScreen(
                             }
                         )
                     }
+                    }
                 }
 
                 // Section 2: Filtro de Biblioteca
-                item {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    SettingsSectionHeader(title = "BIBLIOTECA & LIMPIEZA", icon = Icons.Default.GraphicEq)
-                    Spacer(modifier = Modifier.height(6.dp))
+                if (isSettingsSectionVisible("library")) {
+                    stickyHeader(key = "settings_header_library") {
+                        SettingsStickySectionHeader(title = "BIBLIOTECA & LIMPIEZA", icon = Icons.Default.GraphicEq)
+                    }
+                    item(key = "settings_card_library") {
                     SettingsGroupCard {
                         SettingsActionRow(
                             title = "Ocultar audios cortos (Notas de voz)",
@@ -698,13 +874,15 @@ fun SettingsScreen(
                             }
                         )
                     }
+                    }
                 }
 
                 // Section 3: Gestos & Pantalla
-                item {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    SettingsSectionHeader(title = "GESTOS & PANTALLA", icon = Icons.Default.TouchApp)
-                    Spacer(modifier = Modifier.height(6.dp))
+                if (isSettingsSectionVisible("gestures")) {
+                    stickyHeader(key = "settings_header_gestures") {
+                        SettingsStickySectionHeader(title = "GESTOS & PANTALLA", icon = Icons.Default.TouchApp)
+                    }
+                    item(key = "settings_card_gestures") {
                     SettingsGroupCard {
                         SettingsToggleRow(
                             title = "Vibración Háptica",
@@ -717,15 +895,109 @@ fun SettingsScreen(
                             }
                         )
                         SettingsDivider()
-                        SettingsDivider()
                         SettingsToggleRow(
                             title = "Gestos del reproductor",
-                            subtitle = "Desliza para volumen y brillo, toca dos veces para saltar 10 s y desliza la carátula para cambiar de pista",
+                            subtitle = "Activa o desactiva los gestos táctiles del reproductor a pantalla completa",
                             icon = Icons.Default.TouchApp,
                             checked = settings.playerGesturesEnabled,
                             onCheckedChange = {
                                 AuraHaptic.click(view)
                                 settings.updatePlayerGesturesEnabled(it)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Gesto de volumen",
+                            subtitle = "Desliza verticalmente sobre el reproductor para ajustar el volumen",
+                            icon = Icons.AutoMirrored.Filled.VolumeUp,
+                            checked = settings.gestureVolumeEnabled && settings.playerGesturesEnabled,
+                            enabled = settings.playerGesturesEnabled,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.updateGestureVolumeEnabled(it)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Gesto de brillo",
+                            subtitle = "Desliza verticalmente en el lado opuesto para ajustar el brillo",
+                            icon = Icons.Default.ColorLens,
+                            checked = settings.gestureBrightnessEnabled && settings.playerGesturesEnabled,
+                            enabled = settings.playerGesturesEnabled,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.updateGestureBrightnessEnabled(it)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Doble toque ±10 s",
+                            subtitle = "Toca dos veces a izquierda o derecha para retroceder o avanzar 10 segundos",
+                            icon = Icons.Default.TouchApp,
+                            checked = settings.gestureDoubleTapEnabled && settings.playerGesturesEnabled,
+                            enabled = settings.playerGesturesEnabled,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.updateGestureDoubleTapEnabled(it)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Deslizar carátula para cambiar pista",
+                            subtitle = "Desliza horizontalmente sobre la carátula para ir a la canción anterior o siguiente",
+                            icon = Icons.Default.TouchApp,
+                            checked = settings.gestureSwipeTrackEnabled && settings.playerGesturesEnabled,
+                            enabled = settings.playerGesturesEnabled,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.updateGestureSwipeTrackEnabled(it)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Modo enfoque del reproductor",
+                            subtitle = "Oculta elementos secundarios para concentrarte en la música",
+                            icon = Icons.Default.Visibility,
+                            checked = settings.focusModeEnabled,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.updateFocusModeEnabled(it)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Enfoque: ocultar carátula",
+                            subtitle = "Mantiene la carátula fuera de la vista mientras el modo enfoque esté activo",
+                            icon = Icons.Default.Image,
+                            checked = settings.focusHideArtwork,
+                            enabled = settings.focusModeEnabled,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.updateFocusHideArtwork(it)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Enfoque: ocultar letras",
+                            subtitle = "Quita la letra sincronizada durante el modo enfoque",
+                            icon = Icons.Default.LibraryMusic,
+                            checked = settings.focusHideLyrics,
+                            enabled = settings.focusModeEnabled,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.updateFocusHideLyrics(it)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Enfoque: ocultar controles secundarios",
+                            subtitle = "Oculta acciones extra y deja solo transporte y progreso",
+                            icon = Icons.Default.Settings,
+                            checked = settings.focusHideSecondaryControls,
+                            enabled = settings.focusModeEnabled,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.updateFocusHideSecondaryControls(it)
                             }
                         )
                         SettingsDivider()
@@ -740,6 +1012,8 @@ fun SettingsScreen(
                             }
                         )
                         SettingsDivider()
+                        val gestureQuery = LocalSettingsSearchQuery.current
+                        if (gestureQuery.isBlank() || SettingsSearchIndex.matches(gestureQuery, "tamaño de letra", "texto grande", "escala de texto")) {
                         com.auraplayer.ui.components.TextScaleSettingsCard(
                             selectedScale = settings.textScale,
                             onScaleSelected = { scale ->
@@ -754,6 +1028,7 @@ fun SettingsScreen(
                                 }
                             }
                         )
+                        }
                         SettingsDivider()
                         SettingsToggleRow(
                             title = "Letra en pantalla bloqueada",
@@ -766,13 +1041,15 @@ fun SettingsScreen(
                             }
                         )
                     }
+                    }
                 }
 
                 // Section 3.5: Descargas inteligentes
-                item {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    SettingsSectionHeader(title = "DESCARGAS INTELIGENTES", icon = Icons.Default.Download)
-                    Spacer(modifier = Modifier.height(6.dp))
+                if (isSettingsSectionVisible("downloads")) {
+                    stickyHeader(key = "settings_header_downloads") {
+                        SettingsStickySectionHeader(title = "DESCARGAS INTELIGENTES", icon = Icons.Default.Download)
+                    }
+                    item(key = "settings_card_downloads") {
                     SettingsGroupCard {
                         SettingsToggleRow(
                             title = "Descargar solo con Wi-Fi",
@@ -831,13 +1108,15 @@ fun SettingsScreen(
                             }
                         )
                     }
+                    }
                 }
 
                 // Section 4: Visual & Visualizador
-                item {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    SettingsSectionHeader(title = "INTERFAZ & VISUALIZADOR", icon = Icons.Default.ColorLens)
-                    Spacer(modifier = Modifier.height(6.dp))
+                if (isSettingsSectionVisible("visual")) {
+                    stickyHeader(key = "settings_header_visual") {
+                        SettingsStickySectionHeader(title = "INTERFAZ & VISUALIZADOR", icon = Icons.Default.ColorLens)
+                    }
+                    item(key = "settings_card_visual") {
                     SettingsGroupCard {
                         SettingsToggleRow(
                             title = "Modo L (Death Note monocromo)",
@@ -858,6 +1137,72 @@ fun SettingsScreen(
                             onCheckedChange = {
                                 AuraHaptic.click(view)
                                 settings.setDynamicPalette(it)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Densidad compacta",
+                            subtitle = "Reduce el alto de las filas para ver más canciones, descargas y playlists",
+                            icon = Icons.Default.Settings,
+                            checked = settings.compactDensity,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.updateCompactDensity(it)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Cuadrícula de álbumes",
+                            subtitle = "Muestra los álbumes en una cuadrícula en lugar del carrusel Cover Flow",
+                            icon = Icons.Default.LibraryMusic,
+                            checked = settings.albumGridView,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.updateAlbumGridView(it)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Modo OLED negro puro",
+                            subtitle = "Usa negro #000000 en fondos y superficies para ahorrar batería en pantallas OLED",
+                            icon = Icons.Default.VisibilityOff,
+                            checked = settings.oledPureBlack,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.updateOledPureBlack(it)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Acento HUD limitado",
+                            subtitle = "Reserva el color de acento para acciones primarias y elementos activos; el resto usa tonos neutros",
+                            icon = Icons.Default.ColorLens,
+                            checked = settings.limitedHudAccentEnabled,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.updateLimitedHudAccentEnabled(it)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Alto contraste",
+                            subtitle = "Refuerza textos secundarios, bordes y separadores para leer mejor",
+                            icon = Icons.Default.Visibility,
+                            checked = settings.highContrastEnabled,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.updateHighContrastEnabled(it)
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Reducir transparencias",
+                            subtitle = "Sustituye fondos translúcidos por superficies sólidas de mayor legibilidad",
+                            icon = Icons.Default.ColorLens,
+                            checked = settings.reduceTransparencyEnabled,
+                            onCheckedChange = {
+                                AuraHaptic.click(view)
+                                settings.updateReduceTransparencyEnabled(it)
                             }
                         )
                         SettingsDivider()
@@ -917,14 +1262,27 @@ fun SettingsScreen(
                                 Toast.makeText(context, "Widget: ${next.label}", Toast.LENGTH_SHORT).show()
                             }
                         )
+                        SettingsDivider()
+                        SettingsActionRow(
+                            title = "Configurar widget con vista previa",
+                            subtitle = "Elige estilo, carátula y texto secundario antes de añadirlo al inicio",
+                            icon = Icons.Default.ColorLens,
+                            actionText = "VISTA PREVIA",
+                            onClick = {
+                                AuraHaptic.click(view)
+                                showWidgetConfigDialog = true
+                            }
+                        )
+                    }
                     }
                 }
 
                 // Section 5: Seguridad, Bóveda & Actualizaciones
-                item {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    SettingsSectionHeader(title = "SEGURIDAD & SISTEMA", icon = Icons.Default.Security)
-                    Spacer(modifier = Modifier.height(6.dp))
+                if (isSettingsSectionVisible("security")) {
+                    stickyHeader(key = "settings_header_security") {
+                        SettingsStickySectionHeader(title = "SEGURIDAD & SISTEMA", icon = Icons.Default.Security)
+                    }
+                    item(key = "settings_card_security") {
                     SettingsGroupCard {
                         SettingsToggleRow(
                             title = "Desbloqueo Biométrico (Huella Digital)",
@@ -1049,26 +1407,16 @@ fun SettingsScreen(
                             actionText = "Abrir",
                             onClick = { showReports = true }
                         )
-                        SettingsDivider()
-                        SettingsActionRow(
-                            title = "Buscar actualizaciones ahora",
-                            subtitle = "Comprobar si hay una nueva versión disponible en GitHub",
-                            icon = Icons.Default.SystemUpdate,
-                            actionText = if (isCheckingUpdate) "Buscando..." else "Comprobar",
-                            isLoading = isCheckingUpdate,
-                            onClick = {
-                                AuraHaptic.heavy(view)
-                                onCheckUpdate()
-                            }
-                        )
+                    }
                     }
                 }
 
                 // Section 5.5: Nube y reconocimiento musical
-                item {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    SettingsSectionHeader(title = "NUBE & RECONOCIMIENTO", icon = Icons.Default.Backup)
-                    Spacer(modifier = Modifier.height(6.dp))
+                if (isSettingsSectionVisible("cloud")) {
+                    stickyHeader(key = "settings_header_cloud") {
+                        SettingsStickySectionHeader(title = "NUBE & RECONOCIMIENTO", icon = Icons.Default.Backup)
+                    }
+                    item(key = "settings_card_cloud") {
                     SettingsGroupCard {
                         SettingsActionRow(
                             title = "Carpeta de Google Drive / nube",
@@ -1150,81 +1498,114 @@ fun SettingsScreen(
                             }
                         )
                     }
-                }
-
-                // Section 6: Acerca de DaVE Player
-                item {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    SettingsSectionHeader(title = "ACERCA DE", icon = Icons.Default.Info)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    SettingsGroupCard {
-                        SettingsActionRow(
-                            title = "Novedades de esta versión",
-                            subtitle = "Lo nuevo en DaVE $appVersion",
-                            icon = Icons.Default.NewReleases,
-                            actionText = "VER",
-                            onClick = {
-                                AuraHaptic.click(view)
-                                showWhatsNewDialog = true
-                            }
-                        )
                     }
                 }
 
-                item {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp)),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1E293B))
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(
-                                            Brush.linearGradient(
-                                                listOf(MaterialTheme.colorScheme.primary, Color(0xFF8B5CF6))
-                                            )
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "D",
-                                        color = Color.White,
-                                        fontWeight = FontWeight.Black,
-                                        fontSize = 22.sp
-                                    )
+                // Sección unificada: Acerca de, novedades y actualizaciones
+                if (isSettingsSectionVisible("about")) {
+                    stickyHeader(key = "settings_header_about") {
+                        SettingsStickySectionHeader(title = "ACERCA DE & ACTUALIZACIONES", icon = Icons.Default.Info)
+                    }
+                    item(key = "settings_card_about") {
+                        val aboutQuery = LocalSettingsSearchQuery.current
+                        val showAppIdentity = aboutQuery.isBlank() || SettingsSearchIndex.matches(
+                            aboutQuery,
+                            "DaVE Player Ultra",
+                            "Versión $appVersion",
+                            "Desarrollado por David",
+                            "Reproductor de música de alta fidelidad"
+                        )
+                        SettingsGroupCard {
+                            SettingsActionRow(
+                                title = "Novedades de esta versión",
+                                subtitle = "Lo nuevo en DaVE $appVersion, con historial de versiones plegable",
+                                icon = Icons.Default.NewReleases,
+                                actionText = "VER",
+                                onClick = {
+                                    AuraHaptic.click(view)
+                                    showWhatsNewDialog = true
                                 }
-
-                                Spacer(modifier = Modifier.width(12.dp))
-
-                                Column {
-                                    Text(
-                                        text = "DaVE Player Ultra",
-                                        color = Color.White,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp
-                                    )
-                                    Text(
-                                        text = "Versión $appVersion • Desarrollado por David",
-                                        color = Color(0xFFC5D2E0),
-                                        fontSize = 12.sp
-                                    )
+                            )
+                            SettingsDivider()
+                            SettingsActionRow(
+                                title = "Buscar actualizaciones ahora",
+                                subtitle = "Comprobar si hay una nueva versión disponible en GitHub",
+                                icon = Icons.Default.SystemUpdate,
+                                actionText = if (isCheckingUpdate) "Buscando..." else "Comprobar",
+                                isLoading = isCheckingUpdate,
+                                onClick = {
+                                    AuraHaptic.heavy(view)
+                                    onCheckUpdate()
+                                }
+                            )
+                            SettingsDivider()
+                            SettingsActionRow(
+                                title = "Ver introducción de nuevo",
+                                subtitle = "Vuelve a mostrar el tutorial corto de bienvenida al reiniciar la app",
+                                icon = Icons.Default.Info,
+                                actionText = "REPETIR",
+                                onClick = {
+                                    AuraHaptic.click(view)
+                                    context.getSharedPreferences("dave_app_prefs", android.content.Context.MODE_PRIVATE)
+                                        .edit()
+                                        .remove("onboarding_tour_done")
+                                        .apply()
+                                    Toast.makeText(
+                                        context,
+                                        "La introducción se mostrará al reiniciar DaVE Player",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            )
+                            if (showAppIdentity) {
+                                SettingsDivider()
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(
+                                                Brush.linearGradient(
+                                                    listOf(MaterialTheme.colorScheme.primary, Color(0xFF8B5CF6))
+                                                )
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "D",
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 22.sp
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "DaVE Player Ultra",
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 16.sp
+                                        )
+                                        Text(
+                                            text = "Versión $appVersion • Desarrollado por David",
+                                            color = Color(0xFFC5D2E0),
+                                            fontSize = 12.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text(
+                                            text = "Reproductor de música de alta fidelidad con visualizador de audio FFT en tiempo real, síntesis acústica de relajación y motor sensorial táctil.",
+                                            color = Color(0xFFA9BEE3),
+                                            fontSize = 12.sp,
+                                            lineHeight = 16.sp
+                                        )
+                                    }
                                 }
                             }
-
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            Text(
-                                text = "Reproductor de música de alta fidelidad con visualizador de audio FFT en tiempo real, síntesis acústica de relajación y motor sensorial táctil.",
-                                color = Color(0xFFA9BEE3),
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp
-                            )
                         }
                     }
                 }
@@ -1232,6 +1613,7 @@ fun SettingsScreen(
                 item {
                     Spacer(modifier = Modifier.height(24.dp))
                 }
+            }
             }
         }
         }
@@ -1557,6 +1939,13 @@ fun SettingsScreen(
         )
     }
 
+    if (showWidgetConfigDialog) {
+        com.auraplayer.ui.components.WidgetConfigDialog(
+            settings = settings,
+            onDismiss = { showWidgetConfigDialog = false }
+        )
+    }
+
     if (showWhatsNewDialog) {
         com.auraplayer.ui.components.WhatsNewDialog(
             versionName = appVersion,
@@ -1684,6 +2073,18 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun SettingsStickySectionHeader(title: String, icon: ImageVector) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(top = 6.dp, bottom = 6.dp)
+    ) {
+        SettingsSectionHeader(title = title, icon = icon)
+    }
+}
+
+@Composable
 private fun SettingsSectionHeader(title: String, icon: ImageVector) {
     Row(
         modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
@@ -1715,7 +2116,11 @@ private fun SettingsGroupCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp)),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface.copy(
+                alpha = if (com.auraplayer.ui.theme.LocalReduceTransparency.current) 1f else 0.92f
+            )
+        ),
         border = androidx.compose.foundation.BorderStroke(
             width = 1.dp,
             brush = Brush.linearGradient(
@@ -1793,6 +2198,7 @@ private fun CreatorMotionOption(
 
 @Composable
 private fun SettingsDivider() {
+    if (LocalSettingsSearchQuery.current.isNotBlank()) return
     androidx.compose.material3.HorizontalDivider(
         modifier = Modifier.padding(start = 66.dp, end = 16.dp),
         thickness = 0.8.dp,
@@ -1809,6 +2215,8 @@ private fun SettingsToggleRow(
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val settingsQuery = LocalSettingsSearchQuery.current
+    if (settingsQuery.isNotBlank() && !SettingsSearchIndex.matches(settingsQuery, title, subtitle)) return
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1874,6 +2282,8 @@ private fun SettingsActionRow(
     isLoading: Boolean = false,
     onClick: () -> Unit
 ) {
+    val settingsQuery = LocalSettingsSearchQuery.current
+    if (settingsQuery.isNotBlank() && !SettingsSearchIndex.matches(settingsQuery, title, subtitle)) return
     Row(
         modifier = Modifier
             .fillMaxWidth()

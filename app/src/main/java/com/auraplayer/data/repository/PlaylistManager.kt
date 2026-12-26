@@ -255,6 +255,22 @@ class PlaylistManager(context: Context) {
         return false
     }
 
+    /** Reordena una pista dentro de la playlist (arrastrar y soltar). */
+    fun moveSongInPlaylist(playlistId: String, fromIndex: Int, toIndex: Int): Boolean {
+        val current = getPlaylists().toMutableList()
+        val index = current.indexOfFirst { it.id == playlistId }
+        val pl = current.getOrNull(index)
+        val ids = pl?.songIds?.toMutableList()
+        val valid = ids != null && fromIndex in ids.indices && toIndex in ids.indices && fromIndex != toIndex
+        if (pl != null && ids != null && valid) {
+            val moved = ids.removeAt(fromIndex)
+            ids.add(toIndex, moved)
+            current[index] = pl.copy(songIds = ids, updatedAt = System.currentTimeMillis())
+            savePlaylists(current)
+        }
+        return pl != null && valid
+    }
+
     fun removeSongFromPlaylist(playlistId: String, songId: Long) {
         val current = getPlaylists().toMutableList()
         val index = current.indexOfFirst { it.id == playlistId }

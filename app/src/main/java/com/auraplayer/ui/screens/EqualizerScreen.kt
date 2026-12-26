@@ -6,6 +6,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,6 +73,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -96,7 +100,10 @@ import com.auraplayer.ui.theme.rememberIsAppInForeground
 import com.auraplayer.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.delay
 import kotlin.math.PI
+import kotlin.math.roundToInt
 import kotlin.math.sin
+
+private const val METER_TICK_MS = 70L
 
 @Composable
 fun EqualizerScreen(
@@ -137,6 +144,28 @@ fun EqualizerScreen(
     var bassBoost by remember { mutableFloatStateOf(eqManager.bassStrength / 10f) }
     var virtualizer by remember { mutableFloatStateOf(eqManager.virtualizerStrength / 10f) }
     var loudness by remember { mutableFloatStateOf(eqManager.loudnessGain / 10f) }
+    var abState by remember { mutableStateOf(com.auraplayer.util.EqAbState()) }
+    val currentEqSnapshot: () -> com.auraplayer.util.EqualizerSnapshot = {
+        com.auraplayer.util.EqualizerSnapshot(
+            bands = (0 until 10).map { bandLevels[it] },
+            bassBoost = bassBoost,
+            virtualizer = virtualizer,
+            loudness = loudness
+        )
+    }
+    val applyEqSnapshot: (com.auraplayer.util.EqualizerSnapshot) -> Unit = { snap ->
+        for (i in 0 until 10) {
+            val level = snap.bands.getOrElse(i) { 0f }
+            bandLevels[i] = level
+            eqManager.setBandLevel(i, level)
+        }
+        bassBoost = snap.bassBoost
+        virtualizer = snap.virtualizer
+        loudness = snap.loudness
+        eqManager.setBassBoostStrength((snap.bassBoost * 10).toInt().toShort())
+        eqManager.setVirtualizerStrength((snap.virtualizer * 10).toInt().toShort())
+        eqManager.setLoudnessGain((snap.loudness * 10).toInt())
+    }
     var crossfadeSeconds by remember { mutableIntStateOf(playlistManager.getCrossfadeSeconds()) }
     var isKaraokeEnabled by remember { mutableStateOf(eqManager.isKaraokeMode) }
     var isSpatial8D by remember { mutableStateOf(eqManager.isSpatial8DEnabled) }
@@ -186,6 +215,17 @@ fun EqualizerScreen(
         hasRecentRealData = visManager.hasRecentRealData(),
         hardwareAttached = visManager.isHardwareAttached()
     )
+    var meterTick by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(visualizerActive) {
+        if (!visualizerActive) {
+            meterTick = 0L
+            return@LaunchedEffect
+        }
+        while (true) {
+            meterTick = SystemClock.uptimeMillis()
+            delay(METER_TICK_MS)
+        }
+    }
     LaunchedEffect(visualizerActive) {
         visManager.setSuspended(!visualizerActive)
     }
@@ -263,6 +303,7 @@ fun EqualizerScreen(
                     bassBoost = 0f
                     virtualizer = 0f
                     loudness = 0f
+                    abState = com.auraplayer.util.EqAbState()
                     if (isSpatial8D) {
                         isSpatial8D = false
                         eqManager.setSpatial8DEnabled(false)
@@ -855,6 +896,7 @@ fun EqualizerScreen(
                                 bassBoost = 0f
                                 virtualizer = 0f
                                 loudness = 0f
+                                abState = com.auraplayer.util.EqAbState()
                             }
                             .padding(horizontal = 4.dp, vertical = 2.dp)
                     )
@@ -910,13 +952,82 @@ fun EqualizerScreen(
                 color = MaterialTheme.colorScheme.primary,
                 letterSpacing = 1.5.sp
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Toca o arrastra los nodos · medidores en vivo",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        com.auraplayer.util.EqAbState.SLOT_A,
+                        com.auraplayer.util.EqAbState.SLOT_B
+                    ).forEach { slot ->
+                        val activeSlot = abState.activeSlot == slot
+                        val hasSnapshot = abState.snapshotFor(slot) != null
+                        Box(
+                            modifier = Modifier
+                                .size(width = 58.dp, height = 48.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (activeSlot) MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                                    else MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+                                )
+                                .border(
+                                    1.dp,
+                                    if (activeSlot) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
+                                    RoundedCornerShape(10.dp)
+                                )
+                                .clickable(enabled = isEqEnabled && !activeSlot) {
+                                    com.auraplayer.audio.AuraHaptic.click(view)
+                                    val (nextState, snapshot) =
+                                        com.auraplayer.util.EqualizerAbLogic.select(
+                                            state = abState,
+                                            targetSlot = slot,
+                                            current = currentEqSnapshot()
+                                        )
+                                    abState = nextState
+                                    if (snapshot != null) applyEqSnapshot(snapshot)
+                                    selectedPreset = -1
+                                    selectedProfile = -1
+                                }
+                                .semantics {
+                                    contentDescription = "Comparación A/B, ranura $slot"
+                                    stateDescription = when {
+                                        activeSlot -> "Activa"
+                                        hasSnapshot -> "Guardada, toca para escuchar"
+                                        else -> "Vacía, copia la configuración actual"
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "EQ $slot",
+                                fontFamily = DeathNoteHudFamily,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.6.sp,
+                                color = if (activeSlot) Color.White else MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
 
-            // Studio Parametric Frequency Response Spline
+            // Studio Parametric Frequency Response Spline (interactiva + medidores en vivo)
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(130.dp)
+                    .height(170.dp)
                     .shadow(6.dp, RoundedCornerShape(20.dp), spotColor = Color.Black.copy(alpha = 0.5f))
                     .clip(RoundedCornerShape(20.dp))
                     .background(Color(0xFF0C101A))
@@ -927,6 +1038,47 @@ fun EqualizerScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .pointerInput(isEqEnabled) {
+                            if (!isEqEnabled) return@pointerInput
+                            val padH = 16.dp.toPx()
+                            fun applyPoint(position: Offset) {
+                                val width = size.width.toFloat()
+                                val height = size.height.toFloat()
+                                val stepX = (width - 2 * padH) / 9f
+                                if (stepX <= 0f || height <= 0f) return
+                                val index = ((position.x - padH) / stepX).roundToInt().coerceIn(0, 9)
+                                val centerY = height / 2f
+                                val curveHeight = height * 0.40f
+                                val raw = ((centerY - position.y) / curveHeight) * 12f
+                                val level = ((raw * 2f).roundToInt() / 2f).coerceIn(-12f, 12f)
+                                if (bandLevels[index] != level) {
+                                    bandLevels[index] = level
+                                    eqManager.setBandLevel(index, level)
+                                    selectedPreset = -1
+                                    selectedProfile = -1
+                                }
+                            }
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                com.auraplayer.audio.AuraHaptic.tick(view)
+                                applyPoint(down.position)
+                                down.consume()
+                                drag(down.id) { change ->
+                                    applyPoint(change.position)
+                                    change.consume()
+                                }
+                            }
+                        }
+                        .semantics {
+                            contentDescription = "Curva del ecualizador interactiva. Toca o arrastra los nodos para ajustar cada banda."
+                            stateDescription = if (isEqEnabled) {
+                                bandFrequencies.mapIndexed { i, f ->
+                                    "$f ${if (bandLevels[i] > 0) "+" else ""}${bandLevels[i].toInt()} decibelios"
+                                }.joinToString(", ")
+                            } else {
+                                "Ecualizador desactivado"
+                            }
+                        }
                 ) {
                     androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
                         val w = size.width
@@ -934,6 +1086,49 @@ fun EqualizerScreen(
                         val padH = 16f
                         val centerY = h / 2f
                         val curveHeight = h * 0.40f
+                        val meterStepX = (w - 2 * padH) / 9f
+
+                        // Medidores en vivo por banda (detrás de la curva, gated por MotionGate/foreground)
+                        val nowSec = meterTick / 1000.0
+                        for (i in 0 until 10) {
+                            val energy = if (!visualizerActive) {
+                                0f
+                            } else {
+                                val rawEnergy = if (usesOrganicFallback) {
+                                    val base = (sin(nowSec * 4.4 + i * 0.55) + 1.0) * 0.5
+                                    val kick = if (sin(nowSec * 3.1) > 0.55) 0.2 else 0.0
+                                    ((base * 0.62 + kick).coerceIn(0.08, 1.0)).toFloat()
+                                } else {
+                                    visManager.getBand(i, 10, true)
+                                }
+                                AudioEffectsGating.barEnergy(
+                                    liveEnergy = rawEnergy,
+                                    barIndex = i,
+                                    totalBars = 10,
+                                    active = true
+                                )
+                            }
+                            val colWidth = (meterStepX * 0.42f).coerceAtLeast(4f)
+                            val colX = padH + i * meterStepX - colWidth / 2f
+                            val colHeight = h * 0.86f * energy
+                            if (energy > 0f && colHeight > 1f) {
+                                drawRect(
+                                    color = if (isEqEnabled) {
+                                        themePrimary.copy(alpha = 0.18f)
+                                    } else {
+                                        Color(0xFFA9BEE3).copy(alpha = 0.10f)
+                                    },
+                                    topLeft = Offset(colX, h - colHeight - 2f),
+                                    size = Size(colWidth, colHeight)
+                                )
+                                drawLine(
+                                    color = themePrimary.copy(alpha = 0.5f),
+                                    start = Offset(colX, h - colHeight - 2f),
+                                    end = Offset(colX + colWidth, h - colHeight - 2f),
+                                    strokeWidth = 1.5f
+                                )
+                            }
+                        }
 
                         // Grid baseline 0dB
                         drawLine(

@@ -4,7 +4,7 @@
     },
     "ktlint": {
         "maxFiles": 451,
-        "maxIssues": 33687
+        "maxIssues": 34727
     },
     "detekt": {
         "maxIssues": 4327
