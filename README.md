@@ -20,6 +20,14 @@
 
 ---
 
+## Reproductor web (PC)
+
+También puedes escuchar tu música en el PC sin instalar la app: abre **[davidchaparro780-wq.github.io/D4ve/reproductor.html](https://davidchaparro780-wq.github.io/D4ve/reproductor.html)**, añade canciones o carpetas locales (MP3, FLAC, WAV, M4A, OGG u OPUS) y usa ecualizador, aleatorio, repetición y visualizador. La biblioteca se guarda solo en el navegador (IndexedDB) y la página también abre la consola WiFi del celular.
+
+El código vive en `docs/reproductor.html`, `docs/reproductor.css`, `docs/reproductor.js` y `docs/reproductor-core.js`; las pruebas del núcleo están en `tests/web-player/core.test.js` (`node --test tests/web-player/core.test.js`). Se publica con GitHub Pages al subir `docs/` a `main`.
+
+---
+
 ## Lo que hace DaVE Player
 
 ### Audio de estudio

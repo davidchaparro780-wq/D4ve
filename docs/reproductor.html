@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reproductor web — DaVE Player</title>
+  <meta name="description" content="Reproductor web de DaVE Player: añade canciones o carpetas de tu PC y escúchalas en el navegador, con ecualizador, aleatorio, repetición y conexión WiFi con tu celular Android.">
+  <meta name="theme-color" content="#050505">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="reproductor.css">
+  <script src="reproductor-core.js" defer></script>
+  <script src="reproductor.js" defer></script>
+</head>
+<body class="player-body">
+  <a class="skip-link" href="#biblioteca">Saltar a la biblioteca</a>
+
+  <svg class="icon-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.3v13.4a.8.8 0 0 0 1.2.7l10.8-6.7a.8.8 0 0 0 0-1.4L9.2 4.6A.8.8 0 0 0 8 5.3z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.6" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.9" y="5" width="3.6" height="14" rx="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5v14"/><path d="M19 6.4v11.2a.7.7 0 0 1-1.1.6l-8.8-5.6a.7.7 0 0 1 0-1.2l8.8-5.6a.7.7 0 0 1 1.1.6z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5v14"/><path d="M5 6.4v11.2a.7.7 0 0 0 1.1.6l8.8-5.6a.7.7 0 0 0 0-1.2L6.1 5.8a.7.7 0 0 0-1.1.6z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="m4 4 5 5"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="i-volume-x" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m6 6 1 14h10l1-14"/><path d="M10 11v6"/><path d="M14 11v6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+    <symbol id="i-disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.6"/><path d="M12 3a9 9 0 0 1 9 9"/><path d="M12 21a9 9 0 0 1-9-9"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></symbol>
+  </svg>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">D</span>
+        <span class="brand-text">DaVE <em>PLAYER</em></span>
+        <span class="sr-only">Inicio</span>
+      </a>
+      <nav class="site-nav" aria-label="Navegación principal">
+        <a href="index.html">Inicio</a>
+        <a href="reproductor.html" aria-current="page">Reproductor</a>
+        <a href="privacy-policy.html">Privacidad</a>
+        <a href="account-deletion.html">Eliminar cuenta</a>
+        <a href="https://github.com/davidchaparro780-wq/D4ve" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap player-main">
+    <section class="player-head" aria-labelledby="playerTitle">
+      <div class="player-head-copy">
+        <p class="eyebrow">Reproductor web · Escucha en tu PC</p>
+        <h1 id="playerTitle">Tu música, <span class="accent-text">en tu PC.</span></h1>
+        <p class="lead">Añade canciones o carpetas de tu computador y escúchalas al instante en el navegador. Sin instalar nada y sin subir tus archivos a ningún servidor.</p>
+      </div>
+      <div class="player-head-actions">
+        <div class="head-buttons">
+          <button type="button" class="btn btn-primary" id="btnAddFiles">
+            <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>Añadir archivos
+          </button>
+          <button type="button" class="btn btn-ghost" id="btnAddFolder">
+            <svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg>Añadir carpeta
+          </button>
+        </div>
+        <p class="player-hint">MP3, FLAC, WAV, M4A, OGG u OPUS · También puedes arrastrar y soltar</p>
+      </div>
+    </section>
+
+    <section class="studio" aria-label="Reproductor de música">
+      <section class="panel library-panel" id="biblioteca" aria-labelledby="libraryTitle">
+        <header class="library-head">
+          <div>
+            <p class="eyebrow">Biblioteca local</p>
+            <h2 id="libraryTitle">Tus canciones</h2>
+          </div>
+          <span class="library-count" id="trackCount">0 canciones</span>
+        </header>
+
+        <div class="library-toolbar">
+          <label class="search-field" for="searchInput">
+            <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+            <span class="sr-only">Buscar en la biblioteca</span>
+            <input id="searchInput" type="search" placeholder="Buscar por título, artista o álbum…" autocomplete="off" spellcheck="false" disabled>
+          </label>
+          <label class="select-wrap" for="sortSelect">
+            <span class="sr-only">Ordenar biblioteca</span>
+            <select id="sortSelect" disabled>
+              <option value="added">Añadidas</option>
+              <option value="title">Título (A–Z)</option>
+              <option value="artist">Artista (A–Z)</option>
+              <option value="album">Álbum (A–Z)</option>
+              <option value="duration">Duración</option>
+            </select>
+          </label>
+          <button type="button" class="toolbar-btn" id="btnClearLibrary" disabled title="Vaciar biblioteca">
+            <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg><span>Vaciar</span>
+          </button>
+        </div>
+
+        <div class="library-status" id="libraryStatus" role="status" aria-live="polite" hidden>
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="libraryStatusText"></span>
+        </div>
+
+        <div class="library-body">
+          <div class="library-loading" id="libraryLoading">
+            <span class="spinner" aria-hidden="true"></span>
+            <span>Cargando tu biblioteca…</span>
+          </div>
+
+          <div class="empty-state" id="emptyState" hidden>
+            <div class="empty-icon" aria-hidden="true"><svg class="icon"><use href="#i-music"></use></svg></div>
+            <h3>Tu biblioteca está vacía</h3>
+            <p>Arrastra aquí tus canciones o carpetas, o elige los archivos desde tu PC para empezar a escuchar.</p>
+            <div class="empty-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="btnEmptyFiles">Añadir archivos</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnEmptyFolder">Añadir carpeta</button>
+            </div>
+            <p class="empty-note">La biblioteca queda guardada solo en este navegador para la próxima vez.</p>
+          </div>
+
+          <div class="no-results" id="noResults" hidden></div>
+
+          <ol class="track-list" id="trackList" aria-label="Canciones de tu biblioteca" hidden></ol>
+        </div>
+      </section>
+
+      <aside class="panel now-panel" id="nowPanel" aria-labelledby="nowTitle">
+        <div class="now-art-wrap">
+          <div class="vinyl" aria-hidden="true"></div>
+          <div class="now-art" id="nowArt">
+            <img id="nowCover" alt="" draggable="false">
+            <span class="art-fallback" aria-hidden="true"><svg class="icon"><use href="#i-disc"></use></svg></span>
+          </div>
+        </div>
+        <p class="eyebrow now-eyebrow">Sonando ahora</p>
+        <h2 class="now-title" id="nowTitle">Nada en reproducción</h2>
+        <p class="now-artist" id="nowArtist">Añade tu música para empezar</p>
+        <p class="now-album" id="nowAlbum" hidden></p>
+        <canvas id="visualizer" class="visualizer" aria-hidden="true"></canvas>
+        <div class="eq-block">
+          <div class="eq-head">
+            <span class="eq-label">Ecualizador</span>
+            <span class="eq-current" id="eqCurrent">Plano</span>
+          </div>
+          <div class="eq-chips" id="eqChips" role="group" aria-label="Presets del ecualizador"></div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="info-grid" aria-label="Información y utilidades">
+      <article class="info-card">
+        <p class="eyebrow">Privacidad</p>
+        <h3>Tus archivos no salen de tu PC</h3>
+        <p>Las canciones se leen y reproducen directamente en tu navegador. Para que no tengas que añadirlas cada vez, la biblioteca se guarda en el almacenamiento local de este navegador; puedes borrarla cuando quieras con <strong>Vaciar</strong>.</p>
+      </article>
+
+      <article class="info-card">
+        <p class="eyebrow">Celular por WiFi</p>
+        <h3>Conecta tu Android</h3>
+        <p>En la app abre <strong>Servidor WiFi</strong> y escribe aquí la dirección que muestra tu celular. Se abrirá su consola en otra pestaña para controlar la reproducción, escuchar lo que suena en el móvil o descargar canciones a tu PC.</p>
+        <form class="phone-form" id="phoneForm" autocomplete="off" novalidate>
+          <label class="sr-only" for="phoneAddress">Dirección del celular</label>
+          <input id="phoneAddress" name="phoneAddress" type="text" inputmode="url" placeholder="192.168.0.161:8080" spellcheck="false" autocapitalize="off">
+          <button type="submit" class="btn btn-ghost btn-sm">Abrir <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg></button>
+        </form>
+        <p class="info-note" id="phoneHint" role="status">La página del celular pedirá el código de 4 dígitos que aparece en la app.</p>
+      </article>
+
+      <article class="info-card">
+        <p class="eyebrow">Teclado</p>
+        <h3>Atajos</h3>
+        <ul class="shortcut-list">
+          <li><span>Reproducir o pausar</span><span class="keys"><kbd>Espacio</kbd></span></li>
+          <li><span>Retroceder / avanzar 5 s</span><span class="keys"><kbd>←</kbd><kbd>→</kbd></span></li>
+          <li><span>Canción anterior / siguiente</span><span class="keys"><kbd>Mayús</kbd>+<kbd>←</kbd><kbd>→</kbd></span></li>
+          <li><span>Volumen</span><span class="keys"><kbd>↑</kbd><kbd>↓</kbd></span></li>
+          <li><span>Silenciar · Aleatorio · Repetir</span><span class="keys"><kbd>M</kbd><kbd>S</kbd><kbd>R</kbd></span></li>
+        </ul>
+      </article>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p>DaVE Player · Reproductor web local, sin cuentas ni servidores.</p>
+      <p class="footer-links">
+        <a href="index.html">Inicio</a>
+        <a href="reproductor.html">Reproductor</a>
+        <a href="privacy-policy.html">Privacidad</a>
+        <a href="account-deletion.html">Eliminar cuenta</a>
+        <a href="mailto:davidchaparro780@gmail.com">davidchaparro780@gmail.com</a>
+      </p>
+    </div>
+  </footer>
+
+  <section class="dock" id="dock" aria-label="Controles de reproducción">
+    <div class="dock-inner">
+      <div class="dock-seek">
+        <span class="dock-time" id="currentTime">0:00</span>
+        <input type="range" class="range seek-range" id="seekBar" min="0" max="1000" step="1" value="0" aria-label="Posición de la canción" disabled>
+        <span class="dock-time" id="totalTime">0:00</span>
+      </div>
+      <div class="dock-track">
+        <div class="dock-cover" id="dockCover">
+          <img id="dockCoverImg" alt="" draggable="false" hidden>
+          <span class="cover-fallback" id="dockCoverFallback" aria-hidden="true"><svg class="icon"><use href="#i-music"></use></svg></span>
+        </div>
+        <div class="dock-meta">
+          <span class="dock-title" id="dockTitle">Sin reproducción</span>
+          <span class="dock-artist" id="dockArtist">Añade música para empezar</span>
+        </div>
+      </div>
+      <div class="dock-controls">
+        <button type="button" class="dock-btn" id="btnShuffle" aria-label="Aleatorio" aria-pressed="false" title="Aleatorio (S)">
+          <svg class="icon" aria-hidden="true"><use href="#i-shuffle"></use></svg>
+        </button>
+        <button type="button" class="dock-btn" id="btnPrev" aria-label="Canción anterior" title="Anterior (Mayús + ←)" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-prev"></use></svg>
+        </button>
+        <button type="button" class="dock-btn dock-play" id="btnPlay" aria-label="Reproducir" title="Reproducir / Pausa (Espacio)">
+          <svg class="icon" aria-hidden="true"><use id="playIconUse" href="#i-play"></use></svg>
+        </button>
+        <button type="button" class="dock-btn" id="btnNext" aria-label="Siguiente canción" title="Siguiente (Mayús + →)" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-next"></use></svg>
+        </button>
+        <button type="button" class="dock-btn" id="btnRepeat" aria-label="Repetir" aria-pressed="false" title="Repetir (R)">
+          <svg class="icon" aria-hidden="true"><use href="#i-repeat"></use></svg>
+          <span class="repeat-badge" id="repeatBadge" hidden>1</span>
+        </button>
+      </div>
+      <div class="dock-extras">
+        <button type="button" class="dock-btn dock-btn-sm" id="btnMute" aria-label="Silenciar" aria-pressed="false" title="Silenciar (M)">
+          <svg class="icon" aria-hidden="true"><use id="muteIconUse" href="#i-volume"></use></svg>
+        </button>
+        <input type="range" class="range vol-range" id="volumeBar" min="0" max="100" step="1" value="80" aria-label="Volumen">
+        <span class="dock-time vol-value" id="volumeValue">80%</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="drop-overlay" id="dropOverlay" aria-hidden="true">
+    <div class="drop-overlay-card">
+      <svg class="icon" aria-hidden="true"><use href="#i-music"></use></svg>
+      <p>Suelta para añadir a tu biblioteca</p>
+      <span>MP3 · FLAC · WAV · M4A · OGG · OPUS</span>
+    </div>
+  </div>
+
+  <div class="toast-region" id="toastRegion" role="region" aria-live="polite" aria-label="Notificaciones"></div>
+
+  <input type="file" id="fileInput" accept="audio/*,.mp3,.m4a,.aac,.flac,.wav,.ogg,.oga,.opus,.webm" multiple hidden>
+  <input type="file" id="folderInput" webkitdirectory multiple hidden>
+  <audio id="audio" preload="metadata"></audio>
+</body>
+</html>
