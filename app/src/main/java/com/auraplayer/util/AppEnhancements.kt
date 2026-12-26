@@ -312,6 +312,16 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Actualizador más estricto" to "version.json rechaza hashes SHA-256 malformados, normaliza los " +
+            "saltos de línea del changelog y solo acepta APKs app-release.apk o *-release.apk.",
+        "Compilación Gradle verificada" to "gradlew valida siempre el SHA-256 de Gradle 8.13 y hace una " +
+            "extracción limpia sin reutilizar binarios cacheados ni Gradle del sistema.",
+        "Reglas de cuentas endurecidas" to "account_locks exige que el Creador no se bloquee a sí mismo, " +
+            "que disabledBy coincida con su UID y que el motivo tenga entre 3 y 200 caracteres.",
+        "Cuentas compatibles con reglas antiguas" to "La verificación tolera PERMISSION_DENIED al leer " +
+            "account_locks y usa solo el perfil; al habilitar, un fallo al borrar el lock ya no se oculta.",
+        "CI y pruebas de regresión" to "release.yml valida la versión del tag contra main, pr-check compila " +
+            "APK y AAB release, y nuevos tests cubren actualizador, locks, workflows y reglas.",
         "Inhabilitar cuentas corregido" to "El Panel del Creador aplica el cambio con un plan compatible " +
             "con reglas actuales (users y account_locks), intermedias (motivo sin lock) y anteriores; refresca " +
             "el token de Firebase antes de escribir y muestra cualquier error en un diálogo visible.",

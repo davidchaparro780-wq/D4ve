@@ -4,11 +4,11 @@
 [![Release](https://github.com/davidchaparro780-wq/D4ve/actions/workflows/release.yml/badge.svg)](https://github.com/davidchaparro780-wq/D4ve/actions/workflows/release.yml)
 [![Platform](https://img.shields.io/badge/Platform-Android_8.0%2B%20(API%2026--36)-3DDC84.svg?logo=android&logoColor=white)](https://developer.android.com)
 [![Ads](https://img.shields.io/badge/Ads-0%20(Sin%20Anuncios)-brightgreen.svg)]()
-[![Version](https://img.shields.io/badge/Versi%C3%B3n-8.0.0-8B5CF6.svg)](https://github.com/davidchaparro780-wq/D4ve/releases/latest)
+[![Version](https://img.shields.io/badge/Versi%C3%B3n-8.0.1-8B5CF6.svg)](https://github.com/davidchaparro780-wq/D4ve/releases/latest)
 
 > **DaVE Player** es un reproductor de música y video para Android con una suite visual arcano-misteriosa completa, motor de audio de estudio, descargas online y biblioteca offline — 100 % libre de anuncios.
 
-**Versión actual:** `8.0.0` (`versionCode 311`) · **SDK:** compileSdk/targetSdk 36, minSdk 26 · **Firma release:** SHA-256 `110cd41e39fd3e3c66f225e8896a335c8945caacc021f14001bc21d4b5018634`.
+**Versión actual:** `8.0.1` (`versionCode 312`) · **SDK:** compileSdk/targetSdk 36, minSdk 26 · **Firma release:** SHA-256 `110cd41e39fd3e3c66f225e8896a335c8945caacc021f14001bc21d4b5018634`.
 
 ---
 

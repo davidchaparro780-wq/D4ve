@@ -31299,16 +31299,6 @@
         <error line="307" column="36" source="standard:function-signature" />
         <error line="307" column="52" source="standard:function-signature" />
         <error line="314" column="50" source="standard:multiline-expression-wrapping" />
-        <error line="356" column="1" source="standard:max-line-length" />
-        <error line="357" column="1" source="standard:max-line-length" />
-        <error line="358" column="1" source="standard:max-line-length" />
-        <error line="359" column="1" source="standard:max-line-length" />
-        <error line="360" column="1" source="standard:max-line-length" />
-        <error line="361" column="1" source="standard:max-line-length" />
-        <error line="362" column="1" source="standard:max-line-length" />
-        <error line="363" column="1" source="standard:max-line-length" />
-        <error line="364" column="1" source="standard:max-line-length" />
-        <error line="365" column="1" source="standard:max-line-length" />
         <error line="366" column="1" source="standard:max-line-length" />
         <error line="367" column="1" source="standard:max-line-length" />
         <error line="368" column="1" source="standard:max-line-length" />
@@ -31322,6 +31312,7 @@
         <error line="376" column="1" source="standard:max-line-length" />
         <error line="377" column="1" source="standard:max-line-length" />
         <error line="378" column="1" source="standard:max-line-length" />
+        <error line="379" column="1" source="standard:max-line-length" />
         <error line="380" column="1" source="standard:max-line-length" />
         <error line="381" column="1" source="standard:max-line-length" />
         <error line="382" column="1" source="standard:max-line-length" />
@@ -31331,7 +31322,6 @@
         <error line="386" column="1" source="standard:max-line-length" />
         <error line="387" column="1" source="standard:max-line-length" />
         <error line="388" column="1" source="standard:max-line-length" />
-        <error line="389" column="1" source="standard:max-line-length" />
         <error line="390" column="1" source="standard:max-line-length" />
         <error line="391" column="1" source="standard:max-line-length" />
         <error line="392" column="1" source="standard:max-line-length" />
@@ -31375,16 +31365,16 @@
         <error line="430" column="1" source="standard:max-line-length" />
         <error line="431" column="1" source="standard:max-line-length" />
         <error line="432" column="1" source="standard:max-line-length" />
+        <error line="433" column="1" source="standard:max-line-length" />
+        <error line="434" column="1" source="standard:max-line-length" />
+        <error line="435" column="1" source="standard:max-line-length" />
+        <error line="436" column="1" source="standard:max-line-length" />
         <error line="437" column="1" source="standard:max-line-length" />
         <error line="438" column="1" source="standard:max-line-length" />
         <error line="439" column="1" source="standard:max-line-length" />
         <error line="440" column="1" source="standard:max-line-length" />
         <error line="441" column="1" source="standard:max-line-length" />
         <error line="442" column="1" source="standard:max-line-length" />
-        <error line="443" column="1" source="standard:max-line-length" />
-        <error line="444" column="1" source="standard:max-line-length" />
-        <error line="445" column="1" source="standard:max-line-length" />
-        <error line="446" column="1" source="standard:max-line-length" />
         <error line="447" column="1" source="standard:max-line-length" />
         <error line="448" column="1" source="standard:max-line-length" />
         <error line="449" column="1" source="standard:max-line-length" />
@@ -31393,36 +31383,46 @@
         <error line="452" column="1" source="standard:max-line-length" />
         <error line="453" column="1" source="standard:max-line-length" />
         <error line="454" column="1" source="standard:max-line-length" />
+        <error line="455" column="1" source="standard:max-line-length" />
         <error line="456" column="1" source="standard:max-line-length" />
+        <error line="457" column="1" source="standard:max-line-length" />
         <error line="458" column="1" source="standard:max-line-length" />
+        <error line="459" column="1" source="standard:max-line-length" />
+        <error line="460" column="1" source="standard:max-line-length" />
         <error line="461" column="1" source="standard:max-line-length" />
         <error line="462" column="1" source="standard:max-line-length" />
         <error line="463" column="1" source="standard:max-line-length" />
         <error line="464" column="1" source="standard:max-line-length" />
-        <error line="465" column="1" source="standard:max-line-length" />
-        <error line="477" column="108" source="standard:trailing-comma-on-call-site" />
-        <error line="483" column="22" source="standard:function-signature" />
-        <error line="483" column="37" source="standard:function-signature" />
-        <error line="483" column="93" source="standard:function-signature" />
-        <error line="483" column="105" source="standard:multiline-expression-wrapping" />
-        <error line="483" column="105" source="standard:function-signature" />
-        <error line="485" column="43" source="standard:trailing-comma-on-declaration-site" />
-        <error line="497" column="15" source="standard:function-signature" />
-        <error line="497" column="33" source="standard:function-signature" />
-        <error line="497" column="55" source="standard:function-signature" />
-        <error line="497" column="93" source="standard:function-signature" />
-        <error line="499" column="19" source="standard:multiline-expression-wrapping" />
-        <error line="505" column="27" source="standard:multiline-expression-wrapping" />
-        <error line="522" column="1" source="standard:max-line-length" />
-        <error line="522" column="23" source="standard:argument-list-wrapping" />
-        <error line="522" column="146" source="standard:argument-list-wrapping" />
-        <error line="522" column="150" source="standard:argument-list-wrapping" />
-        <error line="522" column="175" source="standard:argument-list-wrapping" />
-        <error line="526" column="15" source="standard:function-signature" />
-        <error line="526" column="33" source="standard:function-signature" />
-        <error line="526" column="45" source="standard:function-signature" />
-        <error line="528" column="24" source="standard:multiline-expression-wrapping" />
-        <error line="533" column="27" source="standard:multiline-expression-wrapping" />
+        <error line="466" column="1" source="standard:max-line-length" />
+        <error line="468" column="1" source="standard:max-line-length" />
+        <error line="471" column="1" source="standard:max-line-length" />
+        <error line="472" column="1" source="standard:max-line-length" />
+        <error line="473" column="1" source="standard:max-line-length" />
+        <error line="474" column="1" source="standard:max-line-length" />
+        <error line="475" column="1" source="standard:max-line-length" />
+        <error line="487" column="108" source="standard:trailing-comma-on-call-site" />
+        <error line="493" column="22" source="standard:function-signature" />
+        <error line="493" column="37" source="standard:function-signature" />
+        <error line="493" column="93" source="standard:function-signature" />
+        <error line="493" column="105" source="standard:multiline-expression-wrapping" />
+        <error line="493" column="105" source="standard:function-signature" />
+        <error line="495" column="43" source="standard:trailing-comma-on-declaration-site" />
+        <error line="507" column="15" source="standard:function-signature" />
+        <error line="507" column="33" source="standard:function-signature" />
+        <error line="507" column="55" source="standard:function-signature" />
+        <error line="507" column="93" source="standard:function-signature" />
+        <error line="509" column="19" source="standard:multiline-expression-wrapping" />
+        <error line="515" column="27" source="standard:multiline-expression-wrapping" />
+        <error line="532" column="1" source="standard:max-line-length" />
+        <error line="532" column="23" source="standard:argument-list-wrapping" />
+        <error line="532" column="146" source="standard:argument-list-wrapping" />
+        <error line="532" column="150" source="standard:argument-list-wrapping" />
+        <error line="532" column="175" source="standard:argument-list-wrapping" />
+        <error line="536" column="15" source="standard:function-signature" />
+        <error line="536" column="33" source="standard:function-signature" />
+        <error line="536" column="45" source="standard:function-signature" />
+        <error line="538" column="24" source="standard:multiline-expression-wrapping" />
+        <error line="543" column="27" source="standard:multiline-expression-wrapping" />
     </file>
     <file name="src/main/java/com/auraplayer/util/AppLog.kt">
         <error line="18" column="1" source="standard:no-empty-first-line-in-class-body" />
