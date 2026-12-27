@@ -168,6 +168,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
+          UPDATE_MANIFEST_PRIVATE_KEY: ${{ secrets.UPDATE_MANIFEST_PRIVATE_KEY }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/release-apk"
@@ -180,7 +181,9 @@ jobs:
           PREV_TAG=$(git describe --tags --abbrev=0 --match 'v*' "${TAG}^" 2>/dev/null || true)
 
           python3 - "$TAG" "$SHA256" "$SIZE_BYTES" "$PREV_TAG" "$GITHUB_REPOSITORY" <<'PY'
+          import base64
           import json
+          import os
           import re
           import subprocess
           import sys
@@ -211,7 +214,8 @@ jobs:
           version_code = tag_code
 
           path = Path("version.json")
-          data = json.loads(path.read_text(encoding="utf-8"))
+          previous = json.loads(path.read_text(encoding="utf-8"))
+          data = dict(previous)
           curated = str(data.get("changelog", "")).strip().replace("\\n", "\n")
           if data.get("versionName") == version_name and curated.startswith(f"v{version_name}:"):
               changelog = curated
@@ -244,18 +248,91 @@ jobs:
                   changelog = f"v{version_name}:\n- Nueva versión de DaVE Player con mejoras y correcciones."
 
           size_mb = round(int(size_bytes) / (1024 * 1024), 1)
+          download_url = f"https://github.com/{repo}/releases/download/{tag}/app-release.apk"
           data["versionCode"] = version_code
           data["versionName"] = version_name
-          data["downloadUrl"] = f"https://github.com/{repo}/releases/download/{tag}/app-release.apk"
+          data["downloadUrl"] = download_url
           data["changelog"] = changelog
           data["fileSizeMb"] = size_mb
           data["sha256"] = sha256
+          data.pop("signature", None)
+
+          canonical = (
+              "dave-update-manifest-v1\n"
+              f"{version_code}\n"
+              f"{version_name}\n"
+              f"{download_url}\n"
+              f"{sha256}\n"
+          ).encode("utf-8")
+          public_key_path = Path("scripts/update-manifest-public.pem")
+          if not public_key_path.is_file():
+              sys.exit("Falta scripts/update-manifest-public.pem para verificar la firma de version.json")
+          tmp_dir = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "update-manifest"
+          tmp_dir.mkdir(parents=True, exist_ok=True)
+          payload_path = tmp_dir / "payload.bin"
+          sig_path = tmp_dir / "signature.der"
+          key_path = tmp_dir / "private.pem"
+          payload_path.write_bytes(canonical)
+
+          def verify_der_signature():
+              proc = subprocess.run(
+                  [
+                      "openssl", "dgst", "-sha256",
+                      "-verify", str(public_key_path),
+                      "-signature", str(sig_path),
+                      str(payload_path),
+                  ],
+                  capture_output=True,
+                  text=True,
+              )
+              return proc.returncode == 0
+
+          try:
+              signature = ""
+              previous_signature = str(previous.get("signature", "")).strip()
+              metadata_keys = ("versionCode", "versionName", "downloadUrl", "changelog", "fileSizeMb", "sha256")
+              if previous_signature and all(previous.get(k) == data.get(k) for k in metadata_keys):
+                  try:
+                      sig_path.write_bytes(base64.b64decode(previous_signature, validate=True))
+                      if verify_der_signature():
+                          signature = previous_signature
+                  except Exception:
+                      signature = ""
+              if not signature:
+                  private_key = os.environ.get("UPDATE_MANIFEST_PRIVATE_KEY", "")
+                  if not private_key.strip():
+                      sys.exit("Falta el secreto UPDATE_MANIFEST_PRIVATE_KEY para firmar version.json")
+                  key_path.write_text(
+                      private_key if private_key.endswith("\n") else private_key + "\n",
+                      encoding="utf-8",
+                  )
+                  os.chmod(key_path, 0o600)
+                  subprocess.run(
+                      [
+                          "openssl", "dgst", "-sha256",
+                          "-sign", str(key_path),
+                          "-out", str(sig_path),
+                          str(payload_path),
+                      ],
+                      check=True,
+                  )
+                  if not verify_der_signature():
+                      sys.exit("La firma generada de version.json no coincide con la clave pública publicada")
+                  signature = base64.b64encode(sig_path.read_bytes()).decode("ascii")
+              data["signature"] = signature
+          finally:
+              for secret_file in (key_path, sig_path, payload_path):
+                  secret_file.unlink(missing_ok=True)
+
           encoded = json.dumps(data, ensure_ascii=False, indent=4) + "\n"
           path.write_text(encoded, encoding="utf-8")
           docs_path = Path("docs/version.json")
           docs_path.parent.mkdir(parents=True, exist_ok=True)
           docs_path.write_text(encoded, encoding="utf-8")
-          print(f"version.json + docs/version.json actualizados: v{version_name} (código {version_code}), {size_mb} MB, sha256={sha256}")
+          print(
+              f"version.json + docs/version.json actualizados: v{version_name} "
+              f"(código {version_code}), {size_mb} MB, sha256={sha256}, firma=ECDSA-P256"
+          )
           PY
 
           if git diff --quiet -- version.json docs/version.json && git ls-files --error-unmatch docs/version.json >/dev/null 2>&1; then

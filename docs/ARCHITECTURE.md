@@ -37,9 +37,13 @@ parte del build Gradle.
 ### Actualizador
 `UpdateManager` consulta `version.json` (raw GitHub, GitHub Pages, asset del release y repo legado) y
 como respaldo la API de GitHub Releases. Solo acepta APKs de release en URLs HTTPS de hosts confiables
-de GitHub, valida redirecciones, valida el hash SHA-256 cuando está presente (rechaza valores
-malformados), normaliza los saltos de línea del changelog, verifica firma contra la huella
-permanente (`110cd41e...`), `versionCode` creciente y paquete; luego lanza el instalador del sistema.
+de GitHub, valida redirecciones, exige SHA-256 y firma ECDSA P-256 del manifiesto sobre los campos
+canónicos (`versionCode`, `versionName`, `downloadUrl`, `sha256`) verificada con la clave pública
+fijada en la app (`UPDATE_MANIFEST_PUBLIC_KEY_SPKI_BASE64`), normaliza los saltos de línea del
+changelog, verifica la firma del APK contra la huella permanente (`110cd41e...`), `versionCode`
+creciente y paquete; luego lanza el instalador del sistema. El workflow de release firma
+`version.json` con el secreto `UPDATE_MANIFEST_PRIVATE_KEY` y verifica la firma contra
+`scripts/update-manifest-public.pem` antes de publicarlo.
 
 ### Descargas y reproducción offline
 `DownloadEngine` mantiene colas durables en disco, reanuda por HTTP Range, reintenta con backoff y

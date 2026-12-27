@@ -7365,11 +7365,10 @@
         <error line="154" column="35" source="standard:multiline-expression-wrapping" />
     </file>
     <file name="src/main/java/com/auraplayer/data/repository/UpdateManager.kt">
-        <error line="494" column="1" source="standard:max-line-length" />
-        <error line="515" column="1" source="standard:max-line-length" />
-        <error line="969" column="1" source="standard:max-line-length" />
-        <error line="1012" column="1" source="standard:max-line-length" />
-        <error line="1053" column="1" source="standard:max-line-length" />
+        <error line="576" column="1" source="standard:max-line-length" />
+        <error line="1051" column="1" source="standard:max-line-length" />
+        <error line="1094" column="1" source="standard:max-line-length" />
+        <error line="1135" column="1" source="standard:max-line-length" />
     </file>
     <file name="src/main/java/com/auraplayer/data/repository/UserManager.kt">
         <error line="3" column="1" source="standard:import-ordering" />
