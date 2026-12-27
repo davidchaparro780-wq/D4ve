@@ -7,10 +7,10 @@
   <meta name="description" content="Reproductor web de DaVE Player: añade canciones o carpetas de tu PC y escúchalas en el navegador, con ecualizador, aleatorio, repetición, conexión WiFi con tu Android e inicio de sesión para guardar tu biblioteca en tu cuenta.">
   <meta name="theme-color" content="#050505">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="reproductor.css?v=20261227-1">
-  <script src="reproductor-core.js?v=20261227-1" defer></script>
-  <script src="reproductor-cloud.js?v=20261227-1" defer></script>
-  <script src="reproductor.js?v=20261227-1" defer></script>
+  <link rel="stylesheet" href="reproductor.css?v=20261227-2">
+  <script src="reproductor-core.js?v=20261227-2" defer></script>
+  <script src="reproductor-cloud.js?v=20261227-2" defer></script>
+  <script src="reproductor.js?v=20261227-2" defer></script>
 </head>
 <body class="player-body">
   <a class="skip-link" href="#biblioteca">Saltar a la biblioteca</a>
@@ -173,7 +173,7 @@
       <article class="info-card">
         <p class="eyebrow">Celular por WiFi</p>
         <h3>Escucha tu celular en este PC</h3>
-        <p>En la app abre <strong>Servidor WiFi</strong> y escribe aquí la dirección y el código de 4 dígitos que muestra tu celular. Con el puente local activo, tus canciones del teléfono se reproducen directamente en esta página.</p>
+        <p>En la app abre <strong>Servidor WiFi</strong>. Si el puente local ya guardó la dirección y el código, al iniciar sesión tus canciones del teléfono aparecerán y se reproducirán automáticamente; también puedes escribirlas aquí.</p>
         <form class="phone-form" id="phoneForm" autocomplete="off" novalidate>
           <label class="sr-only" for="phoneAddress">Dirección del celular</label>
           <input id="phoneAddress" name="phoneAddress" type="text" inputmode="url" placeholder="192.168.0.161:8080" spellcheck="false" autocapitalize="off">
@@ -181,7 +181,7 @@
           <input id="phoneCode" name="phoneCode" class="phone-code-input" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Código" spellcheck="false" autocomplete="one-time-code">
           <button type="submit" class="btn btn-primary btn-sm" id="btnPhoneConnect">Conectar</button>
         </form>
-        <p class="info-note" id="phoneHint" role="status" aria-live="polite">Abre Servidor WiFi en la app y escribe la dirección y el código de 4 dígitos.</p>
+        <p class="info-note" id="phoneHint" role="status" aria-live="polite">Abre Servidor WiFi en la app. Al iniciar sesión se conectará automáticamente; si no, escribe la dirección y el código de 4 dígitos.</p>
         <div class="phone-actions">
           <button type="button" class="link-btn" id="btnPhoneDisconnect" hidden>Desconectar celular</button>
           <button type="button" class="link-btn" id="btnPhoneOpen">Abrir consola del celular</button>

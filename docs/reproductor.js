@@ -27,6 +27,7 @@
   var SETTINGS_KEY = 'dave_web_player_v1';
   var PHONE_KEY = 'dave_web_phone_address';
   var PHONE_CODE_KEY = 'dave_web_phone_code';
+  var PHONE_AUTO_OFF_KEY = 'dave_web_phone_auto_off';
   var PHONE_BRIDGE_URL = 'http://127.0.0.1:8788';
   var SEEK_STEP = 5;
   var MAX_COVER_BYTES = 12 * 1024 * 1024;
@@ -1839,6 +1840,17 @@
     els.phoneHint.textContent = text;
   }
 
+  function isPhoneAutoDisabled() {
+    try { return window.localStorage.getItem(PHONE_AUTO_OFF_KEY) === '1'; } catch (err) { return false; }
+  }
+
+  function setPhoneAutoDisabled(disabled) {
+    try {
+      if (disabled) window.localStorage.setItem(PHONE_AUTO_OFF_KEY, '1');
+      else window.localStorage.removeItem(PHONE_AUTO_OFF_KEY);
+    } catch (err) { /* nada */ }
+  }
+
   function updatePhoneUI() {
     var status = state.phoneStatus;
     if (els.btnPhoneConnect) {
@@ -1868,7 +1880,7 @@
     } else if (status === 'error') {
       setPhoneHint(state.phoneError || 'No se pudo conectar con el celular.', 'error');
     } else {
-      setPhoneHint('Abre Servidor WiFi en la app y escribe la dirección y el código de 4 dígitos.', '');
+      setPhoneHint('Abre Servidor WiFi en la app. Al iniciar sesión se conectará automáticamente; si no, escribe la dirección y el código de 4 dígitos.', '');
     }
   }
 
@@ -2059,9 +2071,9 @@
     state.phoneStatus = 'connecting';
     state.phoneError = '';
     updatePhoneUI();
-    // Al pulsar «Conectar» hay margen de sobra para aceptar el permiso de red
-    // local del navegador; en la reconexión automática no bloqueamos la página.
-    return checkPhoneBridge(opts.auto ? 20000 : 120000).catch(function () {
+    // Damos hasta 120 s para que el usuario pueda aceptar el permiso de red local
+    // del navegador (Firefox/Zen y Chromium lo piden al usar el puente desde HTTPS).
+    return checkPhoneBridge(120000).catch(function () {
       throw phoneError('No se pudo acceder al puente local (127.0.0.1:8788). Comprueba que «python3 scripts/dave-phone-bridge.py» esté en marcha y permite la red local para esta página si el navegador lo pide.');
     }).then(function () {
       return fetchPhoneSongs(address, code);
@@ -2081,6 +2093,7 @@
         window.localStorage.setItem(PHONE_KEY, address);
         window.localStorage.setItem(PHONE_CODE_KEY, code);
       } catch (err) { /* nada */ }
+      if (!opts.auto) setPhoneAutoDisabled(false);
       var summary = applyPhoneStreaming();
       updatePhoneUI();
       updateAccountUI();
@@ -2129,6 +2142,7 @@
     state.phoneStatus = 'idle';
     state.phoneError = '';
     state.phoneConnectedAt = 0;
+    setPhoneAutoDisabled(true);
     try { window.localStorage.removeItem(PHONE_CODE_KEY); } catch (err) { /* nada */ }
     if (els.phoneCode) els.phoneCode.value = '';
     applyPhoneStreaming();
@@ -2158,21 +2172,69 @@
     if (els.phoneCode && state.phoneCode) els.phoneCode.value = state.phoneCode;
   }
 
-  function autoConnectPhone() {
+  function fetchPhoneAutoConfig() {
+    return phoneFetch(PHONE_BRIDGE_URL + '/auto', 10000, { headers: { Accept: 'application/json' } }).then(function (res) {
+      if (!res.ok) throw new Error('bridge');
+      return res.json().catch(function () { return null; });
+    }).then(function (data) {
+      if (!data || data.ok !== true || data.configured !== true) return null;
+      var addressResult = Core.normalizePhoneAddress(data.address);
+      var codeResult = Core.normalizePhoneCode(data.code);
+      if (addressResult.error || codeResult.error) return null;
+      return { address: addressResult.address, code: codeResult.code };
+    });
+  }
+
+  function connectPhoneFromBridgeConfig() {
+    if (state.phoneStatus === 'connecting' || state.phoneStatus === 'connected') return Promise.resolve(false);
+    state.phoneStatus = 'connecting';
+    state.phoneError = '';
+    updatePhoneUI();
+    return checkPhoneBridge(120000).then(function () {
+      return fetchPhoneAutoConfig();
+    }).then(function (creds) {
+      if (!creds) {
+        state.phoneStatus = 'idle';
+        state.phoneError = '';
+        updatePhoneUI();
+        updateAccountUI();
+        return false;
+      }
+      if (els.phoneAddress) els.phoneAddress.value = creds.address;
+      if (els.phoneCode) els.phoneCode.value = creds.code;
+      state.phoneStatus = 'idle';
+      return connectPhone(creds.address, creds.code, { auto: true, fromBridge: true });
+    }, function () {
+      // Sin puente, sin permiso de red local o sin configuración guardada: no
+      // molestamos con un error; la tarjeta sigue permitiendo conectar a mano.
+      state.phoneStatus = 'idle';
+      state.phoneError = '';
+      updatePhoneUI();
+      updateAccountUI();
+      return false;
+    });
+  }
+
+  function autoConnectPhone(opts) {
+    opts = opts || {};
+    if (state.phoneStatus === 'connecting' || state.phoneStatus === 'connected') return Promise.resolve(false);
+    if (isPhoneAutoDisabled()) {
+      updatePhoneUI();
+      return Promise.resolve(false);
+    }
     var addressRaw = state.phoneAddress || (els.phoneAddress ? els.phoneAddress.value : '');
     var codeRaw = state.phoneCode || (els.phoneCode ? els.phoneCode.value : '');
-    if (!addressRaw || !codeRaw) {
-      updatePhoneUI();
-      return Promise.resolve(false);
+    if (addressRaw && codeRaw) {
+      var addressResult = Core.normalizePhoneAddress(addressRaw);
+      var codeResult = Core.normalizePhoneCode(codeRaw);
+      if (!addressResult.error && !codeResult.error) {
+        return connectPhone(addressResult.address, codeResult.code, { auto: true });
+      }
     }
-    var addressResult = Core.normalizePhoneAddress(addressRaw);
-    var codeResult = Core.normalizePhoneCode(codeRaw);
-    if (addressResult.error || codeResult.error) {
-      state.phoneStatus = 'idle';
-      updatePhoneUI();
-      return Promise.resolve(false);
-    }
-    return connectPhone(addressResult.address, codeResult.code, { auto: true });
+    if (opts.allowBridgeConfig) return connectPhoneFromBridgeConfig();
+    state.phoneStatus = 'idle';
+    updatePhoneUI();
+    return Promise.resolve(false);
   }
 
   // ---------------------------------------------------------------------------
@@ -2729,6 +2791,7 @@
     } else {
       showToast(opts.isNew ? 'Cuenta creada. Tu biblioteca se sincroniza con tu cuenta.' : 'Sesión iniciada. Tu biblioteca se sincroniza con tu cuenta.', 'success');
     }
+    autoConnectPhone({ allowBridgeConfig: true });
   }
 
   function restoreAuth() {
@@ -2792,6 +2855,7 @@
     restoreAuth().then(function () {
       if (cloud.isSignedIn()) {
         showToast('Cuenta reconectada. Tu biblioteca vuelve a sincronizarse.', 'success');
+        autoConnectPhone({ allowBridgeConfig: true });
       }
     });
   }
@@ -3241,7 +3305,7 @@
     }).then(function () {
       document.documentElement.setAttribute('data-auth-ready', 'true');
       restorePromise = null;
-      autoConnectPhone();
+      autoConnectPhone({ allowBridgeConfig: isSignedIn() });
     });
   }
 

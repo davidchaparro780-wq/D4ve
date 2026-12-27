@@ -10,12 +10,16 @@ import argparse
 import http.client
 import ipaddress
 import json
+import os
 import re
 import sys
+import tempfile
+import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DEFAULT_PORT = 8788
+DEFAULT_CONFIG_PATH = os.path.join(os.path.expanduser("~"), ".config", "dave-phone-bridge", "config.json")
 ALLOWED_ORIGINS = {"https://davidchaparro780-wq.github.io"}
 LOCAL_ORIGIN_RE = re.compile(r"^http://(?:127\.0\.0\.1|localhost)(?::\d{1,5})?$")
 HOST_RE = re.compile(r"^(?:127\.0\.0\.1|localhost)(?::\d{1,5})?$")
@@ -23,6 +27,58 @@ ADDRESS_RE = re.compile(r"^([a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?)(?::(\d{1,
 CODE_RE = re.compile(r"^\d{4}$")
 ID_RE = re.compile(r"^\d{1,18}$")
 MAX_ERROR_BYTES = 256 * 1024
+CONFIG_LOCK = threading.Lock()
+
+
+def config_path():
+    """Ruta del archivo donde se recuerda la última dirección y código válidos."""
+    return os.path.abspath(os.environ.get("DAVE_PHONE_BRIDGE_CONFIG") or DEFAULT_CONFIG_PATH)
+
+
+def read_config():
+    """Devuelve (address, code) recordados o None si no hay configuración válida."""
+    try:
+        with open(config_path(), "r", encoding="utf-8") as fh:
+            raw = json.load(fh)
+    except Exception:
+        return None
+    if not isinstance(raw, dict):
+        return None
+    try:
+        host, port, code = parse_target(raw.get("address"), raw.get("code"))
+    except ValueError:
+        return None
+    return f"{host}:{port}", code
+
+
+def write_config(address, code):
+    """Guarda la configuración con permisos 0600; un fallo de escritura no rompe el puente."""
+    path = config_path()
+    directory = os.path.dirname(path)
+    tmp = None
+    try:
+        os.makedirs(directory, mode=0o700, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix=".config-", suffix=".tmp", dir=directory)
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps({"address": address, "code": code}, ensure_ascii=False) + "\n")
+        os.replace(tmp, path)
+        tmp = None
+    except Exception:
+        if tmp is not None:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+
+
+def remember_target(host, port, code):
+    """Recuerda el celular tras una conexión manual correcta para reconectar al iniciar sesión."""
+    address = f"{host}:{port}"
+    with CONFIG_LOCK:
+        if read_config() == (address, code):
+            return
+        write_config(address, code)
 
 
 def parse_target(address, code):
@@ -118,7 +174,18 @@ class BridgeHandler(BaseHTTPRequestHandler):
             return values[0] if values else ""
 
         if path == "/health":
-            self.send_json(200, {"ok": True, "service": "dave-phone-bridge", "version": 1})
+            self.send_json(200, {"ok": True, "service": "dave-phone-bridge", "version": 2})
+            return
+
+        if path == "/auto":
+            if not origin_allowed(self.headers.get("Origin")):
+                self.send_json(403, {"ok": False, "error": "Origen no permitido."})
+                return
+            remembered = read_config()
+            if remembered:
+                self.send_json(200, {"ok": True, "configured": True, "address": remembered[0], "code": remembered[1]})
+            else:
+                self.send_json(200, {"ok": True, "configured": False})
             return
 
         try:
@@ -173,6 +240,8 @@ class BridgeHandler(BaseHTTPRequestHandler):
         if not isinstance(songs, list):
             self.send_json(502, {"ok": False, "error": "El Servidor WiFi del celular devolvió una lista no válida."})
             return
+        if origin_allowed(self.headers.get("Origin")):
+            remember_target(host, port, code)
         self.send_json(200, {"ok": True, "songs": songs})
 
     def proxy_stream(self, host, port, code, song_id):
