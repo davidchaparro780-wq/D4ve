@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://davidchaparro780-wq.github.io/D4ve/sitemap.xml
