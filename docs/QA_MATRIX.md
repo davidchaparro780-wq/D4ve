@@ -1,4 +1,4 @@
-# Matriz de pruebas (v8.1.1)
+# Matriz de pruebas (v8.1.2)
 
 Los tests unitarios cubren lógica pura y JVM/Robolectric. Las pruebas instrumentadas y Macrobenchmark
 requieren KVM o dispositivo físico y se ejecutan con `connectedDebugAndroidTest` y
@@ -16,6 +16,7 @@ requieren KVM o dispositivo físico y se ejecutan con `connectedDebugAndroidTest
 | TalkBack y movimiento reducido | Manual | Manual | Manual | Manual | Manual | `MotionGate`/semántica en tests UI |
 | Novedades, búsqueda agrupada, command palette, playlists, cola, ecualizador A/B, ajustes y estado global | Unitarias | Unitarias | Unitarias | Capturas + manual | Manual | `UiIdeasTest`, `Readability*`, `LibraryTopTabsScreenshotTest` |
 | Biblioteca web Android→cuenta (metadatos, fusión aditiva, clave nombre+tamaño) | Unitarias | Unitarias | Unitarias | Manual | Manual | `WebLibrarySyncTest`, `CloudSyncTest` |
+| Firma ECDSA de `version.json` y rechazo de manifiestos sin firma o manipulados | Unitarias | Unitarias | Unitarias | Manual | Manual | `UpdateManifestSigningTest`, `UpdaterHardeningTest` |
 | Sin conexión / poco espacio / red lenta | Unitarias | Manual | Manual | Manual | Manual | `Offline*`, `DownloadStorageGuard` |
 | Rotación y multiventana | Manual | Manual | Manual | Manual | Manual | QA físico |
 | Actualización in-place desde versión anterior | Manual | Manual | Manual | Manual | Manual | QA físico con APK firmado |

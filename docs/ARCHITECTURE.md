@@ -1,4 +1,4 @@
-# Arquitectura de DaVE Player (v8.1.1)
+# Arquitectura de DaVE Player (v8.1.2)
 
 DaVE Player es una app Android monolítica (módulo `:app`) escrita en Kotlin + Jetpack Compose, con
 un módulo `:benchmark` para Macrobenchmark y un `desktop/` Electron independiente que no forma
@@ -84,7 +84,7 @@ No se modifican sin revisión explícita: `app/google-services.json`, `app/dave.
 sleep timer, panel creador (salvo el hotfix aprobado de inhabilitación), `firestore.rules` v7.4.0,
 HUD de Descubrir/MiniPlayer y Cuaderno de Reglas.
 
-## Deuda técnica conocida (post v8.1.1)
+## Deuda técnica conocida (post v8.1.2)
 
 - Archivos grandes pendientes de división gradual: `PlayerScreen.kt`, `MainActivity.kt`,
   `MusicScreen.kt`, `DownloadEngine.kt`, `YouTubeMusicRepository.kt`.

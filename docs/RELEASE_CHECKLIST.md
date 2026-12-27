@@ -56,7 +56,7 @@ git fetch origin main && git show origin/main:version.json
 - [ ] SHA-256 del APK descargado coincide con `version.json` remoto, el asset `version.json` y `docs/version.json`.
 - [ ] `version.json` remoto tiene `signature` válida contra `scripts/update-manifest-public.pem` (el actualizador rechaza manifiestos sin firma o sin SHA-256).
 - [ ] Firma `110cd41e...` confirmada con `apksigner`.
-- [ ] `aapt2 dump badging` muestra `versionCode 314`/`versionName 8.1.1` (o los de la versión).
+- [ ] `aapt2 dump badging` muestra `versionCode 315`/`versionName 8.1.2` (o los de la versión).
 - [ ] Alineación 16 KB verificada sobre el APK descargado.
 - [ ] Prueba física best-effort si hay dispositivo ADB: `bash scripts/adb-smoke-test.sh` (sin `pm clear` ni desinstalar).
 
