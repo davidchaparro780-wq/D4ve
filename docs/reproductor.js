@@ -26,6 +26,8 @@
   var DB_STORE = 'tracks';
   var SETTINGS_KEY = 'dave_web_player_v1';
   var PHONE_KEY = 'dave_web_phone_address';
+  var PHONE_CODE_KEY = 'dave_web_phone_code';
+  var PHONE_BRIDGE_URL = 'http://127.0.0.1:8788';
   var SEEK_STEP = 5;
   var MAX_COVER_BYTES = 12 * 1024 * 1024;
   var ADD_BATCH_SIZE = 4;
@@ -61,7 +63,14 @@
     cloudStatus: 'signed-out', // signed-out | syncing | synced | error
     cloudError: '',
     cloudRetryable: false,
-    cloudLastSyncAt: 0
+    cloudLastSyncAt: 0,
+    // Celular por WiFi (streaming a través del puente local)
+    phoneAddress: '',
+    phoneCode: '',
+    phoneSongs: [],
+    phoneStatus: 'idle', // idle | connecting | connected | error
+    phoneError: '',
+    phoneConnectedAt: 0
   };
 
   var els = {};
@@ -542,10 +551,13 @@
     if (total > 0) {
       var totalDuration = 0;
       var cloudOnlyCount = 0;
+      var streamCount = 0;
       for (var i = 0; i < state.tracks.length; i++) {
         totalDuration += state.tracks[i].duration || 0;
-        if (state.tracks[i].cloudOnly) cloudOnlyCount += 1;
+        if (state.tracks[i].streamUrl) streamCount += 1;
+        else if (state.tracks[i].cloudOnly) cloudOnlyCount += 1;
       }
+      if (streamCount > 0) label += ' · ' + streamCount + ' por WiFi';
       if (cloudOnlyCount > 0) label += ' · ' + cloudOnlyCount + ' sin archivo';
       var long = Core.formatDurationLong(totalDuration);
       if (long) label += ' · ' + long;
@@ -568,8 +580,9 @@
   function trackRowHtml(track, index) {
     var current = track.id === state.currentId;
     var playing = current && state.isPlaying;
-    var cloudOnly = !!track.cloudOnly;
-    var classes = 'track-row' + (current ? ' is-current' : '') + (playing ? ' is-playing' : '') + (cloudOnly ? ' is-cloud' : '');
+    var stream = isStreamTrack(track);
+    var cloudOnly = !!track.cloudOnly && !stream;
+    var classes = 'track-row' + (current ? ' is-current' : '') + (playing ? ' is-playing' : '') + (cloudOnly ? ' is-cloud' : '') + (stream ? ' is-stream' : '');
     var title = escapeHtml(track.title);
     var artist = escapeHtml(track.artist || 'Artista desconocido');
     var album = escapeHtml(track.album || '—');
@@ -585,7 +598,10 @@
       ? '<span class="track-index is-cloud" aria-hidden="true"><svg class="icon"><use href="#i-cloud"></use></svg></span>'
       : '<span class="track-index" aria-hidden="true"><span class="track-num">' + (index + 1) + '</span><span class="playing-bars"><i></i><i></i><i></i></span></span>';
     var action = cloudOnly ? 'Sin archivo en este dispositivo' : (playing ? 'Pausar' : 'Reproducir');
-    var badge = cloudOnly ? '<span class="track-cloud-badge">Solo en la nube · añade el archivo</span>' : '';
+    var badge = cloudOnly
+      ? '<span class="track-cloud-badge">Solo en la nube · añade el archivo</span>'
+      : (stream ? '<span class="track-stream-badge">Celular por WiFi · streaming</span>' : '');
+    var removeHtml = stream ? '' : '<button type="button" class="track-remove" data-action="remove" aria-label="Quitar ' + title + ' de la biblioteca" title="Quitar de la biblioteca"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>';
     return '<li class="' + classes + '" data-id="' + track.id + '">' +
       '<button type="button" class="track-hit"' + (current ? ' aria-current="true"' : '') + '>' +
       '<span class="sr-only track-action">' + action + '</span>' +
@@ -595,7 +611,7 @@
       '<span class="track-album" title="' + album + '"' + (track.album ? '' : ' aria-hidden="true"') + '>' + album + '</span>' +
       '<span class="track-duration">' + (track.duration ? Core.formatTime(track.duration) : '--:--') + '</span>' +
       '</button>' +
-      '<button type="button" class="track-remove" data-action="remove" aria-label="Quitar ' + title + ' de la biblioteca" title="Quitar de la biblioteca"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>' +
+      removeHtml +
       '</li>';
   }
 
@@ -777,9 +793,13 @@
         showToast('No se pudo leer ninguna de las canciones seleccionadas.', 'error');
         return;
       }
+      if (state.currentId && !getTrack(state.currentId)) {
+        stopPlayback();
+        ensurePlaybackSelection();
+      }
       renderLibrary();
       if (!state.currentId) {
-        var visible = getVisibleTracks().filter(function (track) { return !track.cloudOnly; });
+        var visible = getVisibleTracks().filter(isPlayable);
         if (visible.length) {
           startQueue(visible.map(function (track) { return track.id; }), visible[0].id);
           setCurrent(visible[0].id, { autoplay: false });
@@ -877,8 +897,10 @@
       console.warn('DaVE Player: no se pudo vaciar IndexedDB', err);
     });
     return clearing.then(function () {
-      renderLibrary();
-      showToast('Biblioteca vaciada.', 'info');
+      applyPhoneStreaming();
+      showToast(state.phoneSongs.length
+        ? 'Se vaciaron las canciones guardadas. Las del celular conectado siguen disponibles.'
+        : 'Biblioteca vaciada.', 'info');
       if (isSignedIn()) scheduleCloudSync(0);
     });
   }
@@ -1175,8 +1197,12 @@
   // Reproducción y cola
   // ---------------------------------------------------------------------------
 
+  function isStreamTrack(track) {
+    return !!(track && track.streamUrl);
+  }
+
   function isPlayable(track) {
-    return !!(track && !track.cloudOnly && track.file);
+    return !!(track && (track.file || track.streamUrl));
   }
 
   function startQueue(listIds, startId) {
@@ -1206,7 +1232,9 @@
     var startAt = typeof options.startAt === 'number' && options.startAt > 0 ? options.startAt : 0;
     state.currentId = id;
     lastPositionSaveAt = 0;
-    audio.src = track.url;
+    if (track.streamUrl) audio.setAttribute('crossorigin', 'anonymous');
+    else audio.removeAttribute('crossorigin');
+    audio.src = track.streamUrl || track.url;
     if (startAt > 0) {
       var onMeta = function () {
         audio.removeEventListener('loadedmetadata', onMeta);
@@ -1280,7 +1308,7 @@
       if (first) {
         playFromList(list.length ? list : allPlayable, first.id);
       } else if (state.tracks.length > 0) {
-        showToast('Estas canciones están en tu cuenta, pero sus archivos no están en este dispositivo. Añade la carpeta donde las tienes para escucharlas.', 'info');
+        showToast('Estas canciones están en tu cuenta, pero sus archivos no están en este dispositivo. Conecta el celular por WiFi con Servidor WiFi o añade los archivos para escucharlas.', 'info');
       } else {
         els.fileInput.click();
       }
@@ -1392,7 +1420,10 @@
     if (now - lastPlaybackErrorAt < 1500) return;
     lastPlaybackErrorAt = now;
     state.isPlaying = false;
-    showToast('No se pudo reproducir «' + (track ? track.title : 'la canción') + '». Puede que el navegador no admita este formato.', 'error');
+    var message = track && track.streamUrl
+      ? 'No se pudo reproducir «' + track.title + '» por WiFi. Revisa que el Servidor WiFi del celular siga activo y en la misma red.'
+      : 'No se pudo reproducir «' + (track ? track.title : 'la canción') + '». Puede que el navegador no admita este formato.';
+    showToast(message, 'error');
     updatePlayUI();
   }
 
@@ -1477,7 +1508,7 @@
         track.duration = duration;
         updateRowDuration(track);
         updateCounts(getVisibleTracks().length);
-        if (!track.cloudOnly) {
+        if (!track.cloudOnly && !isStreamTrack(track)) {
           if (!state.persistDisabled) {
             idbPut(recordFromTrack(track)).catch(function () {});
           }
@@ -1727,8 +1758,10 @@
   function handleRowActivate(id) {
     var track = getTrack(id);
     if (!track) return;
-    if (track.cloudOnly) {
-      showToast('«' + track.title + '» está guardada en tu cuenta, pero su archivo no está en este dispositivo. Añade la carpeta o los archivos para escucharla.', 'info');
+    if (!isPlayable(track)) {
+      showToast(track.cloudOnly
+        ? '«' + track.title + '» está en tu cuenta, pero aún no está conectada al celular por WiFi. Abre Servidor WiFi en la app y pulsa Conectar aquí, o añade el archivo.'
+        : '«' + track.title + '» está guardada en tu cuenta, pero su archivo no está en este dispositivo. Añade la carpeta o los archivos para escucharla.', 'info');
       return;
     }
     if (state.currentId === id) {
@@ -1762,28 +1795,382 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Celular por WiFi (abre la consola del servidor local del teléfono)
+  // Celular por WiFi (streaming a través del puente local)
   // ---------------------------------------------------------------------------
 
+  function phoneError(message) {
+    var err = new Error(message);
+    err.phoneMessage = true;
+    return err;
+  }
+
+  function phoneStreamUrl(songId) {
+    return PHONE_BRIDGE_URL + '/stream/' + encodeURIComponent(String(songId)) +
+      '?address=' + encodeURIComponent(state.phoneAddress) +
+      '&code=' + encodeURIComponent(state.phoneCode);
+  }
+
+  function normalizePhoneSong(raw) {
+    if (!raw || raw.id == null) return null;
+    var id = String(raw.id).trim();
+    if (!/^\d{1,18}$/.test(id)) return null;
+    var duration = Number(raw.duration);
+    if (!isFinite(duration) || duration < 0) duration = 0;
+    return {
+      id: id,
+      title: cleanText(raw.title),
+      artist: cleanText(raw.artist),
+      album: cleanText(raw.album),
+      duration: duration
+    };
+  }
+
+  function phoneBridgeErrorMessage(status, data) {
+    if (status === 401) return 'Código incorrecto. Mira el código de 4 dígitos que muestra la app.';
+    if (status === 429) return 'Demasiados intentos fallidos. Espera unos minutos y vuelve a intentarlo.';
+    if (data && typeof data.error === 'string' && data.error) return data.error;
+    if (status === 502 || status === 504) return 'No se pudo conectar con el celular. Revisa que el Servidor WiFi siga activo y que ambos estén en la misma WiFi.';
+    return 'El teléfono respondió con error (' + status + ').';
+  }
+
   function setPhoneHint(text, kind) {
+    if (!els.phoneHint) return;
     els.phoneHint.className = 'info-note' + (kind ? ' is-' + kind : '');
     els.phoneHint.textContent = text;
   }
 
+  function updatePhoneUI() {
+    var status = state.phoneStatus;
+    if (els.btnPhoneConnect) {
+      els.btnPhoneConnect.disabled = status === 'connecting';
+      els.btnPhoneConnect.textContent = status === 'connecting' ? 'Conectando…' : (status === 'connected' ? 'Reconectar' : 'Conectar');
+    }
+    if (els.btnPhoneDisconnect) els.btnPhoneDisconnect.hidden = status !== 'connected';
+    if (status === 'connecting') {
+      setPhoneHint('Buscando el celular y comprobando el puente local…', '');
+    } else if (status === 'connected') {
+      var matched = 0;
+      var unmatched = 0;
+      state.tracks.forEach(function (track) {
+        if (!track.phoneStream) return;
+        if (track.phoneOnly) unmatched += 1;
+        else matched += 1;
+      });
+      var total = state.phoneSongs.length;
+      if (total === 0) {
+        setPhoneHint('Conectado, pero el celular no tiene canciones en su biblioteca.', 'ok');
+      } else {
+        var bits = [];
+        if (matched > 0) bits.push(matched + ' de tu cuenta');
+        if (unmatched > 0) bits.push(unmatched + ' solo en el celular');
+        setPhoneHint('Conectado · ' + total + (total === 1 ? ' canción' : ' canciones') + ' por WiFi (' + bits.join(' · ') + ').', 'ok');
+      }
+    } else if (status === 'error') {
+      setPhoneHint(state.phoneError || 'No se pudo conectar con el celular.', 'error');
+    } else {
+      setPhoneHint('Abre Servidor WiFi en la app y escribe la dirección y el código de 4 dígitos.', '');
+    }
+  }
+
+  function stripPhoneStreaming() {
+    var kept = [];
+    state.tracks.forEach(function (track) {
+      if (track.phoneOnly) return;
+      if (track.phoneStream || track.streamUrl || track.streamId != null) {
+        delete track.streamUrl;
+        delete track.streamId;
+        delete track.phoneStream;
+        delete track.phoneSong;
+      }
+      kept.push(track);
+    });
+    state.tracks = kept;
+  }
+
+  function finalizePhoneStreaming(oldUrl, oldWasPlaying, oldPosition, oldStreamId) {
+    var current = state.currentId ? getTrack(state.currentId) : null;
+    if (state.currentId && !current) stopPlayback();
+    if ((!current || !isPlayable(current)) && oldStreamId != null) {
+      var replacement = null;
+      for (var i = 0; i < state.tracks.length; i++) {
+        var item = state.tracks[i];
+        if (item.phoneStream && String(item.streamId) === String(oldStreamId) && isPlayable(item)) {
+          replacement = item;
+          break;
+        }
+      }
+      if (replacement) {
+        stopPlayback();
+        var ids = state.tracks.filter(isPlayable).map(function (track) { return track.id; });
+        startQueue(ids, replacement.id);
+        setCurrent(replacement.id, { autoplay: oldWasPlaying, startAt: oldPosition });
+        renderLibrary();
+        return;
+      }
+    }
+    if (current && !isPlayable(current)) {
+      stopPlayback();
+      current = null;
+    }
+    if (current && isPlayable(current)) {
+      var playable = state.tracks.filter(isPlayable);
+      var queueMissing = state.queue.indexOf(current.id) === -1;
+      if (!queueMissing) {
+        for (var j = 0; j < playable.length; j++) {
+          if (state.queue.indexOf(playable[j].id) === -1) { queueMissing = true; break; }
+        }
+      }
+      if (queueMissing) {
+        startQueue(playable.map(function (track) { return track.id; }), current.id);
+      }
+      if (current.streamUrl && current.streamUrl !== oldUrl) {
+        setCurrent(current.id, { autoplay: oldWasPlaying, startAt: oldPosition });
+      } else {
+        updatePlayUI();
+      }
+    } else if (!state.currentId) {
+      ensurePlaybackSelection();
+    }
+    renderLibrary();
+  }
+
+  /**
+   * Vuelve a aplicar el streaming del celular sobre la biblioteca actual:
+   * empareja sus canciones con las entradas de la cuenta y añade las que no
+   * estén en ella. Es idempotente y no persiste nada.
+   */
+  function applyPhoneStreaming() {
+    var oldCurrent = state.currentId ? getTrack(state.currentId) : null;
+    var oldUrl = oldCurrent && oldCurrent.streamUrl ? oldCurrent.streamUrl : '';
+    var oldStreamId = oldCurrent && oldCurrent.streamId != null ? oldCurrent.streamId : null;
+    var oldWasPlaying = !!(oldCurrent && oldCurrent.streamUrl && state.isPlaying);
+    var oldPosition = oldCurrent && oldCurrent.streamUrl && audio && isFinite(audio.currentTime) ? audio.currentTime : 0;
+    stripPhoneStreaming();
+    var summary = { matched: 0, unmatched: 0, total: 0 };
+    var songs = state.phoneSongs;
+    if (songs && songs.length) {
+      var cloudTracks = state.tracks.filter(function (track) { return !!track.cloudOnly; });
+      var result = Core.matchPhoneSongs(songs, cloudTracks);
+      result.matches.forEach(function (item) {
+        var track = item.cloud;
+        var song = item.song;
+        track.streamId = song.id;
+        track.streamUrl = phoneStreamUrl(song.id);
+        track.phoneStream = true;
+        track.phoneSong = song;
+      });
+      var baseTime = state.phoneConnectedAt || Date.now();
+      result.unmatchedSongs.forEach(function (song, index) {
+        var duration = Math.max(0, Math.round(Number(song.duration) || 0) / 1000);
+        state.tracks.push({
+          id: 'phone-' + String(song.id),
+          phoneOnly: true,
+          cloudOnly: false,
+          phoneStream: true,
+          streamId: song.id,
+          streamUrl: phoneStreamUrl(song.id),
+          phoneSong: song,
+          file: null,
+          fileName: '',
+          fileSize: 0,
+          fileModified: 0,
+          url: null,
+          coverBlob: null,
+          coverUrl: null,
+          title: song.title || 'Canción del celular',
+          artist: song.artist || '',
+          album: song.album || '',
+          albumArtist: '',
+          genre: '',
+          year: '',
+          track: '',
+          duration: duration,
+          addedAt: baseTime + index,
+          ext: ''
+        });
+      });
+      summary.matched = result.matches.length;
+      summary.unmatched = result.unmatchedSongs.length;
+      summary.total = songs.length;
+    }
+    finalizePhoneStreaming(oldUrl, oldWasPlaying, oldPosition, oldStreamId);
+    return summary;
+  }
+
+  function phoneFetch(url, timeoutMs, options) {
+    if (typeof window.fetch !== 'function') return Promise.reject(new Error('fetch no disponible'));
+    var opts = { method: 'GET', cache: 'no-store', credentials: 'omit' };
+    if (options) {
+      Object.keys(options).forEach(function (key) { opts[key] = options[key]; });
+    }
+    var timer = 0;
+    if (typeof window.AbortController === 'function') {
+      var controller = new window.AbortController();
+      opts.signal = controller.signal;
+      timer = window.setTimeout(function () {
+        try { controller.abort(); } catch (err) { /* nada */ }
+      }, timeoutMs || 10000);
+    }
+    return window.fetch(url, opts).then(function (res) {
+      if (timer) window.clearTimeout(timer);
+      return res;
+    }, function (err) {
+      if (timer) window.clearTimeout(timer);
+      throw err;
+    });
+  }
+
+  function checkPhoneBridge() {
+    return phoneFetch(PHONE_BRIDGE_URL + '/health', 4000, { headers: { Accept: 'application/json' } }).then(function (res) {
+      if (!res.ok) throw new Error('bridge');
+      return res.json().catch(function () { return null; }).then(function (data) {
+        if (!data || data.ok !== true) throw new Error('bridge');
+        return data;
+      });
+    });
+  }
+
+  function fetchPhoneSongs(address, code) {
+    var url = PHONE_BRIDGE_URL + '/songs?address=' + encodeURIComponent(address) + '&code=' + encodeURIComponent(code);
+    return phoneFetch(url, 18000, { headers: { Accept: 'application/json' } }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (data) {
+        if (!res.ok) throw phoneError(phoneBridgeErrorMessage(res.status, data));
+        if (!data || data.ok !== true || !Array.isArray(data.songs)) {
+          throw phoneError('El puente local devolvió una respuesta no válida.');
+        }
+        return data.songs;
+      });
+    }, function () {
+      throw phoneError('No se pudo conectar con el celular. Revisa que el Servidor WiFi siga activo y que ambos estén en la misma WiFi.');
+    });
+  }
+
+  function phoneSummaryMessage(summary) {
+    if (!summary || !summary.total) return 'Celular conectado, pero su biblioteca no tiene canciones.';
+    var bits = [];
+    if (summary.matched > 0) bits.push(summary.matched + ' de tu cuenta');
+    if (summary.unmatched > 0) bits.push(summary.unmatched + ' solo en el celular');
+    return 'Celular conectado · ' + summary.total + (summary.total === 1 ? ' canción' : ' canciones') + ' por WiFi (' + bits.join(' · ') + ').';
+  }
+
+  function connectPhone(address, code, opts) {
+    opts = opts || {};
+    if (state.phoneStatus === 'connecting') return Promise.resolve(false);
+    state.phoneStatus = 'connecting';
+    state.phoneError = '';
+    updatePhoneUI();
+    return checkPhoneBridge().catch(function () {
+      throw phoneError('No se detectó el puente local en este PC. Ejecuta «python3 scripts/dave-phone-bridge.py» en una terminal y vuelve a intentarlo.');
+    }).then(function () {
+      return fetchPhoneSongs(address, code);
+    }).then(function (rawSongs) {
+      var songs = [];
+      (rawSongs || []).forEach(function (raw) {
+        var song = normalizePhoneSong(raw);
+        if (song) songs.push(song);
+      });
+      state.phoneAddress = address;
+      state.phoneCode = code;
+      state.phoneSongs = songs;
+      state.phoneStatus = 'connected';
+      state.phoneError = '';
+      state.phoneConnectedAt = Date.now();
+      try {
+        window.localStorage.setItem(PHONE_KEY, address);
+        window.localStorage.setItem(PHONE_CODE_KEY, code);
+      } catch (err) { /* nada */ }
+      var summary = applyPhoneStreaming();
+      updatePhoneUI();
+      updateAccountUI();
+      showToast(phoneSummaryMessage(summary), summary.total > 0 ? 'success' : 'info');
+      return true;
+    }, function (err) {
+      state.phoneStatus = 'error';
+      state.phoneError = err && err.message ? err.message : 'No se pudo conectar con el celular.';
+      state.phoneSongs = [];
+      state.phoneConnectedAt = 0;
+      applyPhoneStreaming();
+      updatePhoneUI();
+      updateAccountUI();
+      showToast(state.phoneError, 'error');
+      return false;
+    }).catch(function (err) {
+      console.warn('DaVE Player: error inesperado al conectar el celular', err);
+      return false;
+    });
+  }
+
   function onPhoneSubmit(event) {
     event.preventDefault();
-    var result = Core.normalizePhoneAddress(els.phoneAddress.value);
+    if (state.phoneStatus === 'connecting') return;
+    var addressResult = Core.normalizePhoneAddress(els.phoneAddress.value);
+    if (addressResult.error) {
+      setPhoneHint(addressResult.error, 'error');
+      if (els.phoneAddress.focus) els.phoneAddress.focus();
+      return;
+    }
+    var codeResult = Core.normalizePhoneCode(els.phoneCode ? els.phoneCode.value : '');
+    if (codeResult.error) {
+      setPhoneHint(codeResult.error, 'error');
+      if (els.phoneCode && els.phoneCode.focus) els.phoneCode.focus();
+      return;
+    }
+    els.phoneAddress.value = addressResult.address;
+    if (els.phoneCode) els.phoneCode.value = codeResult.code;
+    connectPhone(addressResult.address, codeResult.code, { auto: false });
+  }
+
+  function disconnectPhone() {
+    if (state.phoneStatus === 'connecting') return;
+    state.phoneSongs = [];
+    state.phoneCode = '';
+    state.phoneStatus = 'idle';
+    state.phoneError = '';
+    state.phoneConnectedAt = 0;
+    try { window.localStorage.removeItem(PHONE_CODE_KEY); } catch (err) { /* nada */ }
+    if (els.phoneCode) els.phoneCode.value = '';
+    applyPhoneStreaming();
+    updatePhoneUI();
+    updateAccountUI();
+    showToast('Celular desconectado. Las canciones de tu cuenta siguen guardadas.', 'info');
+  }
+
+  function openPhoneConsole() {
+    var result = Core.normalizePhoneAddress((els.phoneAddress && els.phoneAddress.value) || state.phoneAddress);
     if (result.error) {
       setPhoneHint(result.error, 'error');
       return;
     }
-    try { window.localStorage.setItem(PHONE_KEY, result.address); } catch (err) { /* nada */ }
-    els.phoneAddress.value = result.address;
-    setPhoneHint('Abriendo la consola de tu celular en una pestaña nueva…', 'ok');
     window.open(result.url, '_blank', 'noopener');
-    window.setTimeout(function () {
-      setPhoneHint('La página del celular pedirá el código de 4 dígitos que aparece en la app.', '');
-    }, 4500);
+  }
+
+  function loadPhonePrefs() {
+    try {
+      state.phoneAddress = window.localStorage.getItem(PHONE_KEY) || '';
+      state.phoneCode = window.localStorage.getItem(PHONE_CODE_KEY) || '';
+    } catch (err) {
+      state.phoneAddress = '';
+      state.phoneCode = '';
+    }
+    if (els.phoneAddress && state.phoneAddress) els.phoneAddress.value = state.phoneAddress;
+    if (els.phoneCode && state.phoneCode) els.phoneCode.value = state.phoneCode;
+  }
+
+  function autoConnectPhone() {
+    var addressRaw = state.phoneAddress || (els.phoneAddress ? els.phoneAddress.value : '');
+    var codeRaw = state.phoneCode || (els.phoneCode ? els.phoneCode.value : '');
+    if (!addressRaw || !codeRaw) {
+      updatePhoneUI();
+      return Promise.resolve(false);
+    }
+    var addressResult = Core.normalizePhoneAddress(addressRaw);
+    var codeResult = Core.normalizePhoneCode(codeRaw);
+    if (addressResult.error || codeResult.error) {
+      state.phoneStatus = 'idle';
+      updatePhoneUI();
+      return Promise.resolve(false);
+    }
+    return connectPhone(addressResult.address, codeResult.code, { auto: true });
   }
 
   // ---------------------------------------------------------------------------
@@ -1916,7 +2303,7 @@
     state.tracks = next;
     if (state.currentId) {
       var current = getTrack(state.currentId);
-      if (!current || current.cloudOnly) stopPlayback();
+      if (!current || !isPlayable(current)) stopPlayback();
     }
     var mergedSig = cloudLibrarySignature();
     var cloudSig = cloudEntriesSignature(cloudLib.tracks);
@@ -1931,19 +2318,17 @@
   }
 
   function ensurePlaybackSelection() {
-    if (!state.currentId) {
-      var playable = getVisibleTracks().filter(function (track) { return !track.cloudOnly; });
-      if (!playable.length) playable = state.tracks.filter(function (track) { return !track.cloudOnly; });
-      if (!playable.length) return;
-      startQueue(playable.map(function (track) { return track.id; }), playable[0].id);
-      setCurrent(playable[0].id, { autoplay: false });
-      return;
-    }
-    var current = getTrack(state.currentId);
-    if (current && current.cloudOnly) {
+    var current = state.currentId ? getTrack(state.currentId) : null;
+    if (current && !isPlayable(current)) {
       stopPlayback();
-      ensurePlaybackSelection();
+      current = null;
     }
+    if (current) return;
+    var playable = getVisibleTracks().filter(isPlayable);
+    if (!playable.length) playable = state.tracks.filter(isPlayable);
+    if (!playable.length) return;
+    startQueue(playable.map(function (track) { return track.id; }), playable[0].id);
+    setCurrent(playable[0].id, { autoplay: false });
   }
 
   function setAuthMessage(text, kind) {
@@ -2029,10 +2414,17 @@
 
       var total = state.tracks.length;
       var cloudOnlyCount = 0;
+      var streamCount = 0;
+      var phoneOnlyCount = 0;
+      var localCount = 0;
       for (var i = 0; i < state.tracks.length; i++) {
-        if (state.tracks[i].cloudOnly) cloudOnlyCount += 1;
+        var item = state.tracks[i];
+        if (item.phoneOnly) phoneOnlyCount += 1;
+        else if (item.streamUrl) streamCount += 1;
+        else if (item.cloudOnly) cloudOnlyCount += 1;
+        else localCount += 1;
       }
-      var localCount = total - cloudOnlyCount;
+      var cloudTotal = localCount + streamCount + cloudOnlyCount;
       if (status === 'syncing') {
         els.syncStatusLabel.textContent = 'Sincronizando…';
         els.syncStatusDetail.textContent = 'Guardando la lista de canciones en tu cuenta.';
@@ -2046,8 +2438,10 @@
         } else {
           var bits = [];
           if (localCount > 0) bits.push(localCount + (localCount === 1 ? ' con archivo aquí' : ' con archivos aquí'));
+          if (streamCount > 0) bits.push(streamCount + ' por WiFi');
           if (cloudOnlyCount > 0) bits.push(cloudOnlyCount + ' sin archivo en este equipo');
-          var detail = total + (total === 1 ? ' canción' : ' canciones') + ' en tu cuenta · ' + bits.join(' · ');
+          if (phoneOnlyCount > 0) bits.push(phoneOnlyCount + ' solo del celular');
+          var detail = cloudTotal + (cloudTotal === 1 ? ' canción' : ' canciones') + ' en tu cuenta · ' + bits.join(' · ');
           if (state.cloudLastSyncAt) detail += ' · ' + formatClock(state.cloudLastSyncAt);
           els.syncStatusDetail.textContent = detail;
         }
@@ -2287,7 +2681,7 @@
     var message = Core.authErrorMessage(normalized);
     setAccountMessage('', '');
     setAuthMessage(message, 'error');
-    renderLibrary();
+    applyPhoneStreaming();
     updateAccountUI();
     showToast('Se cerró la sesión: ' + message, 'error');
   }
@@ -2298,8 +2692,7 @@
     var merge = mergeCloudLibraryIntoState(result ? result.libraryRaw : null);
     state.authOffline = false;
     state.cloudLastSyncAt = merge.updatedAt || 0;
-    ensurePlaybackSelection();
-    renderLibrary();
+    applyPhoneStreaming();
     cloudLastSavedSignature = merge.cloudSig;
     if (merge.needsPush) {
       cloudSyncPending = true;
@@ -2330,7 +2723,7 @@
     renderLibrary();
     updateAccountUI();
     if (merge.cloudOnly > 0) {
-      showToast('Se recuperaron ' + merge.cloudOnly + (merge.cloudOnly === 1 ? ' canción' : ' canciones') + ' de tu cuenta. Añade sus archivos a este equipo para escucharlas.', 'info');
+      showToast('Se recuperaron ' + merge.cloudOnly + (merge.cloudOnly === 1 ? ' canción' : ' canciones') + ' de tu cuenta. Añade sus archivos o conéctalas por WiFi al celular para escucharlas.', 'info');
     } else {
       showToast(opts.isNew ? 'Cuenta creada. Tu biblioteca se sincroniza con tu cuenta.' : 'Sesión iniciada. Tu biblioteca se sincroniza con tu cuenta.', 'success');
     }
@@ -2359,7 +2752,7 @@
       setAccountMessage('', '');
       updateAccountUI();
       if (merge.cloudOnly > 0) {
-        showToast('Se recuperaron ' + merge.cloudOnly + (merge.cloudOnly === 1 ? ' canción' : ' canciones') + ' de tu cuenta. Añade sus archivos a este equipo para escucharlas.', 'info');
+        showToast('Se recuperaron ' + merge.cloudOnly + (merge.cloudOnly === 1 ? ' canción' : ' canciones') + ' de tu cuenta. Añade sus archivos o conéctalas por WiFi al celular para escucharlas.', 'info');
       }
     }, function (err) {
       authRestoreInFlight = false;
@@ -2596,7 +2989,7 @@
     if (els.authConfirm) els.authConfirm.value = '';
     setAccountMessage('', '');
     setAuthMessage('Sesión cerrada. Tus canciones locales siguen en este navegador.', 'info');
-    renderLibrary();
+    applyPhoneStreaming();
     updateAccountUI();
     showToast('Sesión cerrada. Tus canciones locales siguen en este navegador.', 'info');
   }
@@ -2712,6 +3105,8 @@
     });
 
     els.phoneForm.addEventListener('submit', onPhoneSubmit);
+    if (els.btnPhoneDisconnect) els.btnPhoneDisconnect.addEventListener('click', disconnectPhone);
+    if (els.btnPhoneOpen) els.btnPhoneOpen.addEventListener('click', openPhoneConsole);
 
     if (els.btnAccount) els.btnAccount.addEventListener('click', openAccountDialog);
     if (els.accountDialog) {
@@ -2800,7 +3195,8 @@
       'nowArtist', 'nowAlbum', 'visualizer', 'eqCurrent', 'eqChips', 'currentTime', 'totalTime', 'seekBar',
       'dockCover', 'dockCoverImg', 'dockCoverFallback', 'dockTitle', 'dockArtist', 'btnShuffle', 'btnPrev',
       'btnPlay', 'btnNext', 'btnRepeat', 'playIconUse', 'repeatBadge', 'btnMute', 'muteIconUse', 'volumeBar',
-      'volumeValue', 'dropOverlay', 'toastRegion', 'phoneForm', 'phoneAddress', 'phoneHint', 'emptyNote',
+      'volumeValue', 'dropOverlay', 'toastRegion', 'phoneForm', 'phoneAddress', 'phoneCode', 'btnPhoneConnect',
+      'btnPhoneDisconnect', 'btnPhoneOpen', 'phoneHint', 'emptyNote',
       'btnAccount', 'accountAvatar', 'accountLabel', 'accountSub', 'accountDot', 'accountDialog',
       'accountDialogTitle', 'btnAccountClose', 'authSignedOut', 'authSignedIn', 'tabSignIn', 'tabSignUp',
       'authForm', 'authEmail', 'authPassword', 'authConfirmField', 'authConfirm', 'authMessage',
@@ -2827,10 +3223,8 @@
     applyAuthModeUI();
     updateAccountUI();
 
-    try {
-      var savedPhone = window.localStorage.getItem(PHONE_KEY);
-      if (savedPhone && els.phoneAddress) els.phoneAddress.value = savedPhone;
-    } catch (err) { /* nada */ }
+    loadPhonePrefs();
+    updatePhoneUI();
 
     restorePromise = restoreLibrary().catch(function (err) {
       console.warn('DaVE Player: no se pudo restaurar la biblioteca', err);
@@ -2845,6 +3239,7 @@
     }).then(function () {
       document.documentElement.setAttribute('data-auth-ready', 'true');
       restorePromise = null;
+      autoConnectPhone();
     });
   }
 
