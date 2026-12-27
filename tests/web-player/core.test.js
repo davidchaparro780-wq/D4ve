@@ -314,6 +314,50 @@ test('normalizePhoneAddress accepts IPs, hostnames, ports and full URLs', () => 
   assert.ok(core.normalizePhoneAddress('ftp://192.168.0.2').error);
 });
 
+test('normalizePhoneCode exige exactamente 4 dígitos', () => {
+  assert.deepEqual(core.normalizePhoneCode('8837'), { code: '8837' });
+  assert.deepEqual(core.normalizePhoneCode(' 0042 '), { code: '0042' });
+  assert.ok(core.normalizePhoneCode('').error);
+  assert.ok(core.normalizePhoneCode('   ').error);
+  assert.ok(core.normalizePhoneCode('123').error);
+  assert.ok(core.normalizePhoneCode('12345').error);
+  assert.ok(core.normalizePhoneCode('12a4').error);
+  assert.ok(core.normalizePhoneCode('8837 ').code === '8837');
+});
+
+test('matchPhoneSongs empareja por título, artista, álbum y duración con tolerancia', () => {
+  const cloud = [
+    { title: 'Arcane bell', artist: 'Misterio', album: 'M', duration: 12.4 },
+    { title: 'Dark pulse', artist: 'Misterio', album: 'M', duration: 8.0 },
+    { title: 'Solo en la nube', artist: 'X', album: 'Y', duration: 100 },
+    { title: 'Repetida', artist: 'A', album: 'B', duration: 3.0 },
+    { title: 'Repetida', artist: 'A', album: 'B', duration: 3.0 }
+  ];
+  const songs = [
+    { id: 1, title: '  arcane   BELL ', artist: 'misterio', album: 'm', duration: 12400 },
+    { id: 2, title: 'Dark pulse', artist: 'Misterio', album: 'M', duration: 8000 },
+    { id: 3, title: 'Repetida', artist: 'A', album: 'B', duration: 3050 },
+    { id: 4, title: 'Repetida', artist: 'A', album: 'B', duration: 2950 },
+    { id: 5, title: 'Repetida', artist: 'A', album: 'B', duration: 3000 },
+    { id: 6, title: 'Dark pulse', artist: 'Misterio', album: 'M', duration: 9500 },
+    { id: 7, title: 'Otra', artist: 'Z', album: 'Q', duration: 1000 }
+  ];
+  const result = core.matchPhoneSongs(songs, cloud);
+  assert.equal(result.matches.length, 4);
+  assert.equal(result.matches.find((item) => item.song.id === 1).cloud.title, 'Arcane bell');
+  assert.equal(result.matches.find((item) => item.song.id === 2).cloud.title, 'Dark pulse');
+  assert.deepEqual(result.unusedCloud.map((track) => track.title), ['Solo en la nube']);
+  assert.deepEqual(result.unmatchedSongs.map((song) => song.id), [5, 6, 7]);
+  // No se empareja dos veces la misma entrada de la nube (1 a 1).
+  assert.equal(new Set(result.matches.map((item) => item.cloud)).size, result.matches.length);
+  // Tolerancia: 50 ms entra; 200 ms no.
+  const near = core.matchPhoneSongs([{ id: 1, title: 'A', artist: '', album: '', duration: 3050 }], [{ title: 'A', artist: '', album: '', duration: 3.0 }]);
+  assert.equal(near.matches.length, 1);
+  const far = core.matchPhoneSongs([{ id: 1, title: 'A', artist: '', album: '', duration: 3200 }], [{ title: 'A', artist: '', album: '', duration: 3.0 }]);
+  assert.equal(far.matches.length, 0);
+  assert.deepEqual(core.matchPhoneSongs([], cloud), { matches: [], unmatchedSongs: [], unusedCloud: cloud });
+});
+
 test('normalizeImageMime and guessImageMime identify common formats', () => {
   assert.equal(core.guessImageMime(PNG_BYTES), 'image/png');
   assert.equal(core.guessImageMime(JPEG_BYTES), 'image/jpeg');

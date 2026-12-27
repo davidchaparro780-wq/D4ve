@@ -124,6 +124,79 @@
   }
 
   /**
+   * Valida el código de invocación de 4 dígitos del Servidor WiFi del celular.
+   * Devuelve { code } o { error }.
+   */
+  function normalizePhoneCode(rawValue) {
+    var raw = String(rawValue == null ? '' : rawValue).trim();
+    if (!raw) return { error: 'Escribe el código de 4 dígitos que muestra la app.' };
+    if (!/^\d{4}$/.test(raw)) return { error: 'El código debe tener exactamente 4 dígitos.' };
+    return { code: raw };
+  }
+
+  /**
+   * Empareja las canciones que devuelve el Servidor WiFi del celular
+   * (`/api/songs`: id, title, artist, album, duration en ms) con las entradas
+   * ya conocidas de la cuenta (duración en segundos). Se empareja 1 a 1 por
+   * título, artista, álbum y duración (tolerancia de 0,11 s por redondeos).
+   * Devuelve { matches: [{ song, cloud }], unmatchedSongs, unusedCloud }.
+   */
+  function matchPhoneSongs(phoneSongs, cloudTracks) {
+    var songs = Array.isArray(phoneSongs) ? phoneSongs : [];
+    var clouds = Array.isArray(cloudTracks) ? cloudTracks : [];
+    function text(value) {
+      return String(value == null ? '' : value).replace(/\s+/g, ' ').trim().slice(0, 200).toLowerCase();
+    }
+    function baseKey(title, artist, album) {
+      return text(title) + '\u0001' + text(artist) + '\u0001' + text(album);
+    }
+    function cloudSeconds(value) {
+      var n = Number(value);
+      if (!isFinite(n) || n < 0) return 0;
+      return Math.round(n * 1000) / 1000;
+    }
+    function songSeconds(value) {
+      var n = Number(value);
+      if (!isFinite(n) || n < 0) return 0;
+      return Math.round(n) / 1000;
+    }
+    var byBase = {};
+    clouds.forEach(function (cloud, index) {
+      var key = baseKey(cloud && cloud.title, cloud && cloud.artist, cloud && cloud.album);
+      (byBase[key] = byBase[key] || []).push(index);
+    });
+    var used = {};
+    var matches = [];
+    var unmatchedSongs = [];
+    songs.forEach(function (song) {
+      var base = baseKey(song && song.title, song && song.artist, song && song.album);
+      var seconds = songSeconds(song && song.duration);
+      var candidates = byBase[base] || [];
+      var bestIndex = -1;
+      var bestDelta = Infinity;
+      candidates.forEach(function (index) {
+        if (used[index]) return;
+        var delta = Math.abs(cloudSeconds(clouds[index] && clouds[index].duration) - seconds);
+        if (delta <= 0.11 && delta < bestDelta) {
+          bestDelta = delta;
+          bestIndex = index;
+        }
+      });
+      if (bestIndex >= 0) {
+        used[bestIndex] = true;
+        matches.push({ song: song, cloud: clouds[bestIndex] });
+      } else {
+        unmatchedSongs.push(song);
+      }
+    });
+    var unusedCloud = [];
+    clouds.forEach(function (cloud, index) {
+      if (!used[index]) unusedCloud.push(cloud);
+    });
+    return { matches: matches, unmatchedSongs: unmatchedSongs, unusedCloud: unusedCloud };
+  }
+
+  /**
    * Orden de reproducción.
    * - Sin aleatorio: orden natural [0..n-1] (la posición inicial es startIndex).
    * - Con aleatorio: startIndex primero y el resto barajado (Fisher-Yates).
@@ -886,6 +959,8 @@
     isAudioFile: isAudioFile,
     parseFileName: parseFileName,
     normalizePhoneAddress: normalizePhoneAddress,
+    normalizePhoneCode: normalizePhoneCode,
+    matchPhoneSongs: matchPhoneSongs,
     normalizeEmail: normalizeEmail,
     isValidEmail: isValidEmail,
     authErrorMessage: authErrorMessage,

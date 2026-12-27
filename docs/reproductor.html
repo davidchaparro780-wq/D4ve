@@ -7,10 +7,10 @@
   <meta name="description" content="Reproductor web de DaVE Player: añade canciones o carpetas de tu PC y escúchalas en el navegador, con ecualizador, aleatorio, repetición, conexión WiFi con tu Android e inicio de sesión para guardar tu biblioteca en tu cuenta.">
   <meta name="theme-color" content="#050505">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="reproductor.css?v=20261226">
-  <script src="reproductor-core.js?v=20261226" defer></script>
-  <script src="reproductor-cloud.js?v=20261226" defer></script>
-  <script src="reproductor.js?v=20261226" defer></script>
+  <link rel="stylesheet" href="reproductor.css?v=20261226-2">
+  <script src="reproductor-core.js?v=20261226-2" defer></script>
+  <script src="reproductor-cloud.js?v=20261226-2" defer></script>
+  <script src="reproductor.js?v=20261226-2" defer></script>
 </head>
 <body class="player-body">
   <a class="skip-link" href="#biblioteca">Saltar a la biblioteca</a>
@@ -167,19 +167,25 @@
       <article class="info-card">
         <p class="eyebrow">Privacidad</p>
         <h3>Tus archivos no salen de tu PC</h3>
-        <p>Las canciones se leen y reproducen directamente en tu navegador y se guardan en el almacenamiento local de este equipo. Si inicias sesión, solo se sincroniza la lista de canciones (nombre, título, artista, álbum, duración, tamaño y fechas del archivo) con tu cuenta; el audio nunca se sube. Puedes vaciar la biblioteca cuando quieras con <strong>Vaciar</strong>.</p>
+        <p>Las canciones se leen y reproducen directamente en tu navegador y se guardan en el almacenamiento local de este equipo. Si inicias sesión, solo se sincroniza la lista de canciones (nombre, título, artista, álbum, duración, tamaño y fechas del archivo) con tu cuenta; el audio nunca se sube. Si conectas tu celular por WiFi, el audio viaja solo por tu red local mediante el puente de este PC; nunca se sube a la nube. Puedes vaciar la biblioteca cuando quieras con <strong>Vaciar</strong>.</p>
       </article>
 
       <article class="info-card">
         <p class="eyebrow">Celular por WiFi</p>
-        <h3>Conecta tu Android</h3>
-        <p>En la app abre <strong>Servidor WiFi</strong> y escribe aquí la dirección que muestra tu celular. Se abrirá su consola en otra pestaña para controlar la reproducción, escuchar lo que suena en el móvil o descargar canciones a tu PC.</p>
+        <h3>Escucha tu celular en este PC</h3>
+        <p>En la app abre <strong>Servidor WiFi</strong> y escribe aquí la dirección y el código de 4 dígitos que muestra tu celular. Con el puente local activo, tus canciones del teléfono se reproducen directamente en esta página.</p>
         <form class="phone-form" id="phoneForm" autocomplete="off" novalidate>
           <label class="sr-only" for="phoneAddress">Dirección del celular</label>
           <input id="phoneAddress" name="phoneAddress" type="text" inputmode="url" placeholder="192.168.0.161:8080" spellcheck="false" autocapitalize="off">
-          <button type="submit" class="btn btn-ghost btn-sm">Abrir <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg></button>
+          <label class="sr-only" for="phoneCode">Código de 4 dígitos</label>
+          <input id="phoneCode" name="phoneCode" class="phone-code-input" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Código" spellcheck="false" autocomplete="one-time-code">
+          <button type="submit" class="btn btn-primary btn-sm" id="btnPhoneConnect">Conectar</button>
         </form>
-        <p class="info-note" id="phoneHint" role="status">La página del celular pedirá el código de 4 dígitos que aparece en la app.</p>
+        <p class="info-note" id="phoneHint" role="status" aria-live="polite">Abre Servidor WiFi en la app y escribe la dirección y el código de 4 dígitos.</p>
+        <div class="phone-actions">
+          <button type="button" class="link-btn" id="btnPhoneDisconnect" hidden>Desconectar celular</button>
+          <button type="button" class="link-btn" id="btnPhoneOpen">Abrir consola del celular</button>
+        </div>
       </article>
 
       <article class="info-card">
@@ -327,7 +333,7 @@
           <p id="syncStatusDetail"></p>
           <button type="button" class="btn btn-ghost btn-sm" id="btnSyncNow" hidden>Reintentar sincronización</button>
         </div>
-        <p class="account-note">En la nube solo se guardan los datos de tus canciones (nombre de archivo, título, artista, álbum, duración, tamaño y fechas). Los archivos de audio no se suben: permanecen en cada PC y se vinculan cuando los añades.</p>
+        <p class="account-note">En la nube solo se guardan los datos de tus canciones (nombre de archivo, título, artista, álbum, duración, tamaño y fechas). Los archivos de audio no se suben: permanecen en cada dispositivo y, si conectas el celular por WiFi, se transmiten solo por tu red local.</p>
         <div class="account-actions">
           <button type="button" class="btn btn-ghost btn-sm" id="btnSignOut">Cerrar sesión</button>
         </div>
