@@ -3,6 +3,7 @@
     "versionName": "8.1.2",
     "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v8.1.2/app-release.apk",
     "changelog": "v8.1.2:\n- Actualizador con manifiesto firmado: version.json se firma con ECDSA P-256 y la app verifica la firma de versión, descarga y SHA-256 antes de actualizar\n- El actualizador exige SHA-256 válido y rechaza manifiestos sin firma, manipulados o con URLs fuera de los hosts oficiales\n- El workflow de release firma version.json y docs/version.json con el secreto UPDATE_MANIFEST_PRIVATE_KEY y verifica la firma contra la clave pública publicada\n- Línea base de ktlint regenerada con rutas portables y test de guard; pruebas de firma, manipulación de manifiestos y documentación actualizada",
-    "fileSizeMb": 0.0,
-    "sha256": ""
+    "fileSizeMb": 10.6,
+    "sha256": "07d4c462f0ecee82b6d63898fbe49729b7a01ff0cd85620008b957105516b731",
+    "signature": "MEQCIHSRZUdbeZZzq4IH6T/ozU+Inc/DnBG0AHaijMGDIc+CAiAmrH0f7GP4Mrbi/vv13f3XAP4aGIX6RbRmi2OC7EnuQA=="
 }
