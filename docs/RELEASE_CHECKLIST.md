@@ -6,6 +6,9 @@
 - [ ] Novedades de la versión añadidas al inicio de `WhatsNew.highlights` en `AppEnhancements.kt`.
 - [ ] `version.json` y `docs/version.json` idénticos: `versionCode`, `versionName`, `downloadUrl`
       al tag nuevo, changelog curado que empiece por `vX.Y.Z:` y `sha256` vacío.
+      El campo `signature` lo genera el job `update-version-json`; no editar `version.json` después.
+- [ ] Secreto `UPDATE_MANIFEST_PRIVATE_KEY` presente en GitHub Actions y `scripts/update-manifest-public.pem`
+      coincide con `UPDATE_MANIFEST_PUBLIC_KEY_SPKI_BASE64` en `UpdateManager.kt`.
 - [ ] `README.md`, `FIREBASE_SETUP.md` y `docs/ARCHITECTURE.md` sin referencias obsoletas.
 - [ ] `firestore.rules` v7.4.0 publicadas en Firebase Console (lo hace el propietario; CI no tiene credenciales).
 - [ ] Rama de integración con PR a `main` y checks de `Pull Request Checks` en verde.
@@ -36,8 +39,10 @@ bash scripts/check-size-budget.sh app/build/outputs/apk/release/app-release.apk 
 - [ ] Crear y empujar el tag: `git tag vX.Y.Z && git push origin vX.Y.Z` (nunca reescribir un tag publicado).
 - [ ] Supervisar `Release v* (Tests + APK + AAB)`; si un job falla por red, relanzarlo antes de tocar el código.
 - [ ] Confirmar assets del release: `app-release.apk`, `app-debug.apk`, `app-release.aab`, `version.json`.
-- [ ] Confirmar que el job `update-version-json` dejó en `main` el SHA-256, tamaño y changelog curado,
-      y que las notas del release usan el changelog curado.
+- [ ] Confirmar que el job `update-version-json` dejó en `main` el SHA-256, tamaño, firma ECDSA P-256
+      (`signature`) y changelog curado, y que las notas del release usan el changelog curado.
+- [ ] Confirmar que `version.json` y `docs/version.json` remotos incluyen `signature` y que la firma
+      valida contra `scripts/update-manifest-public.pem`; el asset `version.json` del release coincide.
 
 ## Verificación remota
 
@@ -49,6 +54,7 @@ git fetch origin main && git show origin/main:version.json
 ```
 
 - [ ] SHA-256 del APK descargado coincide con `version.json` remoto, el asset `version.json` y `docs/version.json`.
+- [ ] `version.json` remoto tiene `signature` válida contra `scripts/update-manifest-public.pem` (el actualizador rechaza manifiestos sin firma o sin SHA-256).
 - [ ] Firma `110cd41e...` confirmada con `apksigner`.
 - [ ] `aapt2 dump badging` muestra `versionCode 314`/`versionName 8.1.1` (o los de la versión).
 - [ ] Alineación 16 KB verificada sobre el APK descargado.

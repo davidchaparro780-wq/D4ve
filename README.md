@@ -115,10 +115,10 @@ python3 scripts/check-quality-budgets.py --show
 
 El flujo completo está en [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md). En resumen:
 
-1. Actualiza `versionCode`/`versionName` en `app/build.gradle.kts`, las novedades en `AppEnhancements.kt` y el changelog curado en `version.json` y `docs/version.json` (mismo contenido, `sha256` vacío antes del tag).
+1. Actualiza `versionCode`/`versionName` en `app/build.gradle.kts`, las novedades en `AppEnhancements.kt` y el changelog curado en `version.json` y `docs/version.json` (mismo contenido, `sha256` vacío antes del tag; la firma `signature` la añade el workflow al publicar).
 2. Ejecuta la puerta de calidad completa y comprueba firma, alineación 16 KB y presupuesto de tamaño.
 3. Fusiona a `main` con los checks del PR en verde y crea el tag `vX.Y.Z`: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-4. El workflow **Release v\*** ejecuta tests, Lint/ktlint/detekt, presupuesto, build debug/release/AAB, verifica firma y 16 KB, publica los assets, adjunta `version.json` y actualiza en `main` el SHA-256, tamaño y notas del release con el changelog curado.
-5. Verifica el APK descargado del release: SHA-256, firma permanente, `versionCode`/`versionName`, alineación 16 KB y `version.json` remoto.
+4. El workflow **Release v\*** ejecuta tests, Lint/ktlint/detekt, presupuesto, build debug/release/AAB, verifica firma y 16 KB, publica los assets, adjunta `version.json` y actualiza en `main` el SHA-256, tamaño, firma ECDSA P-256 y notas del release con el changelog curado. Requiere el secreto `UPDATE_MANIFEST_PRIVATE_KEY`; la clave pública fijada en la app está en `scripts/update-manifest-public.pem`.
+5. Verifica el APK descargado del release: SHA-256, firma permanente, `versionCode`/`versionName`, alineación 16 KB, firma del manifiesto y `version.json` remoto.
 
-**Firma permanente:** los releases de CI y los builds locales se firman con `app/dave.keystore` (SHA-256 `110cd41e39fd3e3c66f225e8896a335c8945caacc021f14001bc21d4b5018634`). No uses otra clave: rompe las actualizaciones in-place y la verificación de firma de la app. Nunca reescribas un tag publicado; publica un parche nuevo.
+**Firma permanente del APK:** los releases de CI y los builds locales se firman con `app/dave.keystore` (SHA-256 `110cd41e39fd3e3c66f225e8896a335c8945caacc021f14001bc21d4b5018634`). No uses otra clave: rompe las actualizaciones in-place y la verificación de firma de la app. **Firma del manifiesto:** `UPDATE_MANIFEST_PRIVATE_KEY` es una clave ECDSA P-256 independiente de la keystore Android; su pública vive en el código (`UPDATE_MANIFEST_PUBLIC_KEY_SPKI_BASE64`) y en `scripts/update-manifest-public.pem`. Nunca reescribas un tag publicado; publica un parche nuevo.

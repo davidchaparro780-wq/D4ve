@@ -24,7 +24,11 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.KeyFactory
 import java.security.MessageDigest
+import java.security.Signature
+import java.security.spec.X509EncodedKeySpec
+import java.util.Base64
 
 data class UpdateInfo(
     val versionName: String,
@@ -126,6 +130,7 @@ data class VersionJsonPayload(
     val downloadUrl: String,
     val fileSizeMb: Double,
     val sha256: String,
+    val signature: String = "",
 )
 
 /** Parsea version.json de forma pura; devuelve null si no es JSON válido o no trae versión. */
@@ -147,6 +152,7 @@ fun parseVersionJsonPayload(raw: String?): VersionJsonPayload? {
             downloadUrl = root.optString("downloadUrl", "").trim(),
             fileSizeMb = root.optDouble("fileSizeMb", 24.5),
             sha256 = sha256,
+            signature = root.optString("signature", "").trim(),
         )
     } catch (_: Exception) {
         null
@@ -169,6 +175,82 @@ fun normalizeSha256(raw: String?): String? {
             ?.lowercase() ?: return null
     return value.takeIf { it.length == 64 && it.all { ch -> ch in '0'..'9' || ch in 'a'..'f' } }
 }
+
+/**
+ * Clave pública ECDSA P-256 (X.509/SPKI en Base64) que firma version.json.
+ * La privada vive únicamente en el secreto UPDATE_MANIFEST_PRIVATE_KEY de GitHub Actions
+ * y no se comparte con la keystore Android. El script scripts/update-manifest-public.pem
+ * debe contener exactamente esta misma clave.
+ */
+const val UPDATE_MANIFEST_PUBLIC_KEY_SPKI_BASE64 =
+    "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEUajQRkzqcDlk+mJUZi7WtF9nM6uK" +
+        "EF0UIMxjhSwg/eMIfYB0I8CPIBo4xXu7nh2UZ0yULcONwTDiv8J7L2eR4w=="
+
+/** Campos canónicos de version.json cubiertos por la firma del manifiesto. */
+fun updateManifestSigningBytes(
+    versionCode: Long,
+    versionName: String,
+    downloadUrl: String,
+    sha256: String,
+): ByteArray {
+    val normalizedSha = normalizeSha256(sha256) ?: ""
+    return (
+        "dave-update-manifest-v1\n" +
+            "$versionCode\n" +
+            "${versionName.trim().removePrefix("v").trim()}\n" +
+            "${downloadUrl.trim()}\n" +
+            "$normalizedSha\n"
+    ).toByteArray(Charsets.UTF_8)
+}
+
+/** Verifica la firma ECDSA SHA-256 (DER Base64) del manifiesto con la clave pública fijada. */
+fun verifyUpdateManifestSignature(
+    payload: VersionJsonPayload,
+    publicKeySpkiBase64: String = UPDATE_MANIFEST_PUBLIC_KEY_SPKI_BASE64,
+): Boolean {
+    val sha = normalizeSha256(payload.sha256)
+    return if (sha == null || payload.signature.isBlank()) {
+        false
+    } else {
+        try {
+            val keyBytes = Base64.getDecoder().decode(publicKeySpkiBase64.trim())
+            val sigBytes = Base64.getDecoder().decode(payload.signature.trim())
+            val publicKey =
+                KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(keyBytes))
+            Signature.getInstance("SHA256withECDSA").run {
+                initVerify(publicKey)
+                update(
+                    updateManifestSigningBytes(
+                        versionCode = payload.versionCode,
+                        versionName = payload.versionName,
+                        downloadUrl = payload.downloadUrl,
+                        sha256 = sha,
+                    ),
+                )
+                verify(sigBytes)
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+}
+
+/** Motivo por el que un manifiesto no es confiable, o null si supera todas las validaciones. */
+fun updateManifestRejectionReason(
+    payload: VersionJsonPayload,
+    publicKeySpkiBase64: String = UPDATE_MANIFEST_PUBLIC_KEY_SPKI_BASE64,
+): String? =
+    when {
+        payload.sha256.isBlank() ->
+            "version.json sin SHA-256 del APK; se ignora por seguridad"
+        !verifyUpdateManifestSignature(payload, publicKeySpkiBase64) ->
+            "version.json sin firma de manifiesto válida; se ignora por seguridad"
+        payload.downloadUrl.isBlank() ->
+            "version.json sin URL de descarga; se ignora por seguridad"
+        !isSafeUpdateDownloadUrl(payload.downloadUrl) ->
+            "version.json apunta a un APK que no es de release o usa un host no confiable; se ignora por seguridad"
+        else -> null
+    }
 
 /**
  * Huella SHA-256 del certificado de la keystore permanente de DaVE (app/dave.keystore).
@@ -494,13 +576,11 @@ class UpdateManager(private val context: Context) {
                             "version.json: Remota ${payload.versionName} (cód. ${payload.versionCode}) vs Actual $currentVersion (cód. $currentVersionCode)",
                         )
                         val isNewer = isVersionJsonNewer(payload, currentVersion, currentVersionCode)
-                        if (isNewer && payload.downloadUrl.isNotBlank() && !isSafeUpdateDownloadUrl(payload.downloadUrl)) {
-                            AppLog.w(
-                                tag,
-                                "version.json apunta a un APK que no es de release o usa un host no confiable; se ignora por seguridad",
-                            )
-                        } else if (isNewer && payload.downloadUrl.isNotBlank()) {
-                            if (isDownloadUrlReachable(payload.downloadUrl)) {
+                        if (isNewer) {
+                            val rejection = updateManifestRejectionReason(payload)
+                            if (rejection != null) {
+                                AppLog.w(tag, rejection)
+                            } else if (isDownloadUrlReachable(payload.downloadUrl)) {
                                 return@withContext UpdateInfo(
                                     versionName = "v${payload.versionName}",
                                     changelog = payload.changelog,
@@ -509,11 +589,13 @@ class UpdateManager(private val context: Context) {
                                     versionCode = payload.versionCode,
                                     sha256 = payload.sha256,
                                 )
+                            } else {
+                                AppLog.w(
+                                    tag,
+                                    "version.json anuncia v${payload.versionName} pero el APK no está publicado " +
+                                        "todavía; se omite la actualización",
+                                )
                             }
-                            AppLog.w(
-                                tag,
-                                "version.json anuncia v${payload.versionName} pero el APK no está publicado todavía; se omite la actualización",
-                            )
                         }
                     }
                 } else {

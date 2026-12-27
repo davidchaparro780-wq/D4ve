@@ -98,6 +98,19 @@ class V7620QualityTest {
         val ktlintDoc = factory.newDocumentBuilder().parse(rootFile("app/ktlint-baseline.xml"))
         val ktlintFiles = ktlintDoc.getElementsByTagName("file").length
         val ktlintErrors = ktlintDoc.getElementsByTagName("error").length
+        val invalidKtlintPaths =
+            (0 until ktlintFiles)
+                .map { (ktlintDoc.getElementsByTagName("file").item(it) as Element).getAttribute("name") }
+                .filter { name ->
+                    name.isBlank() ||
+                        name.startsWith("/") ||
+                        name.contains("..") ||
+                        !(name.startsWith("src/") || name.startsWith("build.gradle"))
+                }
+        assertTrue(
+            "ktlint-baseline.xml contiene rutas no portables: ${invalidKtlintPaths.take(5)}",
+            invalidKtlintPaths.isEmpty(),
+        )
         val ktlintBudget = budgets.getJSONObject("ktlint")
         assertTrue(
             "ktlint supera presupuesto de archivos: $ktlintFiles",
