@@ -1847,7 +1847,7 @@
     }
     if (els.btnPhoneDisconnect) els.btnPhoneDisconnect.hidden = status !== 'connected';
     if (status === 'connecting') {
-      setPhoneHint('Buscando el celular y comprobando el puente local…', '');
+      setPhoneHint('Buscando el celular y comprobando el puente local… Si el navegador pide permiso para acceder a la red local, pulsa Permitir.', '');
     } else if (status === 'connected') {
       var matched = 0;
       var unmatched = 0;
@@ -2020,8 +2020,8 @@
     });
   }
 
-  function checkPhoneBridge() {
-    return phoneFetch(PHONE_BRIDGE_URL + '/health', 4000, { headers: { Accept: 'application/json' } }).then(function (res) {
+  function checkPhoneBridge(timeoutMs) {
+    return phoneFetch(PHONE_BRIDGE_URL + '/health', timeoutMs || 45000, { headers: { Accept: 'application/json' } }).then(function (res) {
       if (!res.ok) throw new Error('bridge');
       return res.json().catch(function () { return null; }).then(function (data) {
         if (!data || data.ok !== true) throw new Error('bridge');
@@ -2059,8 +2059,10 @@
     state.phoneStatus = 'connecting';
     state.phoneError = '';
     updatePhoneUI();
-    return checkPhoneBridge().catch(function () {
-      throw phoneError('No se detectó el puente local en este PC. Ejecuta «python3 scripts/dave-phone-bridge.py» en una terminal y vuelve a intentarlo.');
+    // Al pulsar «Conectar» hay margen de sobra para aceptar el permiso de red
+    // local del navegador; en la reconexión automática no bloqueamos la página.
+    return checkPhoneBridge(opts.auto ? 20000 : 120000).catch(function () {
+      throw phoneError('No se pudo acceder al puente local (127.0.0.1:8788). Comprueba que «python3 scripts/dave-phone-bridge.py» esté en marcha y permite la red local para esta página si el navegador lo pide.');
     }).then(function () {
       return fetchPhoneSongs(address, code);
     }).then(function (rawSongs) {
