@@ -1,8 +1,8 @@
 {
-    "versionCode": 314,
-    "versionName": "8.1.1",
-    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v8.1.1/app-release.apk",
-    "changelog": "v8.1.1:\n- La app Android publica automáticamente la lista de música local (MediaStore y SAF) en tu cuenta para que el reproductor web muestre tus canciones al iniciar sesión\n- Fusión aditiva de bibliotecas: conserva las canciones añadidas en otros PC, las fechas canónicas y el límite de tamaño del documento\n- El reproductor web muestra las canciones del teléfono como «Solo en la nube» y las vincula automáticamente al añadir los mismos archivos en el PC\n- Pistas SAF con nombre y tamaño reales, pruebas unitarias WebLibrarySyncTest y documentación de privacidad actualizada",
-    "fileSizeMb": 10.6,
-    "sha256": "1ef69efe205a9dfb00cb9c6a0a7cde4fc356dda7b006a0ce2167955f62f946ea"
+    "versionCode": 315,
+    "versionName": "8.1.2",
+    "downloadUrl": "https://github.com/davidchaparro780-wq/D4ve/releases/download/v8.1.2/app-release.apk",
+    "changelog": "v8.1.2:\n- Actualizador con manifiesto firmado: version.json se firma con ECDSA P-256 y la app verifica la firma de versión, descarga y SHA-256 antes de actualizar\n- El actualizador exige SHA-256 válido y rechaza manifiestos sin firma, manipulados o con URLs fuera de los hosts oficiales\n- El workflow de release firma version.json y docs/version.json con el secreto UPDATE_MANIFEST_PRIVATE_KEY y verifica la firma contra la clave pública publicada\n- Línea base de ktlint regenerada con rutas portables y test de guard; pruebas de firma, manipulación de manifiestos y documentación actualizada",
+    "fileSizeMb": 0.0,
+    "sha256": ""
 }

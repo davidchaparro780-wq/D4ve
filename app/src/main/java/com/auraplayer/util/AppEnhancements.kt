@@ -316,6 +316,12 @@ object WhatsNew {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val highlights: List<Pair<String, String>> = listOf(
+        "Actualizador con manifiesto firmado" to "version.json se firma con ECDSA P-256 y la app " +
+            "verifica la firma de los campos de versión, descarga y SHA-256 antes de ofrecer una actualización.",
+        "Actualizaciones sin ambigüedades" to "El actualizador exige SHA-256 válido y rechaza manifiestos " +
+            "sin firma o manipulados, además de validar la firma permanente del APK instalado.",
+        "Calidad portable" to "La línea base de ktlint se regenera sin rutas absolutas y un test impide " +
+            "reintroducir rutas no portables entre worktrees y CI.",
         "Novedades y Ajustes HUD" to "La pantalla de novedades muestra solo la versión actual con " +
             "historial plegable; Ajustes estrena buscador, secciones pegajosas, modo simple/avanzado y " +
             "tarjeta unificada de actualizaciones.",
@@ -527,6 +533,10 @@ object WhatsNew {
 
     /** Novedades agrupadas por versión; la primera entrada es la versión actual. */
     val releaseNotes: List<ReleaseNotes> = listOf(
+        ReleaseNotes(
+            "8.1.2",
+            highlightsBetween("Actualizador con manifiesto firmado", "Novedades y Ajustes HUD"),
+        ),
         ReleaseNotes(
             "8.1.0",
             highlightsBetween("Novedades y Ajustes HUD", "Actualizador más estricto")
